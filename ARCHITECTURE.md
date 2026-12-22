@@ -270,6 +270,8 @@ point`. Props: `torch trumpet kinnor nevel cymbal chalil machtah_silver machtah_
 mizrak_gold mizrak_silver knife limb lamb_carcass log keys flask scroll sudar basket magrefah bowl lot`.
 `ctx.people.crowd({ roles, count, region: {min:[X,Y], max:[X,Y]} | points, pose, heading, seed }) ->
 { setPose(name, phase), setVisible, setCount }` — GPU-instanced, cheap. Budget: `quality.maxFigures`.
+What is drawn is prepared (`public/assets/people/`, `tools/bake/people/`; procedural until loaded or if it fails): `docs/decisions/people-prepared-assets.md`.
+Checks: `src/people/dev/{layercheck,covercheck,eyecheck,geotime}.mjs [--prepared low|medium|high]` (node), `loadcheck.mjs` (browser).
 Costume rules: report Part VIII §34 (kohanim: four white linen garments, barefoot; KG: eight garments;
 Levites: no Mishnaic uniform — keep plain and flag).
 

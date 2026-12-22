@@ -65,7 +65,7 @@ class Limb:
         if kind == 'hand':
             m = (arm > 0.5) & (s > -0.05)
         elif kind == 'farm':
-            m = (arm > 0.5) & (s < -0.034) & (s > -lf - 0.10)             # (from under the hand's upper edge)
+            m = (arm > 0.5) & (s < -0.014) & (s > -lf - 0.10)             # (from well under the hand's upper edge: a boy's hand is scaled apart from his arm)
         elif kind == 'foot':
             m = (leg > 0.5) & (y < 0.26)
         else:

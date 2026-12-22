@@ -185,7 +185,7 @@ def ao(p, tri, others=(), dist=0.25, samples=96):
     s = bpy.context.scene
     s.render.engine = 'CYCLES'
     s.cycles.device = 'CPU'
-    s.cycles.samples = samples
+    s.cycles.samples = int(os.environ.get("BAKE_AO", samples))      # (few, for a quick look)
     s.render.threads_mode = 'FIXED'
     s.render.threads = THREADS
     s.world = bpy.data.worlds.new('w')

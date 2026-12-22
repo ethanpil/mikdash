@@ -119,8 +119,8 @@ ${ARM_TABLE.glsl}
 // out) is out in front of the cloth, which falls behind it as it did before (pushed, the panels were lifted into a box).
 // The cloth DRAPES over the arm as over a cylinder — in the plane across the arm, with s the depth along the cloth's
 // outward direction (perpendicular to the axis) and d the offset sideways, the cloth must lie at s ≥ h(d), a half-ellipse
-// over the arm (R + 1 cm high) that spreads T = 6 cm past its sides; it is lifted to it, and cloth more than ~5 cm behind
-// the arm (the far side of the body) is left alone. Pushed radially instead, the vertices either side of an arm lying in
+// over the arm (R + 1.4 cm high) that spreads T = 6 cm past its sides (and fades out beyond); it is lifted to it, less and less from 4 to 22 cm behind
+// the arm (over 4 cm, as before, the lifted cloth turned back over the cloth left behind and stood open there). Pushed radially instead, the vertices either side of an arm lying in
 // the cloth parted round it and the arm showed through the gap; jumped across it one by one, the lifted columns stood out
 // beside it as a board. Beyond the segment's ends the lift fades over T. rad += the lifted surface's normal × the lift.
 vec3 pExit(vec3 p, vec3 o, vec3 a, vec3 b, vec2 r, inout vec3 rad) {
@@ -136,10 +136,11 @@ vec3 pExit(vec3 p, vec3 o, vec3 a, vec3 b, vec2 r, inout vec3 rad) {
   on *= inversesqrt(max(dot(on, on), 1e-6));
   vec3 e = cross(u, on);
   float s = dot(q, on), x = dot(q, e) / (R + 0.06);
-  float h = (R + 0.01) * sqrt(max(1.0 - x * x, 0.0));
-  float lift = max(h - s, 0.0) * hang * smoothstep(-(R + 0.07), -(R + 0.03), s) * (1.0 - smoothstep(0.0, 0.06, abs(t0 - t)));
+  float h = (R + 0.014) * sqrt(max(1.0 - x * x, 0.0));
+  // (an eighth of the depth is left: folds and lining all laid on the one surface cut through one another as dark slits)
+  float lift = 0.88 * max(h - s, 0.0) * hang * smoothstep(-(R + 0.22), -(R + 0.04), s) * (1.0 - smoothstep(1.0, 1.8, abs(x))) * (1.0 - smoothstep(0.0, 0.06, abs(t0 - t)));
   // h'(d), for the lifted surface's normal
-  rad += normalize(on + (R + 0.01) * x / ((R + 0.06) * sqrt(max(1.0 - x * x, 0.04))) * e) * lift;
+  rad += normalize(on + (R + 0.014) * x / ((R + 0.06) * sqrt(max(1.0 - x * x, 0.04))) * e) * lift;
   return on * lift;
 }
 // the offset that keeps a mantle vertex outside his arm: p its skinned position, o the cloth's outward direction, rest x < 0
@@ -456,7 +457,7 @@ if (pPrep) {
     pNt.xy = textureGrad(uPNrm, at, pGx * inn, pGy * inn).xy * 2.0 - 1.0; pNk = nr;
 #endif
     if (pat == 45) { pRough = 0.95; pSheen = 0.5; pWrap = 0.5; pSSS = vec3(1.0, 0.95, 0.85); }
-    else { pRough = vPMat.x + 0.12 * (t.a - 0.5) * nr; pSheen = clamp(0.03 / max(dot(pCol, vec3(0.3, 0.59, 0.11)), 0.02), 0.2, 1.5); pWrap = 0.25; pSSS = vec3(1.0, 0.85, 0.75); }
+    else { pRough = vPMat.x + 0.12 * (t.a - 0.5) * nr; pSheen = clamp(0.03 / max(dot(pCol, vec3(0.3, 0.59, 0.11)), 0.02), 0.2, 0.7); pWrap = 0.25; pSSS = vec3(1.0, 0.85, 0.75); }
   } else if (pat == 41 || pat == 43) {
     // hair and beard repeat a tile of strands (parts.py: their uv starts at 8), across and, folded, along; a bird's plumage and the
     // skin are painted for their place. Far away the tile fades to its mean before the mips mix it with its neighbours
@@ -466,7 +467,7 @@ if (pPrep) {
     vec4 t = textureGrad(uPCol, at, gx, gy);
 #ifdef P_DETAIL
     // hair: strand by strand at the roots' edge; opaque inside. Farther than the strands resolve the edge is the shell's own
-    if (pat == 43 && t.a < ed) discard;
+    if (hr && t.a < ed) discard;
 #endif
     pCol *= mix(vec3(1.0), t.rgb * 2.0, nr);
     if (pat == 41 && vPHair.x >= 0.0) pCol = mix(pCol, vPHair, t.a);
@@ -492,7 +493,7 @@ if (pPrep) {
 vec3 pSpec = vec3(-1.0);
 #if defined(P_G_KG)
 // the ephod's gold foil strands (4 of 28 per thread) make the even far colour glint gold
-if (pat == 7) pSpec = mix(vec3(0.04), P_GOLD, 0.5);
+if (pat == 7) pSpec = mix(vec3(0.04), P_GOLD, 0.2);
 #endif
 // derivatives are taken here, never inside a pattern branch (gradients in flow control make the D3D compiler
 // flatten every branch — compile times of many seconds per program on ANGLE)
@@ -607,7 +608,10 @@ if (pat == 1 || pat == 19 || pat == 25 || pat == 34 || pat == 41) {
 #if defined(P_G_KG)
   if (pat == 7) { // ephod / choshen / cheshev: plain weave of ~1 mm composite threads, each twisted from
     // 28 strands - 6 techelet, 6 argaman, 6 tola'at shani, 6 shesh and 4 of beaten gold (Yoma 72a; Rashi Shemot
-    // 28:6) - so the cloth is one even colour with a gold sparkle; the strands show only within arm's reach
+    // 28:6) - so the cloth is one even colour with a gold sparkle; the dyes show within a metre or so.
+    // It is weaver's work (ma'aseh choshev), its figure seen on both faces (Rambam Klei HaMikdash 8:15); which figure is not
+    // told. With every thread alike only the turn of the twist can draw it: a lattice with the gold uppermost, the wools in its
+    // fields, 2.4 cm (reconstruction), fading to the even colour
     vec2 c = uv / 0.0011;
     vec2 cell = floor(c), f = fract(c);
     bool alongX = mod(cell.x + cell.y, 2.0) < 1.0;
@@ -618,11 +622,20 @@ if (pat == 1 || pat == 19 || pat == 25 || pat == 34 || pat == 41) {
     float round_ = 1.0 - pow(abs(across - 0.5) * 2.0, 2.0);
     float fs = P_NY(0.0011), fw = P_NY(0.0022);
     vec3 avg = pCol;  // the woven average, baked into the vertex colour (human.js EPHOD_AVG)
+    vec2 a = abs(fract(uv / vec2(0.024, 0.032)) - 0.5) * 2.0;
+    float e = abs(a.x + a.y - 1.0), ff = P_NY(0.012), gold = max(1.0 - smoothstep(0.16, 0.24, e), smoothstep(0.7, 0.78, e));
+    avg *= mix(vec3(1.0), mix(vec3(0.84, 0.80, 1.05), vec3(1.21, 1.27, 0.93), gold), ff);     // (their mean is one)
+    // within a metre the dyes themselves: a thread turns the techelet, argaman, shani and linen up one after the other, 4 mm of
+    // each, no two threads in step
+    float tw = fract((alongX ? uv.x : uv.y) * 62.0 + pHash(vec2(alongX ? cell.y : cell.x, alongX ? 3.7 : 8.3))) * 4.0;
+    vec3 dye = tw < 1.0 ? P_TECH : tw < 2.0 ? P_ARG : tw < 3.0 ? P_SHANI : P_LINEN;
+    avg += (dye - 0.25 * (P_TECH + P_ARG + P_SHANI + P_LINEN)) * (0.55 - 0.25 * gold) * P_NY(0.0026);
+    fs *= 0.6;
     pCol = mix(avg, strand * (0.8 + 0.25 * round_), fs) * (0.95 + 0.07 * mix(0.5, pNoise(uv * 90.0), P_NY(0.011)));
-    pMetal = mix(vPMat.y, isGold * 0.95, fs);
-    pRough = mix(vPMat.x, mix(0.62, 0.28, isGold), fs);
+    pMetal = mix(mix(vPMat.y, gold * 0.7, ff), isGold * 0.95, fs);
+    pRough = mix(mix(vPMat.x, mix(0.75, 0.34, gold), ff), mix(0.62, 0.28, isGold), fs);
     pSpec = mix(pSpec, isGold > 0.5 ? P_GOLD : vec3(0.04), fs);
-    pH += 0.00025 * round_ * fw + 0.002 * fold;
+    pH += 0.00025 * round_ * fw + 0.0003 * gold * ff + 0.002 * fold;
   }
 #endif
 #if defined(P_G_BEAST) || defined(P_G_FIG)
@@ -723,13 +736,25 @@ if (pat == 1 || pat == 19 || pat == 25 || pat == 34 || pat == 41) {
     float r = fract(uv.y / 0.012);
     pCol *= 0.85 + 0.2 * mix(0.5, smoothstep(0.3, 0.7, r), f);
     pCol *= 0.92 + 0.14 * pNoise(vec2(uv.x * 80.0, uv.y * 8.0));
-    pH += 0.0005 * r * f;
+    pH += 0.0005 * (1.0 - abs(2.0 * r - 1.0)) * f;      // (up and down: a step back to 0 would be drawn as a line of bright specks)
   }
 #endif
 #if defined(P_G_KG) || defined(P_G_PROP)
   if (pat == 13) { // gem: polished cabochon
-    pRough = 0.04;
-    pCol *= 1.25;
+    // (a deep body, a little cloudy: at full strength the colours read as enamel)
+    pRough = 0.05;
+    if (uv.y > 5.0) {     // stones of several colours (human.js STONES), measured in half widths of the stone
+      bool all = uv.y > 15.0;
+      vec2 q = uv - vec2(0.0, all ? 20.0 : 10.0);
+      float t = q.y + 0.22 * q.x + 0.35 * (pNoise(q * 2.3 + 7.0) - 0.5), e = max(0.05, pPx);
+      if (all) {
+        t += 0.5 * q.x + 0.8 * (pNoise(q * 1.7 + 3.0) - 0.5);
+        vec3 c = 0.5 + 0.5 * cos(6.2832 * (t * 0.8 + vec3(0.02, 0.30, 0.62)));      // (a jasper: earth colours, green, blue-grey, wine)
+        pCol *= mix(vec3(0.24, 0.17, 0.13), c * c * vec3(0.50, 0.36, 0.34) + 0.02, 0.55) * (0.7 + 0.6 * pNoise(vec2(t * 14.0, 1.0)));
+      } else pCol *= mix(mix(vec3(0.40, 0.012, 0.014), vec3(0.012), smoothstep(-0.27 - e, -0.27 + e, t)), vec3(0.78, 0.76, 0.70), smoothstep(0.27 - e, 0.27 + e, t));
+      uv = q * 0.012;
+    }
+    pCol *= 0.5 + 0.35 * pNoise(uv * 110.0);
   }
 #endif
 #if defined(P_G_KG)

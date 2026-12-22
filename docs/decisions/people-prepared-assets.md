@@ -8,8 +8,7 @@ pooling, batches, LOD thresholds, setters, grips.
 ## How it plugs in
 - A *part* (`head_man`, `hand`, `ketonet`, `lamb_wool` …) is a mesh in a rig's rest pose with that rig's bone weights. The
   recipes in `human.js` / `animals.js` ask `usePart(B, name, …)` where they would model the piece; without it they model it as
-  before. So a file that does not load, or a piece not prepared (ephod, choshen, breeches, props; for now the goats, the ram, the
-  bull and the birds too), leaves the
+  before. So a file that does not load, or a piece not prepared (ephod, choshen, breeches, props), leaves the
   procedural shape, and one recipe can mix both.
 - One part serves every rig: each vertex goes with its bones from the source rig's rest joints to the target's, scaled by the
   figures' heights (`trunk` widens cloth to a rig's chest, waist and hips; `hemY` fits the hem). Right hands and feet are the left
@@ -20,7 +19,7 @@ pooling, batches, LOD thresholds, setters, grips.
   `uPCloth` fold normal + shade + woven-stripe mask; from medium up also `uPNrm`, skin and fleece relief, define `P_SKN`), then cloth
   goes through the existing weave, slub and translucency code. No new batch, no new program per figure.
 - Loading (`index.js prepare`): after `firstFrame`. A worker (`workshop.js`, `build.worker.js`) reads the files and builds the figures
-  already drawn from them; the page only hands over a texture or puts one finished figure in per idle moment. Built here, a figure was 80
+  already drawn from them; the page only hands over a strip of a texture (256 rows: a 2048² picture at once took 46 to 70 ms, a strip 2 to 5) or puts one finished figure in per idle moment. Built here, a figure was 80
   to 460 ms: a hitch. Without module workers, or if the worker fails, the page builds one level per idle moment. Nothing is put in while a
   photo is made (the frames stand still, and a new mesh is empty until the next update). A tier change starts again whenever its parts
   are not the ones loaded or being loaded. Shot mode waits for everything. `?prepared=0` keeps the procedural figures.
@@ -30,8 +29,9 @@ pooling, batches, LOD thresholds, setters, grips.
 
 ## Budget
 Six file levels (`parts.json`: triangles per part); `prepared.js LEVELS` maps a tier's drawn LODs to them. Low's nearest figure has
-about 5k triangles (the procedural one had 12 to 20k), medium's 10k, high's 20k. Low loads levels c–f and the 1024² pair of
-atlases (no skin normal map); medium and up the 2048² set.
+6k triangles in a tunic alone and 9k in mantle and head cloth (the procedural one had 12 to 20k), high's 20k to 26k; the High Priest in
+gold, of whom there is one, 19k and 33k (72 bells and 72 pomegranates); a beast 4 to 5k on low. Low loads levels c–f (0.9 MB) and the
+1024² pair of atlases (0.24 MB, no skin normal map); medium and up the 2048² set.
 
 ## Eyes
 Eyes are what makes a face, so they are checked: `src/people/dev/eyecheck.mjs` (with `--prepared low|high`, and without for the
@@ -60,14 +60,20 @@ little before the face. Sheep and goats have the level oblong pupil; cattle and 
   mantle; under it a kerchief tied close hides what the veil's sides leave open (Rambam Ishut 24:12: a mitpachat, and over it the redid).
   The men's head-cloth lies at the hair line. How the cloths were laid is reconstruction.
 - The me'il: techelet, without sleeves, to the feet, a doubled woven edge at the neck (Shemot 28:32), draped wide and ungirded but for the
-  ephod's belt; the bells and pomegranates follow its draped hem. The cut of the armholes is reconstruction.
+  ephod's belt; its armholes are cut at the points of the shoulders, where the ketonet's sleeves come out; the bells and pomegranates follow its draped hem. The cut of the armholes is reconstruction.
 - The migba'at and the mitznefet: long linen bands wound pass over pass (Rambam 8:2, 8:19: sixteen amot), the first tall and rounded,
   the second lower and broader (`headgear.py`); the exact winding is reconstruction.
 - The birds (`birds.py`): the young pigeon, blue-grey with two wing bars and a pale rump, as the wild rock dove of the land; the
   turtledove (tor), smaller, with rufous scalloped wings and the striped patch on its neck. The species are the usual identification.
-- The sheep: a local fat-tailed breed (the alyah of Vayikra 3:9 is a limb of its own); long convex face, pendulous ears, brown face
-  and legs. Breed and colours are reconstruction. The animals are modelled as smooth unions of muscles and bones (`beasts.py`,
-  `sdf.py`) on our quadruped rigs; the fleece's relief is wool fibres drawn along a curling field.
+- The sheep: a local fat-tailed breed (the alyah of Vayikra 3:9 is a limb of its own); long convex face, pendulous ears, tan
+  short-haired face and legs. The goats: black mostly, brown, and pied, horned and bearded, long hair hanging along belly and flanks. The
+  bull is young, three years at most (a "par", Rosh Hashanah 10a). Breeds and colours are reconstruction. Every animal is whole and without
+  blemish (Vayikra 22:20-24). The animals are modelled as smooth unions of muscles and bones (`hide.py`, `beasts.py`, `sdf.py`) on our
+  quadruped rigs, as one closed skin from muzzle to hoof (the sheep's fleece a second one over it): put together from separate legs, neck
+  and barrel they showed seams at every joint. The fleece's relief is wool fibres drawn along a curling field.
+- The High Priest's ephod, choshen and tzitz are built at load on the prepared me'il and head (`human.js reach`, a ray against what is built
+  so far): the apron, belt and shoulder pieces lie a few millimetres off the draped robe. The tzitz, two fingers high, lies on the forehead
+  from ear to ear, and the mitznefet sits back above it, with hair seen between (Rambam Klei HaMikdash 9:1; Zevachim 19a).
 
 ## Rebuilding
 ```
@@ -96,7 +102,22 @@ node images.mjs <stage> public/assets/people                      # SHARP=<dir w
   reduced cloth against the reduced head and hair of the same level and moves it out until all lies inside.
 - The same reduction made a tent of a veil's crown: the hundred small folds outweigh one round dome, and the clearing then drew its
   few corners out to points. Now a sheet's normals count little, the edges at neck and brow and the crown keep points at even steps
-  (`fine`, `hold`), the clearing moves nothing more than 3.5 cm, and from level d on head cloths are not reduced at all but sampled as
+  (`fine`, `hold`), the clearing moves nothing more than 1 to 3.5 cm, and from level d on head cloths are not reduced at all but sampled as
   whole loops, close together over the skull (`parts.py CAPS`).
+- A crease that folds back over itself shows the cloth's inside, black, at the coarse levels: `parts.py` eases such corners of a head cloth,
+  and `pack.mjs thicken` leaves the inner face out of creases sharper than the cloth is thick. Below the head the mantle is
+  pressed in under the head cloth when the figure is put together (`human.js underCloth`), or its shoulders come through; the other way
+  round, the cloth pushed out over the mantle's folds, it was torn to points.
+- Folds narrower than twice the cloth's thickness go through one another once the sheet has that thickness and is reduced: a mantle's back
+  looked torn, with dark holes. The loose cloths are therefore draped stiff, with little cloth to spare (`drapes.py`), what the solver leaves
+  crushed at the size of its mesh is smoothed (`uncrumple`), and folds that hang over themselves are eased sideways at full detail
+  (`parts.py unfold`). Easing them after the reduction instead collapsed the cloth. The coarse levels have too few points for the folds
+  between the shoulder blades and ease those more (`pack.mjs ease`), on the near levels too: the arms' push presses narrow folds through each other in play, and only broad folds stay whole. A second, turned
+  face behind each slit, or none, and the shadow's bias did not help. A head cloth's free corners swing in behind the back and hang lower than its middle, which looked torn: `parts.py` brings the hem to one level. Clay views of the draped sheet alone,
+  front and back, show at once what a dressed figure hides.
+- The sleeves' ends turn over in the drape: `parts.py` cuts there and lays the last centimetres round the wrist, or a flap stands off.
+- Only a hair tile has an alpha to cut by: a bird's plumage shares hair's pattern id, was cut by its painting's alpha and showed the ground
+  through its back (`material.js`, `hr`).
+- `tidy` must not turn faces of a closed skin: a turned face there is a hole.
 - Hair and beard are one repeating tile of drawn strands (`hair.py strands`): the skin atlas had too few pixels for them and smeared
   like carved wood. A second, jagged card with free ends hangs below the beard's edge (`parts.py fringe`), so it never ends in a line.

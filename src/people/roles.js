@@ -121,8 +121,8 @@ export const ROLES = {
 // Animal palettes — classes: SKIN = bare skin (muzzle), HAIR = (birds) head, GA = fleece / body coat / body
 // plumage, GB = the short-haired face and lower legs (sheep, goat) / head and neck (bull) / wings (birds),
 // STRIPE = (birds) the neck patch. Breed colours are reconstruction (docs/decisions/people-realism.md):
-// fat-tailed sheep with white fleece and brown-to-black face and legs, black goats, red-brown cattle.
-const SHEEP_FACE = ['#6e4a30', '#4a3224', '#9a7350', '#2e2420'];
+// fat-tailed sheep with cream fleece and tan short-haired face and legs, black goats, red-brown cattle.
+const SHEEP_FACE = ['#cbb797', '#b9a07e', '#d9cbb2', '#a78c6a'];
 // goats (gate-people): body coat and face/legs by coat index — 0 black, 1 black-brown, 2 red-brown, 3 pied (its black
 // ground; the white patches are drawn in the vertex shader), chosen with these weights (system.js makeTint)
 const GOAT_BODY = ['#2b2623', '#382b24', '#6a4430', '#2a2522'];
@@ -141,7 +141,7 @@ export const ANIMALS = {
   // scrotum); the ewe lamb polled (the breed's ewes are hornless, reconstruction), the she-goat's horns and beard smaller
   ewe: { rig: 'lamb', build: 'sheep', part: 'ewe', female: true, polled: true, palette: pal(['#5a4a46', '#3a302e'], ['#e8dfd0', '#c9bba4'], ['#efe7d6', '#e6dcc8', '#f2ecdf', '#ddd1bb'], SHEEP_FACE, ['#2a2420', '#3a302a']) },
   she_goat: { rig: 'goat', build: 'goat', part: 'she_goat', female: true, hornScale: 0.55, beardScale: 0.55, coats: GOAT_COATS, pied: 3, palette: pal(['#3a302c', '#2a2220'], ['#2a2420', '#1a1614'], GOAT_BODY, GOAT_FACE, ['#1a1614', '#2a2420']) },
-  bull: { rig: 'bull', build: 'bull', part: 'bull', palette: pal(['#3a3030', '#2a2222'], ['#7a4a2e', '#5e3722'], ['#6a4632', '#583a2a', '#7a5844', '#46302a'], ['#4e2c18', '#3e2414', '#5e3820', '#2e1c12'], ['#2a2420', '#3a302a']) },
+  bull: { rig: 'bull', build: 'bull', part: 'bull', palette: pal(['#3a3030', '#2a2222'], ['#7a4a2e', '#5e3722'], ['#5f4231', '#4f3629', '#6c5040', '#40302a'], ['#4e2c18', '#3e2414', '#5e3820', '#2e1c12'], ['#2a2420', '#3a302a']) },
   // birds: the young pigeon (ben yonah) and the turtledove (tor) — Vayikra 1:14, 5:7, 12:8
   dove: { rig: 'dove', build: 'dove', kind: 'pigeon', part: 'pigeon', palette: pal(['#b0545a', '#9a4a50'], ['#6f7680', '#646b75'], ['#8f97a3', '#868e9a', '#9aa1ab', '#7f8793'], ['#9ba2ac', '#8f97a1', '#a5abb3', '#87909b'], ['#3f5e52', '#55456a']) },
   pigeon: { rig: 'dove', build: 'dove', kind: 'pigeon', part: 'pigeon', palette: pal(['#b0545a', '#9a4a50'], ['#6f7680', '#646b75'], ['#8f97a3', '#868e9a', '#9aa1ab', '#7f8793'], ['#9ba2ac', '#8f97a1', '#a5abb3', '#87909b'], ['#3f5e52', '#55456a']) },

@@ -106,7 +106,7 @@ def drawn(B, L0):
 def bull_solid(B):
     from beasts import head_solid
     old, _, J = drawn(B, 1.5)
-    head = head_solid(B, dict(face=.66, muzzle=.80, muzzle_h=.62, jaw=.14, w=1.06, stub=0))
+    head = head_solid(B, dict(face=.66, muzzle=.80, muzzle_h=.62, jaw=.14, w=1.06, stub=0, nostril=(2.0, .15)))
     S = [(-1.18, 1.185, .915, .085), (-1.08, 1.245, .840, .132), (-.95, 1.300, .745, .158), (-.80, 1.328, .650, .192), (-.68, 1.328, .598, .220),
          (-.50, 1.312, .560, .245), (-.28, 1.285, .548, .272), (0, 1.268, .562, .290), (.22, 1.266, .598, .284), (.40, 1.274, .665, .262),
          (.56, 1.278, .745, .248), (.68, 1.262, .840, .228), (.78, 1.222, .930, .175), (.85, 1.150, 1.010, .070)]
@@ -203,13 +203,14 @@ def weights(B, P, elbow, knee):
 
 def bull(rig, name):
     """a young bull (par): level back, deep chest, a thin dewlap, tucked flank; the tail to the hock with its switch"""
-    from beasts import Beast, CLS, PAT, fittings, head_tone
+    from beasts import Beast, lids, CLS, PAT, fittings, head_tone
     from bakelib import vnormals, smooth_field, fbm, ao, unit
     B = Beast(rig, 'bull', name)
     nz = drawn(B, 1.5)[1]
     o = dict(hide=1, feet={f'{a}{b}': (sg * x, float(nz(z)), 2.2) for a, x, z in (('f', .180, -.618), ('h', .190, .706)) for b, sg in (('l', -1), ('r', 1))},
-             horns='bull', ear=(.098, .056, .22, .55), eye=[.045, .022, .010], scrotum=1.35, muz=[.55, .60, .62])
+             horns='bull', ear=(.102, .064, .30, 1.15), eye=[.045, .022, .010], scrotum=1.35, muz=[.80, .77, .72])
     P, T = bull_mesh(B)
+    P = lids(B, P, T)
     old, new, J = drawn(B, 1.5)
     n = vnormals(P, T)
     y, z = P[:, 1], old(P[:, 2])      # (stations as drawn)
@@ -250,13 +251,14 @@ def bull(rig, name):
 def goat(rig, name):
     """the goat of the land: lean, high-withered; one coat, short on face and legs, long on neck, flanks and belly, where it hangs in
     locks; lop ears, a beard, horns swept back"""
-    from beasts import Beast, CLS, PAT, fittings, head_tone
+    from beasts import Beast, lids, CLS, PAT, fittings, head_tone
     from bakelib import vnormals, smooth_field, fbm, ao
     B = Beast(rig, 'goat', name)
     nz = drawn(B, .82)[1]
     o = dict(hide=1, feet={f'{a}{b}': (sg * x, float(nz(z)), .84) for a, x, z in (('f', .080, -.336), ('h', .084, .388)) for b, sg in (('l', -1), ('r', 1))},
-             horns='goat', ear=(.128, .050, .95, .40), eye=[.30, .19, .05], scrotum=.85, muz=[.35, .35, .35])
+             horns='goat', ear=(.155, .062, .95, .25), ear_x=.50, eye=[.30, .19, .05], scrotum=.85, muz=[.35, .35, .35])
     P, T = goat_mesh(B)
+    P = lids(B, P, T)
     old, new, J = drawn(B, .82)
     n = vnormals(P, T)
     y, z = P[:, 1], old(P[:, 2])      # (stations as drawn)
@@ -270,7 +272,7 @@ def goat(rig, name):
     w = P + .012 * np.stack([fbm(P * 20, 71 + i, 2) - .5 for i in range(3)], -1)
     lk = fbm(w * [46, 7, 46], 7, 2)
     st = fbm(w * [110, 13, 110], 5, 2)
-    f = P + n * (.0015 * ln + side * (.0060 * (lk - .4) + .0030 * (st - .4)))[:, None]
+    f = P + n * (.0015 * ln + ln * .0022 * (st - .5) + side * (.0060 * (lk - .4) + .0030 * (st - .4)))[:, None]
     # the belly's hair hangs, a little ragged, never as a hem
     f[:, 1] -= trunk * smooth(.1, -.7, n[:, 1]) * (.006 + .040 * np.clip(lk - .30, 0, 1) + .012 * st)
     P2 = f + .3 * (smooth_field(f, T, 1, .5) - f)
@@ -279,10 +281,11 @@ def goat(rig, name):
     c *= 1 + (head_tone(B, o, P) - 1) * h[:, None]
     c *= (1 - side * .30 * (1 - smooth(.35, .62, .5 * st + .5 * lk)))[:, None]
     c *= (.84 + .28 * smooth(.35, .68, y))[:, None]
+    c *= (1 + ln * (.55 * (st - .5) + .35 * (lk - .5)))[:, None]                                       # hair over hair, the back's too
     c *= 1 + (smooth(.45, .25, y) * .30)[:, None] * [1.0, .85, .65]                                     # sun-browned, dusty below
     k = (smooth(tl[2] - .01, tl[2] + .025, z) * smooth(tl[1] - .03, tl[1] + .01, y))[:, None]
     W = W * (1 - k) + B.one(P, tail=1) * k
-    B.add('hide', P2, T, W, CLS['GA'], PAT['COAT'], .60, c, scale=(.16, .30), fine=.40 * h)
+    B.add('hide', P2, T, W, CLS['GA'], PAT['COAT'], .86, c, scale=(.24, .52), fine=.40 * h)
     fittings(B, o)
     from beasts import mesh as solid
     c = B.hp(0, .80, -.78)

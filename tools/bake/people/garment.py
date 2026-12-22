@@ -93,7 +93,7 @@ class Tunic:
                     y = -a + (nk * dy + a) * j / nk
                 return x, -y
             t = (abs(i) - nb) / nx
-            x = np.sign(i) * (o['chest'] + t * (o['cuff_x'] - o['chest']))
+            x = np.sign(i) * (half(j * dy) + t * (o['cuff_x'] - o['chest']))
             hgt = scye + (o['cuff'] - scye) * t ** 0.75
             return x, -hgt * j / ns
 
@@ -126,6 +126,9 @@ class Tunic:
     def half(self, y):
         """half width of the body at the distance y below the shoulder"""
         o = self.o
+        w = o.get('shoulder')
+        if w is not None and np.ndim(y) == 0 and y < o['scye']:      # an armhole cut into the panel: straight down from the shoulder's point, then out to the side seam
+            return w + (o['chest'] - w) * np.clip(y / o['scye'], 0, 1) ** 4
         return o['chest'] + (o['hem'] - o['chest']) * np.clip((y - o['flare_from']) / (o['length'] - o['flare_from']), 0, 1)
 
     def start(self):

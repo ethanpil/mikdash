@@ -10,7 +10,7 @@ import mh
 import fit
 import garment
 from faces import MIX
-from bakelib import vnormals
+from bakelib import smooth, vnormals
 
 
 def ketonet(F):
@@ -35,10 +35,10 @@ def tunic_short(F):
 
 
 def meil(F):
-    """the me'il: no sleeves (an armhole at the shoulder), wide, to the feet, over the ketonet; the ephod's belt girds it at the
+    """the me'il: no sleeves (the armhole is cut at the shoulder's point), wide, to the feet, over the ketonet; the ephod's belt girds it at the
     heart. It is draped on a body with thicker arms, whose sleeves it must clear"""
     J = F['J']
-    G = dict(top=1.40, chest=.31, hem=.50, flare_from=.25, cuff_x=.40, scye=.27, cuff=.25, neck=.082, neck_front=.05, neck_back=.006, length=1.235, belt=.30)
+    G = dict(top=1.40, chest=.31, hem=.50, flare_from=.25, cuff_x=.3166, scye=.27, cuff=.27, shoulder=.205, neck=.082, neck_front=.05, neck_back=.006, length=1.235, belt=.30)
     return G, dict(gy=J['chest'][1] - .035, zc=-.012, rx=.163, rz=.125, cuff_y=-9)
 
 
@@ -47,6 +47,20 @@ def clothed(B, F, work):
     x, G = pickle.load(open(f'{work}/tunic_long.pkl', 'rb'))[:2]
     t, v = garment.close_loops(G.tri, x)
     return [(v, t)] + [q[:2] for q in garment.body_parts(B, F)]
+
+
+def uncrumple(p, tri, rounds=120):
+    """where the solver left the cloth crushed at the size of its mesh, it is smoothed until it is not; the folds stay"""
+    from bakelib import smooth_field
+    p = p.copy()
+    for _ in range(rounds):
+        d = np.linalg.norm(smooth_field(p, tri, 1, 1.) - p, axis=1)
+        w = (d > .0014).astype(float)
+        w = np.minimum(smooth_field(w[:, None], tri, 14, .5) * 6, 1)
+        if w.max() <= 0:
+            break
+        p += (smooth_field(p, tri, 3, .6) - p) * w
+    return p
 
 
 def shell(D, thick=.012):
@@ -61,9 +75,20 @@ def shell(D, thick=.012):
     return np.vstack([p + n * thick / 2, p - n * thick / 2]), np.concatenate([tri, tri[:, ::-1] + k, np.stack([a, b, a + k], 1), np.stack([b, b + k, a + k], 1)])
 
 
-def mantle(B, F, exe, work, h=.0085, full=1.45):
+def even(p, nu, nv, side):
+    """the arm's fold on one side came out crushed: that side is made from the other's (`side` -1: from x < 0), the middle of the back
+    keeps its own folds, which are not alike left and right"""
+    q = p.reshape(nv + 1, nu + 1, 3)
+    m = q[:, ::-1] * [-1, 1, 1]
+    i = (np.arange(nu + 1) - nu / 2) / nu * np.sign((q[:, -1, 0] - q[:, 0, 0]).mean()) * -side          # (0 in the middle of the back, + toward the crushed side)
+    w = smooth(.06, .17, i)[None, :, None]
+    return (q + (m - q) * w).reshape(-1, 3)
+
+
+def mantle(B, F, exe, work, h=.0105, full=1.12):
     """the tallit: the smooth sheet of human.js mantle() (sheets.mjs), its cloth wider than its place by `full` below the
-    shoulders, held at the neck and let fall: what is too much gathers in folds"""
+    shoulders, held at the neck and let fall: what is too much gathers in folds. It is a stiff woollen cloth with little to spare: a
+    fuller, softer one fell in folds so narrow that they went through one another once it had its thickness"""
     m = json.load(open(f'{work}/mantle.json'))
     S = np.array(m['p']).reshape(m['nv'] + 1, m['nu'] + 1, 3)
     seg = np.linalg.norm(np.diff(S, axis=1), axis=2)
@@ -84,7 +109,7 @@ def mantle(B, F, exe, work, h=.0085, full=1.45):
     e = np.minimum(np.arange(nu) + .5, nu - np.arange(nu) - .5) / nu
     cn = m['corner']
     fu = 1 + (full - 1) * np.where(e < cn, np.clip((cn * .85 - e) / (cn * .35), 0, 1), np.clip((e - cn - .10) / .08, 0, 1)) 
-    fu += .06
+    fu += .02
     lu = (lu[:-1] + lu[1:]) / 2 * (1 + (fu - 1) * np.clip(r[:-1, None] / .25, 0, 1) ** 1.3)
     lv = (lv[:, :-1] + lv[:, 1:]) / 2
     ci, cj = ij[..., 0].min(1), ij[..., 1].min(1)
@@ -96,13 +121,14 @@ def mantle(B, F, exe, work, h=.0085, full=1.45):
     j = np.repeat(np.arange(nv + 1), nu + 1) / nv
     x += out / np.maximum(np.linalg.norm(out, axis=1), 1e-6)[:, None] * (.03 * np.clip(j / .1, 0, 1))[:, None]
     w = np.where(j < .008, 0., 1.)
-    y = garment.drape_sheet(exe, f'{work}/mantle', x, tri, cor, w, clothed(B, F, work), bend=1.5e-6, thick=.006)
-    k = int(round(cn * .93 * nu))
+    y = garment.drape_sheet(exe, f'{work}/mantle', x, tri, cor, w, clothed(B, F, work), bend=3e-7, thick=.006, selfd=.008, fric=.28, frames=420)
+    y = even(uncrumple(y, tri), nu, nv, -1)
+    k = int(round(cn * .70 * nu))          # (where the draped edge turns up toward the arm)
     corners = [nv * (nu + 1) + i for i in (1, nu - 1, k, nu - k)]           # where the tzitzit hang
     return dict(corners=corners, p=y, tri=tri, nu=nu, nv=nv, uv=np.stack([np.tile(np.linspace(0, lu.sum(1).max(), nu + 1), nv + 1), -np.repeat(r * lv.sum(0).max(), nu + 1)], 1))
 
 
-def veil(B, F, exe, work, wide=1.15, long=1.24, h=.0085, name='veil', close=True):
+def veil(B, F, exe, work, wide=1.15, long=1.24, h=.0095, name='veil', close=True):
     """a cloth laid over the head: its front edge lies along the hair line from temple to temple (close: along the
     brows and down before the ears to under the jaw, so that no hair shows), the rest falls as it will, over the mantle"""
     from mathutils import Vector
@@ -144,7 +170,8 @@ def veil(B, F, exe, work, wide=1.15, long=1.24, h=.0085, name='veil', close=True
     tri, ij = garment.grid_tris(nu, nv)
     cor = np.stack([xs[ij[..., 0]], -sv[ij[..., 1]]], -1)
     x = X.reshape(-1, 3) + np.random.default_rng(2).normal(0, .0006, (X.shape[0] * X.shape[1], 3))
-    y = garment.drape_sheet(exe, f'{work}/{name}', x, tri, cor, w.ravel(), clothed(B, F, work) + [shell(pickle.load(open(f'{work}/mantle.pkl', 'rb')))], bend=1.2e-6, thick=.008, fric=.6, frames=300)
+    y = garment.drape_sheet(exe, f'{work}/{name}', x, tri, cor, w.ravel(), clothed(B, F, work) + [shell(pickle.load(open(f'{work}/mantle.pkl', 'rb')))], bend=3e-7, thick=.008, selfd=.008, fric=.5, frames=340)
+    y = uncrumple(y, tri)
     return dict(p=y, tri=tri, nu=nu, nv=nv, uv=np.stack([np.tile(xs, nv + 1), -np.repeat(sv, nu + 1)], 1))
 
 

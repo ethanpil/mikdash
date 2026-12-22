@@ -130,7 +130,7 @@ if do('kerchief'):
     parts.kerchief_part('kerchief', out, base, fit.fit(base, base.shape(MIX['woman']), RIGS['woman']), bones, dict(cls=0, pat=8, rough=.9, grp=0, rig='woman', head=1, over=['head_woman'], gap=.0015, joint=headj('woman')))
 if do('meil'):
     k, K = pickle.load(open(f'{work}/ketonet.pkl', 'rb'))[:2]
-    parts.meil_part('meil', out, *pickle.load(open(f'{work}/meil.pkl', 'rb'))[:2], F, rig, bones, [body, (k, K.tri)], dict(cls=0, pat=6, rough=.88, grp=0))
+    parts.meil_part('meil', out, *pickle.load(open(f'{work}/meil.pkl', 'rb'))[:2], F, rig, bones, [body, (k, K.tri)], dict(cls=0, pat=6, rough=.88, grp=0, over=['ketonet'], gap=.0015, **{'from': .15}))
 for k, at, dye in (('tunic_long', (.004, .44), None), ('tunic_short', (.562, .44), .085)):
     if do(k):
         x, G = pickle.load(open(f'{work}/{k}.pkl', 'rb'))[:2]
@@ -139,7 +139,7 @@ for k, at, dye in (('tunic_long', (.004, .44), None), ('tunic_short', (.562, .44
 for k, grp in dict(mantle=1, veil=0, headcloth=2).items():
     if do(k):
         x, G = pickle.load(open(f'{work}/tunic_long.pkl', 'rb'))[:2]
-        parts.sheet_part(k, out, pickle.load(open(f'{work}/{k}.pkl', 'rb')), F, rig, bones, [body, (x, G.tri)], dict(cls=parts.CLS['GB'], pat=parts.PAT['WOOL'], rough=.93, grp=grp, **(dict(arms=1, over=['tunic_long'], gap=.0015) if k == 'mantle' else dict(head=1, joint=headj('man'), over=['kerchief', 'head_woman'] if k == 'veil' else ['head_man', 'scalp_short_man'], gap=.002))), head=k != 'mantle')
+        parts.sheet_part(k, out, pickle.load(open(f'{work}/{k}.pkl', 'rb')), F, rig, bones, [body, (x, G.tri)], dict(cls=parts.CLS['GB'], pat=parts.PAT['WOOL'], rough=.93, grp=grp, **(dict(arms=1, over=['tunic_long', 'tunic_short'], gap=.0015) if k == 'mantle' else dict(head=1, joint=headj('man'), over=['kerchief', 'head_woman'] if k == 'veil' else ['head_man', 'scalp_short_man'], gap=.002))), head=k != 'mantle')
 for i, k in enumerate(('migbaat', 'mitznefet')):
     if do(k):
         parts.hat(k, out, headgear.wound(F['eye'], F['hs'], k), bones, cloth, (.02 + .22 * i, .87), dict(cls=parts.CLS['GA'], pat=parts.PAT['CLOTH'], rough=.86, grp=0))

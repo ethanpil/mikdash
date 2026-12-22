@@ -7,7 +7,7 @@
 //
 // The recipes (human.js, animals.js) ask for a part where they would model one; without it they model it as before, so a file
 // that fails to load, or a part not prepared yet, leaves the procedural shape. Rigs, clips, mask groups and batches are shared.
-import { Vector3, DataTexture, RGBAFormat, UnsignedByteType, Texture, SRGBColorSpace, NoColorSpace, LinearFilter, LinearMipmapLinearFilter, ClampToEdgeWrapping } from 'three';
+import { Box2, Vector2, Vector3, DataTexture, RGBAFormat, UnsignedByteType, Texture, SRGBColorSpace, NoColorSpace, LinearFilter, LinearMipmapLinearFilter, ClampToEdgeWrapping } from 'three';
 import { getRig } from './rig.js';
 
 // drawn LOD 0–3 → file level, by the tier's detail (core/quality.js detail: 0 low, 1 medium, 2 high and ultra). Levels a, b
@@ -130,15 +130,31 @@ export async function loadPrepared({ quality, renderer = null, shop = null }) {
     detail: d,
     level: (lod) => byLevel[lv[Math.min(3, lod)]],
     file: (lod) => lv[Math.min(3, lod)],
-    /** hands the textures to the materials (one a call, so no frame uploads them all): true when done */
+    /** hands the textures to the materials, a strip of one a call, so no frame uploads them all: true when done */
     uploadStep() {
-      const u = upload.shift();
+      const u = upload[0];
       if (!u) return true;
-      renderer?.initTexture?.(u[1]);
+      if (renderer?.copyTextureToTexture && !strip(renderer, u[1])) return false;
+      upload.shift();
       u[0].value = u[1];
       return !upload.length;
     },
   };
+}
+
+const STRIP = 256, _from = new Box2(), _to = new Vector2();
+/** the next STRIP rows of `t` to the graphics card (a 2048² picture in one go held the page up to 70 ms): true when all are there */
+function strip(renderer, t) {
+  const h = t.image.height, y = t.userData.rows || 0;
+  if (y >= h) return true;
+  if (!y) { t.source.dataReady = false; renderer.initTexture(t); t.source.dataReady = true; t.userData.from = new Texture(t.image); }      // (its place alone)
+  t.generateMipmaps = y + STRIP >= h;                 // (the smaller sizes once, at the end)
+  _from.min.set(0, y); _from.max.set(t.image.width, Math.min(h, y + STRIP)); _to.set(0, y);
+  renderer.copyTextureToTexture(t.userData.from, t, _from, _to);
+  t.userData.rows = y + STRIP;
+  if (y + STRIP < h) return false;
+  t.userData.from = null;
+  return true;
 }
 
 /**

@@ -113,6 +113,13 @@ def tufts(p, f, seed=0):
 
 
 # --------------------------------------------------------------------------------------------------------- sheep
+def lids(B, P, tri):
+    """the lids' thin edges eased: at the mesh's step they came out toothed"""
+    from bakelib import smooth_field
+    r = np.minimum(*[np.linalg.norm(P - B.hp(sg * .620, .325, .19), axis=1) for sg in (-1, 1)]) / B.hw
+    return P + (smooth_field(P, tri, 8, .5) - P) * smooth(.40, .31, r)[:, None]
+
+
 def head_solid(B, o):
     """the skull, jaw and soft parts of a sheep's or goat's head in the head frame's half-widths; o: proportions"""
     hw, L = B.hw, B.len
@@ -147,13 +154,15 @@ def head_solid(B, o):
         # the lids: a cap over the ball, cut open to an almond; the upper one heavier, the brow above it
         r = p - ec
         l = np.linalg.norm(r, axis=1)
-        d = smin(d, l - .285, .10)
-        d = smin(d, cone(p, (.68 * w, T(.215), .43), (.72 * w, T(.40), .41), .13, .10), .14)
+        d = smin(d, l - .285, .17)
+        d = smin(d, cone(p, (.60 * w, T(.12), .02), (.50 * w, T(.60), -.12), .24, .10), .20)         # the cheekbone, under the eye from the ear to the face
+        d = smin(d, cone(p, (.68 * w, T(.215), .43), (.40 * w, T(.58), .16), .13, .04), .22)      # (it runs out down the face: ending at the eye it stood on the head as a knob)
         h, v = r @ eh, r @ ev
         slit = np.maximum(np.abs(v - .015) - .165 * np.maximum(0, 1 - (h / .30) ** 2), .05 - (r @ ea))
         d = smax(d, -np.maximum(slit, .215 - l), .025)
         d = smax(d, -cone(p, (.70 * w, T(.44), .02), (.60 * w, T(.54), -.06), .05, .02), .09)        # the hollow before the eye
-        d = smax(d, -path(p, [(.10, T(1.02), .10), (.20, T(.985), .17), (.27, T(.93), .20)], [.055, .05, .02]), .06)      # the nostril, a comma
+        nk, nx = o.get('nostril', (1, 0))
+        d = smax(d, -path(p, [(.10 + nx, T(1.02), .10), (.20 + nx * 1.3, T(.985), .17), (.27 + nx * 1.6, T(.93), .20)], [.055 * nk, .05 * nk, .02 * nk]), .06)      # the nostril, a comma
         # the mouth's line and the parted upper lip
         ml = np.abs(p[:, 2] + .45 + .10 * smooth(T(1.0), T(.70), p[:, 1]))
         d = d + .05 * np.exp(-(ml / .035) ** 2) * smooth(T(.70), T(.76), p[:, 1])
@@ -177,17 +186,18 @@ def ear(B, s, el, ew, droop, fwdt=.22, turn=.75, nu=14, nv=22, at=None):
     P, col, tri = [], [], []
     for face in (0, 1):
         for j in range(nv + 1):
-            u = j / nv
+            u = 1 - (1 - j / nv) ** 1.7          # (rows close together at the tip, which is round)
             wd = ew * .5 * (.42 + .58 * np.sin(np.pi * min(1, u * .82 + .14))) * np.sqrt(max(0, 1 - max(0, (u - .72) / .28) ** 2.2))
+            wd *= .50 + .50 * smooth(0, .30, u)          # (narrow at the root, which goes into the head)
             curl = .35 * u * u
             for i in range(nu + 1):
                 w = i / nu * 2 - 1
                 cup = (1 - w * w) * ew * (.24 * (1 - u) + .10) * (1 if face else 1)
                 th = el * .035 * (1 - .75 * u) * (1 - w * w) ** .5
-                p = root + a * (u * el) + b * (w * wd) - n * cup + n * (th if face == 0 else -.0008)
+                p = root + a * ((u * 1.10 - .10) * el) + b * (w * wd) + n * cup + n * (th if face == 0 else -.0008)
                 p = p + np.array([0, -1, 0]) * curl * el * .25 + n * .012 * np.sin(5 * u + 2 * w) * ew
                 P.append(p)
-                col.append([1, .98, .95] if face == 0 else list(np.array([1.35, 1.0, .92]) * (.45 + .55 * abs(w) ** .8 + .25 * u)))
+                col.append([1, .98, .95] if face == 0 else list(np.array([1.10, 1.0, .95]) * (.45 + .55 * abs(w) ** .8 + .25 * u)))
     P, col = np.array(P), np.array(col)
     m = (nu + 1) * (nv + 1)
     for face in (0, 1):
@@ -334,7 +344,7 @@ def sheep(rig, name, male=True, horns='bud', wool=1.0, h=.0045):
         # the wool runs over the poll onto the forehead
         pl = np.stack([p[:, 0], (p - B.P0) @ B.fwd, (p - B.P0) @ B.up], 1) / B.hw
         return smin(f, ell(pl, (0, .10 * B.len / B.hw, .48), (.80, .17 * B.len / B.hw, .62)) * B.hw, .015 * s)
-    P, tri = mesh(solid, q(-.24, .17, zf / s - .30), q(.24, .74, zr / s + .16), h * s)
+    P, tri = mesh(solid, q(-.24, .17, zf / s - .30), q(.24, .80, zr / s + .16), h * s)
     n = vnormals(P, tri)
     # wool length: full on the body, short toward the legs' ends, the throat and the poll
     face = smooth(.10 * s, .035 * s, np.linalg.norm(P - (hd + q(0, -.01, -.02)), axis=1))
@@ -384,7 +394,7 @@ def sheep(rig, name, male=True, horns='bud', wool=1.0, h=.0045):
     W = W * (1 - k) + WT * k
     B.add('wool', P2, tri, W, CLS['GA'], PAT['FLEECE'], .95, col, scale=.26)
     # ---- the short-haired face and legs, whole pieces that go up into the wool
-    o = dict(roman=.42, male=male, horns=horns, hide=1, ear=(.112, .062, .62, .30), eye=[.115, .058, .018], stub=0, w=1.04, face=.48, muzzle=.52,
+    o = dict(roman=.42, male=male, horns=horns, hide=1, ear=(.112, .062, .62, .30), ear_x=.84, eye=[.115, .058, .018], stub=0, w=1.04, face=.48, muzzle=.52,
              feet={f'{a}{b}': (sg * x * s, z_ * s, .84 * s) for a, x, z_ in (('f', .088, -.316), ('h', .092, .358)) for b, sg in (('l', -1), ('r', 1))})
     face_ = head_solid(B, o)
 
@@ -396,7 +406,7 @@ def sheep(rig, name, male=True, horns='bud', wool=1.0, h=.0045):
     ax = hide.axis((0, .15 * s, .0026 * s))
     P, tri = hide.mesh(skin, np.concatenate([-ax[:0:-1], ax]), hide.axis((.018 * s, .46 * s, .0036 * s), (.46 * s, .86 * s, .0028 * s)),
                        hide.axis((hd[2] - .30 * s, n2[2] + .05 * s, .0026 * s), (n2[2] + .05 * s, .50 * s, .0036 * s)))
-    P = P + .4 * (smooth_field(P, tri, 2, .5) - P)
+    P = lids(B, P + .4 * (smooth_field(P, tri, 2, .5) - P), tri)
     W, h = hide.weights(B, P, .40 * s, .40 * s)
     occ = ao(P, tri, [(P2, B.parts[-1]['tri'])] if len(P2) == len(B.parts[-1]['p']) else (), dist=.05 * s, samples=48)
     c = np.ones((len(P), 3)) * (.45 + .6 * occ)[:, None] * (1 + (head_tone(B, o, P) - 1) * h[:, None]) * (.88 + .24 * fbm(P * 14, 61, 3))[:, None]
@@ -432,9 +442,10 @@ def head_tone(B, o, P):
     col = np.ones((len(P), 3))
     g = lambda a, b: np.exp(-(a / b) ** 2)
     col *= 1 - .5 * (g(np.hypot(x - .72, (t - .325) * B.len / B.hw), .30) * smooth(.4, .6, x))[:, None]      # the dark about the eye
-    muz = smooth(.86, .97, t) if not bull else smooth(.90, .95, t) * smooth(-.75, -.55, v)
+    muz = smooth(.86, .97, t) if not bull else smooth(.84, .91, t - .06 * smooth(.25, .5, x)) * smooth(-.78, -.60, v)
     col *= 1 - muz[:, None] * np.array(o.get('muz', [.45, .47, .45]))
-    nos = g(np.minimum(np.hypot(x - .20, (v - .17) * .9), 9), .10) * smooth(.88, .96, t)
+    nx, nw = (.37, .15) if bull else (.20, .10)
+    nos = g(np.minimum(np.hypot(x - nx, (v - .17) * .9), 9), nw) * smooth(.88, .96, t)
     lip = g(v + .45 + .10 * smooth(1.0, .70, t), .035) * smooth(.70, .78, t)
     col *= 1 - (.80 * np.clip(nos, 0, 1) + .65 * lip * (1 - np.clip(nos, 0, 1)))[:, None]
     col *= (.90 + .2 * fbm(P * 60, 51, 3))[:, None]
@@ -480,7 +491,7 @@ def fittings(B, o):
         c = B.hp(sg * .620, .325, .19)
         P, T, U, N = eye(B, c, .235 * B.hw, unit(np.array([sg * .92, .16, -.32])))
         B.add('eye', P, T, B.one(P, head=1), CLS['FIX'], PAT['AEYE'], .05, np.tile(o['eye'], (len(P), 1)), U + [4 * (o.get('horns') == 'bull'), 0], N)   # (+4: the shader's round pupil)
-        P, T, C, _ = ear(B, sd, o['ear'][0] * s, o['ear'][1] * s, o['ear'][2], turn=o['ear'][3], at=B.hp(sg * .74, .06, .38))
+        P, T, C, _ = ear(B, sd, o['ear'][0] * s, o['ear'][1] * s, o['ear'][2], turn=o['ear'][3], at=B.hp(sg * o.get('ear_x', .74), .06, .38))
         B.add('ear', P, T, B.one(P, **{f'ear_{sd}': 1}), CLS['GA' if o.get('hide') and B.kind != 'sheep' else 'GB'], PAT['COAT'], .7, C, scale=.16)
     # ---- legs
     for lg in ('fl', 'fr', 'hl', 'hr'):
@@ -510,7 +521,7 @@ def fittings(B, o):
 def horns(B, kind):
     for sg in (-1, 1):
         P, T, C = horn(B, sg, kind)
-        B.add('horn', P, T, B.one(P, head=1), CLS['FIX'], PAT['HORN'], .55, C, P[:, [0, 1]])
+        B.add('horn', P, T, B.one(P, head=1), CLS['FIX'], PAT['HORN'], .55, C, np.stack([np.tile(np.arange(15) / 14 * .15, 45), np.repeat(np.cumsum(np.r_[0, np.linalg.norm(np.diff(P.reshape(45, 15, 3).mean(1), axis=0), axis=1)]), 15)], 1))      # (the rings go round it)
 
 
 def horn(B, sg, kind, n=44, seg=14):
@@ -520,7 +531,8 @@ def horn(B, sg, kind, n=44, seg=14):
     g = .55 if kind == 'goat_f' else 1.0
     pts, rad = [], []
     for i in range(n + 1):
-        t = -.10 + 1.10 * i / n if kind == 'bull' or kind[:4] == 'goat' else i / n      # (rooted in the skull)
+        t0 = {'bull': -.32, 'goat': -.10}.get(kind[:4], 0)
+        t = t0 + (1 - t0) * i / n      # (rooted in the skull)
         if kind == 'ram':
             a, R = t * np.pi * 1.95, .072 * (1 - .22 * t)
             off = np.array([sg * (.012 + .055 * t), R * np.sin(a) * .9 - .055 * t, R * (1 - np.cos(a)) * .95 - .012 * t])
@@ -531,9 +543,10 @@ def horn(B, sg, kind, n=44, seg=14):
             a = t * 1.5
             pts.append(base + np.array([sg * (.004 + .05 * t * t) * g, .17 * g * np.sin(a) * .85, .17 * g * (1 - np.cos(a)) * .95 + .01 * t])); rad.append((.0255 * (1 - max(t, 0)) ** .9 + .0025) * (.6 + .4 * g))
         elif kind == 'bull':
-            pts.append(base + np.array([sg * (.19 * t - .03 * t ** 3), .10 * t * t + .02 * t, -.085 * t * t])); rad.append(.037 * (1 - max(t, 0)) ** .65 + .004)
+            r = min(t, 0)                     # (the root goes down into the skull, narrower)
+            pts.append(base + np.array([sg * (.19 * t - .03 * t ** 3), .10 * max(t, 0) ** 2 + .02 * t + .14 * r, -.085 * t * t])); rad.append((.037 * (1 - max(t, 0)) ** .65 + .004) * (1 + 1.4 * r))
         elif kind == 'bud':              # a yearling's: a finger's breadth, lost in the wool of the poll
-            pts.append(base + np.array([sg * .010 * t, .020 * t, .012 * t]) * s); rad.append((.0095 * (1 - t) ** .5 + .002) * s)
+            pts.append(base + np.array([sg * .010 * t, .020 * t - .024, .012 * t]) * s); rad.append((.0095 * (1 - t) ** .5 + .002) * s)
         else:
             pts.append(base + np.array([sg * .036 * t, .034 * t - .036 * t * t, .052 * t + .024 * t * t]) * s); rad.append((.0145 * (1 - t) ** .7 + .0022) * s)
     pts, rad = np.array(pts), np.array(rad)

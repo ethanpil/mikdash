@@ -51,14 +51,14 @@ for (const k of Object.keys(set.parts).filter((n) => n.includes('*'))) {
   delete set.parts[k];
   for (const n of all.filter((x) => re.test(x))) set.parts[n] = c;
 }
-/** turns the faces the reduction folded over, and gives a coarse mesh normals of its own faces (mixed with the source's) */
-function tidy(idx, s, own) {
+/** turns the faces the reduction folded over (not on a closed skin, `shut`: there a turned face is a hole), and gives a coarse mesh normals of its own faces (mixed with the source's) */
+function tidy(idx, s, own, shut) {
   const p = s.p, N = s.nt, sum = new Map(), key = (v) => `${p[v * 3]},${p[v * 3 + 1]},${p[v * 3 + 2]}`;
   for (let i = 0; i < idx.length; i += 3) {
     const [a, b, c] = [idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3];
     const u = [0, 1, 2].map((k) => p[b + k] - p[a + k]), v = [0, 1, 2].map((k) => p[c + k] - p[a + k]);
     let f = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    if ([0, 1, 2].reduce((t, k) => t + f[k] * (N[a + k] + N[b + k] + N[c + k]), 0) < 0) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; f = f.map((x) => -x); }
+    if (!shut && [0, 1, 2].reduce((t, k) => t + f[k] * (N[a + k] + N[b + k] + N[c + k]), 0) < 0) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; f = f.map((x) => -x); }
     if (own) for (const w of [idx[i], idx[i + 1], idx[i + 2]]) { const k = key(w), q = sum.get(k) || sum.set(k, [0, 0, 0]).get(k); q[0] += f[0]; q[1] += f[1]; q[2] += f[2]; }
   }
   if (!own) return s;
@@ -87,9 +87,14 @@ function ease(s, steps, lift) {
   // (the corners stay: the tzitzit hang from them)
   for (const c of s.meta.corners || []) { let b = 0, m = 1e9; for (let i = 0; i < n; i++) { const d = Math.hypot(s.p[i * 3] - c[0], s.p[i * 3 + 1] - c[1], s.p[i * 3 + 2] - c[2]); if (d < m) { m = d; b = i; } } near[one[b]] = []; }
   // (at the sides, where the arms sweep the cloth along, narrow folds would be pressed through one another: broad ones only)
-  const more = (i) => (s.meta.arms ? Math.round(14 * Math.min(1, Math.max(0, (Math.abs(s.p[i * 3]) - 0.15) / 0.07))) : 0);
+  // (and between the shoulder blades, where the deepest folds stand closest)
+  const more = (i) => {
+    if (!s.meta.arms) return 0;
+    const x = Math.abs(s.p[i * 3]), side = (x - 0.15) / 0.07, spine = s.p[i * 3 + 2] > 0 ? (0.18 - x) / 0.05 : 0;
+    return Math.round(80 * Math.min(1, Math.max(0, side))) + Math.round(110 * Math.min(1, Math.max(0, spine)));
+  };
   let p = s.p;
-  for (let t = 0; t < 2 * (steps + 14); t++) {
+  for (let t = 0; t < 2 * (steps + 190); t++) {
     const q = new Float32Array(p.length);
     for (let i = 0; i < n; i++) { if (one[i] !== i) { for (let k = 0; k < 3; k++) q[i * 3 + k] = q[one[i] * 3 + k]; continue; } const m = near[i]; const w = m.length && t < 2 * (steps + more(i)) ? (t & 1 ? -0.52 : 0.5) : 0; for (let k = 0; k < 3; k++) { let a = 0; if (w) for (const j of m) a += p[j * 3 + k]; q[i * 3 + k] = p[i * 3 + k] + (w ? w * (a / m.length - p[i * 3 + k]) : 0); } }
     p = q;
@@ -106,18 +111,65 @@ function ease(s, steps, lift) {
   return { ...s, p: P, nt: N, n0: N };
 }
 
+/** what the reduction left of overhanging folds on a sheet's back (parts.py unfold) laid flat: where a fold's flank faces back toward the body the eye looks past it to the lining, a dark slit. The
+ *  corners of such faces are eased toward their neighbours until they face out again (the free edges, which roll in, stay) */
+function unfold(idx, s) {
+  const n = s.p.length / 3, first = new Map(), one = new Uint32Array(n), P = s.p.slice(), on = new Map();
+  for (let i = 0; i < n; i++) { const k = `${P[i * 3]},${P[i * 3 + 1]},${P[i * 3 + 2]}`; if (!first.has(k)) first.set(k, i); one[i] = first.get(k); }
+  const near = new Map();
+  for (let i = 0; i < idx.length; i += 3) for (let k = 0; k < 3; k++) {
+    const a = one[idx[i + k]], b = one[idx[i + (k + 1) % 3]], e = a < b ? a * n + b : b * n + a;
+    on.set(e, (on.get(e) || 0) + 1);
+    for (const [u, v] of [[a, b], [b, a]]) (near.get(u) || near.set(u, new Set()).get(u)).add(v);
+  }
+  const rim = new Set();
+  for (const [e, c] of on) if (c === 1) { rim.add(Math.floor(e / n)); rim.add(e % n); }
+  const face = (i) => {
+    const [a, b, c] = [one[idx[i]] * 3, one[idx[i + 1]] * 3, one[idx[i + 2]] * 3], u = [0, 1, 2].map((k) => P[b + k] - P[a + k]), v = [0, 1, 2].map((k) => P[c + k] - P[a + k]);
+    return [[u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], [0, 1, 2].map((k) => (P[a + k] + P[b + k] + P[c + k]) / 3)];
+  };
+  const moved = new Set();
+  let bad = [];
+  for (let round = 0; round < 60; round++) {
+    bad = [];
+    for (let i = 0; i < idx.length; i += 3) {
+      const v = [0, 1, 2].map((k) => one[idx[i + k]]);
+      if (v.some((x) => rim.has(x))) continue;
+      const [f, m] = face(i), o = [m[0], m[1] - Math.min(s.meta.head ? 1.6 : 1.25, Math.max(0.6, m[1])), m[2]], l = Math.hypot(...f) * Math.hypot(...o) || 1;
+      if (m[2] < 0.03 && !s.meta.hem) continue;      // (in front the cloth's own edges wrap round, and do turn)
+      if ((f[0] * o[0] + f[1] * o[1] + f[2] * o[2]) / l < 0.12) bad.push(...v);
+    }
+    if (!bad.length) break;
+    const to = new Map();
+    for (const v of new Set(bad)) { const m = [...near.get(v)]; to.set(v, [0, 1, 2].map((k) => P[v * 3 + k] * 0.5 + 0.5 * m.reduce((t, w) => t + P[w * 3 + k], 0) / m.length)); }
+    for (const [v, q] of to) { P.set(q, v * 3); moved.add(v); }
+  }
+  console.log(`   unfolded: ${moved.size} corners moved, ${bad.length / 3} faces still turned`);
+  const sum = new Map(), nt = s.nt.slice();
+  for (let i = 0; i < idx.length; i += 3) { const [f] = face(i); for (let k = 0; k < 3; k++) { const v = one[idx[i + k]], q = sum.get(v) || sum.set(v, [0, 0, 0]).get(v); for (let j = 0; j < 3; j++) q[j] += f[j]; } }
+  const about = new Set([...moved].flatMap((v) => [v, ...near.get(v)]));
+  for (let i = 0; i < n; i++) {
+    if (one[i] !== i) for (let k = 0; k < 3; k++) P[i * 3 + k] = P[one[i] * 3 + k];
+    if (about.has(one[i]) && sum.has(one[i])) { const q = sum.get(one[i]), l = Math.hypot(...q) || 1; for (let k = 0; k < 3; k++) nt[i * 3 + k] = q[k] / l; }
+  }
+  return { ...s, p: P, nt };
+}
+
 /** a reduced sheet of cloth → the closed cloth: its inner face `meta.sheet` metres behind it, and the edge between them */
-function thicken(idx, s) {
-  const t = s.meta.sheet, used = [...new Set(idx)], at = new Map(used.map((v, i) => [v, i])), n = used.length, ends = new Map();
+function thicken(idx, s, li) {
+  const t = s.meta.sheet * [1, 1, 1, 0.6, 0.5, 0.5][li], shade = [0, 0, 0, 0.5, 0.6, 0.6][li], used = [...new Set(idx)], at = new Map(used.map((v, i) => [v, i])), n = used.length, ends = new Map();
   for (let i = 0; i < idx.length; i += 3) for (let k = 0; k < 3; k++) {
     const a = idx[i + k], b = idx[i + (k + 1) % 3], r = `${b},${a}`;
     if (ends.has(r)) ends.delete(r); else ends.set(`${a},${b}`, [a, b]);
   }
-  const rim = [...ends.values()], src = [...used, ...used], side = [...used.map(() => 1), ...used.map(() => -1)], nr = [], ix = [];
+  const rim = [...ends.values()], src = [...used, ...used], side = [...used.map(() => 1), ...used.map(() => -1)], nr = [], ix = [], inner = [];
   for (const v of used) nr.push(s.nt[v * 3], s.nt[v * 3 + 1], s.nt[v * 3 + 2]);
   for (const v of used) nr.push(-s.nt[v * 3], -s.nt[v * 3 + 1], -s.nt[v * 3 + 2]);
-  for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = [at.get(idx[i]), at.get(idx[i + 1]), at.get(idx[i + 2])]; ix.push(a, b, c, a + n, c + n, b + n); }
+  for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = [at.get(idx[i]), at.get(idx[i + 1]), at.get(idx[i + 2])]; ix.push(a, b, c); inner.push([idx[i], idx[i + 1], idx[i + 2]]); }
   const P = (v, sd) => [0, 1, 2].map((k) => s.p[v * 3 + k] - (sd < 0 ? t * s.nt[v * 3 + k] : 0));
+  // (in a crease sharper than the cloth is thick the inner face turns over and shows through the outer one as a dark slit: left out there)
+  const flat = (v, sd) => { const [a, b, c] = v.map((x) => P(x, sd)), u = b.map((x, k) => x - a[k]), w = c.map((x, k) => x - a[k]); const f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...f) || 1; return f.map((x) => x / l); };
+  for (const v of inner) { const f = flat(v, 1), g = flat(v, -1); if (f[0] * g[0] + f[1] * g[1] + f[2] * g[2] > 0.5 && v.every((x) => f[0] * s.nt[x * 3] + f[1] * s.nt[x * 3 + 1] + f[2] * s.nt[x * 3 + 2] > 0.35)) ix.push(at.get(v[0]) + n, at.get(v[2]) + n, at.get(v[1]) + n); }
   for (const [a, b] of rim) {
     const o = src.length, A = P(a, 1), B = P(b, 1), C = P(a, -1), u = B.map((x, k) => x - A[k]), v = C.map((x, k) => x - A[k]);
     const f = [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]], l = Math.hypot(...f) || 1;
@@ -126,10 +178,13 @@ function thicken(idx, s) {
   }
   const take = (a, c) => { const r = new Float32Array(src.length * c); src.forEach((v, i) => { for (let k = 0; k < c; k++) r[i * c + k] = a[v * c + k]; }); return r; };
   const nb = s.W.length / (s.p.length / 3), p = take(s.p, 3), col = take(s.col, 3);
-  src.forEach((v, i) => { if (side[i] < 0) for (let k = 0; k < 3; k++) { p[i * 3 + k] -= t * s.nt[v * 3 + k]; col[i * 3 + k] = s.inner[v]; } });
+  src.forEach((v, i) => { if (side[i] < 0) for (let k = 0; k < 3; k++) { p[i * 3 + k] -= t * s.nt[v * 3 + k]; col[i * 3 + k] = Math.max(shade, s.inner[v]); } });
   const N = new Float32Array(nr);
   return [new Uint32Array(ix), { ...s, p, n0: N, nt: N, uv: take(s.uv, 2), W: take(s.W, nb), mo: take(s.mo, 4), edge: take(s.edge, 1), col }];
 }
+
+/** the part of `u` farther out than x = `from`: of the ketonet under the me'il only the sleeves are worn (human.js) */
+const beyond = (u, from) => (from ? { ...u, idx: u.idx.filter((_, i) => { const t = i - i % 3; return [0, 1, 2].every((k) => Math.abs(u.p[u.idx[t + k] * 3]) > from); }) } : u);
 
 /** a part made on another rig, its head carried to the joint and the size of this one's (as usePart() does) */
 function toRig(u, j) {
@@ -141,8 +196,8 @@ function toRig(u, j) {
 
 /** a reduced cloth on the head (idx, s) moved out where the reduced head, hair or kerchief `under` it would come through: from the head's
  *  middle, every vertex and face centre beneath must lie `gap` metres inside the cloth */
-function clear(idx, s, under, gap) {
-  const far = new Float32Array(s.p.length / 3);      // (never more than 3.5 cm: a coarse cloth is not drawn out to a point over one hair)
+function clear(idx, s, under, gap, most) {
+  const far = new Float32Array(s.p.length / 3);      // (never more than `most`: a coarse cloth is not drawn out to a point over one hair)
   const p = s.p.slice(), o = [0, 0, 0], q = [];
   for (const u of under) {
     const used = [...new Set(u.idx)];
@@ -189,14 +244,14 @@ function clear(idx, s, under, gap) {
       }
     }
     if (!left) break;
-    for (let i = 0; i < out.length; i++) if (out[i]) { const r = [0, 1, 2].map((k) => p[i * 3 + k] - o[k]), l = Math.hypot(...r), m = Math.min(0.01, out[i] * 0.7 + 0.0003, 0.035 - far[i]); far[i] += m; for (let k = 0; k < 3; k++) p[i * 3 + k] += (r[k] / l) * m; }
+    for (let i = 0; i < out.length; i++) if (out[i]) { const r = [0, 1, 2].map((k) => p[i * 3 + k] - o[k]), l = Math.hypot(...r), m = Math.min(0.01, out[i] * 0.7 + 0.0003, most - far[i]); far[i] += m; for (let k = 0; k < 3; k++) p[i * 3 + k] += (r[k] / l) * m; }
   }
   if (left) console.warn(`   ${left} places still through`);
   return { ...s, p };
 }
 
 /** the same for a cloth on the body: every vertex and face centre of the garment beneath that is near it must lie `gap` metres behind it,
- *  along the cloth's own normals */
+ *  along the garment's normal there (a fold's flank faces aside, and would only slide along its own) */
 function clearNear(idx, s, under, gap) {
   const p = s.p.slice(), q = [];
   for (const u of under) for (let i = 0; i < u.idx.length; i += 3) {
@@ -205,7 +260,7 @@ function clearNear(idx, s, under, gap) {
   }
   let left = 0;
   for (let round = 0; round < 8; round++) {
-    const out = new Float32Array(p.length / 3), nt = idx.length / 3, box = new Float32Array(nt * 6), N = [];
+    const out = new Float32Array(p.length / 3), way = new Float32Array(p.length), nt = idx.length / 3, box = new Float32Array(nt * 6), N = [];
     left = 0;
     for (let i = 0; i < nt; i++) {
       const t = [0, 1, 2].map((k) => idx[i * 3 + k] * 3), e = [0, 1, 2].map((k) => p[t[1] + k] - p[t[0] + k]), f = [0, 1, 2].map((k) => p[t[2] + k] - p[t[0] + k]);
@@ -219,7 +274,7 @@ function clearNear(idx, s, under, gap) {
         const o = i * 6;
         if (v[0] < box[o] || v[1] < box[o + 1] || v[2] < box[o + 2] || v[0] > box[o + 3] || v[1] > box[o + 4] || v[2] > box[o + 5]) continue;
         const [a, b, c] = [idx[i * 3] * 3, idx[i * 3 + 1] * 3, idx[i * 3 + 2] * 3], n = N[i];
-        if (v[3] * n[0] + v[4] * n[1] + v[5] * n[2] < 0.3) continue;      // (a fold's inner layer faces the garment)
+        if (v[3] * n[0] + v[4] * n[1] + v[5] * n[2] < 0.1) continue;      // (a fold's inner layer faces the garment)
         const d = (v[0] - p[a]) * n[0] + (v[1] - p[a + 1]) * n[1] + (v[2] - p[a + 2]) * n[2];
         if (Math.abs(d) >= best) continue;
         // (its foot inside the triangle)
@@ -229,10 +284,10 @@ function clearNear(idx, s, under, gap) {
       }
       if (at < 0 || h < -gap) continue;
       left++;
-      for (let k = 0; k < 3; k++) { const j = idx[at * 3 + k]; out[j] = Math.max(out[j], h + gap); }
+      for (let k = 0; k < 3; k++) { const j = idx[at * 3 + k]; if (h + gap > out[j]) { out[j] = h + gap; way.set(v.slice(3), j * 3); } }
     }
-    if (left < 3) break;
-    for (let i = 0; i < out.length; i++) if (out[i]) for (let k = 0; k < 3; k++) p[i * 3 + k] += s.nt[i * 3 + k] * Math.min(0.008, out[i] * 0.7 + 0.0003);
+    if (!left) break;
+    for (let i = 0; i < out.length; i++) if (out[i]) for (let k = 0; k < 3; k++) p[i * 3 + k] += way[i * 3 + k] * Math.min(0.008, out[i] * 0.7 + 0.0003);
   }
   if (left) console.warn(`   ${left} places still through`);
   return { ...s, p };
@@ -250,7 +305,7 @@ set.levels.forEach((lv, li) => {
     if (!want) continue;
     const own = all.includes(`${name}@${lv}`);
     let s = own ? load(`${name}@${lv}`) : src[name];
-    if (s.meta.sheet && !own) s = ease(s, [3, 4, 6, 9, 14, 14][li], [0, 0.002, s.meta.arms ? 0.006 : 0.009, 0.011, 0.014, 0.016][li] * (s.meta.lift ?? 1));
+    if (s.meta.sheet && !own) s = ease(s, (s.meta.arms ? [40, 40, 30, 30, 34, 34] : [8, 8, 8, 9, 14, 14])[li], [0, 0.002, s.meta.arms ? 0.006 : 0.009, 0.011, 0.014, 0.016][li] * (s.meta.lift ?? 1));
     // (a coat's hanging locks reduce to rags)
     if (s.meta.ease && li > 1) s = ease(s, [0, 0, 7, 12, 14, 14][li], 0);
     let n = s.p.length / 3;
@@ -299,9 +354,11 @@ set.levels.forEach((lv, li) => {
     if (!own && idx.length < want * 1.2) throw new Error(`${name} at ${lv}: ${idx.length / 3} of ${want} triangles`);
     idx = new Uint32Array(idx);
     s.last = idx.slice();
-    if (!own) s = tidy(idx, s, li >= set.farFrom || !!s.meta.sheet);
-    if (s.meta.over && (s.meta.head || li)) s = (s.meta.head ? clear : clearNear)(idx, s, s.meta.over.map((u) => made[u] && toRig(made[u], s.meta.joint)).filter(Boolean), s.meta.sheet + s.meta.gap * (s.meta.head ? 1 : [1, 1.5, 4, 5, 6, 8][li]));
-    if (s.meta.sheet) { [idx, s] = thicken(idx, s); n = s.p.length / 3; }
+    if (!own) s = tidy(idx, s, li >= set.farFrom || !!s.meta.sheet, /_(hide|skin|wool)$/.test(name));
+    if (s.meta.sheet) s = unfold(idx, s);
+    if (s.meta.over) s = (s.meta.head ? clear : clearNear)(idx, s, s.meta.over.map((u) => made[u] && beyond(toRig(made[u], s.meta.joint), s.meta.from)).filter(Boolean), s.meta.sheet + s.meta.gap * (s.meta.head ? 1 : [1, 1.5, 4, 5, 6, 8][li]), [0.006, 0.008, 0.012, 0.025, 0.035, 0.035][li]);
+    if (s.meta.sheet) s = unfold(idx, s);      // (clearing the garment below turns a fold's flank here and there)
+    if (s.meta.sheet) { [idx, s] = thicken(idx, s, li); n = s.p.length / 3; }
     made[name] = { p: s.p, nt: s.nt, idx: idx.slice(), joint: s.meta.joint || Object.values(src).find((x) => x.meta.joint && (x.meta.rig || 'man') === (s.meta.rig || 'man'))?.meta.joint };
     const [remap, unique] = E.reorderMesh(idx, true, true);
     const pos = new Float32Array(unique * 3), nr = new Uint16Array(unique * 2), uv = new Float32Array(unique * 2), mo = new Float32Array(unique * 4), bi = new Uint8Array(unique * 4), bw = new Uint8Array(unique * 4), ed = new Uint8Array(unique), cl = s.col ? new Uint8Array(unique * 3) : null;

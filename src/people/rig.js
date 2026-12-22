@@ -128,8 +128,8 @@ const QUAD_PARENT = {
 export const QUAD_TYPES = {
   lamb: { H: 0.66, L: 0.76, W: 0.165, head: 0.22, neck: 0.20, legW: 0.046, stride: 0.62, up: 0.66 },
   ram: { H: 0.8, L: 0.93, W: 0.2, head: 0.27, neck: 0.24, legW: 0.056, stride: 0.75, up: 0.62 },
-  goat: { H: 0.72, L: 0.82, W: 0.15, head: 0.24, neck: 0.26, legW: 0.05, stride: 0.72, up: 0.82 },
-  bull: { H: 1.3, L: 1.5, W: 0.32, head: 0.48, neck: 0.36, legW: 0.1, stride: 1.40, up: 0.16 },
+  goat: { H: 0.72, L: 0.75, W: 0.15, head: 0.24, neck: 0.26, legW: 0.05, stride: 0.72, up: 0.82 },
+  bull: { H: 1.3, L: 1.38, W: 0.32, head: 0.48, neck: 0.36, legW: 0.1, stride: 1.40, up: 0.16 },
 };
 
 export function quadRig(type = 'lamb') {

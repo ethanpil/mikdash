@@ -21,7 +21,7 @@ const r = await p.evaluate(async () => {
   const time = (o, k, name) => { const f = o[k]; o[k] = function (...a) { const t = performance.now(); const v = f.apply(this, a); steps.push([name(a, this), performance.now() - t]); return v; }; };
   const A = Object.getPrototypeOf([...sys.archs.values()][0]);
   time(A, 'swap', (a, me) => `swap ${me.key}`); time(A, 'make', (a, me) => `make ${me.key}:${a[0]}${sys.lib ? ' prepared' : ''}`);
-  time(ctx.renderer, 'initTexture', (a) => `texture ${a[0].name}`);
+  time(ctx.renderer, 'initTexture', (a) => `texture ${a[0].name}`); time(ctx.renderer, 'copyTextureToTexture', (a) => `texture strip ${a[1].name} ${a[3].y}`);
   const tier = (detail) => { ctx.quality = { ...ctx.quality, detail }; ctx.bus.emit('quality:change'); };
   // every figure drawn has the level it should have: its geometry is the one the library's parts give
   const settled = async (detail) => {

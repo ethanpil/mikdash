@@ -89,8 +89,8 @@ def tunic_parts(name, out, x, G, F, rig, B, cloth, corner, meta, y_hem=None, und
     occ = ao(x, ti, others=[*under], dist=0.16, samples=64)
     occ = smooth_field(occ[:, None], ti, 2, 0.5)[:, 0]
     # (the cuffs turned over in the drape and lie in their own shade; the sleeve is cut there, so its end is in the light)
-    end = (np.abs(G.rest[:, 0]) > G.o['cuff_x'] - .09) & (G.rest[:, 1] > -G.o['scye'] - 1e-6)
-    occ = np.where(end, np.maximum(occ, .80), occ)
+    end = smooth(.24, .17, G.o['cuff_x'] - np.abs(G.rest[:, 0])) * (G.rest[:, 1] > -G.o['scye'] - 1e-6)
+    occ = occ + np.maximum(.84 - occ, 0) * end
     # charts: front, back, four sleeve halves
     nb = G.o['chest']
     cx = np.abs(G.corner[:, :, 0]).max(1)
@@ -127,7 +127,7 @@ def tunic_parts(name, out, x, G, F, rig, B, cloth, corner, meta, y_hem=None, und
     uv = cuv.reshape(-1, 2)[idx]
     P, N, N0, AO = x[vi], n[vi], n0[vi], occ[vi]
     T, Q = tangents(sm[vi], uv, tri, N0)
-    e = encode_normals(N, N0, T, Q)
+    e = encode_normals(unit(N + (N0 - N) * end[vi][:, None]) if G.o['cuff_x'] > .7 else N, N0, T, Q)     # (nor its creases: it is laid round the wrist below)
     im, cov = raster(uv, tri, np.concatenate([e, AO[:, None]], 1), W, H, 6)
     m = (im != 0).any(-1)
     cloth[..., :3][m] = im[m]
@@ -153,9 +153,26 @@ def tunic_parts(name, out, x, G, F, rig, B, cloth, corner, meta, y_hem=None, und
     cut = (d[tri].min(1) < 0.034) & (arm[tri] >= 1).all(1)
     tri = tri[~cut]
     d = np.where(arm >= 1, d - d[tri[(arm[tri] >= 1).all(1)]].min(), d)
+    side = np.where(P[:, 0] < 0, -1.0, 1.0)[:, None]
+    if G.o['cuff_x'] > .7:
+        # what is left of the turned cuff stood off the wrist as a flap: the last centimetres lie round it
+        k = (smooth(.125, .075, d) * (arm >= 1))[:, None]
+        mir = np.concatenate([side, np.ones((len(P), 2))], 1)
+        hd, u = np.abs(J['hand_r']) * mir, unit(np.array(J['hand_r']) - J['farm_r']) * mir
+        hd[:, 2] = J['hand_r'][2]
+        q = smooth_field(P, tri, 30, .5, weld=vi) - hd
+        t = (q * u).sum(1, keepdims=True)
+        q = q - t * u
+        # (each ring of the cloth at its own place along the arm, so that none lies back over another)
+        at = (arm >= 1) & (np.abs(d - .125) < .012)
+        t0 = np.median(t[at])
+        t = (t0 + min(.125, .012 - t0) * (1 - d / .125))[:, None]
+        q = hd + t * u + unit(q) * np.clip(np.linalg.norm(q, axis=1, keepdims=True), .034, .042)
+        P = P + (q - P) * k
+        f = vnormals(P, tri, weld=vi)
+        N, N0 = unit(N + (f - N) * k), unit(N0 + (f - N0) * k)
     # the hem and the cuffs have thickness: a rolled edge, then an inner face going up behind the outer one, dark toward its depth
     DEEP = 0.05
-    side = np.where(P[:, 0] < 0, -1.0, 1.0)[:, None]
     wrist = np.abs(J['hand_r']) * np.concatenate([side, np.ones((len(P), 2))], 1)
     wrist[:, 2] = J['hand_r'][2]
     out_ = np.where((arm >= 1)[:, None], P - wrist, P) * [1, 0, 1]
@@ -305,6 +322,37 @@ def clear_of(p, tri, q, qt, gap):
     return p + smooth_field(out, tri, 9, .5) * 1.25
 
 
+def unfold(p, tri, whole=False, lim=.42, rounds=240, top=1.25, deep=.4):
+    """a cloth on the body without folds that hang over themselves: given its thickness and reduced, their flanks crossed, and a dark
+    slit showed the lining. The turned places, and round the stubborn ones their neighbours, are eased sideways until every face looks out.
+    whole: in front as well (a robe that is not open there); top: how high the axis goes that they look out from"""
+    p = p.copy()
+    E = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
+    e = np.unique(np.concatenate([E, E[:, ::-1]]), axis=0)
+    q, c = np.unique(np.sort(E, 1), axis=0, return_counts=True)
+    rim_ = np.zeros(len(p), bool); rim_[q[c == 1]] = True
+    n = len(p)
+    cnt = np.maximum(np.bincount(e[:, 0], minlength=n), 1)
+    for r in range(rounds):
+        a, b, d = p[tri[:, 0]], p[tri[:, 1]], p[tri[:, 2]]
+        f, m = unit(np.cross(b - a, d - a)), (a + b + d) / 3
+        o = m - np.stack([m[:, 0] * 0, np.clip(m[:, 1], .6, top), m[:, 0] * 0], 1)
+        bad = ((f * unit(o)).sum(1) < lim) & (whole | (m[:, 2] > .03)) & ~rim_[tri].any(1)
+        if not bad.any():
+            break
+        w = np.zeros(n); w[tri[bad]] = 1
+        for _ in range(min(5, 1 + r // 24)):
+            g = np.zeros(n); np.maximum.at(g, e[:, 0], w[e[:, 1]]); w = np.maximum(w, g * .8)
+        w[rim_] = 0
+        avg = np.stack([np.bincount(e[:, 0], p[e[:, 1], k], n) / cnt for k in range(3)], 1)
+        # (mostly sideways: the folds keep their depth, all but `deep` of what the easing would take)
+        u = unit(p - np.stack([p[:, 0] * 0, np.clip(p[:, 1], .6, top), p[:, 0] * 0], 1))
+        g = avg - p
+        p += (g - (1 - deep) * u * (g * u).sum(1, keepdims=True)) * w[:, None]
+    print('   unfold:', r + 1, 'rounds,', int(bad.sum()), 'faces left')
+    return p
+
+
 def sheet_part(name, out, D, F, rig, B, under, meta, thick=.007, head=False):
     """a loose cloth from drapes.py (mantle, veil): both faces and the rolled edge between them, the folds' shade in the vertex
     colour. The weights are what carries it to the other rigs; human.js replaces them with its own for the motion."""
@@ -327,6 +375,15 @@ def sheet_part(name, out, D, F, rig, B, under, meta, thick=.007, head=False):
     c = np.array([0, 0, J['chest'][2]])
     if (n * (p - c) * [1, 0, 1]).sum() < 0:
         tri, n = tri[:, ::-1], -n
+    # its lower edge hangs even; the solver left it turned up here and there. (Its corners stay)
+    i, j = np.tile(np.arange(nu + 1), nv + 1), np.repeat(np.arange(nv + 1), nu + 1)
+    near = np.min([np.abs(i - q % (nu + 1)) for q in D.get('corners', (0, nu))], axis=0)
+    p = p + (smooth_field(p, tri, 60, .5) - p) * (smooth(nv - 16, nv - 5, j) * smooth(3, 12, near))[:, None]
+    if head:          # (its two free corners swing in behind the back and hang a hand's breadth below the middle: all is brought to one level line)
+        y = p[-(nu + 1):, 1]
+        p[:, 1] += (np.median(y) - .02 - y)[i] * smooth(nv - 45, nv, j)
+    p = unfold(p, tri, lim=.58, top=1.6 if head else 1.25)
+    n = vnormals(p, tri)
     occ = ao(p, tri, others=[*under], dist=.2, samples=64)
     occ = smooth_field(occ[:, None], tri, 12, .5)[:, 0]
     if head:                       # clear of the hair
@@ -362,6 +419,23 @@ def sheet_part(name, out, D, F, rig, B, under, meta, thick=.007, head=False):
             t = np.concatenate([np.where(up[:, None], np.stack([k, k + 1, k + m + 1], 1), np.stack([k, k + 1, k + m], 1)),
                                 np.where(up[:, None], np.stack([k, k + m + 1, k + m], 1), np.stack([k + 1, k + m + 1, k + m], 1))])
             g = q[at]
+            # (a crease at the temple that folds back over itself shows its inside, black, at this distance: its corners are eased to their neighbours'
+            # middle until every face about the head looks outward)
+            gg, mid = g.reshape(len(r), m, 3), np.array([0, F['eye'][1] + .02 * F['hs'], .075 * F['hs']])
+            for _ in range(40):
+                g = gg.reshape(-1, 3)
+                fn, at_ = np.cross(g[t[:, 1]] - g[t[:, 0]], g[t[:, 2]] - g[t[:, 0]]), g[t].mean(1) - mid
+                fn *= np.sign((fn * n[at][t].sum(1)).sum())
+                turned = ((fn * at_).sum(1) < .25 * np.linalg.norm(fn, axis=1) * np.linalg.norm(at_, axis=1)) & (g[t][:, :, 1].min(1) > mid[1] - .10 * F['hs'])
+                if not turned.any():
+                    break
+                e_ = np.pad(gg, ((1, 1), (1, 1), (0, 0)), mode='edge')
+                mean = (e_[:-2, 1:-1] + e_[2:, 1:-1] + e_[1:-1, :-2] + e_[1:-1, 2:]) / 4
+                mean[0] = (e_[1, :-2] + e_[1, 2:]) / 2                               # (the front edge along itself)
+                b = np.isin(np.arange(len(g)), t[turned]).reshape(len(r), m)
+                gg = np.where(b[..., None], gg * .5 + mean * .5, gg)
+            g = gg.reshape(-1, 3)
+            print('   ', name, lv, int(turned.sum()), 'faces still turned')
             nn = vnormals(g, t)
             if (nn * n[at]).sum() < 0:
                 t, nn = t[:, ::-1], -nn
@@ -409,7 +483,7 @@ def kerchief_part(name, out, base, F, B, meta, nu=150, nv=70, thick=.003):
     most = lambda q, n: spread(q, n, None, lambda st, w: st.max(0))
     k = np.linspace(0, 1, nv + 1)[:, None]
     big = gauss(most(r, 3), 3)
-    near = smooth(28, 44, a)
+    near = smooth(28, 44, a) * smooth(-.85, -.50, el)      # (below the ears it lies on the jaw and neck, or its ends stand off as strips)
     r = np.maximum(gauss(r, 1) * (1 - near) + big * near, r) + .004 + .003 * smooth(0, .15, k)
     # the hair gathered at the nape fills it out behind; soft creases run back from the brow
     r = r + .016 * smooth(100, 150, a) * np.exp(-((k - .28) / .22) ** 2) * hs
@@ -454,10 +528,7 @@ def meil_part(name, out, x, G, F, rig, B, under, meta, bells=144, thick=.005):
     places of the bells and pomegranates, evenly along the hem"""
     J, r = F['J'], G.rest
     tri = G.tri
-    ax, y = np.abs(r[:, 0]), -r[:, 1]
-    # (draped with short caps, cut off at the armhole)
-    tri = tri[~((ax[tri].max(1) > G.o['chest'] + .032) & (y[tri].max(1) <= G.o['scye'] + 1e-6))]
-    p = unpinch(smooth_field(x, tri, 2, .5), tri, 90)
+    p = unfold(unpinch(smooth_field(x, tri, 2, .5), tri, 90), tri, whole=True, lim=.22, deep=0)
     n = vnormals(p, tri)
     occ = smooth_field(ao(p, tri, others=[*under], dist=.2, samples=64)[:, None], tri, 10, .5)[:, 0]
     back = ao(p - n * thick * .5, tri[:, ::-1], others=[*under], dist=.12, samples=32)
@@ -770,6 +841,6 @@ def bare_part(name, out, L, end, a, b):
         kd.insert(v, int(i))
     kd.balance()
     uv = np.array([fuv[kd.find(v)[1]] for v in d(p)])
-    p -= n * (.0014 * smooth(top + .012, top - .004, al(p)))[:, None]
+    p -= n * (.0014 * smooth(top + .012, top - .004, al(p)) + (.0022 * smooth(top - .012, top - .03, al(p)) if name == 'farm' else 0))[:, None]
     W = hand_weights(L.F, L.W, L.names, ids, L.bones)
     put(name, out, p, tri, uv, n, n, W, cls=CLS['SKIN'], pat=PAT['SKIN'], rough=0.58, grp=0, flat=1)
