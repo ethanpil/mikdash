@@ -1,0 +1,143 @@
+// What stands in the way of a camera: walls (the collision mesh), door leaves and curtains (drawn, but not in that mesh),
+// flames and their smoke, the holy vessels, and the Holy of Holies.
+//
+//   createSight(ctx) -> {
+//     refresh(near, r)            read the doors, curtains and fires round a world point again (they move)
+//     clear(ax, ay, az, bx, by, bz, slack = 0.12)   nothing solid between two world points (but the last `slack` metres)
+//     gap(x, y, z)                metres to the nearest wall, floor, leaf or curtain, at most GAP
+//     free(x, y, z, room)         a place a camera may be: open air, not over a flame, not a forbidden place
+//     smoke(ax, ay, az, bx, by, bz)   the view passes through a column of smoke
+//     roomAt(x, y, z)             the roofed room of a point (env/interiors.js volume) or null
+//   }
+import { Box3, Matrix4, Ray, Vector3, DoubleSide } from 'three';
+import { zoneGeometry } from '../../data/site.js';
+import { m2w } from '../../core/units.js';
+
+export const GAP = 0.9;
+const FLAT = /leaf|leaves|curtains|drape|parochet/i, NOT = /vine/i;
+const FIRE_R = { pyre: 3.2, hearth: 1.5, brazier: 1.0, torch: 0.7, lamp: 0.45 };
+const VESSELS = ['heichal.menorah', 'heichal.shulchan', 'heichal.mizbach-hazahav'];
+const BINS = 14;
+
+export function createSight(ctx) {
+  const ray = new Ray(), hit = { point: new Vector3(), distance: 0, faceIndex: 0 }, v = new Vector3(), m = new Matrix4();
+  let meshes = null, boxes = [], fires = [];
+  const holy = [], shut = [];
+  const site = (b, pad, top) => { const a = m2w(...b.min), c = m2w(...b.max); return new Box3().setFromPoints([a, c]).expandByVector(v.set(pad, top, pad)); };
+  for (const id of VESSELS) { const b = ctx.elOpt?.(id)?.box; if (b) holy.push(site(b, 0.35, 0.9)); }
+  for (const [lo, hi] of zoneGeometry('kodesh-hakodashim')?.boxes || []) shut.push(site({ min: lo, max: hi }, 0.05, 0.05));
+
+  /** the boxes of a leaf's or a curtain's cloth, in its own frame (a gathered curtain is two bundles with a gap between) */
+  function partsOf(g) {
+    const p = g.attributes.position;
+    if (!p) return [];
+    if (g.userData._parts?.ver === p.version) return g.userData._parts.list;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const B = g.boundingBox, dx = B.max.x - B.min.x, dz = B.max.z - B.min.z, ax = dx >= dz ? 'x' : 'z', w = Math.max(dx, dz);
+    const bins = Array.from({ length: BINS }, () => new Box3());
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); bins[Math.min(BINS - 1, Math.floor(((v[ax] - B.min[ax]) / (w || 1)) * BINS))].expandByPoint(v); }
+    // (a wide flat leaf has no vertices in its middle: only cloth, which has many, is cut up)
+    const list = p.count > 400 ? bins.filter((b) => !b.isEmpty()) : [B.clone()];
+    g.userData._parts = { ver: p.version, list };
+    return list;
+  }
+  function gather() {
+    meshes = [];
+    ctx.scene.traverse((o) => { if (o.isMesh && FLAT.test(o.name) && !NOT.test(o.name)) meshes.push(o); });
+    ctx.movables?.forEach?.((o, id) => { if (/^(door|curtain):/.test(id)) o.traverse?.((c) => { if (c.isMesh && !meshes.includes(c)) meshes.push(c); }); });
+  }
+  function refresh(near, r = 45) {
+    if (!meshes?.length) gather();
+    boxes = [];
+    for (const o of meshes) {
+      if (!o.visible || !o.geometry) continue;
+      const parts = partsOf(o.geometry);
+      for (let i = 0, n = o.isInstancedMesh ? o.count : 1; i < n; i++) {
+        if (o.isInstancedMesh) { m.fromArray(o.instanceMatrix.array, 16 * i); m.premultiply(o.matrixWorld); } else m.copy(o.matrixWorld);
+        const e = m.elements;
+        if (near && Math.hypot(e[12] - near.x, e[14] - near.z) > r) continue;
+        if (Math.abs(m.determinant()) < 1e-9) continue;
+        const inv = m.clone().invert().elements;
+        for (const b of parts) boxes.push({ inv, a: b.min, b: b.max });
+      }
+    }
+    fires = [];
+    for (const f of ctx.fx?.list?.() || []) {
+      if (!(f.intensity > 0.02) || (near && f.pos.distanceTo(near) > r + 20)) continue;
+      const R = FIRE_R[f.kind] ?? 0.6;
+      if (R > 0) fires.push({ x: f.pos.x, y: f.pos.y, z: f.pos.z, r: R, smoke: f.kind === 'pyre' });
+    }
+  }
+  /** does the segment cross one of the boxes? */
+  function crosses(ax, ay, az, bx, by, bz) {
+    for (let i = 0; i < boxes.length; i++) {
+      const q = boxes[i], e = q.inv, lo = q.a, hi = q.b;
+      let t0 = 0, t1 = 1;
+      for (let k = 0; k < 3; k++) {
+        const o = e[k] * ax + e[4 + k] * ay + e[8 + k] * az + e[12 + k], d = e[k] * (bx - ax) + e[4 + k] * (by - ay) + e[8 + k] * (bz - az);
+        const l = k === 0 ? lo.x : k === 1 ? lo.y : lo.z, h = k === 0 ? hi.x : k === 1 ? hi.y : hi.z;
+        if (Math.abs(d) < 1e-9) { if (o < l || o > h) { t0 = 2; break; } continue; }
+        const p = (l - o) / d, s = (h - o) / d;
+        t0 = Math.max(t0, Math.min(p, s)); t1 = Math.min(t1, Math.max(p, s));
+        if (t0 > t1) break;
+      }
+      if (t0 <= t1) return true;
+    }
+    return false;
+  }
+  function clear(ax, ay, az, bx, by, bz, slack = 0.12) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz);
+    if (L < slack + 0.02) return true;
+    const k = (L - slack) / L;
+    if (boxes.length && crosses(ax, ay, az, ax + dx * k, ay + dy * k, az + dz * k)) return false;
+    const bvh = ctx.physics?.bvh;
+    if (!bvh) return true;
+    ray.origin.set(ax, ay, az); ray.direction.set(dx / L, dy / L, dz / L);
+    return !bvh.raycastFirst(ray, DoubleSide, 0.01, L - slack);
+  }
+  function gap(x, y, z) {
+    const bvh = ctx.physics?.bvh;
+    let d = GAP;
+    if (bvh) { v.set(x, y, z); const h = bvh.closestPointToPoint(v, hit, 0, GAP); if (h) d = Math.min(d, h.distance); }
+    for (let i = 0; i < boxes.length; i++) {
+      const q = boxes[i], e = q.inv, lo = q.a, hi = q.b;
+      const X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14];
+      const D = Math.hypot(Math.max(lo.x - X, 0, X - hi.x), Math.max(lo.y - Y, 0, Y - hi.y), Math.max(lo.z - Z, 0, Z - hi.z));
+      if (D < d) d = D;
+    }
+    return d;
+  }
+  /** the way out of a wall: the unit vector from the nearest surface to the point, into out; → its distance */
+  function away(x, y, z, out) {
+    const bvh = ctx.physics?.bvh;
+    v.set(x, y, z);
+    const h = bvh?.closestPointToPoint(v, hit, 0, GAP);
+    if (!h) { out.x = out.y = out.z = 0; return GAP; }
+    const d = Math.max(1e-6, h.distance);
+    out.x = (x - h.point.x) / d; out.y = (y - h.point.y) / d; out.z = (z - h.point.z) / d;
+    return h.distance;
+  }
+  const inBox = (b, x, y, z) => x > b.min.x && x < b.max.x && y > b.min.y && y < b.max.y && z > b.min.z && z < b.max.z;
+  function free(x, y, z) {
+    for (let i = 0; i < shut.length; i++) if (inBox(shut[i], x, y, z)) return false;
+    for (let i = 0; i < holy.length; i++) if (inBox(holy[i], x, y, z)) return false;
+    for (let i = 0; i < fires.length; i++) { const f = fires[i]; if (y > f.y - 1 && y < f.y + (f.smoke ? 60 : 2.2) && Math.hypot(x - f.x, z - f.z) < f.r) return false; }
+    return !ctx.physics?.insideAt?.(x, y, z);
+  }
+  /** how deep the segment runs through the columns over the great fires, 0 … 1 */
+  function smoke(ax, ay, az, bx, by, bz) {
+    let n = 0;
+    for (let i = 0; i < fires.length; i++) {
+      const f = fires[i];
+      if (!f.smoke) continue;
+      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9, t = Math.min(1, Math.max(0, ((f.x - ax) * dx + (f.z - az) * dz) / L2));
+      if (ay + (by - ay) * t < f.y - 0.5) continue;
+      const D = Math.hypot(ax + dx * t - f.x, az + dz * t - f.z);
+      if (t < 0.97) n = Math.max(n, 1 - D / 1.6);
+    }
+    return Math.max(0, n);
+  }
+  const at = { V: 1, vol: null, s: 0 }, q = new Vector3();
+  const roomAt = (x, y, z) => { const I = ctx.env?.interiors; if (!I?.at) return null; I.at(q.set(x, y, z), at); return at.vol && at.s > 0.5 ? at.vol : null; };
+  return { refresh, clear, gap, away, free, smoke, roomAt, get boxes() { return boxes; }, get fires() { return fires; }, open: (id) => ctx.movables?.get?.(id)?.userData?.openAmount };
+}
