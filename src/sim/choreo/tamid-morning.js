@@ -291,7 +291,7 @@ function plan(ctx, sim, state) {
   for (const it of items) if (it.part == null) { it.show = it.show.map(wrap); it.keys = it.keys.map((k) => ({ ...k, t: wrap(k.t) })); }
   // both temidim's limbs on the great pile from their throw (Tamid 7:3), burning for hours ⚙ — this module is always
   // relevant, so the afternoon's stay after tamid-afternoon's window
-  for (const it of [...pileItems(P, M, up.tossAt, LIMB_BURNS, 0), ...pileItems(P, A, PA.up.tossAt, LIMB_BURNS, 1)]) {
+  for (const it of own ? [...pileItems(P, M, up.tossAt, LIMB_BURNS, 0), ...pileItems(P, A, PA.up.tossAt, LIMB_BURNS, 1)] : []) {
     items.push({ ...it, show: it.show.map(wrap), keys: it.keys.map((k) => ({ ...k, t: wrap(k.t) })) });
   }
   // the salt kept on the ramp, always ⚙

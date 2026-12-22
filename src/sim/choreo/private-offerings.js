@@ -242,16 +242,18 @@ function spawnFree(ctx) {
     a?.setVisible?.(false);
     return a ? { a, on: false, key: '' } : null;
   };
-  const f = { hung: {}, cage: {}, basket: [mk('basket')] };
+  const f = { hung: {}, cage: {}, lie: {}, basket: [mk('basket')] };
+  for (const n of ['eimurim', 'eimurim_goat']) f.lie[n] = Array.from({ length: LANES }, () => mk(n));     // set down to be salted
   for (const n of HUNG) f.hung[n] = Array.from({ length: LANES }, () => mk(n));
   for (const n of CAGES) f.cage[n] = Array.from({ length: BIRD_LANES }, () => mk(n));
-  f.list = [...Object.values(f.hung).flat(), ...Object.values(f.cage).flat(), ...f.basket].filter(Boolean);
+  f.list = [...Object.values(f.hung).flat(), ...Object.values(f.cage).flat(), ...Object.values(f.lie).flat(), ...f.basket].filter(Boolean);
   return f;
 }
 function freeOf(state, p) {
   const F = state.free;
   if (p.kind === 'hung') return F.hung[p.name]?.[p.lane];
   if (p.kind === 'cage') return F.cage[p.name]?.[p.lane];
+  if (p.kind === 'lie') return F.lie[p.name]?.[p.lane];
   if (p.kind === 'basket') return F.basket[0];
   return null;
 }

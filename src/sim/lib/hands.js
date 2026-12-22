@@ -1,8 +1,9 @@
 // What a man's hands do with a thing depends on the thing: a pan and the ladle are taken by their handles, a basin by its
 // rim. The scripts say 'reach_down' / 'reach_table' (down by 0.4 of the clip, up again from 0.7; clips.js) and the
 // changes of props; here both halves of the movement get the clip that fits what is set down or taken up between them.
-import { baseProp, RELEASE } from '../../people/contents.js';
+import { baseProp, landing, RELEASE } from '../../people/contents.js';
 import { HUMAN_CLIPS } from '../../people/clips.js';
+import { SITE } from '../../data/site.js';
 import { clamp } from './core.js';
 
 const LIMB = /^(limb|entrails|eimurim|solet$|chavitin$)/, LONG = /^(log|gizrin|branch|fork|magrefah|torch|shovel)/;
@@ -18,6 +19,8 @@ export const handPose = (pose, phase, tz) => (pose === 'bow' && PART(phase) ? (t
  * a man makes it. What he casts or pours leaves his hand at the same moment as if the step had been stretched evenly; he
  * waits before it and stands on after it.
  */
+/** gestures of the hands: played at a man's own pace */
+export const isGesture = (pose) => GESTURE.has(pose);
 const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_pan', 'strike', 'lay_heavy', 'toss_heavy', 'give', 'give_limb', 'give_limbs', 'give_out', ...['down', 'table'].flatMap((w) => ['', '_pan', '_kaf', '_limb', '_limbs'].map((s) => `reach_${w}${s}`))]);
 export function gesturePhase(pose, a, b, elMin, dMin) {
   const even = a + (b - a) * (dMin > 1e-9 ? clamp(elMin / dMin) : 1);
@@ -26,28 +29,6 @@ export function gesturePhase(pose, a, b, elMin, dMin) {
   if (!(dMin > own * 1.05)) return even;
   const r = RELEASE[pose]?.at[0] ?? (pose[0] === 'r' ? 0.55 : 0.5), f = clamp((r - a) / (b - a || 1));
   return a + (b - a) * clamp((elMin - f * (dMin - own)) / own);
-}
-
-/**
- * The same for an itinerary whose phases are functions (g1/util.js Track, g4/lib.js Itin): `at(leg, k)` = the leg's own
- * phase a fraction k through it, `min(leg)` its minutes, `held(leg)` its [right, left]; `play(leg, f)` takes the function
- * (minutes into the leg) → phase that replaces it. Changes the legs in place.
- */
-export function fitLegs(legs, { at, min, held, play }) {
-  const steps = [];
-  for (const g of legs) {
-    let pose = g.pose, phase = null;
-    if (typeof g.phase === 'function' && /^(bow|give|reach_(down|table))$/.test(pose || '')) {
-      const a = at(g, 0), b = at(g, 1), d = min(g);
-      phase = [a, b];
-      pose = handPose(pose, phase, g.table ? 2 : 0);
-      if (pose !== 'bow') play(g, (m) => gesturePhase(g.pose, a, b, m, d));
-    }
-    steps.push({ g, pose, phase, props: held(g) });
-  }
-  fitReaches(steps);
-  for (const s of steps) s.g.pose = s.pose;
-  return legs;
 }
 
 /** steps: [{ pose, props: [right, left] }, …] in order; changes the pose names in place */
@@ -68,6 +49,64 @@ export function fitReaches(steps) {
 }
 
 const AMAH_M = 0.48;
+/** what is left in his hands when a dish has been emptied onto the fire (the rest goes with what it carried) */
+const DISH = { entrails_bazach: 'bowl', solet: 'bowl', chavitin: 'machavat', marcheshet: 'marcheshet', eimurim: 'bowl', eimurim_goat: 'bowl' };
+export const dishLeft = (prop) => DISH[baseProp(prop)] || null;
+/** what a vessel of the service holds, by the vessel (mizrak: from the receiving on), and how full */
+const HOLDS = { mizrak_gold: ['blood', 0.8, 0], mizrak_silver: ['blood', 0.8, 0], wine_jug: ['wine', 0.85, 0], oil_flask: ['oil', 0.8, 0.45] };
+const EMPTIES = /^(throw|pour|pour_low|pour_out)$/, CAST = /^(toss|toss_limb|toss_dish)$/;
+
+/** where a cast or a pouring of a man at [X, Y, Z] facing h lands: on the altar's face when it is before him, else below */
+function landsAt(alt, pos, h, cast) {
+  const a = (h * Math.PI) / 180, dx = Math.sin(a), dy = Math.cos(a), D = (cast ? 1.5 : 0.42) / AMAH_M, [X, Y, Z] = pos;
+  if (alt && Z < alt.max[2]) {
+    const t = (c, d, lo, hi) => (Math.abs(d) < 1e-6 ? (c >= lo && c <= hi ? [-1e9, 1e9] : [1e9, -1e9]) : [(lo - c) / d, (hi - c) / d].sort((p, q) => p - q));
+    const u = t(X, dx, alt.min[0], alt.max[0]), v = t(Y, dy, alt.min[1], alt.max[1]), near = Math.max(u[0], v[0]), far = Math.min(u[1], v[1]);
+    // (the body of the altar stands an amah in from the base's edge: a cast is seen on its face, the rest runs on the base)
+    if (near < far && near > 0 && near < (cast ? 6 : 2.2)) return cast ? [X + dx * (near + 0.06), Y + dy * (near + 0.06), Z + 2.45] : [X + dx * (near - 0.45), Y + dy * (near - 0.45), Z + 1];
+  }
+  return [X + dx * D, Y + dy * D, Z];
+}
+
+/**
+ * The vessels of one man's whole itinerary given their contents, and what he casts let go. views: his steps in order, each
+ * { pose, r, l (props), h, pos: [X, Y, Z] | null (walking), a, b (its phase range | NaN) }; changed in place: the prop
+ * names get their contents ('mizrak_silver:blood/0.8>0.5@…'), a cast gets `drop`: { ph, r, l } = what he
+ * holds from that phase on (dressSteps makes it a step of its own). A vessel whose contents the script states itself is left alone. alt: the altar's body { min, max }.
+ */
+export function fitVessels(views, alt = SITE.elements['altar.yesod'].box) {
+  for (const hand of ['r', 'l']) for (let i = 0; i < views.length; i++) {
+    const name = views[i][hand], H = HOLDS[name];
+    if (!H) continue;
+    let j = i, outs = 0, took = -1;
+    for (; j < views.length && (views[j][hand] === name || views[j][hand === 'r' ? 'l' : 'r'] === name); j++) {
+      const v = views[j];
+      if (EMPTIES.test(v.pose) && !(v.b < RELEASE[v.pose].at[1])) outs++;
+      if (v.pose === 'receive' && took < 0) took = j;
+    }
+    const [what, full, keep] = H, say = (v, str) => { if (v.r === name) v.r = str; else v.l = str; };
+    let f = took >= 0 ? 0 : what === 'blood' && !outs ? 0 : full;      // carried to its place, or away, empty
+    const n = outs;
+    for (let q = i; q < j; q++) {
+      const v = views[q];
+      if (q === took) { say(v, `${name}:${what}/0>${full}`); f = full; continue; }
+      if (EMPTIES.test(v.pose) && outs > 0 && !(v.b < RELEASE[v.pose].at[1])) {
+        outs--;
+        const g = outs ? f - (full - keep) * (v.pose === 'throw' ? 0.6 / Math.max(1, n - 1) : 1 / n) : keep, to = v.pos && v.h != null ? landsAt(alt, v.pos, v.h, v.pose === 'throw') : null;
+        const str = `${name}:${what}/${f.toFixed(2)}>${Math.max(0, g).toFixed(2)}`;
+        say(v, to ? landing(str, ...to) : str);
+        f = Math.max(0, g);
+      } else say(v, f > 0.001 ? `${name}:${what}/${f.toFixed(2)}` : `${name}:none`);
+    }
+    i = j - 1;
+  }
+  for (const v of views) {
+    if (v.pose === 'throw' && v.r && !/^(mizrak|bowl|bazach|kuz|cup)/.test(v.r)) v.pose = 'toss';     // no vessel: cast off the palms
+    if (CAST.test(v.pose) && (v.r || v.l) && !(v.b <= 0.5) && !(v.a >= 0.5)) v.drop = { ph: 0.5, r: dishLeft(v.r), l: null };
+  }
+  return views;
+}
+
 /**
  * Where a thing lies when a man at pos [X, Y, Z] facing heading (deg) sets it down or takes it up with reach_down or
  * reach_table: { at: [X, Y, Z], h } — a basin straight before him, a pan and the ladle with their handles to his hand.
@@ -83,3 +122,54 @@ export function standFor(prop, at, heading, z = at[2], table = false) {
   const r = restOf(prop, [0, 0, 0], heading, 0, table).at;
   return [at[0] - r[0], at[1] - r[1], z];
 }
+
+/** what he may have about him without a thing being taken up or put down where he stands */
+const ABOUT_HIM = /^(lot|coins|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|wipe_cloth|scroll)$/;
+const STILL = /^(stand|stand_hold|carry|carry_limbs|carry_limb|carry_shoulder|carry_heavy|sway|torch)$/, LOW = /^(basket|bird_cage|wine_jug|kuz|teni|folded|log|wood|clay_pot|sal_)/;
+const DOWN = 0.045, UP = 0.035;          // minutes a man takes to bend to a thing, and to come up with it ⚙
+
+/**
+ * One man's whole itinerary dressed for what his hands do, whatever engine wrote it: a part of a bow becomes a reach, a
+ * thing that comes into his hands or leaves them while he stands is taken up or put down (the end or the beginning of a
+ * standing step is given to it), the reaches fit what is taken, the vessels have their contents, a cast is let go in the
+ * middle of its throw. views: his steps in order, each { d (minutes), still (he stands), pose, r, l, h, pos, phase: [a, b] |
+ * null, table } → for each its parts [{ d, pose, r, l, phase, whole (the step itself, unchanged but for its props) }].
+ */
+export function dressSteps(views) {
+  const out = views.map((v) => {
+    const u = { ...v, r: v.r || null, l: v.l || null };
+    if (u.phase) { u.pose = handPose(u.pose, u.phase, u.table ? 2 : 0); u.a = u.phase[0]; u.b = u.phase[1]; }
+    return [Object.assign(u, { whole: true })];
+  });
+  const base = (u) => [baseProp(u.r), baseProp(u.l)].filter(Boolean);
+  const reach = (from, pose, a, b, d, r, l) => ({ ...from, whole: false, pose, phase: [a, b], a, b, d, r, l });
+  for (let i = 1; i < views.length; i++) {
+    const P = out[i - 1], p = P[P.length - 1], v = out[i][0], had = base(p), has = base(v);
+    const came = has.filter((n) => !had.includes(n)), went = had.filter((n) => !has.includes(n)), what = came[0] || went[0];
+    if (!what || [...came, ...went].every((n) => ABOUT_HIM.test(n)) || !(p.whole || !p.phase)) continue;
+    const pose = (views[i].table ?? !LOW.test(what)) ? 'reach_table' : 'reach_down';
+    if (v.still && STILL.test(v.pose) && v.d > 2 * (DOWN + UP) && (!p.still || STILL.test(p.pose))) {
+      out[i] = [reach(v, pose, 0, 0.55, DOWN, p.r, p.l), reach(v, pose, 0.55, 1, UP, v.r, v.l), { ...v, d: v.d - DOWN - UP }];
+    } else if (p.still && STILL.test(p.pose) && p.d > 2 * (DOWN + UP) && !v.still) {
+      p.d -= DOWN + UP;
+      P.push(reach(p, pose, 0, 0.55, DOWN, p.r, p.l), reach(p, pose, 0.55, 1, UP, v.r, v.l));
+    }
+  }
+  const flat = out.flat();
+  for (const u of flat) u.props = [u.r, u.l];
+  fitReaches(flat);
+  fitVessels(flat);
+  for (const L of out) for (let q = L.length - 1; q >= 0; q--) {
+    const u = L[q];
+    if (!u.drop) continue;
+    const a = u.a ?? 0, b = u.b ?? 1, m = clamp((u.drop.ph - a) / (b - a || 1)), own = u.phase ? u.phase : [0, 1];
+    // (the pace of the whole gesture is kept: `of` = the step it is a part of, `at` = the minutes gone when this begins)
+    L.splice(q, 1, { ...u, d: u.d * m, of: { d: u.d, phase: own, at: 0 } }, { ...u, d: u.d * (1 - m), r: u.drop.r, l: u.drop.l, of: { d: u.d, phase: own, at: u.d * m } });
+  }
+  return out;
+}
+/** the phase of a dressed part m minutes into it (null: the engine's own) */
+export const partPhase = (u, m) => {
+  const F = u.of || (u.phase ? { d: u.d, phase: u.phase, at: 0 } : null);
+  return F && (isGesture(u.pose) || !u.whole || u.of) ? gesturePhase(u.pose, F.phase[0], F.phase[1], m + F.at, F.d) : null;
+};

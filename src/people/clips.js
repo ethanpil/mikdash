@@ -239,7 +239,7 @@ function walkBody(P, r, ph, o = {}) {
   }
   feetCycle(P, r, ph, run
     ? { L: d.runStride, stanceF: 0.36, lift: 0.17, heelStrike: 8, toeOff: 38, kick: 0.12 }
-    : { L: d.stride * (elder ? 0.84 : 1), stanceF: 0.6, lift: 0.07, heelStrike: 14, toeOff: 30 });
+    : { L: d.stride, stanceF: 0.6, lift: 0.07, heelStrike: 14, toeOff: 30 });
 }
 
 // ------------------------------------------------------------------------------------------- arm layers
@@ -1502,6 +1502,30 @@ for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36
     };
   }
 }
+// ---- Yom Kippur's own (Yoma 5:1; Rambam Avodat Yom HaKippurim 4:1). fill_hands: both hands gather a full double handful from a vessel
+// or a ladle standing on the floor, and lift it. lay_low: the double handful laid on the coals of a pan that stands on
+// the floor before him, sifted from the far side toward himself. Both bend from the hips over the vessel.
+for (const [name, y, z, slow] of [['fill_hands', 0.15, -0.42, 1 / 7], ['lay_low', 0.22, -0.5, 1 / 16]]) SERVICE_CLIPS[name] = {
+  frames: 64, loop: false, rate: slow, grip: 'palm', hand: 'r',
+  fn(P, r, ph) {
+    const k = r.dims.H / 1.67, lay = name === 'lay_low', e = smooth(0, lay ? 0.12 : 0.26, ph) * (1 - smooth(lay ? 0.88 : 0.7, 0.99, ph));
+    const q = clamp((ph - 0.12) / 0.74), work = lay ? smooth(0.1, 0.15, ph) * (1 - smooth(0.86, 0.9, ph)) : smooth(0.24, 0.32, ph) * (1 - smooth(0.5, 0.66, ph));
+    stance(P, r, { noLegs: true, dy: -0.52 * k * e, pz: 0.2 * k * e, pp: -36 * e, lean: -32 * e, chest: -19 * e, neck: 8 * e - 4, head: -8 * e - 6 });
+    for (const [s, sg] of [['r', 1], ['l', -1]]) P.leg(s, V(sg * (r.dims.hipX * 1.02 + 0.012 + 0.05 * e * k), r.dims.ankleY, -0.03 * e * k), { yaw: 7, knee: [sg * 0.35 * e, 0.3 * e, -1] });
+    const c = CUP(r).lerp(V((lay ? 0.05 * sin(q * 6 * TAU) : 0) * k, y * k, (z + (lay ? -0.05 + 0.1 * q : 0)) * k), e);
+    cupArms(P, r, c, lay ? 0.012 * work : 0.06 * work, lay ? 0.3 + 0.35 * work : 0.3 - 0.5 * work);
+  },
+};
+SERVICE_CLIPS.stir = { // "he gave it to one who stirred it, so that it would not congeal" (Yoma 4:3): the bowl in his left hand, his right going round in it
+  frames: 24, loop: true, rate: 0.55, grip: 'fist', hand: 'l',
+  fn(P, r, ph) {
+    const d = r.dims, k = d.H / 1.67, a = ph * TAU;
+    stance(P, r, { lean: -5, chest: -3, head: -16 });
+    fist(P, r, 'l', V(-0.06 * k, d.H * 0.58, -0.25 * k), V(0, 1, -0.2), V(1, 0, -0.4), { elbow: [0.5, -1, 0.4] });
+    openHand(P, 'r', V((0.045 + 0.028 * cos(a)) * k, d.H * 0.655, (-0.3 + 0.028 * sin(a)) * k), V(-0.5, 0.2, -1), V(-0.25, -1, -0.35), { curl: 60, icurl: 10, thumb: 34, elbow: [0.6, -0.8, 0.3] });
+    breathe(P, ph);
+  },
+};
 // '_limbs': one on each palm, the hands worked under them; '_limb': one on both (the carrier's grips, Tamid 4:3)
 for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.055, -0.55, -38, -34, -22, 0.2, -0.36], ['reach_table', 0.82, -0.04, -12, -16, -8, 0.05, -0.5]]) {
   for (const one of [false, true]) SERVICE_CLIPS[name + (one ? '_limb' : '_limbs')] = {

@@ -140,14 +140,16 @@ const CUTS = [['bullA', 1.6], ['bullB', 2.6], ['ram', 3.6], ['L1', 5.2], ['L2', 
  * One round of a musaf on the current date, or null when its event does not run today. spec: { ev (event ids),
  * animals, crews, procs, lay: 'horns' | 'ramp', at? (minutes after the slaughter's window opens at which the round
  * starts), free? (absolute minute from which the altar's top is free: the round before), until? (absolute minute its last
- * hides and carcass are gone), wine? (false: no jug left for the song — not the last round) }. Returns
+ * hides and carcass are gone), wine? (false: no jug left for the song — not the last round), solo? (Yom Kippur: the one
+ * man who does the whole service, g9/yk/musaf.js — slay(a) → { cut, blood } in place of the teams; take(S, props, pose, t)
+ * → the minute he throws what S hands him; wine(S, t) → the minute he pours; near(t): he stands by the pile) }. Returns
  * { M0, win: { slaughter, goat, flaying, limbs, song }, scripts: { [crew]: Script[] }, animals: { [pool]: Script[] },
  * leads: [[t0, t1, animalPool, slot, crewPool, crewSlot]], items, t, at, procs, wine: { at, laid, pick }, warn }.
  */
 export function buildMusaf(ctx, sim, spec) {
   const zm = ctx.time?.zmanim || {};
   const sr = zm.sunrise ?? 356;
-  const EV = spec.ev, onRamp = spec.lay === 'ramp';
+  const EV = spec.ev, onRamp = spec.lay === 'ramp', solo = spec.solo || null;
   const W = evWin(sim, EV.slaughter, sr);
   if (!W) return null;
   const win = {
@@ -249,16 +251,22 @@ export function buildMusaf(ctx, sim, spec) {
   // ---------------------------------------------------------------------------------------------- the teams
   // three slaughterers and three receivers out of the Gazit to their first rings; the cuts in the verse's order, each
   // team's next when its receiver is back from the corners ⚙
-  const order = CUTS.filter(([k]) => byKey[k]);
+  const order = (spec.cuts || CUTS).filter(([k]) => byKey[k]);
   const S = [0, 1, 2].map((k) => Script.from(m(-2.4 + 0.3 * k), gz.inside, 90, `slaughterer${k}`));
   const Rv = [0, 1, 2].map((k) => Script.from(m(-2.25 + 0.3 * k), gz.inside, 90, `receiver${k}`));
-  for (let k = 0; k < 3; k++) {
+  if (!solo) for (let k = 0; k < 3; k++) {
     S[k].walk([...north, [200, NP - 1.4 - 0.5 * k, Z]], { speed: SPEED.walk, props: KN });
     Rv[k].walk([...north, [199.4, NP - 2.2 - 0.5 * k, Z]], { speed: SPEED.walk, props: MZ });
   }
   const ready = [m(0), m(0), m(0)];         // when each team's receiver can be at its next ring
   for (const [key, u] of order) {
     const a = byKey[key];
+    if (solo) {
+      const q = solo.slay(a, Math.max(m(u), a.arrive + 0.6));
+      t.cut[key] = q.cut; t.blood[key] = q.blood; a.bind = q.cut - 0.75;
+      if (a.kind === 'goat') t.goatBloodEnd = q.end;
+      continue;
+    }
     const k = a.team, s = S[k], r = Rv[k];
     // to the ring: from the Gazit by the passage north of the nanasin and down the animal's lane; between rings by the
     // nearest lane, the strip north of the altar and the next lane — never across a ring column ⚙
@@ -316,7 +324,7 @@ export function buildMusaf(ctx, sim, spec) {
     }
     ready[k] = r.now();
   }
-  for (let k = 0; k < 3; k++) {
+  if (!solo) for (let k = 0; k < 3; k++) {
     S[k].walk([[laneNear(S[k].cur[0]), S[k].cur[1], Z], [laneNear(S[k].cur[0]), 376, Z], [laneNear(S[k].cur[0]), NP + 2.2, Z], [200, NP + 2.2, Z], ...backN], { speed: SPEED.walk, props: KN });
     Rv[k].walk([[199.4, 350, Z], [199.4, NP + 2.2, Z], ...backN], { speed: SPEED.walk, props: MZ });
     scripts.teams[2 * k] = S[k];
@@ -401,7 +409,7 @@ export function buildMusaf(ctx, sim, spec) {
   // ---------------------------------------------------------------------------------------------- the processions
   // one at a time on the east side of the altar's top: a procession's file reaches the top when the last one's flour
   // men have thrown theirs and gone (eastFree); the wine men up the west half when its men have come down (Zevachim 6:3)
-  let eastFree = spec.free ?? -Infinity, swFree = spec.free ?? -Infinity;
+  let eastFree = solo ? solo.up(spec.free) : spec.free ?? -Infinity, swFree = eastFree;
   const procs = [];
   const walkTo = (pts, sp) => walkMin(pts[0], pts.slice(1), sp);
   // the lower half of the ramp, its east side: where a file lays its parts (the first the highest), then takes them up ⚙
@@ -490,6 +498,7 @@ export function buildMusaf(ctx, sim, spec) {
     gs.forEach((gr, g) => {
       const s = C[g], props = [gr.c.right, null];
       if (onRamp) {
+        if (solo && !g) solo.near(tToss0 - 0.2);
         s.until(tToss0 + 0.1 * g - 0.18, { pose: 'carry_heavy', face: [224, 321.5], props, sway: 2, seed: 0x7b50 + g, zExact: true });
         s.act(0.18, { pose: 'toss_heavy', phase: [0, 0.55], face: [224, 321.5], props, zExact: true });
         tossAt.push(s.now());
@@ -552,6 +561,7 @@ export function buildMusaf(ctx, sim, spec) {
       });
     });
     for (const s of C) warn.push(...s.warn);
+    if (solo) solo.wait(Math.max(...tossAt) + 0.2);
     return { nf, lastDown };
   }
 
@@ -672,6 +682,13 @@ export function buildMusaf(ctx, sim, spec) {
       flesh.forEach(([c, ci], i) => {
         const s = takes[i];
         const slotY = wk.N - 1.6 - 1.12 * i;
+        if (solo) {
+          tossAt.push(solo.take(s, [c.right, c.left], c.pose, tToss0));
+          s.act(0.08, { pose: 'stand', heading: 0, zExact: true });
+          s.walk(exitTop(jit(0x7b60, 0.3, key, i)), { speed: SPEED.walk });
+          s.walk(home(R.west + 1.6 + jit(0x7b61, 0.3, key, i)), { speed: SPEED.walk });
+          return;
+        }
         if (onRamp) {
           s.until(tToss0 - 0.3 + 0.07 * i, { pose: c.pose, face: [224, 321.5], props: [c.right, c.left], sway: 3, seed: 0x7b50 + i, zExact: true });
           s.act(0.3, { pose: 'toss', phase: [0, 1], face: [224, 321.5], props: [c.right, c.left], zExact: true });
@@ -712,8 +729,11 @@ export function buildMusaf(ctx, sim, spec) {
       const yF = 318.4 + 2.2 * (fl.length - 1 - j);      // the first the farthest north: none passes another
       s.until(t.toss[key][1] + 0.25 + 0.1 * j, { pose: 'carry', heading: 0, props: ['solet', null], zExact: true });
       s.walk([[wk.E - 0.2, wk.S + 0.4, ZT], [wk.E - 0.2, yF, ZT]], { speed: SPEED.ramp, pose: 'carry_walk', props: ['solet', null], zExact: true });
-      s.act(0.08, { pose: 'carry', heading: 270, props: ['solet', null], zExact: true });
-      s.act(0.32, { pose: 'toss', phase: [0, 1], heading: 270, props: ['solet', null], zExact: true });
+      if (solo) solo.take(s, ['solet', null], 'carry', s.now());
+      else {
+        s.act(0.08, { pose: 'carry', heading: 270, props: ['solet', null], zExact: true });
+        s.act(0.32, { pose: 'toss', phase: [0, 1], heading: 270, props: ['solet', null], zExact: true });
+      }
       tFlourEnd = Math.max(tFlourEnd, s.now());
       s.act(0.08, { pose: 'stand', heading: 0, zExact: true });
       s.walk(exitTop(0.2 * j), { speed: SPEED.walk });
@@ -754,12 +774,15 @@ export function buildMusaf(ctx, sim, spec) {
       }
       const start = Math.max(tUp, swFree);
       s.until(start, { pose: 'carry', heading: 0, props: ['wine_jug', null] });
-      const upW = [...upWest(R.west - 1.7), [wk.W + 1.6, wk.S + 0.5, ZT], swAt];
+      const upW = [...upWest(R.west - 1.7), [wk.W + (solo ? 2.6 : 1.6), wk.S + 0.5, ZT], solo ? [wk.W + 1.85, wk.S + 0.35, ZT] : swAt];
       s.walk(upW, { speed: SPEED.ramp, pose: 'carry_walk', props: ['wine_jug', null] });
-      s.act(0.1, { pose: 'carry', heading: 225, props: ['wine_jug', null], zExact: true });
-      t.pour.push(s.now() + 0.1);
-      s.act(0.45, { pose: 'pour', phase: [0, 1], heading: 225, props: ['wine_jug', null], zExact: true });
-      s.act(0.1, { pose: 'stand', heading: 225, props: ['wine_jug', null], zExact: true });
+      if (solo) t.pour.push(solo.wine(s, tFlourEnd));
+      else {
+        s.act(0.1, { pose: 'carry', heading: 225, props: ['wine_jug', null], zExact: true });
+        t.pour.push(s.now() + 0.1);
+        s.act(0.45, { pose: 'pour', phase: [0, 1], heading: 225, props: ['wine_jug', null], zExact: true });
+        s.act(0.1, { pose: 'stand', heading: 225, props: ['wine_jug', null], zExact: true });
+      }
       // back on his heels (Zevachim 6:3): the way he came, facing the altar ⚙ — walked
       s.walk([...upW].reverse().slice(1), { speed: SPEED.ramp, props: ['wine_jug', null] });
       swFree = s.now() + 0.05;
@@ -793,9 +816,12 @@ export function buildMusaf(ctx, sim, spec) {
     s.act(0.1, { pose: 'bow', phase: [0, 0.45], heading: 36 });
     s.act(0.1, { pose: 'bow', phase: [0.7, 1], heading: 36, props: ['eimurim_goat', null] });
     s.walkBy(tAt, pts, { pose: 'carry_walk', props: ['eimurim_goat', null], zExact: false });
-    s.act(0.1, { pose: 'carry', heading: 270, props: ['eimurim_goat', null], zExact: true });
-    t.goatFats = s.now() + 0.15;
-    s.act(0.32, { pose: 'toss', phase: [0, 1], heading: 270, props: ['eimurim_goat', null], zExact: true });
+    if (solo) t.goatFats = solo.take(s, ['eimurim_goat', null], 'carry', s.now());
+    else {
+      s.act(0.1, { pose: 'carry', heading: 270, props: ['eimurim_goat', null], zExact: true });
+      t.goatFats = s.now() + 0.15;
+      s.act(0.32, { pose: 'toss', phase: [0, 1], heading: 270, props: ['eimurim_goat', null], zExact: true });
+    }
     s.act(0.08, { pose: 'stand', heading: 0, zExact: true });
     s.walk(exitTop(0), { speed: SPEED.walk });
     s.walk(home(R.west + 1.6), { speed: SPEED.walk });

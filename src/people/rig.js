@@ -105,7 +105,7 @@ export function humanRig(type = 'man') {
     handS: (f.hand * H) / 0.18,
     ankleY: f.ankle * H, kneeY: f.knee * H, hipY: f.hip * H,
     // walking stride (two steps, m) — reconstruction: dignified pace ≈ 0.74 H
-    stride: 0.74 * H, runStride: 1.45 * H,
+    stride: 0.74 * H * (B.style === 'elder' ? 0.84 : 1), runStride: 1.45 * H,
   };
   return finish('human', HUMAN_BONES, HUMAN_PARENT, rest, { dims, type });
 }

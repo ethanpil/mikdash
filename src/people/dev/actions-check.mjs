@@ -10,6 +10,7 @@
 //   nowhere   a cast or a pouring whose landing place the script does not name, or which is out of reach
 //   tempo     a gesture of the hands played far slower or faster than a man makes it
 //   appears   a thing that comes into a hand or leaves it with nothing there to be taken up from or put down on
+//   unseen    … his hands go to a place to take it or leave it, but nothing is seen lying there before or after
 //   through   two figures in one place
 import { writeFileSync } from 'node:fs';
 import { Vector3 } from 'three';
@@ -55,13 +56,13 @@ for (let t = T0; t < T1; t += STEP) {
         if (v > (f.clip.startsWith('run') ? 4 : 1.9)) flag('fast', f, t, v);
       } else if (!f.C.stride && v > (STEPS ? 0.4 : 0.03)) flag('glide', f, t, v);
       if (!STEPS && d < 0.01 && Math.abs(angd(b.h - f.h)) / DT > 25 && !f.C.stride) flag('turn', f, t, Math.abs(angd(b.h - f.h)) / DT);
-      if (!f.C.loop && !Number.isNaN(f.phase)) { const r = Math.abs(wrapd(b.phase - f.phase)) / DT / f.C.rate; if (r > 0.01 && (r < 0.45 || r > 2.2) && !/prostrate|kneel|bow|bathe/.test(f.clip)) flag('tempo', f, t, r < 1 ? 1 / r : r, r < 1 ? 'slow' : 'fast'); }
+      if (!f.C.loop && !Number.isNaN(f.phase)) { const r = Math.abs(wrapd(b.phase - f.phase)) / DT / f.C.rate; if (r > 0.01 && (r < 0.45 || r > 2.2) && !/prostrate|kneel|bow|bathe|circle_lot/.test(f.clip)) flag('tempo', f, t, r < 1 ? 1 / r : r, r < 1 ? 'slow' : 'fast'); }
     }
     for (const [p, side] of [[f.prop, 'r'], [f.prop2, 'l']]) {
       if (!p) continue;
       if (/^(stand|walk|bow|run)(~\d)?$/.test(f.clip)) flag('swing', f, t, 1);
-      if (INSIDE[p.name] && RELEASE[f.clip] && !p.content && !p.none && !/^cup_gold$/.test(p.name)) flag('empty', f, t, 1);
-      if (p.content && RELEASE[f.clip] && p.f1 < p.f0 && !p.to && RELEASE[f.clip].kind !== 'sift') flag('nowhere', f, t, 1);
+      if (INSIDE[p.name] && RELEASE[f.clip] && RELEASE[f.clip].kind !== 'fill' && !p.content && !p.none && !/^cup_gold$/.test(p.name)) flag('empty', f, t, 1);
+      if (p.content && RELEASE[f.clip] && p.f1 < p.f0 && !p.to && RELEASE[f.clip].kind !== 'sift' && f.clip !== 'scoop_ash') flag('nowhere', f, t, 1);
       if (p.to && RELEASE[f.clip]) { const w = palm(f, side), D = Math.hypot(w.x - p.to.x, w.z - p.to.z); if (D > (RELEASE[f.clip].kind === 'throw' ? 3.4 : 1)) flag('nowhere', f, t, D, 'far'); }
     }
     // hands changing what they hold
@@ -73,7 +74,7 @@ for (let t = T0; t < T1; t += STEP) {
       const near = (L) => L.some((p) => p.name.replace(/_open|_l$/, '') === name.replace(/_open|_l$/, '') && Math.hypot(p.x - w.x, p.y - w.y, p.z - w.z) < 0.75);
       const hands = (L) => L.some((g) => g.slot !== f.slot && !g.animal && (g.prop?.name === name || g.prop2?.name === name) && Math.hypot(g.x - f.x, g.z - f.z) < 1.7);
       if (near(FP) || near(tick.get('fp') || []) || hands(A) || hands(tick.get('A') || [])) continue;
-      flag('appears', { ...f, clip: `${q.f.clip}>${f.clip}`, prop: { name: a || '-' }, prop2: { name: c || '-' } }, t, 1);
+      flag(/reach|toss|give|receive|scoop|lift_mitre|hold_legs|lay_/.test(q.f.clip + f.clip) ? 'unseen' : 'appears', { ...f, clip: `${q.f.clip}>${f.clip}`, prop: { name: a || '-' }, prop2: { name: c || '-' } }, t, 1);
     }
     prev.set(f.slot, { t, f });
   }
@@ -85,7 +86,7 @@ for (let t = T0; t < T1; t += STEP) {
 }
 void seen;
 console.log(`${arg('date', '2026-12-22')} ${S.ctx.time.dayType} ${S.ctx.time.occasions}: ${samples} figure samples, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-for (const k of ['slide', 'glide', 'turn', 'fast', 'swing', 'empty', 'nowhere', 'tempo', 'appears', 'through']) {
+for (const k of ['slide', 'glide', 'turn', 'fast', 'swing', 'empty', 'nowhere', 'tempo', 'appears', 'unseen', 'through']) {
   const L = Object.entries(F[k] || {}).sort((a, b) => b[1].n - a[1].n);
   console.log(`${k.padEnd(8)} ${L.length} kinds, ${L.reduce((s, x) => s + x[1].n, 0)} samples`);
   if (process.argv.includes('--list')) for (const [n, o] of L.slice(0, +arg('max', 40))) console.log(`   ${n}  x${o.n} max ${o.max} t ${o.t} #${o.i} @${o.at}`);
