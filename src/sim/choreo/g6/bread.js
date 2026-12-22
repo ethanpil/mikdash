@@ -276,6 +276,7 @@ function build(ctx, sim) {
   const tTakeBaz = [], tPour = [];
   const A = P.altar, R = P.ramp, ZT = A.ZT;
   const pileC = [(A.incense.min[0] + A.incense.max[0]) / 2, (A.incense.min[1] + A.incense.max[1]) / 2, ZT];
+  const frank = [];
   const atPile = [[pileC[0] - 0.4, A.incense.max[1] + 1.6, ZT], [pileC[0] + 1.9, A.incense.max[1] + 1.35, ZT]];
   for (let j = 0; j < 2; j++) {
     const s = I[2 + j], ph = [BOWL, null];
@@ -293,6 +294,8 @@ function build(ctx, sim) {
     s.act(0.1, { pose: 'stand', face: pileC, props: ph });
     s.act(0.28, { pose: 'salt', face: pileC, props: ph });
     tPour[j] = s.now() + 0.12;
+    // the frankincense falls from the bowl on the coals between the wood (world/altar/burning.js)
+    frank.push({ name: 'bazichin', t: wrap(tPour[j]), from: [(atPile[j][0] * 2 + pileC[0]) / 3, (atPile[j][1] * 2 + pileC[1]) / 3, ZT + 2.3], near: [pileC[0] + 0.35 * (j ? 1 : -1), pileC[1] + 0.35], pile: 'incense' });
     s.act(0.34, { pose: 'pour', phase: [0, 1], face: pileC, props: ph });
     s.act(0.25, { pose: 'stand', face: pileC, props: ph });
     // on round the SW corner (west of the pile, along the edge walk) to the ramp's head, down its west half (Zevachim
@@ -477,7 +480,7 @@ function build(ctx, sim) {
   for (const s of [...I, ...O, ...divI, ...divO, ...(kg ? [kg.KG, ...kg.K] : [])]) if (s) warn.push(...s.warn);
 
   return {
-    T, warm, baz, div, swapI: I, swapO: O, divI, divO, items, kg,
+    T, warm, baz, frank, div, swapI: I, swapO: O, divI, divO, items, kg,
     t: {
       bringLeave: tLeaveI, newOnMarble: Math.min(...tPlaceNew), takeNew: tTakeNew, lift: tLift, slide: tSlide, bowlsOn: tBowlsOn, out: tOut,
       oldOnGold: Math.min(...tPlaceOld), oldOnGoldEnd: Math.max(...tPlaceOld) + 0.12, touch: tTouch, takeBaz: tTakeBaz, pour: tPour, takeOld: tTakeOld, startN, startS, endN, endS,

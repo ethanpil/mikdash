@@ -340,6 +340,14 @@ class PropVariant {
     sys.batches.push(b);
     return b;
   }
+  rebuild() {
+    this.geos.forEach((old, l) => {
+      if (!old) return;
+      this.geos[l] = buildPropGeometry(this.name, this.grip, this.side, l);
+      this.batches[l]?.setGeometry(this.geos[l]);
+      old.dispose();
+    });
+  }
   dispose() {
     for (const b of this.batches) b?.dispose();
     for (const g of this.geos) g?.dispose();
@@ -1126,6 +1134,11 @@ export class PeopleSystem {
     const a = new Arch(this, key, def, isAnimal);
     this.archs.set(key, a);
     return a;
+  }
+
+  /** build the drawn props of a kind again (their parts have been loaded: limbs.js) */
+  rebuildProps(which) {
+    for (const v of this.props.values()) if (which(PROPS[v.name])) v.rebuild();
   }
 
   propVariant(name, grip, side) {

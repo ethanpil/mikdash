@@ -251,7 +251,7 @@ export function buildMusaf(ctx, sim, opts = {}) {
     [['forelegs', 'limb_foreleg', 'limb_foreleg']],
     [['tail', 'limb_oketz', null], ['lleg', 'limb_oketz', 'limb']],
     [['breast', 'limb_chazeh', null], ['neck', 'limb_chazeh', 'limb_gerah']],
-    [['rflank', 'limb_dofen', null], ['lflank', 'limb_dofen', 'limb_dofen']],
+    [['rflank', 'limb_dofen', null], ['lflank', 'limb_dofen', 'limb_dofen_l']],
     [['innards', 'entrails_bazach', null]],
   ];
   const FR = { head: 0.29, shanks: 0.32, hide: 0.5, forelegs: 0.56, rleg: 0.6, open: 0.62, innards: 0.645, breast: 0.68, rflank: 0.72, neck: 0.76, lflank: 0.8, tail: 0.84, lleg: 0.88, row: 0.91 };

@@ -791,8 +791,8 @@ function scriptAnimal(P, job, lane) {
     // a lamb's or kid's limbs by six (Rambam MK 6:17, from Yoma 2:5–7); a ram's meat by five and its innards by two
     // (Yoma 2:7)
     const pairs = sp === 'ram'
-      ? [['limb_head', 'limb'], ['limb_foreleg', 'limb_foreleg'], ['limb_oketz', 'limb'], ['limb_chazeh', 'limb_gerah'], ['limb_dofen', 'limb_dofen'], ['entrails_bazach', null], ['entrails_bazach', null]]
-      : [['limb_head', 'limb'], ['limb_foreleg', 'limb_foreleg'], ['limb_oketz', 'limb'], ['limb_chazeh', 'limb_gerah'], ['limb_dofen', 'limb_dofen'], ['entrails_bazach', null]];
+      ? [['limb_head', 'limb'], ['limb_foreleg', 'limb_foreleg'], ['limb_oketz', 'limb'], ['limb_chazeh', 'limb_gerah'], ['limb_dofen', 'limb_dofen_l'], ['entrails_bazach', null], ['entrails_bazach', null]]
+      : [['limb_head', 'limb'], ['limb_foreleg', 'limb_foreleg'], ['limb_oketz', 'limb'], ['limb_chazeh', 'limb_gerah'], ['limb_dofen', 'limb_dofen_l'], ['entrails_bazach', null]];
     const n = pairs.length;
     const C = pairs.map((_, k) => new Track(null, `C${k}`, 'kohen'));
     B.tracks.push(...C);

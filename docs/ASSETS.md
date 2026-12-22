@@ -15,6 +15,9 @@ Everything under `public/assets/` is made by the scripts in `tools/bake/` from t
 | `people/skin-*.webp`, `people/cloth-*.webp` | Painted, simulated and baked by our scripts, no photographs (`tools/bake/people`) | ours |
 | `clouds/` (three skies, 1024 and 2048 px; 3.9 MB in all, one sky of one size loaded) | Our own renderer (`clouds.py`, `clouds.cpp`) | ours |
 | `smoke/` (the plume's 24 frames; 226 KB) | Our own fluid simulation and renderer (`smoke.py`, `smoke.cpp`) | ours |
+| `fire/wood-*` (the altar's firewood: bark of three trees, riven faces, ringed ends; 320 KB) | Poly Haven japanese_zelkova_bark, bark_willow_02, pine_bark; ambientCG TreeEnd002–005; the riven faces are ours (`firewood.py`) | CC0 1.0; ours |
+| `fire/flame.webp` (48 frames of a wood fire; 104 KB) | Our own fluid simulation (`flame.cpp` on `smoke.cpp`'s solver, `flame.py`) | ours |
+| `limbs/` (the parts of a lamb; 332 KB) | Modelled by our script (`limbs.py`), no photographs or scans | ours |
 | `room/kodesh` | Our own scene (`room-mirror.mjs`, `room-mirror-pack.py`) | ours |
 
 To rebuild the clouds (g++, Python 3 with numpy and Pillow; about 8 minutes on 4 cores, 4 GB of RAM):
@@ -25,6 +28,15 @@ To rebuild the smoke (same needs; about 10 minutes on 4 cores, 1 GB of RAM; `--p
 the app):
 
     python3 tools/bake/smoke.py
+
+To rebuild the flames (the same needs; about 12 minutes), the firewood (the source pictures downloaded into DIR first), the
+limbs (a Python with numpy and Blender's `bpy`; 1 minute), and to stack the altar's three piles again (seconds; after the
+piles in `site.js` or the logs' shapes change):
+
+    python3 tools/bake/flame.py
+    python3 tools/bake/firewood.py DIR
+    python tools/bake/limbs.py
+    node tools/bake/woodpile.mjs
 
 ## Interface
 

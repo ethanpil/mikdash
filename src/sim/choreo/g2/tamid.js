@@ -41,7 +41,7 @@ export const N_IN = 15;
 export const CARRIERS_FALLBACK = [
   { right: 'limb_head', left: 'limb', pose: 'carry_limbs' }, { right: 'limb_foreleg', left: 'limb_foreleg', pose: 'carry_limbs' },
   { right: 'limb_oketz', left: 'limb', pose: 'carry_limbs' }, { right: 'limb_chazeh', left: 'limb_gerah', pose: 'carry_limbs' },
-  { right: 'limb_dofen', left: 'limb_dofen', pose: 'carry_limbs' }, { right: 'entrails_bazach', left: null, pose: 'carry' },
+  { right: 'limb_dofen', left: 'limb_dofen_l', pose: 'carry_limbs' }, { right: 'entrails_bazach', left: null, pose: 'carry' },
   { right: 'solet', left: null, pose: 'carry' }, { right: 'chavitin', left: null, pose: 'carry' }, { right: 'wine_jug', left: null, pose: 'carry' },
 ];
 
@@ -341,7 +341,7 @@ export function buildTamid(ctx, P, cfg) {
     [['forelegs', 'limb_foreleg', 'limb_foreleg']],
     [['tail', 'limb_oketz', null], ['lleg', 'limb_oketz', 'limb']],
     [['breast', 'limb_chazeh', null], ['neck', 'limb_chazeh', 'limb_gerah']],
-    [['rflank', 'limb_dofen', null], ['lflank', 'limb_dofen', 'limb_dofen']],
+    [['rflank', 'limb_dofen', null], ['lflank', 'limb_dofen', 'limb_dofen_l']],
     [['shanks', 'bazach', null]],
   ];
   const holdPose = (pr) => (!pr ? 'stand' : /^limb/.test(pr[0] || '') || /^limb/.test(pr[1] || '') ? 'carry_limbs' : 'carry');
@@ -633,31 +633,6 @@ export function limbsUp(P, plan, scripts, order, times, from, into) {
     s.walk(rampDown(P, R.west + jit(0x75, 0.5, 'dw', k)), { speed: 1.05 });
   });
   return { picks, tossAt };
-}
-
-/**
- * The parts of a tamid on the great pile once thrown on (Tamid 7:3): each limb from its toss for `burn` minutes
- * (altar-night's LIMB_BURNS convention ⚙), spread over the east of the pile where they are thrown. The innards (their
- * bazach is not burnt), the flour and the chavitin are not shown on the fire. Keys: absolute (unwrapped) minutes.
- */
-export function pileItems(P, plan, tossAt, burn = 240, salt = 0) {
-  const g = P.altar.great, Zp = g.max[2] + 0.03;
-  const out = [];
-  let j = 0;
-  for (let k = 0; k < 5; k++) {
-    const ta = tossAt?.[k];
-    if (!Number.isFinite(ta)) continue;
-    const c = plan.carriers[k];
-    for (const nm of [c.right, c.left]) {
-      if (!nm) continue;
-      // on the pile's south part, where they are thrown from (limbsUp), in front of the flames' heart ⚙
-      const X = g.min[0] + 0.9 + 1.15 * (j % 5) + jit(0x7069 + salt, 0.2, 'px', j);
-      const Y = g.min[1] + 0.75 + 0.5 * Math.floor(j / 5) + 0.22 * (j % 2) + jit(0x7069 + salt, 0.12, 'py', j);
-      out.push({ name: nm, show: [ta + 0.1, ta + burn], keys: [{ t: ta + 0.1, X, Y, Z: Zp, h: (60 * j + 25 + salt * 37) % 360 }] });
-      j++;
-    }
-  }
-  return out;
 }
 
 /** the configuration of the morning or afternoon tamid for the current date (both modules build from this) */

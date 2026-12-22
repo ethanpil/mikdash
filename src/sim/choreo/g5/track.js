@@ -2,6 +2,7 @@
 // WALK along an authored route, CARRIED on another figure's walk), built once per date by the plan and evaluated as a
 // pure function of the sim time t. Times are minutes on the civil clock (no midnight wrap: the stream runs by day).
 import { SitePath } from '../../lib/path.js';
+import { RELEASE, burns, emptied } from '../../lib/throw.js';
 
 export const HOLD = 0, WALK = 1, CARRIED = 2;
 const AM = 0.48;
@@ -50,6 +51,13 @@ export class Track {
     if (!(t1 > this.t + 1e-6)) return this;
     const h = o.h ?? this.h;
     const p = o.p || this.p;
+    // thrown on the fire: his hands are empty from the moment it leaves them (lib/throw.js)
+    if ((o.pose === 'toss' || o.pose === 'throw') && o.ph?.k === 'one' && !o.done && (burns(o.prop) || burns(o.prop2))) {
+      const d = t1 - this.t, props = [o.prop ?? null, o.prop2 ?? null];
+      this.hold(this.t + d * RELEASE, { ...o, ph: one(0, d), done: true });
+      (this.thrown ||= []).push({ t: this.t, at: p.slice(), h, pose: o.pose, props, n: this.thrown?.length || 0 });
+      return this.hold(t1, { ...o, ph: one(-d * RELEASE, d * (1 - RELEASE)), prop: emptied(props[0]), prop2: emptied(props[1]), done: true });
+    }
     this.segs.push({ kind: HOLD, t0: this.t, t1, X: p[0], Y: p[1], Z: p[2], near: o.near ?? isNear(p[2]), h, pose: o.pose || 'stand', ph: o.ph,
       prop: o.prop ?? null, hand: o.hand || 'right', prop2: o.prop2 ?? null, lead: o.lead ?? null });
     this.t = t1; this.h = h;
@@ -108,6 +116,7 @@ export class Track {
   /** shift every time by dt (the plan builds an offering at a nominal start, then slides it into its lane) */
   shift(dt) {
     for (const s of this.segs) { s.t0 += dt; s.t1 += dt; }
+    for (const w of this.thrown || []) w.t += dt;
     this.t += dt;
     return this;
   }

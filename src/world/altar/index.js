@@ -8,6 +8,8 @@
 //                 libation cups, shit slab
 //   fire.js       the ash floor, the tapuach, the three ma'arachot (gizrin of a shortened amah) and their fires (fx 'pyre'),
 //                 the two Moshe-standard gizrin
+//   burning.js    ctx.altarFire: what the rites lay on the fires, at rest on the logs and burning (burn-plan.js, burn-shapes.js,
+//                 rest.js); the logs: woodpile.js, woodpile-laid.js (stacked offline), wood-tex.js
 //   kevesh.js     the kevesh (ground piece + flying span), the two small ramps, the revuvah, the marble and silver tables,
 //                 the silver machtah, Beit HaDeshen
 //   slaughter.js  the 24 rings, the 8 marble tables, the 8 nanasin with cedar blocks and iron hooks
@@ -35,6 +37,7 @@ import { AMAH } from '../../core/units.js';
 import { Buckets } from './lib.js';
 import { buildMizbeach } from './mizbeach.js';
 import { buildFire } from './fire.js';
+import { createBurning } from './burning.js';
 import { buildKevesh } from './kevesh.js';
 import { buildSlaughter } from './slaughter.js';
 import { buildKiyor } from './kiyor.js';
@@ -61,7 +64,7 @@ export async function build(ctx) {
     mat: (key, fallback) => (ctx.mats?.has?.(key) ? key : fallback),
   };
   const steps = [
-    ['mizbeach', buildMizbeach], ['fire', buildFire], ['kevesh', buildKevesh], ['slaughter', buildSlaughter],
+    ['mizbeach', buildMizbeach], ['fire', buildFire], ['burning', createBurning], ['kevesh', buildKevesh], ['slaughter', buildSlaughter],
     ['kiyor', buildKiyor], ['ulam-steps', buildUlamSteps], ['water', buildWater], ['kitchen', buildKitchen],
   ];
   const info = {};

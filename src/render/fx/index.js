@@ -28,7 +28,7 @@ import { getNoiseTexture } from './noise.js';
 import { kindPreset } from './presets.js';
 import { FireLights, FIRE_SHADOWS } from './lights.js';
 import { createGlint } from './glint.js';
-import { loadSmokeSim } from './smoke-sim.js';
+import { loadSmokeSim, loadFlameSim } from './smoke-sim.js';
 import { compileLater, compileScene, whenReady, rendersOffscreen } from '../warmup.js';
 import { sunAltitude, sunDir, envDirLights, lightIrradiance, ambientRadiance, exposure } from '../env-link.js';
 
@@ -38,6 +38,10 @@ const FALLBACK_P = 3e-5;
  * Display-referred soft cap for emission: post tiers ≈ 4 stops above mid-grey (cores pale yellow, bodies
  * orange). The low tier tone-maps every layer separately, so it needs a lower cap to keep colour.
  */
+// altar-fire: the glow round a simulated fire is what its own light does in the smoky air by it, a breath; at the old
+// noise cards' share it was a white ball that swallowed the flames, the wood and what lay on it
+// (a torch or a lamp stand's bowl keeps more of it: far off at night its glare is what is seen of it)
+const SIM_HALO = 0.05, SIM_HALO_SMALL = 0.35;
 const EMISSION_CAP = { low: 0.75, post: 3 };
 // Local eye adaptation to firelight. env meters sun/moon/sky only; a fire's own light and emission are scaled
 // by how far firelight at the viewer raises adaptation: a = (La / (La + La_fire))^SLOPE. Keeps half-float
@@ -190,6 +194,20 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
     if (ctx.params?.shot) loadSim();
     else ctx.bus?.on?.('firstFrame', () => setTimeout(loadSim, 1500));
   }
+  // altar-fire: the flames likewise, from frames of a simulated fire (?flames=0: the noise flames)
+  let flameLoad = null;
+  function loadFlames() {
+    flameLoad ||= loadFlameSim(mats.flameSim).then(async (t) => {
+      if (!t || disposed) return;
+      await compileFx(flames.geometry, mats.flameSim);
+      flames.mesh.material = mats.flameSim;
+    }).catch((e) => console.warn('[fx] simulated flames unavailable', e));
+    return flameLoad;
+  }
+  if (ctx.params?.raw?.get?.('flames') !== '0') {
+    if (ctx.params?.shot) loadFlames();
+    else ctx.bus?.on?.('firstFrame', () => setTimeout(loadFlames, 1200));
+  }
   // the simulated plume's motion, from the caller's rise speed: the tile rises rigidly at the rate of the smoke some
   // metres up (the shader drifts two layers against it to the speed of each height), and the coarse layer slower
   function animate(col, dt) {
@@ -327,7 +345,8 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
     const hp = f.preset.halo;
     halos.set(f.halo, 'iPos', f.pos.x, f.pos.y + f.size * 0.45, f.pos.z);
     const gk = f.gain ?? 1;
-    halos.set(f.halo, 'iParams', hp.radius * f.size, hp.frac * f.L * f.cur * haloScale * gk, f.seedInt % 97, 0);
+    halos.set(f.halo, 'iParams', hp.radius * f.size, hp.frac * f.L * f.cur * haloScale * gk, f.seedInt % 97,
+      f.preset.style === 'oil' || flames.mesh.material !== mats.flameSim ? 1 : hp.radius * f.size > 1.2 ? SIM_HALO : SIM_HALO_SMALL);
     halos.set(f.halo, 'iColor', f.color.r, f.color.g, f.color.b);
     const P = f.preset;
     if (f.bed) {
@@ -1033,8 +1052,24 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
     attachTorch,
     smokeColumn,
     /** resolves when the simulated smoke is drawn (or cannot be had); a screenshot waits for it */
-    smokeReady: () => Promise.all([simLoad, veilLoad]),
+    smokeReady: () => Promise.all([simLoad, veilLoad, flameLoad]),
     smokeVeil,
+    /** n small wood flames placed by the caller each frame (what burns on the altar): set(i, x, y, z (world), w, h, strength) */
+    licks(n) {
+      const s = Array.from({ length: n }, (_, i) => ({ slot: flames.alloc(), seed: (i * 6.18) % 10 }));
+      const L = kindPreset('pyre').L;
+      return {
+        set(i, x, y, z, w, h, k) {
+          const { slot, seed } = s[i];
+          flames.set(slot, 'iPos', x, y, z);
+          flames.set(slot, 'iSize', w, h);
+          flames.set(slot, 'iParams', seed, k, 1, 1.5);
+          flames.set(slot, 'iLean', 0, 0, 1, L);
+          flames.set(slot, 'iCore', 0.6);
+          flames.set(slot, 'iLayer', 0, 1, 0);
+        },
+      };
+    },
     setFire(id, intensity) {
       const f = fires.get(id);
       if (!f) { console.warn(`[fx] setFire: unknown fire "${id}"`); return; }
@@ -1101,7 +1136,7 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
     dispose() {
       for (const b of [flames, halos, embers, smoke, beds, spills]) b.dispose();
       disposed = true;
-      for (const m of [mats.flame, mats.halo, mats.ember, mats.smoke, mats.smokeSim, mats.veil, mats.bed, mats.glint, mats.spill]) m.dispose();
+      for (const m of [mats.flame, mats.flameSim, mats.halo, mats.ember, mats.smoke, mats.smokeSim, mats.veil, mats.bed, mats.glint, mats.spill]) m.dispose();
       veil?.mesh.geometry.dispose();
       if (sim) for (const t of sim.textures) t.dispose();
       glint.dispose();

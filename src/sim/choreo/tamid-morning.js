@@ -21,9 +21,10 @@
 // The module is `always`: it keeps the lamb chamber's lambs (no fewer than six, Arachin 2:5), the vessels set out on the
 // silver and marble tables until they go back in the evening ⚙, the salt on the ramp (Menachot 21b) and both temidim's
 // limbs on the fire. Every pose is a pure function of (t, date); the shared builder (g2/tamid.js) lays out both temidim.
+import { layThrown } from '../lib/throw.js';
 import { Script, runScripts, FreeProps, setLead, playerNear, phaseFn, evalScript, jit, SPEED, within, wrap, since } from './g2/lib.js';
 import { places } from './g2/places.js';
-import { buildTamid, planAfternoon, limbsUp, kohenGadol, pileItems, tamidWindows, cfgFor, lambSpots, vesselTable, buildReturn,
+import { buildTamid, planAfternoon, limbsUp, kohenGadol, tamidWindows, cfgFor, lambSpots, vesselTable, buildReturn,
   silverSlot, VESSEL_LOADS, RETURN_TRIPS, CREW, CREW_N, SEEDS } from './g2/tamid.js';
 import { cueAt, crossed } from '../lib/cue.js';
 import { window4, rand } from '../lib/core.js';
@@ -34,7 +35,6 @@ import { crewRole, CREW_PHRASE, crewDoing, lambDoing, lambState, LAMB_WHY } from
 
 const NEAR = 45;            // m — captions for what can be seen and heard close by
 const WICKET = 'azarah.gate.moked.pishpash';
-const LIMB_BURNS = 240;     // minutes a limb stays visible on the fire (= altar-night.js) ⚙
 const N_UP = 8;             // the fourth lottery's: the six limbs, the flour, the chavitin (lotteries' Gazit men 11–18)
 
 // ---- inspect hooks (console-design §6.2; describe/tamid.js): each crew slot is one of the second lottery's tasks
@@ -285,11 +285,10 @@ function plan(ctx, sim, state) {
     it.keys = it.keys.map((k) => ({ ...k, t: wrap(k.t) }));
   }
   for (const it of items) if (it.part == null) { it.show = it.show.map(wrap); it.keys = it.keys.map((k) => ({ ...k, t: wrap(k.t) })); }
-  // both temidim's limbs on the great pile from their throw (Tamid 7:3), burning for hours ⚙ — this module is always
-  // relevant, so the afternoon's stay after tamid-afternoon's window
-  for (const it of [...pileItems(P, M, up.tossAt, LIMB_BURNS, 0), ...pileItems(P, A, PA.up.tossAt, LIMB_BURNS, 1)]) {
-    items.push({ ...it, show: it.show.map(wrap), keys: it.keys.map((k) => ({ ...k, t: wrap(k.t) })) });
-  }
+  // both temidim's parts on the great pile from their throw (Tamid 7:3), burning for hours: the altar's own module draws
+  // them from the moment they leave the hand (world/altar/burning.js); this module is always relevant, so the afternoon's
+  // stay after tamid-afternoon's window
+  layThrown(ctx, 'tamid', [...U, KG?.kg, ...A.crew]);
   // the salt kept on the ramp, always ⚙
   const salt = cfgFor('morning', ctx, P, Wall).salt;
   items.push({ name: 'salt', show: null, keys: [{ t: 0, X: salt[0], Y: salt[1], Z: salt[2], h: 20 }] });
