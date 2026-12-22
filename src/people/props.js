@@ -2453,16 +2453,16 @@ const Z2X = () => new Matrix4().makeBasis(V(0, 0, -1), V(0, 1, 0), V(1, 0, 0)); 
 // the 'palm' grip of a heavy part (clips.js carry_heavy at scale 1, 'man' rig): the right palm's anchor posed once, the
 // part's frame turned so that it lies level whatever the hand's own rotation (rot = (hand · fist→hand)⁻¹, as the basket's
 // rims), its origin on the palms' line at his middle, 2.2 cm above the anchor (the palm's surface over the fist centre)
-let _heavyGrip = null;
-function heavyGrip() {
-  if (_heavyGrip) return _heavyGrip;
+/** the 'palm' grip that seats a thing level on both palms of a pose (its fn): y = its origin over the palm's surface */
+function levelGrip(fn, y = 0.022) {
   const rig = getRig('man'), P = new PoseBuilder(rig);
-  P.reset(); BULL_CLIPS.carry_heavy.fn(P, rig, 0);
+  P.reset(); fn(P, rig, 0);
   const q = P.worldQ('hand_r'), a = P.worldPos('hand_r').add(gripOffset(rig, 'r').applyQuaternion(q));
   const rot = M_R.clone().invert().multiply(new Matrix4().makeRotationFromQuaternion(q).invert());
-  _heavyGrip = { grip: [a.x, -0.022, 0], rot };
-  return _heavyGrip;
+  return { grip: [a.x, -y, 0], rot };
 }
+let _heavyGrip = null;
+const heavyGrip = () => (_heavyGrip ||= levelGrip(BULL_CLIPS.carry_heavy.fn));
 const HEAVY_GRIPS = { get palm() { return heavyGrip(); }, free: { rot: ID(), pos: [0, 0, 0] } };
 
 /** the bull as it lies bound for the slaughter and the flaying (animal-clips 'bound', phase 0), its skinning matrices */
@@ -2885,7 +2885,9 @@ for (const [k, g] of Object.entries(POUR)) {
 // sudar too — the segan's waved cloth is a signal seen across the court (Tamid 7:3: Ben Arza and the Levites act on it)
 export const HELD_VESSELS = new Set(['mizrak_gold', 'mizrak_silver', 'machtah_silver', 'machtah_gold', 'machtah_gold_yk', 'kaf', 'kaf_covered',
   'bazach', 'kuz', 'teni', 'flask', 'bowl', 'cup_gold', 'wine_jug', 'oil_flask', 'solet', 'chavitin', 'entrails_bazach', 'machavat', 'marcheshet',
-  'sudar', 'eimurim', 'eimurim_goat', 'measure', 'clay_pot']);
+  'sudar', 'eimurim', 'eimurim_goat', 'measure', 'clay_pot',
+  // what the pose is about: without it a trumpeter raises empty hands and a flayer strokes the air (LOD 2 begins ≈ 3 m away on low)
+  'trumpet', 'chalil', 'shofar', 'cymbal', 'knife', 'knife_flay']);   // (and the limbs, below)
 
 // props that can stand on the palms in a two-handed carry
 for (const k of ['solet', 'chavitin', 'salt', 'wine_jug', 'marcheshet', 'machavat', 'entrails_bazach', 'cup_gold', 'kaf_covered']) VESSELS.add(k);
@@ -2912,6 +2914,7 @@ const ON_PALMS = { stand: 'carry_limb', walk: 'carry_limb_walk', carry: 'carry_l
 // … and a dish on them, its contents cast from it
 for (const k of ['entrails_bazach', 'solet', 'chavitin', 'eimurim', 'eimurim_goat', 'entrails']) PROPS[k].poses = { ...ON_PALMS, toss: 'toss_dish', ...PROPS[k].poses };
 for (const k of Object.keys(PROPS)) if (/^limb(_|$)/.test(k)) {
+  HELD_VESSELS.add(k);
   PROPS[k].poses = ON_PALMS;
   PROPS[k].poses2 = { stand: 'carry_limbs', walk: 'carry_limbs_walk', carry: 'carry_limbs', carry_walk: 'carry_limbs_walk', carry_limbs: 'carry_limbs', carry_limbs_walk: 'carry_limbs_walk', toss: 'toss', reach_table_limb: 'reach_table_limbs', reach_down_limb: 'reach_down_limbs' };
 }
@@ -3107,7 +3110,7 @@ export const PROP_NAMES = Object.keys(PROPS).filter((k) => k[0] !== '_');   // (
 export const _bedding = { sleeperField, coverHeights, sampleH, COVER };
 export { Color, Quaternion };
 /** what festival-props.js builds its things from */
-export const PROP_KIT = { S, vessel, rod, rodY, curve, sg, eul, PALM, ID };
+export const PROP_KIT = { S, vessel, rod, rodY, curve, sg, eul, PALM, ID, levelGrip };
 
 /**
  * Which hand draws what: a the thing in his right (or only) hand, b the one in his left, or null; written to out as

@@ -35,9 +35,10 @@ function play(ctx, slot, script, t, out, fns, i) { evalScript(script, t, out, fn
 
 // ---------------------------------------------------------------------------------------------- the two loaves
 const WAVE_AT = [237.4, 333.4, Z], WAVE_H = 292;       // east of the altar, his face toward the Heichal ⚙
-const LAMB = [{ z: -0.27 }, { z: -0.56 }];              // the two side by side across his forearms (m before him)
+const LAMB = [{ z: -0.56 }, { z: -0.27 }];              // the two side by side across his forearms (m before him)
 function planLoaves(e) {
-  const T = { up: e + 4.1, w0: e + 5, w1: e + 7, off: e + 7.7, w2: e + 11, w3: e + 13 };
+  const T = { up: e + 4.1, lift: e + 3.7, down: e + 8.1, w0: e + 5, w1: e + 7, off: e + 7.7, w2: e + 11, w3: e + 13 };
+  Object.assign(T, { on1: T.up + 0.3, off1: T.w1 + 0.25, on2: T.w2 - 0.4, off2: T.w3 + 0.3 });
   // he who waves: his arms beneath, first the lambs and the bread, then the bread with the breast and the thigh
   const W = S16(e - 1, [235.6, 318, Z], 0, 'waver').walkAt(e + 1.4, [[236.6, 326, Z], WAVE_AT]);
   W.until(T.up - 0.35, { pose: 'stand', heading: 20, sway: 8, seed: 5 });
@@ -54,30 +55,33 @@ function planLoaves(e) {
   const lead = [0, 1].map((i) => {
     const at = [WAVE_AT[0] - 1.1 + i * 2.7, WAVE_AT[1] + 3.4 - i * 0.7, Z];
     const L = S16(e + 0.2 + i * 0.12, [238.2, 372 + i * 2, Z], 180, 'lamb-lead').walk([[238.2 + i * 0.6, 345, Z], at], { speed: 0.72, pose: 'lead_walk' });
-    L.until(T.up - 0.5, { pose: 'lead', face: WAVE_AT }); L.act(0.14, { pose: 'kneel', phase: [0, 0.3], face: WAVE_AT }); L.until(T.up - 0.02, { pose: 'carry_lamb', face: WAVE_AT });
-    L.until(T.off - 0.06, { pose: 'stand', face: WAVE_AT, sway: 5, seed: 20 + i });
-    L.act(0.16, { pose: 'stand', face: WAVE_AT });
+    // he stoops, takes the lamb on his arms, steps up and lays it on the other's arms; and so back again
+    const lay = [WAVE_AT[0] + [-1.3, 0.35][i], WAVE_AT[1] + [2.1, 1.85][i], Z], face = { face: WAVE_AT };
+    L.until(T.lift - 0.1, { pose: 'lead', ...face }); L.act(0.1, { pose: 'kneel', phase: [0, 0.3], ...face });
+    L.until(T.up - 0.18, { pose: 'carry_arms', ...face }); L.walk([lay], { speed: 0.5, pose: 'carry_arms_walk' }); L.until(T.up + 0.03, { pose: 'carry_arms', ...face });
+    L.walk([at], { speed: 0.4 }); L.until(T.off - 0.16, { pose: 'stand', ...face, sway: 5, seed: 20 + i });
+    L.walk([lay], { speed: 0.5 }); L.until(T.off + 0.05, { pose: 'carry_arms', ...face });
+    L.walk([at], { speed: 0.5, pose: 'carry_arms_walk' }); L.until(T.down, { pose: 'carry_arms', ...face }); L.act(0.1, { pose: 'kneel', phase: [0.3, 0], ...face });
     L.walk([[238.4 + i * 0.7, 345, Z], [238.2, 374 + i * 2, Z]], { speed: 0.78, pose: 'lead_walk' });
     return L;
   });
   const lambs = [0, 1].map((i) => {
     const a = lead[i].steps[0], end = [WAVE_AT[0] - 1.1 + i * 2.7, WAVE_AT[1] + 5.0 - i * 0.7, Z];
     const L = S16(lead[i].t0, [238.2, 373.7 + i * 2, Z], 180, 'lamb').walk([[238.2 + i * 0.6, 346.6, Z], end], { until: lead[i].t0 + a.u1, pose: 'walk_led' });
-    L.until(T.up - 0.36, { pose: 'stand_led', heading: 190, sway: 10, seed: i });
-    L.hide(T.off + 0.1, [end[0], end[1], Z], 20);
+    L.until(T.down, { pose: 'stand_led', heading: 190, sway: 10, seed: i });
     L.act(0.02, { pose: 'stand_led', heading: 20 });
     L.walk([[238.4 + i * 0.7, 343.4, Z], [238.2, 372.3 + i * 2, Z]], { until: lead[i].now(), pose: 'walk_led' });
     return L;
   });
   // the bread, a loaf on each man's palms; laid on, taken off again, and laid on once more
   const bread = [0, 1].map((i) => {
-    const at = [WAVE_AT[0] + 1.5 - i * 3.9, WAVE_AT[1] - 2.3 + i * 0.4, Z], LO = { props: ['shtei_halechem', null] };
+    // they wait at his left, clear of the lambs' men, step up to lay the loaf on, and step back
+    const at = [WAVE_AT[0] - 3.1 + i * 2.1, WAVE_AT[1] - 3.4 - i, Z], lay = [WAVE_AT[0] - 1.75 + i * 1.2, WAVE_AT[1] - 1.05 - i * 0.8, Z], LO = { props: ['shtei_halechem', null] };
     const B = S16(e + 0.5 + i * 0.1, [235 + i * 0.9, 296 - i * 2, Z], 0, 'bread').walk([[236.4 + i * 0.4, 312, Z], at], { speed: 0.85, pose: 'carry_two_walk', ...LO });
-    B.until(T.up + 0.18 + i * 0.12, { pose: 'carry_two', face: WAVE_AT, ...LO });
-    B.until(T.w1 + 0.25 + i * 0.12, { pose: 'stand', face: WAVE_AT });
-    B.until(T.w2 - 0.4 + i * 0.12, { pose: 'carry_two', face: WAVE_AT, ...LO });
-    B.until(e + 13.25 + i * 0.12, { pose: 'stand', face: WAVE_AT });
-    B.until(e + 13.7 + i * 0.12, { pose: 'carry_two', face: WAVE_AT, ...LO });
+    const F = { face: WAVE_AT }, on = (t) => { B.walkAt(t - 0.02, [lay], { speed: 0.5, pose: 'carry_two_walk', ...LO, wait: { pose: 'carry_two', ...F, ...LO } }); B.until(t, { pose: 'carry_two', ...F, ...LO }); B.act(0.03, { pose: 'carry_two', ...F }); B.walk([at], { speed: 0.4 }); };
+    const off = (t) => { B.walkAt(t - 0.02, [lay], { speed: 0.5, wait: { pose: 'stand', ...F, sway: 5, seed: 30 + i } }); B.until(t, { pose: 'carry_two', ...F }); B.act(0.03, { pose: 'carry_two', ...F, ...LO }); B.walk([at], { speed: 0.4, pose: 'carry_two_walk', ...LO }); };
+    on(T.on1 + i * 0.12); off(T.off1 + i * 0.12); on(T.on2 + i * 0.12); off(T.off2 + i * 0.12);
+    B.until(e + 13.9 + i * 0.12, { pose: 'carry_two', ...F, ...LO });
     B.walk([[236.8 + i, 316, Z], [236, 300 - i * 2, Z]], { speed: 0.9, pose: 'carry_two_walk', ...LO });
     return B;
   });
@@ -186,7 +190,7 @@ function planCourt(e) {
     S.walk([[i > 3 ? 196.4 : 203.2, 276.4, Z], [q[0], q[1] - 0.6, Z], q], { speed: 0.9, pose: 'carry_shoulder_walk', zExact: true, ...H });
     S.until(T + 0.75, { pose: 'carry_shoulder', heading: 340, sway: 3, seed: i, ...H });
     S.until(T + 0.9, { pose: 'carry', heading: 270, ...H });
-    S.until(T + 1.5, { pose: 'wave', heading: 270, phase: (t) => phaseAt(t, T + 0.9, 0.4), ...H });
+    S.until(T + 1.5, { pose: 'wave_basket', heading: 270, phase: (t) => phaseAt(t, T + 0.9, 0.4), ...H });
     S.until(e + 22 + i * 0.12, { pose: 'carry', heading: 335, sway: 3, seed: i, ...H });
     const d = DOWN(i), st = [d[0], d[1] - 0.95, Z];
     S.walk([[(q[0] + st[0]) / 2, 300 - (i % 2) * 0.4, Z], st], { speed: 0.8, pose: 'carry_walk', zExact: true, ...H });
@@ -197,7 +201,7 @@ function planCourt(e) {
     S.walk([row], { speed: 0.9, zExact: true });
     S.until(Math.max(S.now() + 0.05, e + 24.4), { pose: 'stand', heading: 300 });
     S.once('prostrate', { heading: 300 });
-    S.act(0.1, { pose: 'stand', heading: 180 });
+    S.act(0.1 + (i % 4) * 0.09 + (i >> 2) * 0.05, { pose: 'stand', heading: 180 });
     S.walk([[207, 273, Z], [231, 270.6, Z], [237, 298, Z], [239.5, 324, Z], [250, 330, EY], [264, 330.5, EY]], { speed: 1.15, zExact: false });
     men.push(S);
     // the kohen: his palms beneath the basket, face to face, in one movement with him
@@ -231,18 +235,22 @@ export default festivalModule({
         for (const c of S.people) c.show('stand');
         runScripts(ctx, S.kohanim, P.kohanim, t, o, S.fk);
         // where a load on his forearms is now
-        const first = t < T.off, on = t >= T.up && t < T.off + 0.1, w = t >= T.w0 && t < T.w1 ? T.w0 : t >= T.w2 && t < T.w3 ? T.w2 : null;
+        const first = t < T.off, on = t >= T.up && t < T.off, w = t >= T.w0 && t < T.w1 ? T.w0 : t >= T.w2 && t < T.w3 ? T.w2 : null;
         const { fwd, up } = w == null ? { fwd: 0, up: 0 } : wavePhase(phaseAt(t, w, 0.14));
         const at = (z, y, x = 0) => from(WAVE_AT, WAVE_H, -z + ARMS_LOAD.fwd * fwd, x, y + ARMS_LOAD.up * up);
         P.lambs.forEach((s, i) => {
           const sl = S.lambs.slot(i);
           if (on) { const p = at(LAMB[i].z, ARMS_LOAD.y); sl.show().place(...p).heading(WAVE_H + 90).pose('bound', 0.3 * i); setLead(sl, null); return; }
+          if (t >= T.lift && t < T.down) {        // on the arms of the man who led it
+            const l = evalScript(P.lead[i], t, S.o2, S.fk[1 + i] ||= phaseFn(ctx, S.kohanim.slot(1 + i)));
+            sl.show().place(...from([l.X, l.Y, l.Z], l.h, -ARMS_LOAD.z, 0, ARMS_LOAD.y)).heading(l.h + 90).pose('bound', 0.3 * i); setLead(sl, null); return;
+          }
           const q = play(ctx, sl, s, t, S.o2, S.fl, i);
           setLead(sl, q.vis ? S.kohanim.slot(1 + i) : null);
         });
         const H = S.held.begin();
         for (let i = 0; i < 2; i++) {
-          const laid = first ? t > T.up + 0.18 + i * 0.12 && t < T.w1 + 0.25 + i * 0.12 : t > T.w2 - 0.4 + i * 0.12 && t < ev.t0 + 13.25 + i * 0.12;
+          const laid = first ? t >= T.on1 + i * 0.12 && t < T.off1 + i * 0.12 : t >= T.on2 + i * 0.12 && t < T.off2 + i * 0.12;
           if (!laid) continue;
           H.put(i, ...(first ? at(LAMB[i].z, ARMS_LOAD.y + 0.205) : at(LAMB[i].z - 0.03, ARMS_LOAD.y - 0.005)), WAVE_H);
         }

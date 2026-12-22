@@ -12,6 +12,8 @@
 //   wave_pair   tenufah with one thing on both palms: out and back, up and down (Menachot 61a), at an unhurried pace
 //   carry_arms / carry_arms_walk / wave_arms   a load lying across both forearms (the two living lambs: Menachot 5:6)
 //   bear_r / bear_l (+ _walk)  a pole along his way on the right / left shoulder, that hand on it (the golden table's poles)
+//   take_handful the handful of the omer (Menachot 11a) from above its vessel's rim; the vessel on the left palm
+//   lay_handful the handful let go over the vessel another holds (contents.js RELEASE.lay_handful)
 //   tip_basket  a basket held by its rims, emptied forward (contents.js RELEASE.tip_basket)
 //   sift, beat, grind, turn_pipe, spread_grain   kneeling at work on the omer's barley (Menachot 10:4)
 //   reap        stooped, a handful of stalks in the left hand, the sickle in the right drawn through it
@@ -29,7 +31,7 @@ export const STAFF_PAIR = { apart: 1.22, side: 0.17, y: 1.405 };
 /** where a load lies on the forearms (m, figure frame, scale 1) and how far the waving carries it (scenes place it) */
 export const ARMS_LOAD = { y: 0.9, z: -0.4, fwd: 0.1, up: 0.11 };
 /** the hand mill and the pierced pipe before a kneeling man (m) */
-export const MILL = { z: -0.52, r: 0.12, y: 0.36 };
+export const MILL = { z: -0.46, r: 0.1, y: 0.375 };
 export const PIPE = { x: 0.1, y: 0.42, z: -0.5, r: 0.055 };
 export const wavePhase = (ph) => ({ fwd: ph < 0.5 ? sin(ph * 2 * TAU) : 0, up: ph >= 0.5 ? sin((ph - 0.5) * 2 * TAU) : 0 });
 
@@ -150,6 +152,28 @@ export function festivalClips({ stance, armHang, fist, openHand, walkBody, breat
         underLoad(P, r, ARMS_LOAD.fwd * fwd, ARMS_LOAD.up * up);
       },
     },
+    take_handful: {     // kemitzah out of the omer's vessel, which is deeper than a dish: the hand comes down from above its rim
+      frames: 32, loop: false, rate: 0.3, grip: 'palm', hand: 'l',
+      fn(P, r, ph) {
+        const k = r.dims.H / 1.67, dip = smooth(0.12, 0.4, ph) * (1 - smooth(0.66, 0.95, ph)), shut = smooth(0.42, 0.62, ph);
+        stance(P, r, { lean: -8, chest: -4, head: -16 });
+        const h = palmUp('l');
+        openHand(P, 'l', V(-0.06 * k, r.dims.H * 0.56, -0.3 * k), h.thumb, h.fingers, { curl: 30, elbow: [0.6, -1, 0.5] });
+        openHand(P, 'r', V(0.02 * k, r.dims.H * (0.735 - 0.045 * dip), -0.31 * k), V(-1, 0, -0.1), V(0, -0.95, -0.3), { curl: 24 + 66 * shut, icurl: 20 + 60 * shut, thumb: 22 + 18 * shut, elbow: [0.8, -0.5, 0.3] });
+        breathe(P, ph);
+      },
+    },
+    lay_handful: {      // the handful just taken (kemitzah), the hand opened over the vessel his fellow holds before him; his own on the left palm
+      frames: 32, loop: false, rate: 0.3, grip: 'palm', hand: 'l',
+      fn(P, r, ph) {
+        const k = r.dims.H / 1.67, out = smooth(0.06, 0.42, ph) * (1 - smooth(0.72, 1, ph)), open = smooth(0.5, 0.62, ph);
+        stance(P, r, { lean: -8 - 4 * out, chest: -4 - 3 * out, head: -16 });
+        const h = palmUp('l');
+        openHand(P, 'l', V(-0.06 * k, r.dims.H * 0.56, -0.3 * k), h.thumb, h.fingers, { curl: 30, elbow: [0.6, -1, 0.5] });
+        openHand(P, 'r', V((0.02 - 0.06 * out) * k, r.dims.H * 0.735, (-0.31 - 0.17 * out) * k), V(-1, 0, -0.1), V(0, -0.95 + 0.3 * out, -0.3 - 0.4 * out), { curl: 90 - 70 * open, icurl: 80 - 66 * open, thumb: 40 - 20 * open, elbow: [0.6, -1, 0.3] });
+        breathe(P, ph);
+      },
+    },
     tip_basket: {
       frames: 48, loop: false, rate: 1 / 6, grip: 'rims', hand: 'r',
       fn(P, r, ph) {
@@ -180,14 +204,24 @@ export function festivalClips({ stance, armHang, fist, openHand, walkBody, breat
         openHand(P, 'l', V(-0.16 * k, 0.5 * k, -0.2 * k), V(0, 0.2, -1), V(0, -1, -0.35), { curl: 22, elbow: [0.5, -0.5, 1] });
       },
     },
+    pour_high: {                               // a jug or bowl tipped into a vessel another man holds before him (its rim ≈ 1.13 m)
+      frames: 40, loop: false, rate: 1 / 5, grip: 'pour', hand: 'r',
+      fn(P, r, ph) {
+        const k = r.dims.H / 1.67, D = Math.PI / 180;
+        const up = smooth(0, 0.28, ph) * (1 - smooth(0.78, 1, ph)), a = 74 * D * smooth(0.32, 0.5, ph) * (1 - smooth(0.62, 0.76, ph));
+        stance(P, r, { lean: -4 * up, chest: -3 * up, neck: 2 * up, head: -10 * up });
+        fist(P, r, 'r', V(0.17 * k, r.dims.H * 0.58, -0.28 * k).lerp(V(0.06 * k, 1.46 * k, -0.47 * k), up), V(0, -sin(a), -cos(a)), V(0.12, -cos(a), sin(a)), { elbow: [0.9, -0.5, 0.3] });
+        armHang(P, 'l', { flex: 6 + 6 * up, elbow: 16 + 8 * up });
+      },
+    },
     grind: {
       frames: 32, loop: true, rate: 0.55,
       fn(P, r, ph) {
         const k = r.dims.H / 1.67, a = ph * TAU, x = MILL.r * cos(a), z = MILL.z + MILL.r * sin(a);
-        kneelWork(P, r, -17 - 4 * -sin(a), -16);
+        kneelWork(P, r, -25 + 6 * sin(a), -8);
         P.rot('chest', -10, -5 * cos(a), 0);
         fist(P, r, 'r', V(x * k, (MILL.y + 0.045) * k, z * k), UP, V(-0.6, 0, -1), { elbow: [0.8, -0.5, 0.4] });
-        fist(P, r, 'l', V(x * k, (MILL.y + 0.115) * k, z * k), UP, V(0.6, 0, -1), { elbow: [0.8, -0.5, 0.4] });
+        fist(P, r, 'l', V(x * k, (MILL.y + 0.1) * k, z * k), UP, V(0.6, 0, -1), { elbow: [0.8, -0.5, 0.4] });
       },
     },
     turn_pipe: {

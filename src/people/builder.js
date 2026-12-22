@@ -384,11 +384,12 @@ export class MeshBuilder {
     if (o.nfix) for (const [f, t, fn] of o.nfix) this.normalFix(f + base, t + base, fn);
   }
 
-  /** append only what another builder drew in mask groups (a halter over an animal modelled otherwise) */
-  mergeGroups(o) {
+  /** append only what another builder drew in mask groups (a halter over an animal modelled otherwise), and its vertices from
+   * `from` to `to` (a wreath) */
+  mergeGroups(o, from = 0, to = 0) {
     const map = new Map();
     for (let t = 0; t < o.idx.length; t += 3) {
-      if (o.mat[o.idx[t] * 4 + 3] < 8) continue;
+      if (o.mat[o.idx[t] * 4 + 3] < 8 && !(o.idx[t] >= from && o.idx[t] < to)) continue;
       for (let c = 0; c < 3; c++) {
         const i = o.idx[t + c];
         if (!map.has(i)) {

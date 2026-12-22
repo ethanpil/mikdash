@@ -179,6 +179,7 @@ export const RELEASE = {
   pour: { at: [0.4, 0.66], kind: 'pour', fall: [0.05, 0.32] },
   pour_low: { at: [0.4, 0.62], kind: 'pour', fall: [0.05, 0.3] },
   pour_out: { at: [0.4, 0.62], kind: 'pour', fall: [0.05, 0.35] },
+  pour_high: { at: [0.4, 0.62], kind: 'pour', fall: [0.02, 0.1] },
   throw: { at: [0.445, 0.5], kind: 'throw', fall: [1.5, 0.35] },
   // the other way: what runs into the vessel from the prop's point (the lamb's neck), its level rising (f0 < f1)
   receive: { at: [0.1, 0.86], kind: 'fill' },
@@ -401,3 +402,6 @@ export function landsAfter(name, rate, D = 1.5) {
   const R = RELEASE[name];
   return R.at[0] / rate + (R.kind === 'throw' ? throwTime(D) : 0.25);
 }
+
+/** what the right hand alone lets go of, by clip, while the vessel is in the left: the salt, and the omer's handful (festival-props.js) */
+export const PINCHED = { salt: { name: '_pinch', side: 'r', c: parseProp('_pinch:salt/1>0') } };

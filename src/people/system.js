@@ -17,7 +17,7 @@ import { inHands, PROPS, HELD_VESSELS, buildPropGeometry, propAttach, propTip, p
 import { LYRES, sounding, stringAt } from './lyres.js';
 import * as GW from './giveway.js';
 import { isRun, stridePhase, watchFeet, poseFor, placeFeet } from './footwork.js';
-import { parseProp, baseProp, CONTENTS, INSIDE, surface, fillAt, flow, flowing, flicked, releasePhase } from './contents.js';
+import { PINCHED, parseProp, baseProp, CONTENTS, INSIDE, surface, fillAt, flow, flowing, flicked, releasePhase } from './contents.js';
 import { createPeopleMaterial, createPeopleDepthMaterials, HUMAN_RIG_ID, EMBER } from './material.js';
 import { ContactShadows, poseFootprint, hoofPrints } from './contact.js';
 import { figuresCastShadows } from '../core/quality.js';
@@ -138,7 +138,7 @@ const _mv = new Matrix4();
 const FEET_M = 32;       // nearer than this (m) a man who turns or shifts on the spot steps (footwork.js)
 const CONTENTS_M = 45;
 const _sa = new Vector3(), _sb = new Vector3();
-const PINCH = { name: '_pinch', side: 'r', c: parseProp('_pinch:salt/1>0') };   // what he strews from the bowl in his left hand (clip salt)   // beyond this (m) what a vessel holds is not drawn: a few pixels
+// beyond this (m) what a vessel holds is not drawn: a few pixels
 const _e2 = new Float32Array(16);
 
 // distinct prop batches (draw calls) per frame by tier (low … ultra); see the draw loop
@@ -1641,7 +1641,8 @@ export class PeopleSystem {
       const s1 = showProp(prop, lod, alpha, near, actorV), s2 = showProp(prop2, lod, alpha, near, actorV);
       if (s1 || s2) {
         const np = inHands(clip, s1 ? prop : null, s2 ? prop2 : null, PL);
-        if (clip.name === 'salt' && lod < 2 && dist < 14) this._pushContents(PINCH, 'palm', clip, phase, e16, _fa, propAttach('_pinch', 'palm', 'r', arch.rig), lod, 'r', arch);
+        const pinch = PINCHED[clip.name];
+        if (pinch && lod < 2 && dist < 14) this._pushContents(pinch, 'palm', clip, phase, e16, _fa, propAttach('_pinch', 'palm', 'r', arch.rig), lod, 'r', arch);
         if (lod < 2 && dist < 20) {      // (the finger's drops: sprinkling)
           const T = flicked(prop2 || prop, clip, phase);
           if (T) this._pushDrops(T, 'palm', clip, phase, T.R.at[0] + 0.02, e16, propAttach('_finger', 'palm', 'r', arch.rig), lod, 'r', arch, T.R);
