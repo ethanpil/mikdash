@@ -7,9 +7,10 @@
 // hook, or hung from a staff on two men's shoulders, and flayed; its fats go to a marble table and from there up the ramp; the
 // lamb is wrapped in its hide and slung behind. Four places of slaughter, one lamb every 12 seconds. The same figures come
 // again as another family once they have gone back among the people.
-import { CylinderGeometry } from 'three';
+import { CylinderGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry } from 'three';
 import { festivalModule, datedSet, CourtCrowd } from '../festival/kit.js';
 import { m2w, AMAH } from '../../../core/units.js';
+import { compileLater } from '../../../render/warmup.js';
 import { since } from '../../lib/core.js';
 import { places, rampUp, rampDown } from '../g2/places.js';
 import { places as songPlaces } from '../g3/places.js';
@@ -363,11 +364,7 @@ export default festivalModule({
     'ep-washing': {
       lead: 0.5, lag: 1,
       init: ({ ctx, sim }) => ({
-        // the sheet of water: squares of the floor, lying one after another from the channel outward
-        sheets: Array.from({ length: 12 }, (_, i) => datedSet(ctx, `ep.wash-${i}`, (b) => {
-          const X = FLOOR.x[0] + ((i % 4) * (FLOOR.x[1] - FLOOR.x[0])) / 4, Y = FLOOR.y[0] + (Math.floor(i / 4) * (FLOOR.y[1] - FLOOR.y[0])) / 3;
-          b.box([X, Y, Z - 0.05], [X + (FLOOR.x[1] - FLOOR.x[0]) / 4, Y + (FLOOR.y[1] - FLOOR.y[0]) / 3, Z], 'water');
-        })),
+        film: waterFilm(ctx, 4, 3),
         men: sim.pool({ name: 'pesach-wash', role: 'kohen', count: 6, seed: 0x9361, importance: 3, avnet: false }), fns: [], out: {},
       }),
       plan: ({ ctx }, ev) => {
@@ -390,17 +387,38 @@ export default festivalModule({
       update({ ctx, t, say }, m, S) {
         runScripts(ctx, S.men, S.plan.S, t, S.out, S.fns);
         // it rises over the stones in 8 minutes and is gone in 4: a finger's depth ⚙
-        S.sheets.forEach((s, i) => {
-          const d = i / 12, up = Math.min(1, Math.max(0, (m - 2 - d * 5) / 3)), dn = Math.min(1, Math.max(0, (m - 14 - (1 - d) * 2) / 2)), q = up * (1 - dn);
-          s.show(q > 0.002);
-          if (q > 0.002) { s.group.position.y = (0.012 + 0.05 * (q - 1)) * AMAH + q * 0.012; s.moved(); }
+        S.film.show((i) => {
+          const d = i / 12, up = Math.min(1, Math.max(0, (m - 2 - d * 5) / 3)), dn = Math.min(1, Math.max(0, (m - 14 - (1 - d) * 2) / 2));
+          return up * (1 - dn);
         });
         say('ep-wash-stop', S.plan.e + 1.1, [212, 268, Z], TEXT.stop, { id: 'ep-wash', dur: 8, range: 60 });
         say('ep-wash-open', S.plan.e + 14, [212, 268, Z], TEXT.open, { id: 'ep-wash', dur: 8, range: 60 });
       },
-      hide: (k, S) => { for (const s of S.sheets) s.show(false); },
+      hide: (k, S) => S.film.show(null),
     },
   },
 });
+/**
+ * A thin, clear layer of water over FLOOR (nx × ny squares, from the channel outward): the wet stones show through it and it
+ * mirrors the sky at a low angle. show(q): q(i) 0..1 how much water lies on square i; null hides it.
+ */
+function waterFilm(ctx, nx, ny) {
+  const group = new Group(), W = (FLOOR.x[1] - FLOOR.x[0]) / nx, D = (FLOOR.y[1] - FLOOR.y[0]) / ny, geo = new PlaneGeometry(W * AMAH, D * AMAH).rotateX(-Math.PI / 2);
+  const parts = Array.from({ length: nx * ny }, (_, i) => {
+    const mat = new MeshStandardMaterial({ color: '#3a4240', roughness: 0.07, metalness: 0, transparent: true, opacity: 0, depthWrite: false });
+    const mesh = new Mesh(geo, mat), p = m2w(FLOOR.x[0] + ((i % nx) + 0.5) * W, FLOOR.y[0] + (Math.floor(i / nx) + 0.5) * D, Z);
+    mesh.name = 'ep.wash'; mesh.matrixAutoUpdate = false; mesh.position.set(p.x, p.y + 0.012, p.z); mesh.updateMatrix(); mesh.visible = false;
+    group.add(mesh);
+    return mesh;
+  });
+  ctx.scene.add(group);
+  let ready = false;
+  for (const p of parts) p.visible = true;
+  Promise.resolve(ctx.renderer ? compileLater(ctx, group) : null).catch(() => {}).then(() => { ready = true; });
+  for (const p of parts) p.visible = false;
+  return {
+    show(q) { parts.forEach((p, i) => { const v = q ? q(i) : 0; p.visible = ready && v > 0.01; p.material.opacity = 0.42 * v; }); },
+  };
+}
 const clampX = (x) => Math.min(242, Math.max(203, x));
 

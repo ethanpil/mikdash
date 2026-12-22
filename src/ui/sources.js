@@ -25,10 +25,10 @@ const TRACTATES = {
   keritot: 'Keritot', chullin: 'Chullin', avot: 'Avot', 'pirkei avot': 'Avot',
   kinnim: 'Kinnim', negaim: 'Negaim', "nega'im": 'Negaim', nazir: 'Nazir', temurah: 'Temurah',
   bekhorot: 'Bekhorot', bechorot: 'Bekhorot', eruvin: 'Eruvin', ketubot: 'Ketubot', ketubbot: 'Ketubot',
-  shevuot: 'Shevuot', "shevu'ot": 'Shevuot',
+  shevuot: 'Shevuot', "shevu'ot": 'Shevuot', kiddushin: 'Kiddushin', peah: 'Peah',
 };
 /** tractates with no Bavli daf numbering we can trust for a link */
-const NO_BAVLI = new Set(['Middot', 'Kelim', 'Parah', 'Shekalim', 'Avot', 'Bikkurim', 'Kinnim', 'Negaim']);
+const NO_BAVLI = new Set(['Peah', 'Middot', 'Kelim', 'Parah', 'Shekalim', 'Avot', 'Bikkurim', 'Kinnim', 'Negaim']);
 
 const TANAKH = {
   genesis: 'Genesis', bereshit: 'Genesis', bereishit: 'Genesis', exodus: 'Exodus', shemot: 'Exodus',
@@ -57,6 +57,7 @@ const RAMBAM = {
   mk: 'Sacrificial_Procedure', 'maaseh hakorbanot': 'Sacrificial_Procedure', "ma'aseh hakorbanot": 'Sacrificial_Procedure',
   'pesulei hamukdashin': 'Sacrifices_Rendered_Unfit', 'pesulei hamukdashim': 'Sacrifices_Rendered_Unfit',
   bikkurim: 'First_Fruits_and_other_Gifts_to_Priests_Outside_the_Sanctuary',
+  'korban pesach': 'Paschal_Offering', kp: 'Paschal_Offering',
   'parah adumah': 'Red_Heifer', 'avodat yom hakippurim': 'Service_on_the_Day_of_Atonement',
 };
 /** abbreviations that mean the Rambam even without "Rambam" before them ('mk' is not here: it can be Moed Katan) */

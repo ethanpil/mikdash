@@ -252,6 +252,10 @@ export const ANIMALS_INFO = {
     title: { en: 'Bull', he: 'פר' },
     what: { en: "A bull of the herd, fit as an olah or shelamim; bulls are brought for the musaf of Rosh Chodesh and the festivals. A bull's olah needs twenty-four kohanim to carry it up.", sources: ['Vayikra 1:3', 'Bamidbar 28:11', 'Yoma 2:7'] },
   },
+  bull_crowned: {
+    title: { en: 'The ox of the first fruits', he: 'שור הביכורים' },
+    what: { en: 'It walks before the people who bring first fruits, its horns overlaid with gold and a wreath of olive on its head, a sign that the first fruits are of the seven kinds.', sources: ['Bikkurim 3:3', 'Rambam Bikkurim 4:16'] },
+  },
   dove: {
     title: { en: 'Young pigeon', he: 'בן יונה' }, glossary: 'bnei yonah',
     what: { en: "Young pigeons (bnei yonah) — bird offerings of the poor, of the mother after childbirth, of the healed zav and zavah. A bird is not slaughtered: the kohen nips its neck with his fingernail (melikah) at the corner of the altar.", sources: ['Vayikra 1:14–15', 'Vayikra 12:8', 'Zevachim 6:4–5', 'Chullin 1:5'] },
@@ -396,4 +400,21 @@ export const PROPS_INFO = {
   carcass_flaying_ewe: { title: { en: 'Ewe lamb being flayed', he: 'הפשט' }, what: HUNG },
   she_goat_hung: { title: { en: 'She-goat on the hook', he: 'שעירה תלויה' }, what: HUNG },
   carcass_flaying_she_goat: { title: { en: 'She-goat being flayed', he: 'הפשט' }, what: HUNG },
+  // ---- the festivals (people/festival-props.js)
+  staff_smooth: { title: { en: 'Smooth staff', he: 'מקל דק וחלק' }, what: { en: 'Laid on his shoulder and on his fellow\'s, to hang the Pesach on when no hook is free.', sources: ['Pesachim 5:9'] } },
+  pesach_pack: { title: { en: 'The Pesach in its hide', he: 'הפסח בעורו' }, what: { en: 'Each man wraps his offering in its own hide and slings it behind him, to take it home and roast it.', sources: ['Pesachim 65b', 'Pesachim 5:10'] } },
+  kuppah: { title: { en: 'Basket of the omer', he: 'קופה' }, what: { en: 'One of the three baskets in which the barley of the omer is brought.', sources: ['Menachot 10:1', 'Menachot 10:3'] } },
+  ears_heap: { title: { en: 'Fresh barley', he: 'שעורים לחות' }, what: { en: 'The new barley, cut an hour ago near the city.', sources: ['Menachot 10:2–4'] } },
+  reeds: { title: { en: 'Reeds for beating', he: 'קנים' }, what: { en: 'The fresh barley is beaten with reeds and stalks, so as not to crush it.', sources: ['Menachot 10:4'] } },
+  abuv: { title: { en: 'The pierced pipe', he: 'אבוב' }, what: { en: 'A roasters\' pipe full of holes, so that the fire has hold of all the grain.', sources: ['Menachot 10:4', 'Menachot 66b'] } },
+  abuv_stand: { title: { en: 'Stand over the fire', he: 'מעמד האבוב' }, what: null },
+  mill_base: { title: { en: 'Mill for grits', he: 'ריחיים של גרוסות' }, what: { en: 'The barley of the omer is ground coarsely in it.', sources: ['Menachot 10:4'] } },
+  mill_top: { title: { en: 'Mill for grits', he: 'ריחיים של גרוסות' }, what: { en: 'The barley of the omer is ground coarsely in it.', sources: ['Menachot 10:4'] } },
+  sieve: { title: { en: 'Sieve', he: 'נפה' }, what: { en: 'The flour of the omer is sifted through thirteen sieves.', sources: ['Menachot 10:4', 'Menachot 6:7'] } },
+  barley_spread: { title: { en: 'Barley in the wind', he: 'שעורים שטוחות ברוח' }, what: { en: 'Spread out in the court, for the wind to blow over it.', sources: ['Menachot 10:4'] } },
+  omer_vessel: { title: { en: 'Vessel of the omer', he: 'כלי העומר' }, what: { en: 'It holds a tenth of an ephah of barley flour, with its oil and its frankincense.', sources: ['Menachot 10:4', 'Vayikra 23:13'] } },
+  shtei_halechem: { title: { en: 'One of the two loaves', he: 'אחת משתי הלחם' }, what: { en: 'Leavened bread of new wheat, seven handbreadths long and four wide, with a horn at each corner.', sources: ['Vayikra 23:17', 'Menachot 11:4'] } },
+  bikkurim_willow: { title: { en: 'First fruits in a willow basket', he: 'ביכורים בסל נצרים' }, what: { en: 'The poor bring their first fruits in baskets of peeled willow, and the baskets are given to the kohanim with them. Young pigeons are tied to the sides.', sources: ['Bikkurim 3:8', 'Bikkurim 3:5'] } },
+  bikkurim_silver: { title: { en: 'First fruits in a silver basket', he: 'ביכורים בקלת של כסף' }, what: { en: 'The rich bring their first fruits in baskets of silver and gold.', sources: ['Bikkurim 3:8'] } },
+  bikkurim_gold: { title: { en: 'First fruits in a golden basket', he: 'ביכורים בקלת של זהב' }, what: { en: 'The rich bring their first fruits in baskets of silver and gold.', sources: ['Bikkurim 3:8'] } },
 };
