@@ -84,6 +84,13 @@ export class Slot {
     this.ensure().setProp(n, hand);
     return this;
   }
+  /** a thing he has set down beside him (people's setLaid); null: none */
+  laid(l) {
+    if ((l || null) === (this._laid || null)) return this;
+    this._laid = l || null;
+    this.ensure().setLaid?.(this._laid);
+    return this;
+  }
   /** both hands at once */
   props(r, l) {
     const n = r || null, m = l || null, hand = m ? `+${m}` : 'right';

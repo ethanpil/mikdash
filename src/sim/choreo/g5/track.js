@@ -198,6 +198,8 @@ export function dressSegs(segs) {
       t += u.d;
       if (partPhase(u, 0) !== null) n.ph = { k: 'play', u: s.ph?.b != null && u.whole && !u.of ? { ...u, d: s.ph.b - (s.ph.a || 0) } : u, t: n.t0 + (u.whole && !u.of ? s.ph?.a || 0 : 0) };
       n.pose = u.pose;
+      n.laid = u.laid || null;
+      if (u.turn != null) n.h = u.turn;
       if (s.hand === 'left' && !u.r) { n.prop = u.l; n.prop2 = null; } else { n.prop = u.r; n.prop2 = u.l; n.hand = 'right'; }
       out.push(n);
     });

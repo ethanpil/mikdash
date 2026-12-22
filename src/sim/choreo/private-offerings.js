@@ -215,6 +215,7 @@ function poseSlot(ctx, state, P, slot, tr, t, dt, forced) {
     const leader = lt && lt.slot >= 0 && t >= lt.t0 && t < lt.t1 ? state.pools[lt.pool]?.slot(lt.slot)?.actor : null;
     if (slot._lead !== leader) { slot._lead = leader; slot.actor?.setLead?.(leader || null); }
   }
+  slot.laid(s.laid);
   slot.show();
 }
 

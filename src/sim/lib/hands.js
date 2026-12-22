@@ -129,7 +129,29 @@ export function standFor(prop, at, heading, z = at[2], table = false) {
 const ABOUT_HIM = /^(lot|coins|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|wipe_cloth|scroll)$/;
 const STILL = /^(stand|stand_hold|carry|carry_limbs|carry_limb|carry_shoulder|carry_heavy|sway|torch)$/, LOW = /^(basket|bird_cage|wine_jug|kuz|teni|folded|log|wood|clay_pot|sal_)/;
 const STANDING = /^(stand|stand_hold|carry|hold_\w+)$/, PASS = 0.028;      // … and to pass a thing from hand to hand
+const PRONE = /^(prostrate|kneel)/, BUSY = /^(throw|toss|pour_out|receive|give|sprinkle|change_hands|reach|lift_mitre|lead|slaughter|lay_heavy|bow$)/;
 const DOWN = 0.045, UP = 0.035;          // minutes a man takes to bend to a thing, and to come up with it ⚙
+
+/** what he puts on the floor and takes up again from the same place lies there meanwhile (people's setLaid): u.laid */
+function layBeside(flat) {
+  for (let i = 1; i < flat.length; i++) {
+    const p = flat[i - 1], u = flat[i];
+    if (p.pose !== 'reach_down' || u.pose !== 'reach_down' || !u.pos || u.whole) continue;
+    for (const hand of ['r', 'l']) {
+      const n = p[hand];
+      if (!n || u.r === n || u.l === n) continue;
+      let j = i, back = -1;
+      for (; j < flat.length && j < i + 14; j++) {
+        const v = flat[j];
+        if (v.r === n || v.l === n) { back = j; break; }
+        if (v.pos && Math.hypot(v.pos[0] - u.pos[0], v.pos[1] - u.pos[1]) > 2.5) break;
+      }
+      if (back < 0) continue;
+      const lie = { name: n, ...restOf(n, u.pos, u.h) };
+      for (let q = i; q < back; q++) flat[q].laid ||= lie;
+    }
+  }
+}
 
 /**
  * One man's whole itinerary dressed for what his hands do, whatever engine wrote it: a part of a bow becomes a reach, a
@@ -161,15 +183,17 @@ export function dressSteps(views) {
       continue;
     }
     if (!what || [...came, ...went].every((n) => ABOUT_HIM.test(n)) || !(p.whole || !p.phase)) continue;
-    const pose = (views[i].table ?? !LOW.test(what)) ? 'reach_table' : 'reach_down';
-    if (v.still && STILL.test(v.pose) && v.d > 2 * (DOWN + UP) && (!p.still || STILL.test(p.pose))) {
-      out[i] = [reach(v, pose, 0, 0.55, DOWN, p.r, p.l), reach(v, pose, 0.55, 1, UP, v.r, v.l), { ...v, d: v.d - DOWN - UP }];
-    } else if (p.still && STILL.test(p.pose) && p.d > 2 * (DOWN + UP) && !v.still) {
-      p.d -= DOWN + UP;
-      P.push(reach(p, pose, 0, 0.55, DOWN, p.r, p.l), reach(p, pose, 0.55, 1, UP, v.r, v.l));
-    }
+    // on the floor beside him when he bows down or kneels, his face turned from it again
+    const prone = PRONE.test(v.pose) || PRONE.test(p.pose), pose = !prone && (views[i].table ?? !LOW.test(what)) ? 'reach_table' : 'reach_down';
+    const long = (u) => u.still && u.d > (STILL.test(u.pose) ? 2 : 2.5) * (DOWN + UP), q = long(v) && STILL.test(v.pose) && (!p.still || STILL.test(p.pose)) ? v : long(p) && STILL.test(p.pose) ? p : long(v) && !BUSY.test(v.pose) ? v : long(p) && !BUSY.test(p.pose) ? p : null;
+    if (!q) continue;
+    const two = [reach(q, pose, 0, 0.55, DOWN, p.r, p.l), reach(q, pose, 0.55, 1, UP, v.r, v.l)];
+    if (prone && q.h != null) for (const u of two) { u.h = q.h + 80; u.turn = (q.h + 80) % 360; }
+    q.d -= DOWN + UP;
+    if (q === v) out[i] = [...two, v]; else P.push(...two);
   }
   const flat = out.flat();
+  layBeside(flat);
   for (const u of flat) u.props = [u.r, u.l];
   fitReaches(flat);
   fitVessels(flat);

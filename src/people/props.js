@@ -1846,6 +1846,7 @@ export const SERVICE_PROPS = {
   // carried (carry_lamb): the left flank on the forearms ≈ 0.92 m up, the back against the belly (z ≈ −0.15 m); the
   // fleeced yearling is ≈ 0.49 m thick, so its top comes to the carrier's collarbones
   lamb_dead: { flesh: true, big: true, build(B, lod, cls) { lambDead(B, lod, cls); }, grips: { tray: { grip: [0, -0.015, -0.12], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  taper_out: { build(B, lod) { taper(B, lod); }, grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.005, 0] } } },      // not yet lit
   taper: { tip: [0, 0.255, 0], flame: { size: 0.035, intensity: 0.6, kind: 'lamp' }, build(B, lod) { taper(B, lod); }, grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.005, 0] } } },
   entrails: { flesh: true, build(B, lod) { entrails(B, lod); }, grips: { tray: GRIP_TRAY, palm: { grip: [0, 0, 0], rot: PALM }, free: { rot: ID(), pos: [0, 0, 0] } } },
 };
@@ -2873,7 +2874,7 @@ for (const k of Object.keys(PROPS)) if (/^limb(_|$)/.test(k)) {
 const held = (stand, walk = `${stand}_walk`) => ({ stand, walk });
 for (const [poses, names] of [
   [held('hold_blade'), ['knife', 'knife_flay', 'razor']],
-  [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'taper', 'sudar', 'cymbal', 'lot']],
+  [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'taper', 'taper_out', 'sudar', 'cymbal', 'lot']],
   [held('hold_over'), ['magrefah', 'fork']],
   [held('hold_tool'), ['keys', 'migbaat', 'bird_cage', 'bird_cage_pigeons']],
   [held('hold_palm'), ['salt', 'coins', 'bread_piece', 'wipe_cloth']],

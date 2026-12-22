@@ -636,12 +636,26 @@ export class Actor {
     this.scale = Number.isFinite(s) && s > 0 ? clamp(s, 0.8, 1.2) : this._scale0;
     return this;
   }
-  setVisible(b) { this._flush(); this.visible = !!b; this.object3D.visible = this.visible; this.sys._syncFlames(this); return this; }
+  setVisible(b) { this._flush(); this.visible = !!b; this.object3D.visible = this.visible; this.sys._syncFlames(this); if (this._laid) this._laid.setVisible(this.visible && !!this._laidKey); return this; }
+  /** what he has set down beside him while his hands are at something else: { name, at: [X, Y, Z] (site amot), h } | null */
+  setLaid(l) {
+    if (!l) { if (this._laidKey) { this._laidKey = null; this._laid?.setVisible(false); } return this; }
+    if (this._laidKey === l) return this;
+    this._laidKey = l;
+    const n = baseProp(l.name);
+    if (this._laid?.prop?.name !== n) { this._laid?.dispose(); this._laid = this.sys.spawnProp(n); }
+    this._laid?.setSite(l.at[0], l.at[1], l.at[2]).setHeading(l.h);
+    this._laid?.setContents?.(l.name);
+    this._laid?.setVisible(this.visible);
+    return this;
+  }
   /** auto-advanced walking speed (m/s) for locomotion poses without an explicit phase */
   setSpeed(mps) { this._flush(); this.speed = mps; return this; }
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this._laid?.dispose();
+    this._laid = null;
     if (this.scratch >= 0) { this.sys.atlas.freeScratch(this.scratch); this.scratch = -1; }
     this.prop = null;
     this.prop2 = null;

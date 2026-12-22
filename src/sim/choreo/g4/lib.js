@@ -140,6 +140,8 @@ function dressLegs(legs) {
       t += u.d;
       if (partPhase(u, 0) !== null) n.phase = (k, m) => partPhase(u, m);
       n.pose = u.pose;
+      n.laid = u.laid || null;
+      if (u.turn != null) { n.h = u.turn; n.turn = true; }
       if (g.hand === 'left' && !u.r) { n.prop = u.l; n.props2 = null; } else { n.prop = u.r; n.props2 = u.l; n.hand = 'right'; }
       out.push(n);
     });
@@ -329,6 +331,7 @@ export function applySample(ctx, slot, s) {
     if (slot._p2 !== key2) { slot._p2 = key2; slot.actor.setProps(s.prop || null, s.left ?? null); slot._prop = s.prop || null; slot._hand = 'right'; }
     if (!key2) slot.prop(s.prop, s.hand);
   } else slot.prop(s.prop, s.hand);
+  slot.laid(s.leg?.laid);
   slot.show();
 }
 
