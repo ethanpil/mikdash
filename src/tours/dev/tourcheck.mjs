@@ -157,6 +157,7 @@ async function checkTour(def) {
 // ---------------------------------------------------------------- the actions, in Node
 // (of many in the same action the one the picture shows best)
 const worth = (v) => (v.seen ? 9 : 0) + v.hands * 2 - Math.max(0, 0.35 - v.share) * 12 - Math.max(0, v.side - 100) / 15;
+const DOORS = Object.keys(SITE.elements).filter((id) => /\.(gate|door)[.-]|\.door$/.test(id) && SITE.elements[id].box);
 const LEAD = 5; // seconds a stop should arrive before its action
 async function stage(list) {
   const { openStage, begins, eyeOf, sight, doing, clockName } = await import('./stage.mjs');
@@ -176,6 +177,8 @@ async function stage(list) {
         let look = s.look ? pt(s.look) : null;
         if (!look && s.heading == null) { const q = ev?.pos || place; look = [q[0], q[1], (q[2] ?? place[2]) + 2.6]; }
         const E = eyeOf({ at: place, look, heading: s.heading, pitch: s.pitch });
+        // the walls have their openings, not the leaves in them: whoever stands in a closed doorway sees a door
+        for (const id of DOORS) { const { min, max } = SITE.elements[id].box; if (place[0] > min[0] && place[0] < max[0] && place[1] > min[1] && place[1] < max[1] && place[2] > min[2] - 1 && place[2] < max[2]) { X.at(t); if ((X.door(id) ?? 1) < 0.6) errors.push(`${at}: he stands in the closed doorway of ${id}`); } }
         let b = begins(X, s.act, t, E, s.stay);
         if (b.t0 == null || b.after < 2) {
           const c = begins(X, s.act, t - 1.5, E, 240);

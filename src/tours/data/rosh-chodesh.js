@@ -14,7 +14,7 @@ export default [
     title: { en: 'A bowl of gold', he: 'מזרק של זהב' },
     text: { en: 'The blood of each one is caught in a golden bowl and thrown on two corners of the altar, touching all four sides, just as with the daily lamb. Ten times over it is done, once for every burnt offering of the day.', he: 'את דמו של כל אחד מקבלים במזרק של זהב וזורקים על שתי קרנות המזבח, שתי מתנות שהן ארבע, כמו בתמיד. עשר פעמים נעשה כך, פעם לכל עולה של היום.' },
     sources: ['Zevachim 5:4', 'Rambam Temidin uMusafin 7:2'] },
-  { event: 'rc-goat-chatat', t: 'sunrise+122.12', stay: 26, act: 'pose:daub_horn', wide: true, at: [237.4, 338.5, 16], look: [231.5, 335.4, 24],
+  { event: 'rc-goat-chatat', t: 'sunrise+121.74', stay: 24, act: 'pose:daub_horn', at: [226.1, 303.9, 22.9], look: [231.2, 307, 24],
     title: { en: 'Four corners', he: 'ארבע קרנות' },
     text: { en: 'The goat is different: it atones for the people. The priest walks round the ledge of the altar from corner to corner, and with his finger puts the blood on each of the four horns.', he: 'השעיר שונה: הוא בא לכפר על העם. הכהן מקיף את הסובב מקרן לקרן, ובאצבעו נותן מן הדם על כל אחת מארבע הקרנות.' },
     sources: ['Bamidbar 28:15', 'Zevachim 5:3'] },
