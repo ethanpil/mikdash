@@ -51,6 +51,10 @@ The offerings' parts hung in the air over the pile, uncooked; the flames were a 
 - `src/sim/dev/tests/altar-fire.js`: the same with what the rites really throw, on five dates; the clock moved back and forth;
   midnight.
 
+- `--dense` samples 25 moments of each part's burning: on Rosh Chodesh, with bulls' parts heaped on each other, one or two parts
+  of 131 are then up to 4 cm in the air for a moment as something gives way under them. Large parts on such a heap can lie on one
+  side with the other end some 35 cm clear of what is below (one in twenty); the check prints it and does not fail on it.
+
 ## Traps
 - After a change of the piles' boxes in `site.js` run `woodpile.mjs`; the altar warns when the laid wood is for another area.
 - `restPose` alone is not exact when it tilts; the height is measured on the turned mesh (`_key`).

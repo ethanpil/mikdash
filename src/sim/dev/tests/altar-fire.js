@@ -30,6 +30,7 @@ for (const [date, more] of [['2026-11-02', []], ['2026-11-06', []], ['2026-11-07
   // midnight: what lies there at 23:59:30 is there at 0:00:30
   const n0 = F.list(1439.5), n1 = F.list(0.5);
   for (const x of n0) if (!n1.some((y) => y.name === x.name && Math.hypot(x.X - y.X, x.Y - y.Y, x.Z - y.Z) < 0.25)) fails.push(`${date}: ${x.name} is elsewhere after midnight`);
-  res.push({ date, day: time.dayType, parts: by, lying: [100, at, 720, 1000, 1200].map((t) => F.list(t).length), air: mx('float'), cut: mx('cut'), out: mx('out') });
+  res.push({ date, day: time.dayType, parts: by, lying: [100, at, 720, 1000, 1200].map((t) => F.list(t).length), air: mx('float'), cut: mx('cut'), out: mx('out'), heap: mx('high') });
+  if (mx('high') > 110) fails.push(`${date}: a heap ${mx('high')} cm over the wood`);
 }
 return { ok: !fails.length, fails, res };

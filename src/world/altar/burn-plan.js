@@ -76,6 +76,17 @@ export function shapeOf(p, idx, lie = [0]) {
  */
 export const LEFTOVER = 0.6;
 const _st = {};
+/** the most air under any half of it (points v, its middle at X, Y): 0 where it is held all round */
+function held(F, v, X, Y) {
+  let worst = 0;
+  for (let b = 0; b < 8; b++) {
+    const c = Math.cos(b * 0.785), s = Math.sin(b * 0.785);
+    let g = 9;
+    for (let i = 0; i < v.length; i += 3) if ((v[i] - X) * c + (v[i + 1] - Y) * s > 0) g = Math.min(g, v[i + 2] - F.at(v[i], v[i + 1]));
+    worst = Math.max(worst, g);
+  }
+  return worst;
+}
 export class BurnPlan {
   constructor(area, shapes) {
     this.area = area; this.shapes = shapes;          // shapes(name) → shapeOf(…)
@@ -115,26 +126,28 @@ export class BurnPlan {
     const S = this.shapes(it.name), A = this.area, small = it.pile === 'incense';
     const box = small ? A.incense : A.great, F0 = small ? incenseField(A) : pileField(A);
     const rnd = stream((Math.imul(it.seed ?? 1, 7919) + Math.round((((it.t % 1440) + 1440) % 1440) * 10)) ^ 0x51d);
-    const { min: [x0, y0, Z], max: [x1, y1] } = box, R = Math.min(S.r, small ? 0.4 : 1.6);
+    const { min: [x0, y0, Z], max: [x1, y1] } = box, R = Math.min(S.r, small ? 0.4 : 1.9);
     const heart = small ? [(x0 + x1) / 2, (y0 + y1) / 2] : greatBed(A).heart;
     // where it is thrown: over the pile's edge and in among the flames, short of the heart
     let near = it.near;
     if (!near) {
       const f = it.from || [heart[0], y0 - 1.1], dx = heart[0] - f[0], dy = heart[1] - f[1], d = Math.hypot(dx, dy) || 1;
-      const reach = Math.min(d, 2.3 + 2.1 * rnd());
-      near = [f[0] + dx / d * reach * 0.6 + (rnd() - 0.5) * 0.9, f[1] + dy / d * reach + (rnd() - 0.5) * 0.4];
+      // where the throw comes over the pile's edge (a bird is thrown from the south-east horn, ten amot off), and on from there
+      const edge = Math.max(0, dx > 0 ? (x0 - f[0]) / dx : (x1 - f[0]) / (dx || -1e9), dy > 0 ? (y0 - f[1]) / dy : (y1 - f[1]) / (dy || -1e9)) * d, reach = Math.min(d, edge + 1.2 + 2.1 * rnd());
+      near = [f[0] + dx / d * reach + (rnd() - 0.5) * 0.9, f[1] + dy / d * reach + (rnd() - 0.5) * 0.4];
     }
     const act = [];
-    for (const o of all) { if (o === it) break; if (o.pose && (o.pile === 'incense') === small && this.end(o) > it.t) act.push(o); }
+    for (const o of all) { if (o === it) break; if (o.pose && (o.pile === 'incense') === small && this.end(o) > it.t && !(o.aside?.on === null && o.aside.off <= it.t)) act.push(o); }
     // the free place nearest to it: inside the pile with the whole part, on top of the wood, clear of what lies there
     const inset = small ? 0.1 : 0.12, cand = [];
     for (let n = 0; n < 90; n++) {
       const a = n * 2.39996, q = 0.3 * Math.sqrt(n) * (small ? 0.35 : 1);
-      const X = Math.min(x1 - inset - R, Math.max(x0 + inset + R * 0.8, near[0] + Math.cos(a) * q)), Y = Math.min(y1 - inset - R, Math.max(y0 + inset + R, near[1] + Math.sin(a) * q));
+      const X = Math.min(x1 - inset - R, Math.max(x0 + inset + R, near[0] + Math.cos(a) * q)), Y = Math.min(y1 - inset - R, Math.max(y0 + inset + R, near[1] + Math.sin(a) * q));
       const h0 = F0.at(X, Y);
-      let lo = h0, hi = h0;
-      for (let b = 0; b < 8; b++) { const v = F0.at(X + Math.cos(b * 0.785) * R * 0.8, Y + Math.sin(b * 0.785) * R * 0.8); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      let lo = h0, hi = h0, bare = 0;                   // bare: how much of its round has no wood under it
+      for (let b = 0; b < 8; b++) { const v = F0.at(X + Math.cos(b * 0.785) * R * 0.8, Y + Math.sin(b * 0.785) * R * 0.8); lo = Math.min(lo, v); hi = Math.max(hi, v); if (v < Z + (small ? 0.15 : 0.7)) bare++; }
       let c = 0.5 * Math.hypot(X - near[0], Y - near[1]) + 1.1 * (hi - lo) + 2.5 * Math.max(0, Z + (small ? 0.3 : 1.15) - lo);
+      c += 9 * bare;
       for (const o of act) {
         const d = Math.hypot(X - o.pose.X, Y - o.pose.Y), left = 1 - 0.55 * cl(this.burnt(o, it.t) / o.burn), m = (R + this.shapes(o.name).r * left) * 0.86;
         if (d < m) c += 6 * (1 - d / m) + 0.6;
@@ -150,13 +163,14 @@ export class BurnPlan {
     // tried coarsely in a few of these places, headings and ways up; then the best one settled properly
     const max = small ? 0.6 : 0.7;
     let best = null;
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < 9 && (n < 3 || best.hang > 0.3); n++) {
       const [c, X, Y] = cand[n];
       const F = this._over(F0, act, X, Y, R, it.t);
       for (let m = 0; m < 3; m++) for (const roll of S.lie) {
         const yaw = base + (m - 1) * 0.7 + (rnd() - 0.5) * 0.3, q = restPose(F, underside(turn(S.p, yaw, roll), 0.2), X, Y, max, 0, 0.08);
-        const e = c * 0.35 + q.g * 1.6 + 0.5 * Math.hypot(q.sx, q.sy) + 0.4 * (q.z - F.at(X, Y)) + (roll === S.lie[0] ? 0 : 0.03);
-        if (!best || e < best.e) best = { e, X, Y, yaw, roll, F };
+        const pts = underside(turn(S.p, yaw, roll), 0.2), hang = held(F, tilted(pts, q, X, Y, q.z), X, Y);   // on both its sides, not by one end
+        const e = c * 0.35 + 4 * Math.max(0, hang - 0.12) + q.g * 1.6 + 0.5 * Math.hypot(q.sx, q.sy) + 0.4 * (q.z - F.at(X, Y)) + (roll === S.lie[0] ? 0 : 0.03);
+        if (!best || e < best.e) best = { e, X, Y, yaw, roll, F, hang };
       }
     }
     it.yaw = best.yaw; it.roll = best.roll;
@@ -166,7 +180,7 @@ export class BurnPlan {
     it.flips = (it.turns || []).filter((tt) => tt > it.t + 5 && tt < end - 8);
     // when its place is settled anew: now and then as it burns; oftener where it lies on others; as it or they are turned,
     // and as one of them is gone
-    const on = act.filter((o) => Math.hypot(o.pose.X - best.X, o.pose.Y - best.Y) < S.r + this.shapes(o.name).r), n = on.length ? 24 : 8, T = [];
+    const on = act.filter((o) => Math.hypot(o.pose.X - best.X, o.pose.Y - best.Y) < S.r + this.shapes(o.name).r), n = on.length ? 20 : 8, T = [];
     for (let i = 0; i <= n; i++) T.push(land + life * i / n);
     it.moves = it.flips.flatMap((q) => [q, q + TURN]);
     for (const o of on) {
@@ -176,7 +190,7 @@ export class BurnPlan {
     it.moves = [...new Set(it.moves)].filter((q) => q > land && q < end);
     T.push(...it.moves);
     it.kt = T.sort((a, b) => a - b);
-    it.keys = []; it.lean = [];
+    it.keys = []; it.lean = []; it.fine = it.kt.map(() => false);
     this._key(it, S, 0, it.pose = {}, best);
   }
   /**
@@ -250,10 +264,11 @@ export class BurnPlan {
     while (n < T.length - 2 && T[n + 1] <= t) n++;
     it.at = n;
     let a = it.keys[n] || this._key(it, S0, n), b = it.keys[n + 1] || this._key(it, S0, n + 1);
-    // (where it sinks fast as something under it falls in, measured oftener)
-    while (T[n + 1] - T[n] > 0.5 && Math.abs(a.Z - b.Z) > 0.05) {
+    // (measured once more half way, and so on where that is not where the two ends put it: something under it is falling in)
+    while (it.under.length && !it.fine[n] && T[n + 1] - T[n] > 0.04) {
       T.splice(n + 1, 0, (T[n] + T[n + 1]) / 2); it.keys.splice(n + 1, 0, undefined);
-      const m = this._key(it, S0, n + 1);
+      const m = this._key(it, S0, n + 1), good = Math.abs(m.Z - (a.Z + b.Z) / 2) < 0.03 && Math.abs(a.Z - b.Z) < 0.1 && T[n + 2] - T[n] < 5;
+      it.fine.splice(n, 1, good, good);
       if (t < T[n + 1]) b = m; else { a = m; n++; }
       it.at = n;
     }
