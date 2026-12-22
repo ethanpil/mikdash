@@ -1736,7 +1736,7 @@ export class PeopleSystem {
     if (a.scratch < 0) return false;
     const P = poseFor(rig);
     if (blended) P.lp.copy(this._lp[2]); else at.localAt(rig, clip, phase, P.lp);
-    if (!placeFeet(a, P, rig, clip.stride > 0, dt)) return false;
+    if (!placeFeet(a, P, rig, clip.stride > 0, dt, phase)) return false;
     at.writeScratch(a.scratch, rig, P.lp);
     return true;
   }
