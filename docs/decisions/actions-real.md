@@ -128,8 +128,9 @@ it was laid, which hand gives, where the log of oil stood.
   bull's bearers passes 0.3 m from another (so before this work too).
 - The hide on the shoulder is a stiff folded piece, not a fell that hangs.
 - The limbs' and vessels' weight is not acted: arms do not tire or give.
-- The incense is right in its actions, but on the low and high settings the room is so dark at dawn that little of it is seen
-  (exposure in the Kodesh, not touched here).
-- Inside the Kodesh on Yom Kippur only the figure and the gold bowl are seen (the same darkness); the drops themselves were seen in
-  the plain-render check, not in the app.
+- The first pictures of the incense and of Yom Kippur inside the Kodesh were almost black: a fault of the pictures, not of the
+  hall. A test must place the VISITOR (`ctx.player.setMode('fly')`, `teleport`, `setLook`), not the camera alone, or the
+  exposure is that of the place where the visitor stands. Measured at five places by the golden altar, low and high: bright.
+- The incense's smoke (render/fx/materials.js, kind 1) is a neck that opens into folded sheets; before, its noise was stretched
+  20 : 1 and read as bars of light.
 - Nobody has compared the hands on the lyres with a player's.

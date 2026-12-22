@@ -848,6 +848,7 @@ export class Crowd {
     }
     this.visible = true;
     this.prop = opts.prop && PROPS[opts.prop] ? { name: opts.prop, side: 'r' } : null;
+    this.prop2 = opts.prop2 && PROPS[opts.prop2] ? { name: opts.prop2, side: 'l' } : null;   // in every left hand (the etrog beside the lulav)
     this.flames = [];
     this.flow = 0;
     this._rr = 0;
@@ -903,6 +904,12 @@ export class Crowd {
     this.prop = name && PROPS[name] ? { name, side: /^l/i.test(hand) ? 'l' : 'r' } : null;
     this.sys._syncFlames(this);
     return this;
+  }
+  /** one thing in every right hand and another in every left (the lulav and the etrog); null = empty */
+  setProps(right, left) {
+    left = baseProp(left);
+    this.prop2 = left && PROPS[left] ? { name: left, side: 'l' } : null;
+    return this.setProp(right || null);
   }
   setVisible(b) { this.visible = !!b; this.sys._syncFlames(this); return this; }
   /** every person in the crowd in 'black' | 'white' garments, or null = each as his role has it (people-4); flags as
@@ -1627,7 +1634,7 @@ export class PeopleSystem {
       else b.push(e16, _fa[0], _fa[1], _fa[2], wA, rid, mA, mB, mask, t0, t1, t2, t3);
       if (lod === 0 && b === arch.batches[0]) arch.shadowProxy()?.push(e16, _fa[0], _fa[1], _fa[2], wA, rid, 0, 0, mask, t0, t1, t2, t3);
       // props (none on LOD3 silhouettes except the big ones); a second prop (setProps) in the left hand
-      const prop2 = crowd ? null : owner.prop2;
+      const prop2 = owner.prop2;
       // ritual vessels in an actor's hands stay drawn at LOD 2 (crowds keep only the big props there)
       const actorV = !crowd;
       // (props do not dither: a figure fading at the camera lets go of them first)

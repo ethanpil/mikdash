@@ -9,10 +9,13 @@ import { addFestivalPeople } from '../../../people/festival.js';
 import { STAFF_PAIR } from '../../../people/festival-clips.js';
 import { AMAH } from '../../../core/units.js';
 import { places } from '../g3/places.js';
+import { withLulav, WAVES } from '../g10/four-kinds.js';
 
 const TEXT = {
   fills: { en: 'Before the cock crowed, the court was already full of Israel (Yoma 1:8)', he: 'לא היתה קריאת הגבר מגעת עד שהיתה עזרה מלאה מישראל' },
   shown: { en: '"See how dear you are to God": the kohanim lift the table and show the pilgrims its bread (Chagigah 26b)', he: 'מַגְבִּיהִין אוֹתוֹ וּמַרְאִין בּוֹ לְעוֹלֵי רְגָלִים לֶחֶם הַפָּנִים, וְאוֹמְרִים לָהֶם: רְאוּ חִבַּתְכֶם לִפְנֵי הַמָּקוֹם' },
+  wave: { en: '"Give thanks to the Lord, for He is good": all the people wave their lulavim (Sukkah 3:9)', he: 'וְהֵיכָן הָיוּ מְנַעְנְעִין? בְּ״הוֹדוּ לַה׳״ תְּחִלָּה וָסוֹף' },
+  waveAna: { en: '"Please, Lord, save us!": they wave their lulavim again (Sukkah 3:9)', he: 'וּבְ״אָנָּא ה׳ הוֹשִׁיעָה נָּא״' },
   hallel: { en: 'The Hallel. On twelve days of the year the flute plays before the altar (Arachin 2:3)', he: 'בִּשְׁנֵים עָשָׂר יוֹם בַּשָּׁנָה הֶחָלִיל מַכֶּה לִפְנֵי הַמִּזְבֵּחַ' },
 };
 // ---- the table (Chagigah 26b): four men, two poles along its length, on their shoulders ⚙ (the Torah's poles: Shemot 25:27–28)
@@ -68,8 +71,9 @@ export default festivalModule({
         women: ['womenWest'].map((a) => new CourtCrowd(sim, a, { count: 40, roles: { woman: 5, child: 1 }, seed: 20 })),
         stream: new CourtCrowd(sim, 'nikanorIn', { count: 12, seed: 30, room: false }),
       }),
-      update({ say }, m, S, ev) {
-        S.bands.forEach((b, i) => { if (m > 3 + (i * FULL) / 4) b.show('stand'); });
+      update({ ctx, say }, m, S, ev) {
+        const come = S.bands.filter((b, i) => m > 3 + (i * FULL) / 4);
+        if (!withLulav(ctx, come)) for (const b of come) b.show('stand');
         if (m > 8) S.women[0].show('stand');
         if (m > 0.3 && m < FULL) S.stream.show('walk');
         say('fest-fills', ev.t0 + 1, [250, 340, 13.5], TEXT.fills, { id: 'fest-fills', dur: 9, range: 90 });
@@ -86,7 +90,7 @@ export default festivalModule({
           people: ['israelSouth', 'israelNorth'].map((a, i) => new CourtCrowd(sim, a, { count: 40, seed: 40 + i })),
         };
       },
-      update({ say }, m, S, ev) {
+      update({ ctx, say }, m, S, ev) {
         const D = S.P.duchan, on = m > 0.5 && m < 9.8;
         for (let i = 0; i < 12; i++) {
           const y = 330.5 + (i - 5.5) * 2.1 + (i < 6 ? -1.2 : 1.2);
@@ -94,7 +98,8 @@ export default festivalModule({
         }
         // the flutes stand on the pavement before the choir, toward the altar (Arachin 2:3 "before the altar") ⚙
         for (let i = 0; i < 2; i++) S.flutes.slot(i).show(true).place(D.efX - 2.2, 330.5 + (i ? 3.2 : -3.2), S.P.AZ).heading(270).pose(on ? 'play_chalil' : 'stand').prop('chalil');
-        for (const c of S.people) c.show('stand');
+        if (!withLulav(ctx, S.people, m)) for (const c of S.people) c.show('stand');
+        else WAVES.forEach(([a], i) => say(`fest-wave-${i}`, ev.t0 + a, [250, 330.5, 14], i === 1 ? TEXT.waveAna : TEXT.wave, { id: 'fest-wave', dur: 9, range: 60 }));
         say('fest-hallel', ev.t0 + 0.55, [240, 330.5, 16], TEXT.hallel, { id: 'fest-hallel', dur: 9, range: 90 });
         for (let i = 0; i < FLUTES; i++) say(`fest-flute-${i}`, ev.t0 + 0.6 + i * FLUTE_STEP, [240, 330.5, 16], null, { sound: ['chalil', [D.efX - 2.2, 330.5 + (i % 2 ? 3.2 : -3.2), 17]] });
       },

@@ -8,6 +8,12 @@
 // hour is 47 minutes in winter and 71 in summer, so "d8.555" meets the throwing of the blood on one date only. There:
 //   find: { event: 'tamid-afternoon', min: 3.13, lead?: 6 }     → t = the event's start + min minutes − lead seconds
 //   (of: 0.04 adds that share of the event's length, for a scene that is stretched to its window)
+// The morning lamb, the afternoon's and the lifting of the ashes keep one script per man (g2, g3): `who` names him,
+//   find: { in: 'tamid-morning', who: 'receiver', pose: 'throw' }
+// and the plan's own numbers stay right when the choreography is corrected.
+// Where the man stands changes with the date, or his place is known from the plan alone, the visitor's own place follows him:
+//   view: [60, 7]     → `at` 7 amot from him, 60° clockwise from where he faces (0: before him, 90: at his right hand), `look` at
+//   his hands; dev/tourcheck.mjs checks that nothing stands between
 // A module that plans captions but no open tracks (g4's chambers) is asked for one of those by the start of its key:
 //   find: { in: 'chambers-daily', cue: 'naz-hair', lead?: 20, maybe?: true (on some dates there is none) }
 // or for a moment of a list in its plan (the buyers of the libations):
@@ -18,6 +24,27 @@
 // The stop's own `t` is right for the first of November (dev/tourcheck.mjs) and is used when nothing is found.
 import { moonPosition } from '../time/astro.js';
 import { localMidnightUTC } from '../time/zmanim.js';
+
+/** the scripts of a plan (one per man: { t0, name, steps }), as tracks of poses; read once per plan */
+const read = new WeakMap();
+function scripts(P) {
+  if (!P || typeof P !== 'object') return [];
+  let L = read.get(P);
+  if (L) return L;
+  read.set(P, (L = []));
+  const seen = new Set();
+  (function walk(o, depth) {
+    if (!o || typeof o !== 'object' || depth > 4 || seen.has(o)) return;
+    seen.add(o);
+    if (Number.isFinite(o.t0) && Array.isArray(o.steps)) {
+      L.push({ name: o.name, segs: o.steps.filter((s) => s.pose && s.pos).map((s) => ({ t0: o.t0 + s.u0, t1: o.t0 + s.u1, pose: s.pose, X: s.pos[0], Y: s.pos[1], Z: s.pos[2], h: s.h })) });
+      return;
+    }
+    if (Array.isArray(o) && typeof o[0] === 'number') return;
+    for (const k in o) if (k !== 'ctx' && k !== 'G') walk(o[k], depth + 1);
+  }(P, 0));
+  return L;
+}
 
 const list = (x) => (x == null ? null : Array.isArray(x) ? x : [x]);
 
@@ -33,18 +60,19 @@ export function nextPose(ctx, f, t) {
     const keys = f.moment.split('.'), k = keys.pop(), at = (keys.reduce((o, x) => o?.[x], P) || []).filter((x) => !f.of || x[f.of]).map((x) => x[k]).filter((x) => x >= t).sort((a, b) => a - b)[0];
     return Number.isFinite(at) ? { t0: at, t1: at, at: null } : null;
   }
-  const tracks = P?.tracks || P?.sets?.flatMap((s) => s.tracks || []) || [];
+  const tracks = P?.tracks || P?.sets?.flatMap((s) => s.tracks || []) || scripts(P);
   const poses = list(f.pose), types = list(f.type), kinds = list(f.species);
   let best = null;
   for (const tr of tracks) {
     if (tr.slot === -1 && P.tracks) continue; // (no figure is free for it: nobody is seen doing it)
+    if (f.who && !String(tr.name ?? tr.role).startsWith(f.who)) continue;
     if (types && !types.includes(tr.inst?.type)) continue;
     if (kinds && !kinds.includes(tr.inst?.species)) continue;
     for (const s of tr.segs || []) {
       if (s.t0 < t || (best && s.t0 >= best.t0)) continue;
       if (!poses.includes(s.pose) || s.X === undefined) continue;
       if (f.near && Math.hypot(s.X - f.near[0], s.Y - f.near[1]) > f.near[2]) continue;
-      best = { t0: s.t0, t1: s.t1, at: [s.X, s.Y, s.Z], type: tr.inst?.type, species: tr.inst?.species };
+      best = { t0: s.t0, t1: s.t1, at: [s.X, s.Y, s.Z], h: s.h, type: tr.inst?.type, species: tr.inst?.species };
     }
   }
   return best;
@@ -73,5 +101,9 @@ export function settle(ctx, stop) {
   }
   const m = nextPose(ctx, f, t + lead);
   if (!m) return stop;
+  if (f.view && m.at && Number.isFinite(m.h)) {
+    const [turn, far] = f.view, a = (m.h + turn) * Math.PI / 180, b = m.h * Math.PI / 180, [x, y, z] = m.at;
+    return { ...stop, t: m.t0 - lead, at: [x + far * Math.sin(a), y + far * Math.cos(a), z], look: [x + 0.7 * Math.sin(b), y + 0.7 * Math.cos(b), z + (f.up ?? 2.3)], found: m };
+  }
   return { ...stop, t: m.t0 - lead, look: stop.look || (m.at && [m.at[0], m.at[1], m.at[2] + (f.up ?? 2)]), found: m };
 }

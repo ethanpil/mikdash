@@ -1,15 +1,23 @@
 // Checks the guided tours' data, and, with a browser, what each stop really shows.
 //
-//   node src/tours/dev/tourcheck.mjs [tour id …]            the data alone (a second, no browser)
+//   node src/tours/dev/tourcheck.mjs [tour id …]            the data, and every action on its real clock (a minute, no browser)
+//       --data         the data alone (a second)
+//       --world FILE   the walls count too in what hides the acting man (viewfind.mjs says how the file is made)
 //   node src/tours/dev/tourcheck.mjs --live [tour id …]     and every stop visited in the running app
 //       --sheet DIR    a picture of each stop and one contact sheet per tour (DIR/<tour>.jpg)
 //       --stops 3,7    only these stops (counted from 1); or by tour: `--live morning:3,7 night:1`
 //       --q low|medium|high|ultra   (default low)    --size 480x270    --lang he   the sheet's captions in Hebrew
-//       --from 2027-06-20   the kinds of day are looked for from this date on (default 2 November 2026)
+//       --from 2027-06-20   the kinds of day are looked for from this date on (default 2 November 2026; without --live also
+//                           20 June 2027, or several: --from 2026-11-02,2026-12-15)
 //       --quick        no action check (see below)
 //       --at "event=… t=… at=X,Y,Z look=X,Y,Z day=…"   one trial view instead of a tour (with --sheet)
 //   node src/tours/dev/tourcheck.mjs --serve [port]         boots the app once and keeps it: --live runs started meanwhile
 //                                                           use it (they read the tours' files anew, no reload)
+//
+// The actions (stage.mjs runs the simulation in Node, on a winter and a summer date): each `act` begins at least 2 s after
+// the stop's minute and within its stay, or the right minute is printed; the man who acts fills a third to three fifths of
+// the picture's height, is not seen from behind, and his hands are in the picture with nobody before them. A stop that
+// shows many at once (a ring, a row, a crowd) says `wide: true` and is spared the size.
 //
 // The data: both languages, every source a reference with a number (a note when it has no link), known events that run on
 // that kind of day at that minute, a place for every stop, inside the walls or where an event stands, no sharp steps.
@@ -33,7 +41,7 @@ import { parseCitation } from '../../ui/sources.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const args = process.argv.slice(2);
-const VALUED = new Set(['--sheet', '--stops', '--q', '--size', '--lang', '--at', '--port', '--from']);
+const VALUED = new Set(['--sheet', '--stops', '--q', '--size', '--lang', '--at', '--port', '--from', '--world']);
 const opt = {}, ids = [], picked = new Map(); // picked: tour id → '3,7'
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
@@ -50,7 +58,7 @@ const DAY = 864e5;
 const plus = (d, n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const times = new Map();
 /** the clock on the next plain day of a kind ('weekday', 'friday', 'shabbat', else an occasion of the calendar), or null */
-const FROM = opt.from || '2026-11-02';
+const FROM = (opt.from || '2026-11-02').split(',')[0];
 function clockOf(kind, from = FROM) {
   if (times.has(kind)) return times.get(kind);
   const time = createTime(null, { date: from });
@@ -144,6 +152,60 @@ async function checkTour(def) {
     if (to && from && Math.hypot(to[0] - from[0], to[1] - from[1]) < 1) errors.push(`${at}: looks at its own feet`);
   });
   return stops;
+}
+
+// ---------------------------------------------------------------- the actions, in Node
+// (of many in the same action the one the picture shows best)
+const worth = (v) => (v.seen ? 9 : 0) + v.hands * 2 - Math.max(0, 0.35 - v.share) * 12 - Math.max(0, v.side - 100) / 15;
+const LEAD = 5; // seconds a stop should arrive before its action
+async function stage(list) {
+  const { openStage, begins, eyeOf, sight, doing, clockName } = await import('./stage.mjs');
+  const wall = opt.world ? ((W) => (a, b) => W.hits(a, b))((await import('./viewfind.mjs')).openWorld(opt.world)) : null;
+  for (const from of opt.from ? opt.from.split(',') : [FROM, '2027-06-20']) {
+    const X = await openStage(from), T = X.ctx.time;
+    for (const { def, stops } of list) {
+      const pick = picked.get(def.id) || opt.stops, only = pick ? new Set(pick.split(',').map((n) => +n - 1)) : null;
+      for (let i = 0; i < stops.length; i++) {
+        const s0 = stops[i], at = `${def.id} ${i + 1} (${s0.title?.en}) on ${from}`;
+        if (!s0.act || (only && !only.has(i))) continue;
+        if (!(await X.toKind(s0.day || def.day || 'weekday'))) continue;
+        const s = X.settle(s0), t = T.resolve(s.t), ev = s.event && EVENTS.find((e) => e.id === s.event);
+        if (s0.find && !s.found) { if (s0.find.maybe) notes.push(`${at}: nobody for it`); else errors.push(`${at}: find ${JSON.stringify(s0.find)} finds nothing`); continue; }
+        const place = s.at ? pt(s.at) : pt(ev?.view?.at) || ZONE_CONTENT[ev?.zone]?.stand;
+        if (!place) continue;
+        let look = s.look ? pt(s.look) : null;
+        if (!look && s.heading == null) { const q = ev?.pos || place; look = [q[0], q[1], (q[2] ?? place[2]) + 2.6]; }
+        const E = eyeOf({ at: place, look, heading: s.heading, pitch: s.pitch });
+        let b = begins(X, s.act, t, E, s.stay);
+        if (b.t0 == null || b.after < 2) {
+          const c = begins(X, s.act, t - 1.5, E, 240);
+          errors.push(`${at}: ${s.act} ${b.t0 == null ? `does not begin within ${s.stay} s` : `begins ${b.after.toFixed(1)} s after arrival`}${c.t0 != null ? `; it begins at ${clockName(X, c.t0)}: arrive at ${clockName(X, c.t0 - LEAD / 60)}` : `${b.why ? ` (${b.why})` : ''}; not in the four minutes around either`}`);
+          if (c.t0 == null) continue;
+          b = { ...c, after: c.after - 90 };
+        }
+        let line = `${def.id} ${i + 1}`.padEnd(16) + `${from}  ${T.format(b.t0)}  ${s.act} +${b.after.toFixed(1)} s`;
+        if (b.who) {
+          X.at(b.t0 + Math.min(1.8, b.len * 0.6) / 60);
+          const F = X.figures(), men = doing(X, E, s.act.slice(5)).map((f) => ({ f, v: sight(X, E, f, F, wall) })).sort((p, q) => worth(q.v) - worth(p.v));
+          const m = men[0];
+          if (!m) continue;
+          const v = m.v;
+          line += `  ${m.f.owner}/${m.f.pool}#${m.f.i} ${m.f.prop ? m.f.prop.name : 'bare hands'}  ${Math.round(v.share * 100)} % high, ${v.dist} m, side ${v.side}, hands ${v.hands}${v.why ? ` (${v.why})` : ''}`;
+          const bad = [];
+          if (!v.seen) bad.push(`he is not seen${v.why ? `: ${v.why}` : ''}`);
+          else {
+            if (!s.wide && v.share < 0.33 && v.dist > 3) /* (nearer: he bends, or is a lamb) */ bad.push(`he fills only ${Math.round(v.share * 100)} % of the height`);
+            if (v.share > 0.68) bad.push(`he fills ${Math.round(v.share * 100)} % of the height`);
+            if (v.side > 125) bad.push('he is seen from behind');
+            if (!v.hands && !m.f.animal) bad.push(`his hands are not seen: ${v.why}`);
+          }
+          if (bad.length) errors.push(`${at}: ${bad.join(', ')}`);
+        }
+        if (opt.verbose || opt.list) console.log(line);
+      }
+    }
+    await X.close();
+  }
 }
 
 // ---------------------------------------------------------------- the app
@@ -351,6 +413,7 @@ if (opt.serve) {
     for (const id of ids) if (!TOURS.some((d) => d.id === id)) errors.push(`no tour "${id}"`);
     for (const def of TOURS.filter((d) => !ids.length || ids.includes(d.id))) list.push({ def, stops: await checkTour(def) });
   }
+  if (!opt.at && !opt.data && !opt.live && !opt.sheet) await stage(list);
   if (opt.live || opt.sheet) await live(list);
   for (const n of notes) console.log(`note: ${n}`);
   for (const e of errors) console.log(`WRONG ${e}`);

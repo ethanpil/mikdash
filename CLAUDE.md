@@ -200,8 +200,10 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   Dragging looks; the captured mouse and the thumb stick are settings. A phone's sheet closes when a walk or a Show me
   starts. Anything that opens over the view must respect `app.layout.free`.
 - Tours (`src/tours/data/`) say only what the project's data supports, each stop with a primary source. A stop that names
-  an action arrives a few seconds before it (`act`, `stay`, and `find` where the minute depends on the date): prove a
-  changed stop with `node src/tours/dev/tourcheck.mjs --live <tour>:<stop> --sheet DIR` (docs/decisions/tours-days.md). `src/data/pictures.js` and `public/assets/ui/` are written by `tools/bake/ui-pictures.mjs`.
+  an action arrives a few seconds before it (`act`, `stay`, and `find` where the minute depends on the date): the
+  man who acts fills 35–60 % of the picture, hands in view. After a change of a stop or of the choreography run
+  `node src/tours/dev/tourcheck.mjs` (Node, minutes and views), then look at `--live <tour>:<stop> --sheet DIR`
+  (docs/decisions/tours-days.md). `src/data/pictures.js` and `public/assets/ui/` are written by `tools/bake/ui-pictures.mjs`.
 - After any interface change run `node src/ui/dev/consoletest.mjs` (behaviour, then an audit of contrast, sizes, names and
   overflow over six window sizes, both languages and themes, 100 and 150 % text).
 - On a tour's walk the clock reaches `stop.t` as the visitor ARRIVES; a kind of day the calendar does not know refuses the
