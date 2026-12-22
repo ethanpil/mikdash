@@ -76,6 +76,17 @@ export function shapeOf(p, idx, lie = [0]) {
  */
 export const LEFTOVER = 0.6;
 const _st = {};
+/** the most air under any half of it (points v, its middle at X, Y): 0 where it is held all round */
+function held(F, v, X, Y) {
+  let worst = 0;
+  for (let b = 0; b < 8; b++) {
+    const c = Math.cos(b * 0.785), s = Math.sin(b * 0.785);
+    let g = 9;
+    for (let i = 0; i < v.length; i += 3) if ((v[i] - X) * c + (v[i + 1] - Y) * s > 0) g = Math.min(g, v[i + 2] - F.at(v[i], v[i + 1]));
+    worst = Math.max(worst, g);
+  }
+  return worst;
+}
 export class BurnPlan {
   constructor(area, shapes) {
     this.area = area; this.shapes = shapes;          // shapes(name) → shapeOf(…)
@@ -132,9 +143,10 @@ export class BurnPlan {
       const a = n * 2.39996, q = 0.3 * Math.sqrt(n) * (small ? 0.35 : 1);
       const X = Math.min(x1 - inset - R, Math.max(x0 + inset + R * 0.8, near[0] + Math.cos(a) * q)), Y = Math.min(y1 - inset - R, Math.max(y0 + inset + R, near[1] + Math.sin(a) * q));
       const h0 = F0.at(X, Y);
-      let lo = h0, hi = h0;
-      for (let b = 0; b < 8; b++) { const v = F0.at(X + Math.cos(b * 0.785) * R * 0.8, Y + Math.sin(b * 0.785) * R * 0.8); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      let lo = h0, hi = h0, bare = 0;                   // bare: how much of its round has no wood under it
+      for (let b = 0; b < 8; b++) { const v = F0.at(X + Math.cos(b * 0.785) * R * 0.8, Y + Math.sin(b * 0.785) * R * 0.8); lo = Math.min(lo, v); hi = Math.max(hi, v); if (v < Z + (small ? 0.15 : 0.7)) bare++; }
       let c = 0.5 * Math.hypot(X - near[0], Y - near[1]) + 1.1 * (hi - lo) + 2.5 * Math.max(0, Z + (small ? 0.3 : 1.15) - lo);
+      c += 1.2 * bare;
       for (const o of act) {
         const d = Math.hypot(X - o.pose.X, Y - o.pose.Y), left = 1 - 0.55 * cl(this.burnt(o, it.t) / o.burn), m = (R + this.shapes(o.name).r * left) * 0.86;
         if (d < m) c += 6 * (1 - d / m) + 0.6;
@@ -150,13 +162,14 @@ export class BurnPlan {
     // tried coarsely in a few of these places, headings and ways up; then the best one settled properly
     const max = small ? 0.6 : 0.7;
     let best = null;
-    for (let n = 0; n < 3; n++) {
+    for (let n = 0; n < 9 && (n < 3 || best.hang > 0.3); n++) {
       const [c, X, Y] = cand[n];
       const F = this._over(F0, act, X, Y, R, it.t);
       for (let m = 0; m < 3; m++) for (const roll of S.lie) {
         const yaw = base + (m - 1) * 0.7 + (rnd() - 0.5) * 0.3, q = restPose(F, underside(turn(S.p, yaw, roll), 0.2), X, Y, max, 0, 0.08);
-        const e = c * 0.35 + q.g * 1.6 + 0.5 * Math.hypot(q.sx, q.sy) + 0.4 * (q.z - F.at(X, Y)) + (roll === S.lie[0] ? 0 : 0.03);
-        if (!best || e < best.e) best = { e, X, Y, yaw, roll, F };
+        const pts = underside(turn(S.p, yaw, roll), 0.2), hang = held(F, tilted(pts, q, X, Y, q.z), X, Y);   // on both its sides, not by one end
+        const e = c * 0.35 + 4 * Math.max(0, hang - 0.12) + q.g * 1.6 + 0.5 * Math.hypot(q.sx, q.sy) + 0.4 * (q.z - F.at(X, Y)) + (roll === S.lie[0] ? 0 : 0.03);
+        if (!best || e < best.e) best = { e, X, Y, yaw, roll, F, hang };
       }
     }
     it.yaw = best.yaw; it.roll = best.roll;

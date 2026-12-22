@@ -282,7 +282,7 @@ void main() {
   col *= kE * cap * (1.0 - exp(-lum / cap)) / max(lum, 1e-6);
   float softness = clamp(0.18 * vSize.x, 0.05, 0.4);
   float fade = softFade(vViewZ, softness) * (1.0 - fogAmount()) * vGraze * min(inten, 1.0);
-  float occ = cover * mix(0.62, 0.86, vSoot) * mix(0.7, 1.0, smoothstep(0.1, 0.4, T));
+  float occ = cover * mix(0.82, 0.94, vSoot);         // (less, and the cool tips paled to white over a sunlit wall)
 #ifdef LOW_Q
   gl_FragColor = vec4(col, 1.0);
   ${OUTPUT}

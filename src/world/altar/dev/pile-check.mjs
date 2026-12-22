@@ -43,7 +43,7 @@ for (const limbs of [false, true]) {
     P.set(items); P.upTo(1e5);
     const ms = performance.now() - t0, r = checkPlan(P, dense), f = failures(r, limbs ? 1 : 2), mx = (k) => (Math.max(...r.map((w) => w[k])) * 48).toFixed(1);
     bad += f.length;
-    console.log(`${f.length ? 'FAIL' : 'ok  '} ${name} (${limbs ? 'prepared' : 'simple'} parts): ${items.length} parts in ${ms.toFixed(0)} ms; worst: ${mx('float')} cm of air, ${mx('cut')} cm into what is under it, ${mx('out')} cm past the wood`);
+    console.log(`${f.length ? 'FAIL' : 'ok  '} ${name} (${limbs ? 'prepared' : 'simple'} parts): ${items.length} parts in ${ms.toFixed(0)} ms; worst: ${mx('float')} cm of air, ${mx('cut')} cm into what is under it, ${mx('out')} cm past the wood; held by one side with ${(r.map((w) => w.hang).sort((a, b) => a - b)[Math.floor(0.95 * r.length)] * 48).toFixed(0)} cm of air under the other: 5 % of them`);
     for (const w of f.slice(0, +process.env.N || 6)) console.log(`     ${w.key}: air ${(w.float * 48).toFixed(1)} cut ${(w.cut * 48).toFixed(1)} out ${(w.out * 48).toFixed(1)} at ${w.t?.toFixed(0)}/${w.tc?.toFixed(0)}`);
   }
 }
