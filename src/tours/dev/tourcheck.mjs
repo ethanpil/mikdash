@@ -5,6 +5,8 @@
 //       --sheet DIR    a picture of each stop and one contact sheet per tour (DIR/<tour>.jpg)
 //       --stops 3,7    only these stops (counted from 1)
 //       --q low|medium|high|ultra   (default low)    --size 480x270    --lang he   the sheet's captions in Hebrew
+//       --from 2027-06-20   the kinds of day are looked for from this date on (default 2 November 2026)
+//       --quick        no action check (see below)
 //       --at "event=… t=… at=X,Y,Z look=X,Y,Z day=…"   one trial view instead of a tour (with --sheet)
 //   node src/tours/dev/tourcheck.mjs --serve [port]         boots the app once and keeps it: --live runs started meanwhile
 //                                                           use it (they read the tours' files anew, no reload)
@@ -13,6 +15,12 @@
 // that kind of day at that minute, a place for every stop, inside the walls or where an event stands, no sharp steps.
 // Live: the stop's own path through the engine (tours.placeAt), then: a floor under the feet, something farther than 2 m
 // in front of the eye, a way on foot from the last stop, and how many of the event's people the view shows.
+//
+// A stop whose text names an action must arrive before it begins and stay until it is seen. Such a stop says what:
+//   act: 'pose:throw'  a figure in view takes this pose      'cue:gevini'  this sound, or the caption with this id
+//        'door:<id>'   this movable (gate, curtain, lamp) moves
+// and live the clock is let run from the stop's `t`: the action has to begin within `stay` seconds and may not be over
+// or under way on arrival. The sheet then shows three pictures: on arrival, in the action, at the end of the stay.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,7 +33,7 @@ import { parseCitation } from '../../ui/sources.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const args = process.argv.slice(2);
-const VALUED = new Set(['--sheet', '--stops', '--q', '--size', '--lang', '--at', '--port']);
+const VALUED = new Set(['--sheet', '--stops', '--q', '--size', '--lang', '--at', '--port', '--from']);
 const opt = {}, ids = [];
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
@@ -42,7 +50,8 @@ const DAY = 864e5;
 const plus = (d, n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const times = new Map();
 /** the clock on the next plain day of a kind ('weekday', 'friday', 'shabbat', else an occasion of the calendar), or null */
-function clockOf(kind, from = '2026-11-02') {
+const FROM = opt.from || '2026-11-02';
+function clockOf(kind, from = FROM) {
   if (times.has(kind)) return times.get(kind);
   const time = createTime(null, { date: from });
   let ok = false;
@@ -66,7 +75,7 @@ const pt = (l) => {
 // ---------------------------------------------------------------- the data
 const errors = [], notes = [];
 const words = (s) => String(s || '').trim().split(/\s+/).length;
-const seconds = (s) => Math.max(FPS_READ.min, words(s.text?.en) / FPS_READ.words + FPS_READ.look);
+const seconds = (s) => Math.max(FPS_READ.min, s.stay || 0, words(s.text?.en) / FPS_READ.words + FPS_READ.look);
 const HE = /[\u05d0-\u05ea]/;
 
 function checkText(at, o, what, lim) {
@@ -98,6 +107,10 @@ async function checkTour(def) {
     checkText(at, s.title, 'title', 48);
     checkText(at, s.text, 'text', 430);
     if (s.when) checkText(at, s.when, 'when', 60);
+    if (s.act && !/^(pose|cue|door):[\w.~-]+$/.test(s.act)) errors.push(`${at}: act "${s.act}"`);
+    if (s.act && !(s.stay >= 6)) errors.push(`${at}: names an action but has no stay`);
+    if (!s.act && s.stay) notes.push(`${at}: a stay without an act: nothing checks what it waits for`);
+    if (s.find && !(s.find.in && s.find.pose) && !(s.find.event && Number.isFinite(s.find.min))) errors.push(`${at}: find ${JSON.stringify(s.find)}`);
     if (!Array.isArray(s.sources) || !s.sources.length) errors.push(`${at}: no source`);
     for (const r of s.sources || []) {
       if (typeof r !== 'string' || !/\d/.test(r)) errors.push(`${at}: source "${r}" names no place in its book`);
@@ -118,7 +131,7 @@ async function checkTour(def) {
       if (!any) errors.push(`${at}: unknown event "${s.event}"`);
       else if (!ev) { if (any.dayTypes?.includes('occasional')) notes.push(`${at}: "${s.event}" is an occasional event, never on the clock`); else errors.push(`${at}: "${s.event}" does not happen on a ${kind}`); ev = any; } else {
         const a = time.resolve(ev.when.start), b = time.resolve(ev.when.end);
-        if (!inWindow(t, a, b)) errors.push(`${at}: "${s.event}" runs ${time.format(a)} to ${time.format(b)}, the stop is at ${time.format(t)}`);
+        if (!inWindow(t, a - 0.2, b)) errors.push(`${at}: "${s.event}" runs ${time.format(a)} to ${time.format(b)}, the stop is at ${time.format(t)}`);
       }
     }
     const from = s.at ? pt(s.at) : pt(ev?.view?.at) || (ev && ZONE_CONTENT[ev.zone]?.stand);
@@ -141,7 +154,7 @@ async function boot() {
   const { browser } = await launchBrowser(chromium, { args: [...GPU_ARGS, '--enable-unsafe-swiftshader', ...(opt.serve ? [`--remote-debugging-port=${PORT}`] : [])] });
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   page.on('pageerror', (e) => console.error('page error', e.message));
-  await page.goto(`${srv.resolvedUrls.local[0]}?q=${opt.q || 'low'}&audio=0`);
+  await page.goto(`${srv.resolvedUrls.local[0]}?q=${opt.q || 'low'}`);
   await page.waitForFunction(() => globalThis.__mikdashReady === true, null, { timeout: 280000 });
   await page.addStyleTag({ content: '#ui-root, .mk-vignette, .mk-veiltxt, .mk-veil { visibility: hidden !important; }' });
   await page.evaluate(() => globalThis.__mikdash.ui.enter());
@@ -158,19 +171,23 @@ async function attach() {
 }
 
 /** (in the page) go to a stop as the engine does and report what is there */
-async function visit({ stop, kind, prev, frames }) {
+async function visit({ stop: raw, kind, prev, frames, from }) {
   const ctx = globalThis.__mikdash, T = ctx.time, tours = ctx.ui.console.tours;
   const { figuresOf, seen } = await import('/src/sim/lib/watch.js');
   const { addDays, formatDate } = await import('/src/time/zmanim.js');
-  const { Vector3 } = await import('/node_modules/three/build/three.module.js').catch(() => ({}));
+  const { settle } = await import(`/src/tours/find.js?t=${Date.now()}`);
   const basic = ['weekday', 'friday', 'shabbat'].includes(kind);
   const is = () => (basic ? T.dayType === kind && !T.occasions.length : T.occasions.includes(kind));
+  if (from) T.setDate(from);
   if (!is()) {
     if (basic) { let d = T.date; for (let i = 0; i < 40 && !is(); i++) { d = addDays(d, 1); T.setDate(formatDate(d)); } } else { const d = T.nextOccasion(kind); if (d) T.setDate(d); }
   }
   T.pause(false); T.setSpeed(1);
+  const stop = { ...settle(ctx, raw), find: null };
   await tours.placeAt(stop);
   T.pause(true);
+  const tStop = T.resolve(stop.t);
+  T.set(tStop); // (the seconds of the fade given back: the check starts at the stop's own minute)
   const t0 = performance.now();
   await new Promise((r) => { let n = 0; const f = () => (++n >= frames && performance.now() - t0 > 900 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
   const A = 0.48, p = ctx.player.position, h = ctx.player.heading, pitch = ctx.player.pitch;
@@ -196,7 +213,54 @@ async function visit({ stop, kind, prev, frames }) {
   const at = [p.x / A, -p.z / A, p.y / A].map(deg);
   return { at, off: want ? deg(Math.hypot(at[0] - want[0], at[1] - want[1])) : 0, dz: want && Number.isFinite(want[2]) ? deg(at[2] - want[2]) : 0,
     heading: deg(h), pitch: deg(pitch), ahead: hit ? deg(hit.distance) : null, event: look(mine), people: look(all), walk, clock: T.format(), date: T.dateString,
-    lux: ctx.env?.exposure ?? null, active: (ctx.schedule.active(T.t) || []).some((e) => e.id === stop.event) };
+    t: tStop, waits: raw.find ? !!stop.found : null, active: (ctx.schedule.active(T.t) || []).some((e) => e.id === stop.event) };
+}
+
+/** (in the page) let the clock run through the stay: when does the action begin? → { t, had, seen } */
+async function action({ stop, t }) {
+  const ctx = globalThis.__mikdash, T = ctx.time, R = ctx.schedule.runtime, [, how, what] = stop.act.match(/^(\w+):(.*)$/);
+  const A = 0.48, eye = ctx.player.position, h = ctx.player.heading * Math.PI / 180;
+  const inView = (p) => { const dx = p.x - eye.x, dz = p.z - eye.z, d = Math.hypot(dx, dz); return d < 60 && (d < 2 || (dx * Math.sin(h) - dz * Math.cos(h)) / d > 0.55); };
+  const doing = () => {
+    const s = new Set();
+    for (const e of R.entries) {
+      e.nextAt = 0;
+      if (!e.relevant) continue;
+      e.pools.forEach((pool, p) => pool.slots.forEach((f, i) => { f._dueAt = 0; if (f.want && f.placed && f._pose === what && inView(f.pos)) s.add(`${e.id}/${p}.${i}`); }));
+    }
+    return s;
+  };
+  const door = () => { const u = (ctx.movables.get(`door:${what}`) || ctx.movables.get(what))?.userData; const v = u && (u.openAmount ?? u.lit ?? u.raised ?? u.amount); return v == null ? null : +v; };
+  const au = ctx.audio, was = {}, heard = [];
+  let off = null, first = null, d0 = null, had = null;
+  const hear = (id) => heard.push([id, T.t]);
+  if (how === 'cue') {
+    if (au) for (const k of ['cue', 'tekiahSet', 'libation']) if (typeof au[k] === 'function') { was[k] = au[k]; au[k] = (id) => { hear(k === 'cue' ? id : k); return null; }; }
+    off = ctx.bus.on('caption', (e) => e?.id && hear(e.id));
+  }
+  const frame = () => new Promise((r) => { requestAnimationFrame(() => r()); });
+  ctx.engine.drawing = false;
+  try {
+    T.set(t); for (let i = 0; i < 4; i++) await frame();
+    if (how === 'pose') had = doing(); else if (how === 'door') { d0 = door(); if (d0 == null) return { t: null, why: 'no such movable' }; }
+    heard.length = 0;
+    T.pause(false); T.setSpeed(6);
+    const end = (stop.stay + 4) / 60, t0 = performance.now();
+    while (T.t - t < end && first == null && performance.now() - t0 < 60000) {
+      await frame();
+      if (how === 'pose') { for (const id of doing()) if (!had.has(id)) { first = T.t; break; } } else if (how === 'door') { if (Math.abs(door() - d0) > 0.01) first = T.t; } else { const e = heard.find((x) => x[0] === what); if (e) first = e[1]; }
+    }
+  } finally {
+    T.pause(true); T.setSpeed(1); ctx.engine.drawing = true; off?.();
+    for (const k of Object.keys(was)) au[k] = was[k];
+  }
+  return { t: first, after: first == null ? null : (first - t) * 60, had: had?.size || 0, d0, heard: heard.map((x) => `${x[0]} +${((x[1] - t) * 60).toFixed(1)}`) };
+}
+/** (in the page) the same place at another minute */
+async function moment(t) {
+  const T = globalThis.__mikdash.time;
+  T.pause(true); T.set(t);
+  await new Promise((r) => { let n = 0; const t0 = performance.now(), f = () => (++n >= 6 && performance.now() - t0 > 600 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); });
 }
 
 async function live(list) {
@@ -204,6 +268,7 @@ async function live(list) {
   const dir = opt.sheet && path.resolve(opt.sheet);
   if (dir) fs.mkdirSync(dir, { recursive: true });
   const only = opt.stops ? new Set(opt.stops.split(',').map((n) => +n - 1)) : null;
+  let from = FROM;
   for (const { def, stops } of list) {
     const shots = [];
     let prev = null;
@@ -211,7 +276,8 @@ async function live(list) {
     for (let i = 0; i < stops.length; i++) {
       if (only && !only.has(i)) continue;
       const s = stops[i], kind = s.day || def.day || 'weekday';
-      const r = await app.page.evaluate(visit, { stop: s, kind, prev, frames: opt.sheet ? 14 : 4 });
+      const r = await app.page.evaluate(visit, { stop: s, kind, prev, frames: opt.sheet ? 14 : 4, from });
+      from = null;
       prev = r.at;
       const at = `${def.id} ${i + 1} (${s.title.en})`;
       if (r.off > 6 || Math.abs(r.dz) > 1.2) errors.push(`${at}: stands at ${r.at.join(', ')}, not where it says`);
@@ -219,7 +285,24 @@ async function live(list) {
       if (s.event && r.event.of && !r.event.n) notes.push(`${at}: none of the event's ${r.event.of} figures in view (${r.event.why})`);
       if (i && r.walk == null) notes.push(`${at}: no way on foot from the stop before`);
       console.log(`${String(i + 1).padStart(3)}  ${kind.padEnd(9)} ${r.clock}  at ${r.at.join(',').padEnd(18)} h ${String(Math.round(r.heading)).padStart(3)} p ${String(Math.round(r.pitch)).padStart(3)}  ahead ${r.ahead ?? '∞'} m  event ${r.event.n}/${r.event.of} (${r.event.frac}%)  people ${r.people.n}/${r.people.of}  walk ${r.walk ?? '–'} m  ${s.title.en}`);
-      if (dir) shots.push({ png: (await app.page.screenshot({ timeout: 90000 })).toString('base64'), cap: `${i + 1}  ${r.clock}  ${s.title[opt.lang === 'he' ? 'he' : 'en']}` });
+      if (r.waits === false) errors.push(`${at}: find ${JSON.stringify(s.find)} finds nothing on ${r.date}`);
+      const shoot = async (cap) => { if (dir) shots.push({ png: (await app.page.screenshot({ timeout: 90000 })).toString('base64'), cap }); };
+      await shoot(`${i + 1}  ${r.clock}  ${s.title[opt.lang === 'he' ? 'he' : 'en']}`);
+      if (s.act && !opt.quick) {
+        const a = await app.page.evaluate(action, { stop: s, t: r.t });
+        if (a.t == null) errors.push(`${at}: ${s.act} does not begin within ${s.stay} s${a.why ? ` (${a.why})` : ''}${a.heard?.length ? `; heard ${a.heard.join(', ')}` : ''}`);
+        else if (a.after > s.stay) errors.push(`${at}: ${s.act} begins ${a.after.toFixed(1)} s after arrival, the stay is ${s.stay} s`);
+        else if (a.after < 2) errors.push(`${at}: ${s.act} begins ${a.after.toFixed(1)} s after arrival: before the view is clear`);
+        if (a.had) notes.push(`${at}: ${a.had} in view already in "${s.act.slice(5)}" on arrival`);
+        if (a.t != null) console.log(`       ${s.act} begins ${a.after.toFixed(1)} s after arrival`);
+        if (dir) {
+          const lag = s.act.startsWith('door') ? 4 : 1.6;
+          await app.page.evaluate(moment, a.t != null ? a.t + lag / 60 : r.t + s.stay / 120);
+          await shoot(`   in the action (${a.t != null ? `+${(a.after + lag).toFixed(0)} s` : 'not found'})`);
+          await app.page.evaluate(moment, r.t + s.stay / 60);
+          await shoot(`   at the end of the stay (+${s.stay} s)`);
+        }
+      }
     }
     if (dir && shots.length) {
       const jpg = await app.page.evaluate(async (list_) => {
