@@ -98,6 +98,7 @@ layout( std140 ) uniform MkInteriors {
   vec4 mkGiB;                       // rgb the bounced light's colour, w the bounced half's maximum
   vec4 mkGiH;                       // rgb how much brighter the sky is toward mkGiD.xz than away from it (irradiance on a wall)
   vec4 mkGiD;                       // xz that direction; y the light on open ground (sky + key light) ÷ the sky's
+  vec4 mkSsr[ 4 ];                  // last frame's camera: rows x, y, w of its view-projection; [ 3 ].x the reflections' strength (render/ssr.js)
 };
 #ifdef MK_VOLUME
 uniform highp sampler3D mkVisRoom; // per room: the share of the hemisphere each of its (≤ 4) openings fills (RGBA)
