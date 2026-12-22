@@ -176,7 +176,7 @@ export function createInteriors(ctx, opts = {}) {
       visFlags.volume = visFlags.ao = false;
     }
   }
-  if (ctx.params?.raw?.get?.('intshader') !== '0' && !installInteriorChunks(ShaderChunk, { probes: opts.probes !== false, origin: [origin.x, origin.y, origin.z], records, gi: !!opts.gi, ssr: !!opts.ssr, debug: !!Number(ctx.params?.raw?.get?.('intdebug')), ...visFlags })) return null; // ?intshader=0: logic without the shader patch (profiling)
+  if (ctx.params?.raw?.get?.('intshader') !== '0' && !installInteriorChunks(ShaderChunk, { probes: opts.probes !== false, origin: [origin.x, origin.y, origin.z], records, gi: !!opts.gi, ssr: !!opts.ssr, room: !!opts.room, debug: !!Number(ctx.params?.raw?.get?.('intdebug')), ...visFlags })) return null; // ?intshader=0: logic without the shader patch (profiling)
   const K = MK_LIMITS.vol;
   const NA = MK_LIMITS.ap;
   const uni = new UniformBlock(renderer, 'MkInteriors', MK_BLOCK);

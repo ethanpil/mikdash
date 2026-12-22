@@ -48,3 +48,10 @@ Format: **choice**: why; what was considered instead.
   show people, flames and the wall opposite. One sampler, read inside the lit programs, so no extra geometry pass. Where the
   ray leaves the picture the baked reflection stays. Read at boot (`reflections: 'screen'`), so switching to ultra in play
   needs a reload to get them. `?ssr=0` turns them off.
+
+## The Kodesh's gold on low (env/room-mirror.js)
+- **A 4 KB picture of the room, taken from medium's own probe** (`tools/bake/room-mirror.mjs`, `room-mirror-pack.py`): by day
+  through the open gate, and by the Menorah at night. Low and phones cannot capture the room live; their gold mirrored an
+  even box and read as mustard paint. Box-projected, one fetch, inside the gilded rooms' branch only. `?room=0`: as before.
+- **Fixed on the way**: the main opening's weight was packed as code + 8 × weight and read with mod 8, right only for a
+  weight of 1; the Kodesh's gate has less, so low's gold never saw it. Now code + weight / 2.

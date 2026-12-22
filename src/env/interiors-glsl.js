@@ -106,6 +106,9 @@ uniform highp sampler3D mkVisRoom; // per room: the share of the hemisphere each
 #ifdef MK_VIS_AO
 uniform highp sampler3D mkVisAO;   // precinct ambient obscurance, SH L1: r = a, gba = b × 0.5 + 0.5 (a + b·n)
 #endif
+#ifdef MK_ROOM
+uniform sampler2D mkRoomTex;       // the Kodesh as its middle sees it (env/room-mirror.js): r by day, g by lamplight, b not gold
+#endif
 #ifdef MK_SSR
 uniform highp sampler2D mkSsrTex;  // last frame: rgb its light, a the distance along its view axis (m)
 #endif
@@ -130,7 +133,7 @@ vec3 mkDm = vec3( 0.0, 0.0, 1.0 ); // gate-env-render: from the fragment to its 
 // gate-env-render-r2 (low, gilded rooms): the room's box and its main opening (half extents, frame code, weight), so a
 // reflection can be lit as the surface it meets is
 vec3 mkBoxLo = vec3( 0.0 ), mkBoxHi = vec3( 0.0 );
-vec3 mkMainAp = vec3( 0.0 );
+vec3 mkMainAp = vec3( 0.0 );      // xy half extents, z frame code + weight / 2
 float mkVol = 0.0;    // its volume slot + 1 (0 outdoors)
 float mkS = 0.0;      // how far inside it
 float mkSun = 1.0;    // the key light's way out of the room (1 outdoors)
@@ -161,6 +164,19 @@ float mkVisOcclusion( vec3 P, vec3 N ) {
   a = mix( 1.0, a, mix( 0.6, 1.0, mkS ) );   // outdoors the bounced-light grid already holds the wide shade; rooms do not use it
   #endif
   return mix( 1.0, a, D.w );
+}
+#endif
+
+#ifdef MK_ROOM
+// the surface a ray from P along R meets in the gilded room, as seen from the room's middle (c, 1.7 m above the floor):
+// r and g the brightness by day and by lamplight over the room's mean
+vec4 mkRoomAt( vec3 P, vec3 R, float rough, out vec3 c ) {
+  vec3 inv = 1.0 / ( sign( R ) * max( abs( R ), vec3( 1e-5 ) ) );
+  vec3 tf = max( ( mkBoxHi - P ) * inv, ( mkBoxLo - P ) * inv );
+  c = vec3( 0.5 * ( mkBoxLo.x + mkBoxHi.x ), mkBoxLo.y + 2.0, 0.5 * ( mkBoxLo.z + mkBoxHi.z ) );
+  vec3 d = normalize( P + R * max( min( tf.x, min( tf.y, tf.z ) ), 0.0 ) - c );
+  vec4 m = textureLod( mkRoomTex, vec2( atan( d.z, d.x ) * 0.15915494, acos( clamp( d.y, - 1.0, 1.0 ) ) * 0.31830989 ), min( 5.0, rough * 7.0 ) );
+  return vec4( m.rg * m.rg * 4.0, m.b, 1.0 );
 }
 #endif
 
@@ -441,7 +457,7 @@ void mkRoom( vec4 UA, vec4 UB, vec3 viewPos, vec3 n, float rough, vec3 P, vec3 N
     vec2 he = vec2( float( U.z & 0xffffu ), float( U.z >> 16 ) ) * 0.01;
     MkApF F = mkApFrame( float( U.w & 7u ) );
     vec3 d = ac - P;
-    mkDm = d; mkMainAp = vec3( he, float( U.w & 7u ) + 8.0 * w );
+    mkDm = d; mkMainAp = vec3( he, float( U.w & 7u ) + 0.5 * min( w, 1.9 ) );
     if ( ! ownProbe && w > 0.0 ) {
       float hk = mkApHit( d, Rw, 0.05, rough, he, F ) * w * mix( 1.0, smoothstep( 0.0, 0.35, dot( Rw, F.n ) ), smoothstep( 0.2, 0.6, rough ) );
       if ( goldRoom ) {
@@ -464,7 +480,7 @@ void mkRoom( vec4 UA, vec4 UB, vec3 viewPos, vec3 n, float rough, vec3 P, vec3 N
     vec3 d = ac - P;
     float va = mkAperture( d, he, F, w );
     v += va;
-    if ( k == 0 ) { mkVm = va; mkDm = d; mkMainAp = vec3( he, float( U.w & 7u ) + 8.0 * w ); }
+    if ( k == 0 ) { mkVm = va; mkDm = d; mkMainAp = vec3( he, float( U.w & 7u ) + 0.5 * min( w, 1.9 ) ); }
     // qa-r2-fix-env-render (ENV-R2-10, low): a rough lobe sees an opening it meets edge-on as a sliver — the exit is
     // weighted by the opening's foreshortening (dot(r, n)), which the test above, in the opening's own plane, misses: it
     // stayed near a constant as r turned parallel to the plane and then fell to 0, drawing a hard-edged bright band (the
@@ -719,9 +735,20 @@ void mkIBL( vec3 geoPos, vec3 viewDir, vec3 normal, float roughness ) {
     vec3 fd1 = fd0 + Rw * length( fd0 );
     float f0 = mkFill * fa.w / ( fa.w + dot( fd0, fd0 ) );
     float f1 = mkFill * fa.w / ( fa.w + dot( fd1, fd1 ) );
+    #ifdef MK_ROOM
+    if ( goldRoom ) {
+      vec3 rc;
+      vec4 rm = mkRoomAt( Pw, Rw, roughness, rc );
+      fd1 = rc - fa.xyz;
+      f1 = mkFill * fa.w / ( fa.w + dot( fd1, fd1 ) ) * rm.g;
+      f1 = mix( f1, f0, smoothstep( 0.5, 1.0, roughness ) );
+    } else f1 = mix( f1, f0, roughness );
+    #else
+    f1 = mix( f1, f0, roughness );
+    #endif
     vec3 fc = mkFillCol.xyz * gain / max( dot( gain, vec3( 0.2126, 0.7152, 0.0722 ) ), 1e-3 );
     mkIrr += PI * f0 * fc;
-    mkRad += mix( f1, f0, roughness ) * fc;
+    mkRad += f1 * fc;
   }
   if ( rem >= 1e-3 ) {
     float g = rem * envMapIntensity;
@@ -741,13 +768,26 @@ void mkIBL( vec3 geoPos, vec3 viewDir, vec3 normal, float roughness ) {
     // toward the gate mirrors the bright walls by it, one turned away the dim far end; the floor looking west mirrors the
     // far end wherever it lies, looking east the bright gate in its darker wall. Rough lobes (≥ 0.5) keep the local value. (r1 had ×0.5 … ×2 by the ray's angle to the gate: the relief's
     // facets stayed ±5 grey levels apart and the room read as matte card.)
+    #ifdef MK_ROOM
+    // baked: the picture the room's middle has of it, box-projected (carvings, curtain, vessels, the light pooling by the gate)
+    if ( goldRoom && mkVm > 0.0 ) {
+      vec3 rc;
+      vec4 rm = mkRoomAt( Pw, Rw, roughness, rc );
+      float fc = floor( mkMainAp.z );
+      float vC = mkAperture( mkDm + Pw - rc, mkMainAp.xy, mkApFrame( fc ), ( mkMainAp.z - fc ) * 2.0 );
+      // in the colour of gold lit by gold (the curtain's wool where the map says so)
+      vec3 m = mix( vec3( 1.57, 0.91, 0.22 ), vec3( 1.2, 0.93, 0.85 ), rm.b )
+        * ( dot( inRad, vec3( 0.2126, 0.7152, 0.0722 ) ) * clamp( vC / max( mkV, 1e-4 ), 0.0, 4.0 ) * rm.r );
+      inRad = mix( m, inRad, smoothstep( 0.5, 1.0, roughness ) );
+    }
+    #else
     if ( goldRoom && mkVm > 0.0 ) {
       vec3 inv = 1.0 / ( sign( Rw ) * max( abs( Rw ), vec3( 1e-5 ) ) );
       vec3 tf = max( ( mkBoxHi - Pw ) * inv, ( mkBoxLo - Pw ) * inv );
       float tH = max( min( tf.x, min( tf.y, tf.z ) ), 0.0 );
-      float fc = mod( mkMainAp.z, 8.0 );
+      float fc = floor( mkMainAp.z );
       MkApF Fm = mkApFrame( fc );
-      float vH = mkAperture( mkDm - Rw * tH, mkMainAp.xy, Fm, ( mkMainAp.z - fc ) * 0.125 ) + 0.4 * mkV;
+      float vH = mkAperture( mkDm - Rw * tH, mkMainAp.xy, Fm, ( mkMainAp.z - fc ) * 2.0 ) + 0.4 * mkV;
       // sky-smoke-fire: …and the surface met is no even box either (low's gold read as flat mustard paint: the walls' and the
       // floor's reflections varied by ≈ 1.3 : 1 where medium's probe shows 1.5–2.5 : 1). Which face of the room's box the ray
       // meets (the axis whose exit comes first) and where on it: the corners and edges where faces meet are darker (each
@@ -763,6 +803,7 @@ void mkIBL( vec3 geoPos, vec3 viewDir, vec3 normal, float roughness ) {
       float farEnd = dot( fa * sign( Rw ), - Fm.n ) > 0.5 ? 0.45 : 1.0;
       inRad *= mix( clamp( vH / max( mkV, 1e-4 ), 0.0, 4.0 ) * corner * face * farEnd, 1.0, smoothstep( 0.5, 1.0, roughness ) );
     }
+    #endif
     mkRad += g * ( hit * ( goldRoom ? mix( rad, LbO, mkS ) : rad ) + ( 1.0 - hit ) * mix( rad, inRad, mkS ) );
   }
   #ifdef MK_VIS_AO
@@ -806,7 +847,7 @@ let parsText = '';
  * opts.origin: world point the 16-bit centimetre coordinates count from; opts.records: fire occluder records
  * ({ enc: { rect: [x0, z0, x1, z1], tops: [x−, x+, z−, z+] } | null, plate: { rect, top } | null }, world m).
  */
-export function installInteriorChunks(ShaderChunk, { probes = true, origin = [0, 0, 0], records = [], debug = false, volume = false, ao = false, gi = false, ssr = false } = {}) {
+export function installInteriorChunks(ShaderChunk, { probes = true, origin = [0, 0, 0], records = [], debug = false, volume = false, ao = false, gi = false, ssr = false, room = false } = {}) {
   if (installed || ShaderChunk.__mkInt) return true;
   probesOn = !!probes;
   debugOn = !!debug;
@@ -814,6 +855,7 @@ export function installInteriorChunks(ShaderChunk, { probes = true, origin = [0,
   aoOn = !!ao;
   giOn = !!gi;
   ssrOn = !!ssr;
+  roomOn = !!room;
   const env = ShaderChunk.envmap_physical_pars_fragment;
   const begin = ShaderChunk.lights_fragment_begin;
   const maps = ShaderChunk.lights_fragment_maps;
@@ -857,9 +899,10 @@ let volumeOn = false;
 let aoOn = false;
 let giOn = false;
 let ssrOn = false;
+let roomOn = false;
 // stock IBL helpers (clearcoat, anisotropy) read the sky slice of the atlas
 function envChunk(env) {
-  const defs = `${probesOn ? '#define MK_PROBES\n' : ''}${debugOn ? '#define MK_DEBUG\n' : ''}${volumeOn ? '#define MK_VOLUME\n' : ''}${aoOn ? '#define MK_VIS_AO\n' : ''}${giOn ? '#define MK_GI\n' : ''}${ssrOn ? '#define MK_SSR\n' : ''}`;
+  const defs = `${probesOn ? '#define MK_PROBES\n' : ''}${debugOn ? '#define MK_DEBUG\n' : ''}${volumeOn ? '#define MK_VOLUME\n' : ''}${aoOn ? '#define MK_VIS_AO\n' : ''}${giOn ? '#define MK_GI\n' : ''}${ssrOn ? '#define MK_SSR\n' : ''}${roomOn ? '#define MK_ROOM\n' : ''}`;
   return `${defs}${parsText}\n${env.replaceAll('textureCubeUV( envMap,', 'mkSky( envMap,')}`;
 }
 

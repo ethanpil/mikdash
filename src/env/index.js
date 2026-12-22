@@ -20,6 +20,7 @@ import { createGI } from './gi.js';
 import { createInteriors } from './interiors.js';
 import { setInteriorProbes } from './interiors-glsl.js';
 import { createProbes } from './probes.js';
+import { createRoomMirror } from './room-mirror.js';
 import { createClouds, startCloudBake, CLOUD_SIZES } from './clouds.js';
 
 const TIERS = {
@@ -276,11 +277,14 @@ export async function init(ctx) {
   }
   const ssr = ctx.quality?.reflections === 'screen' && !off('interiors') && !off('ssr') && !off('intshader');
   if (ssr) (await import('../render/ssr.js')).createReflections();
+  // tiers without live room probes mirror the Kodesh from a small prepared picture of it (?room=0: the drawn-up one)
+  const room = qkey === 'low' && !off('interiors') && !off('room') && !off('intshader');
+  const roomMirror = room ? createRoomMirror() : null;
   if (!off('interiors')) {
     // lowend-visuals: the visibility volume where the tier's flags ask for it (?visvol=0: the exact paths everywhere)
     const vq = ctx.quality || {};
     const visOn = !off('visvol');
-    try { interiors = createInteriors(ctx, { probes: qkey !== 'low' && !off('probes'), volume: visOn && vq.interiors === 'volume', ao: visOn && vq.ao === 'volume', gi: !!gi, ssr }); } catch (e) { console.warn('[env] interior light unavailable', e); }
+    try { interiors = createInteriors(ctx, { probes: qkey !== 'low' && !off('probes'), volume: visOn && vq.interiors === 'volume', ao: visOn && vq.ao === 'volume', gi: !!gi, ssr, room }); } catch (e) { console.warn('[env] interior light unavailable', e); }
   }
   // the precinct AO is ray-marched after the first view (its worker would take CPU from the shader warm-up); a screenshot
   // starts it at once and waits for it (main.js), normal play once the boot's background compiles have drained
