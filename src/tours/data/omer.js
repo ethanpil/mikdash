@@ -43,7 +43,7 @@ export default [
     title: { en: 'A handful', he: 'קומץ' },
     text: { en: 'At the corner of the altar he closes his three middle fingers over his palm and lifts out one small handful. That is all that God’s altar takes of it.', he: 'אצל קרן המזבח הוא חופה את שלוש אצבעותיו על פס ידו ומרים קומץ אחד קטן. זה כל מה שעולה מן העומר על המזבח.' },
     sources: ['Menachot 10:4', 'Menachot 11a'] },
-  { event: 'omer-handful', t: 'sunrise+187.66', stay: 38, act: 'pose:throw', at: [226.6, 310, 25], look: [229, 320.4, 27.6],
+  { event: 'omer-handful', t: 'sunrise+187.66', stay: 38, act: 'pose:throw', at: [229.3, 327.4, 25], look: [228.4, 320.4, 27.2],
     title: { en: 'Now everyone may eat', he: 'הותר החדש' },
     text: { en: 'The handful is salted and thrown on the fire. From this moment the new grain is allowed to the whole people. “They went out and found the market of Jerusalem full of flour and roasted grain.” The market is down in the city, out of sight from here.', he: 'מולחים את הקומץ ונותנים אותו על האש. מן הרגע הזה מותרת התבואה החדשה לכל ישראל. ״יוצאין ומוצאין שוק ירושלים שהוא מלא קמח קלי.״ השוק נמצא למטה בעיר, ואינו נראה מכאן.' },
     sources: ['Menachot 10:4–5', 'Vayikra 23:14'] },

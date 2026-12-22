@@ -382,3 +382,6 @@ export function landsAfter(name, rate, D = 1.5) {
   const R = RELEASE[name];
   return R.at[0] / rate + (R.kind === 'throw' ? throwTime(D) : 0.25);
 }
+
+/** what the right hand alone lets go of, by clip, while the vessel is in the left: the salt, and the omer's handful (festival-props.js) */
+export const PINCHED = { salt: { name: '_pinch', side: 'r', c: parseProp('_pinch:salt/1>0') } };

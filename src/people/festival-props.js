@@ -4,7 +4,7 @@
 // centre. Shapes the sources do not give (the reed bundle, the mill, the sieve's hoop) are reconstruction.
 import { Vector3, Matrix4 } from 'three';
 import { PAT, CLS } from './builder.js';
-import { INSIDE, CONTENTS, RELEASE, contentProps } from './contents.js';
+import { INSIDE, CONTENTS, PINCHED, RELEASE, contentProps, parseProp } from './contents.js';
 import { SLAIN_HANDS } from './clips.js';
 import { SIEVE_R, STAFF_PAIR, MILL } from './festival-clips.js';
 import { getRig } from './rig.js';
@@ -23,6 +23,8 @@ export function festivalProps({ S, vessel, rod, rodY, curve, sg, eul, ID, PROPS,
   CONTENTS.meal = { h: 0.3, color: '#e0cfa2', rough: 0.97, drop: 0.0032, n: 46 };      // barley ground and sifted
   CONTENTS.levonah = { h: 0.4, color: '#e9dcb4', rough: 0.6, drop: 0.0052, n: 26 };    // frankincense
   RELEASE.tip_basket = { at: [0.42, 0.72], kind: 'pour', fall: [0.12, 0.9] };
+  RELEASE.lay_handful = { at: [0.5, 0.68], kind: 'pour', fall: [0, 0.12] };
+  PINCHED.lay_handful = { name: '_pinch', side: 'r', c: parseProp('_pinch:meal/1>0') };
   RELEASE.sift = { at: [0, 1], kind: 'sift', fall: [0, 0.34] };
   Object.assign(INSIDE, {
     kuppah: { inside: [[0.12, 0.012], [0.17, 0.05], [0.19, 0.16], [0.196, 0.17]] },

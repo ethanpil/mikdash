@@ -17,7 +17,7 @@ import { PROPS, HELD_VESSELS, buildPropGeometry, propAttach, propTip, propPlacem
 import { LYRES, sounding, stringAt } from './lyres.js';
 import * as GW from './giveway.js';
 import { isRun, stridePhase, watchFeet, poseFor, placeFeet } from './footwork.js';
-import { parseProp, baseProp, CONTENTS, INSIDE, surface, fillAt, flow, flowing, releasePhase } from './contents.js';
+import { PINCHED, parseProp, baseProp, CONTENTS, INSIDE, surface, fillAt, flow, flowing, releasePhase } from './contents.js';
 import { createPeopleMaterial, createPeopleDepthMaterials, HUMAN_RIG_ID, EMBER } from './material.js';
 import { ContactShadows, poseFootprint, hoofPrints } from './contact.js';
 import { figuresCastShadows } from '../core/quality.js';
@@ -138,7 +138,7 @@ const _mv = new Matrix4();
 const FEET_M = 32;       // nearer than this (m) a man who turns or shifts on the spot steps (footwork.js)
 const CONTENTS_M = 45;
 const _sa = new Vector3(), _sb = new Vector3();
-const PINCH = { name: '_pinch', side: 'r', c: parseProp('_pinch:salt/1>0') };   // what he strews from the bowl in his left hand (clip salt)   // beyond this (m) what a vessel holds is not drawn: a few pixels
+// beyond this (m) what a vessel holds is not drawn: a few pixels
 const _e2 = new Float32Array(16);
 
 // distinct prop batches (draw calls) per frame by tier (low … ultra); see the draw loop
@@ -1644,7 +1644,8 @@ export class PeopleSystem {
           if (s1) { PL[np++] = prop; PL[np++] = clip.hand || prop.side; PL[np++] = grip; }
           if (s2 && (grip === 'fist' || grip === 'palm' && clip.name.endsWith('_2') || grip.startsWith('pillow')) && (clip.hand || prop?.side || 'r') !== 'l') { PL[np++] = prop2; PL[np++] = 'l'; PL[np++] = 'fist'; }
         }
-        if (clip.name === 'salt' && lod < 2 && dist < 14) this._pushContents(PINCH, 'palm', clip, phase, e16, _fa, propAttach('_pinch', 'palm', 'r', arch.rig), lod, 'r', arch);
+        const pinch = PINCHED[clip.name];
+        if (pinch && lod < 2 && dist < 14) this._pushContents(pinch, 'palm', clip, phase, e16, _fa, propAttach('_pinch', 'palm', 'r', arch.rig), lod, 'r', arch);
         for (let q = 0; q < np; q += 3) {
           const pr = PL[q], name = pr.name, side = PL[q + 1], gcls = PL[q + 2];
           const att = propAttach(name, gcls, side, arch.rig);

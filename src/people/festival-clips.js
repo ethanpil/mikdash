@@ -12,6 +12,7 @@
 //   wave_pair   tenufah with one thing on both palms: out and back, up and down (Menachot 61a), at an unhurried pace
 //   carry_arms / carry_arms_walk / wave_arms   a load lying across both forearms (the two living lambs: Menachot 5:6)
 //   bear_r / bear_l (+ _walk)  a pole along his way on the right / left shoulder, that hand on it (the golden table's poles)
+//   lay_handful the handful let go over the vessel another holds (contents.js RELEASE.lay_handful)
 //   tip_basket  a basket held by its rims, emptied forward (contents.js RELEASE.tip_basket)
 //   sift, beat, grind, turn_pipe, spread_grain   kneeling at work on the omer's barley (Menachot 10:4)
 //   reap        stooped, a handful of stalks in the left hand, the sickle in the right drawn through it
@@ -148,6 +149,17 @@ export function festivalClips({ stance, armHang, fist, openHand, walkBody, breat
         const { fwd, up } = wavePhase(ph);
         stance(P, r, { lean: 4 - 5 * fwd, chest: 2 + 2 * up, head: -6, dy: -0.02 + 0.015 * up, rz: 0.07, lz: -0.05 });
         underLoad(P, r, ARMS_LOAD.fwd * fwd, ARMS_LOAD.up * up);
+      },
+    },
+    lay_handful: {      // the handful just taken (kemitzah), the hand opened over the vessel his fellow holds before him; his own on the left palm
+      frames: 32, loop: false, rate: 0.3, grip: 'palm', hand: 'l',
+      fn(P, r, ph) {
+        const k = r.dims.H / 1.67, out = smooth(0.06, 0.42, ph) * (1 - smooth(0.72, 1, ph)), open = smooth(0.5, 0.62, ph);
+        stance(P, r, { lean: -8 - 4 * out, chest: -4 - 3 * out, head: -16 });
+        const h = palmUp('l');
+        openHand(P, 'l', V(-0.06 * k, r.dims.H * 0.56, -0.3 * k), h.thumb, h.fingers, { curl: 30, elbow: [0.6, -1, 0.5] });
+        openHand(P, 'r', V((0.02 + 0.03 * out) * k, r.dims.H * (0.63 + 0.03 * out), (-0.31 - 0.25 * out) * k), V(-1, 0, -0.1), V(0, -0.9, -0.4), { curl: 90 - 70 * open, icurl: 80 - 66 * open, thumb: 40 - 20 * open, elbow: [0.6, -1, 0.3] });
+        breathe(P, ph);
       },
     },
     tip_basket: {

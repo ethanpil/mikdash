@@ -152,11 +152,14 @@ function planHandful(e, P) {
   K.until(e + 1.9, { pose: 'carry_two', heading: 25, props: [V, null] });
   const back = [CORNER[0] - 0.7, CORNER[1] - 3.4, Z];
   K.walk([back], { speed: 0.6, pose: 'carry_two_walk', props: [V, null] });
-  K.act(clipMin('kemitzah') * 2, { pose: 'kemitzah', phase: { cycle: clipMin('kemitzah') * 60 }, heading: 60, props: [null, V] });
+  K.once('kemitzah', { phase: [0, 0.85], tempo: 0.6, heading: 60, props: [null, V] });
+  const opens = K.now() + clipMin('lay_handful') * 0.6;
+  K.once('lay_handful', { heading: 60, props: [null, V] });         // into the vessel the other holds before him (Zevachim 6:1)
   const t1 = K.now(), tray = [back[0] + 1.9, back[1] - 0.2, Z];
   // his fellow holds the vessel it is put in, and carries it up: salted on the altar's top (Menachot 21b), then on the fire
-  const L = S16(e - 0.6, [206, 279.4, Z], 330, 'second').walkAt(e + 1.9, [[204.6, 292, Z], [back[0] + 1.6, back[1] + 0.9, Z]], { speed: 0.8, props: ['mizrak_gold', null], wait: { pose: 'stand', heading: 330, props: ['mizrak_gold', null] } });
-  L.until(t1 - 0.02, { pose: 'stand', face: back, props: ['mizrak_gold', null] });
+  const L = S16(e - 0.6, [206, 279.4, Z], 330, 'second').walkAt(e + 1.9, [[204.6, 292, Z], [back[0] + 1.6, back[1] + 0.9, Z]], { speed: 0.8, props: ['mizrak_gold:none', null], wait: { pose: 'stand', heading: 330, props: ['mizrak_gold:none', null] } });
+  L.until(opens, { pose: 'stand', face: back, props: ['mizrak_gold:none', null] });
+  L.until(t1 + 0.02, { pose: 'stand', face: back, props: ['mizrak_gold:meal/0.3', null] });
   void tray;
   const H = 'mizrak_gold:meal/0.3', R = P.ramp, top = [P.altar.greatFace[0], 320.6, P.altar.ZT];
   L.walk([[205, 281, Z], [208, 272.8, Z], [R.east, 273, Z], ...rampUp(P), [P.altar.wk.E, P.altar.wk.S + 0.4, P.altar.ZT], top], { speed: 1.25, pose: 'walk', props: [H, null] });
