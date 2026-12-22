@@ -247,7 +247,7 @@ export function createTours(app) {
     setText(text, moved ? t('You are still in the Temple, on the day of the tour. Walk on from here, or take another tour.') : t('You are still in the Temple. Walk on from here, or take another tour.'));
     src.hidden = true;
     bar.style.transform = 'scaleX(1)';
-    setActs(...[btn(null, t('Another tour'), () => { end(); app.open('tours', { from: 'nav' }); }),
+    setActs(...[btn('show', t('Another tour'), () => { end(); app.open('tours', { from: 'nav' }); }),
       moved ? btn('cal', t('Back to the day you came from'), () => backToDay()) : null,
       btn('walk', t('Walk freely'), () => end({ quiet: true }), '.mk-btn--primary')].filter(Boolean));
     paintState();
