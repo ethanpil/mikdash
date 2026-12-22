@@ -63,7 +63,7 @@ export function settle(ctx, stop) {
     const m = e.t0 + f.min + (f.of || 0) * (((e.t1 - e.t0) % 1440 + 1440) % 1440);
     return { ...stop, t: m - lead, found: { t0: m } };
   }
-  const t = ctx.time.resolve(stop.t);
+  let t = ctx.time.resolve(stop.t);
   if (f.sky === 'moon') {
     const T = ctx.time, moon = (x) => moonPosition(localMidnightUTC(T.date, T.geo.tzMinutes) + x * 60000, T.geo.lat, T.geo.lon);
     for (let k = 0; k < (f.wait || 0) && moon(t + 1).altitude >= (f.high ?? 8); k++) t++;
