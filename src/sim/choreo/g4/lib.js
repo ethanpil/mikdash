@@ -10,6 +10,7 @@
 //           itinerary is built lazily (allocation once per episode, not per frame).
 import { AMAH } from '../../../core/units.js';
 import { clamp, wrap, since, rand, hashStr, upperBound } from '../../lib/core.js';
+import { dressSteps, partPhase } from '../../lib/hands.js';
 import { headingTo, angleDiff } from '../../lib/path.js';
 
 export const DEG = Math.PI / 180;
@@ -34,6 +35,7 @@ export function observerNear(ctx, p, range) {
 }
 
 // ------------------------------------------------------------------------------------------------ Route
+const CORNER = 9;            // metres before and after a corner over which an outer lane steps out, an inner one shortens its step
 export class Route {
   /**
    * pts: [[X, Y, Z], …] site amot with exact floor Z at each vertex. loop: closed. round: metres over which the
@@ -54,6 +56,25 @@ export class Route {
       this.hd[i - 1] = h;
     }
     this.length = this.cum[n - 1] || 0;
+    // the corners as a lane beside the line meets them: `ext` = how far the lane's own corner lies past the vertex, for
+    // each metre it is to the right (a right turn's inner lane is the shorter), spread over `w` metres on either side
+    const m = n - 1;
+    this.ext = new Float64Array(n); this.w = new Float64Array(n); this.eAt = new Float64Array(n);
+    for (let i = loop ? 0 : 1; i < m; i++) {
+      const p = (i - 1 + m) % m, t = ((this.hd[i] - this.hd[p] + 540) % 360) - 180, a = this.cum[p + 1] - this.cum[p], b = this.cum[i + 1] - this.cum[i];
+      this.ext[i] = -Math.tan((Math.max(-120, Math.min(120, t)) / 2) * DEG);
+      this.w[i] = Math.max(1e-6, Math.min(CORNER, a / 2, b / 2));
+    }
+    if (loop) { this.ext[m] = this.ext[0]; this.w[m] = this.w[0]; }
+    for (let i = 1; i < n; i++) this.eAt[i] = this.eAt[i - 1] + this.ext[i - 1] + this.ext[i];      // (between two corners: one's second half, the other's first)
+  }
+  /** metres that a lane `side` to the right has gone when the line has gone d */
+  laneAt(d, side) {
+    if (!side) return d;
+    const L = this.length, turns = this.loop ? Math.floor(d / L) : 0, q = this.loop ? d - turns * L : clamp(d, 0, L);
+    let i = Math.max(0, Math.min(this.P.length - 2, upperBound(this.cum, q) - 1));
+    const f = q - this.cum[i], e = this.cum[i + 1] - q;
+    return d + side * (turns * this.eAt[this.P.length - 1] + this.eAt[i] + this.ext[i] * Math.min(1, f / (this.w[i] || 1)) + this.ext[i + 1] * Math.max(0, 1 - e / (this.w[i + 1] || 1)));
   }
   /** distance (m) along the route of its vertex i */
   at(i) { return this.cum[Math.max(0, Math.min(this.cum.length - 1, i))]; }
@@ -67,6 +88,12 @@ export class Route {
     if (i > n - 2) i = n - 2;
     const s = c[i + 1] - c[i], k = s > 1e-9 ? (d - c[i]) / s : 0;
     const a = P[i], b = P[i + 1];
+    let along = 0;
+    if (side) {
+      const e = c[i + 1] - d, f = d - c[i], sd = reverse ? -side : side;
+      if (e < this.w[i + 1]) along += sd * this.ext[i + 1] * (1 - e / this.w[i + 1]);
+      if (f < this.w[i]) along -= sd * this.ext[i] * (1 - f / this.w[i]);
+    }
     out.X = a[0] + (b[0] - a[0]) * k;
     out.Y = a[1] + (b[1] - a[1]) * k;
     out.Z = a[2] + (b[2] - a[2]) * k;
@@ -86,9 +113,9 @@ export class Route {
     if (reverse) h = norm(h + 180);
     out.heading = h;
     if (side) {
-      const q = (h + 90) * DEG;
-      out.X += (Math.sin(q) * side) / AMAH;
-      out.Y += (Math.cos(q) * side) / AMAH;
+      const q = (this.hd[i] + 90) * DEG, u = this.hd[i] * DEG, sd = reverse ? -side : side;
+      out.X += (Math.sin(q) * sd + Math.sin(u) * along) / AMAH;
+      out.Y += (Math.cos(q) * sd + Math.cos(u) * along) / AMAH;
     }
     return out;
   }
@@ -123,8 +150,32 @@ const WALK = 0, STAND = 1;
 export const TURN = 0.045;
 const BLEND_M = 3.0, BLEND_H = 1.6;   // metres over which a walk leg merges from where the last leg ended
 const _q0 = {}, _q1 = {};
+/** the legs dressed for what the hands do (lib/hands.js dressSteps): taken up, put down, poured, cast */
+function dressLegs(legs) {
+  if (!legs.some((g) => g.prop || g.props2)) return legs;
+  const out = [];
+  dressSteps(legs.map((g) => {
+    const d = g.t1 - g.t0, still = g.kind === STAND, left = g.hand === 'left';
+    return { d, still, pose: g.pose, h: still ? g.h : null, pos: still ? [g.X, g.Y, g.Z] : null, r: left ? g.props2 : g.prop, l: left ? g.prop : g.props2, table: g.table,
+      phase: typeof g.phase === 'function' ? [g.phase(0, 0), g.phase(1, d)] : null };
+  })).forEach((parts, i) => {
+    const g = legs[i];
+    let t = g.t0;
+    parts.forEach((u, q) => {
+      const n = parts.length === 1 ? g : { ...g, t0: t, t1: q === parts.length - 1 ? g.t1 : t + u.d, ...(q ? { from: null, ease: 0 } : {}) };
+      t += u.d;
+      if (partPhase(u, 0) !== null) n.phase = (k, m) => partPhase(u, m);
+      n.pose = u.pose;
+      n.laid = u.laid || null;
+      if (u.turn != null) { n.h = u.turn; n.turn = true; }
+      if (g.hand === 'left' && !u.r) { n.prop = u.l; n.props2 = null; } else { n.prop = u.r; n.props2 = u.l; n.hand = 'right'; }
+      out.push(n);
+    });
+  });
+  return out;
+}
 export class Itin {
-  constructor() { this.legs = []; this.T = 0; this.m = 0; this.end = null; }
+  constructor() { this.legs = []; this.T = 0; this.m = 0; this.x = 0; this.end = null; }
   /**
    * walk route from d0 to d1 metres (d1 < d0 walks it backwards) at v m/s; opts { pose, prop, hand, left, side }.
    * The leg starts exactly where the previous one ended (position and heading) and merges into its own line over
@@ -136,16 +187,18 @@ export class Itin {
     const dur = len / v / 60;
     const rev = d1 < d0, side = opts.side || 0;
     const q0 = route.sample(d0, _q0, side, rev);
-    const leg = { kind: WALK, t0: this.T, t1: this.T + dur, route, d0, d1, m0: this.m, side, rev,
+    const leg = { kind: WALK, t0: this.T, t1: this.T + dur, route, d0, d1, m0: this.m, x0: this.x, side, rev,
       ox: 0, oy: 0, oz: 0, hPrev: NaN, hStart: NaN,   // (the heading it sets off on: done(), only after a stand)
       pose: opts.pose || 'walk', prop: opts.prop ?? null, hand: opts.hand || 'right', props2: opts.left ?? null };
     if (this.end) {
       leg.ox = this.end.X - q0.X; leg.oy = this.end.Y - q0.Y; leg.oz = this.end.Z - q0.Z;
       leg.hPrev = this.end.heading;
+      leg.bl = Math.max(BLEND_M, Math.min(len, 5 * Math.hypot(leg.ox, leg.oy) * AMAH));
     }
     this.legs.push(leg);
     this.T += dur;
     this.m += len;
+    if (side && route.laneAt) this.x += Math.abs(route.laneAt(d1, rev ? -side : side) - route.laneAt(d0, rev ? -side : side)) - len;
     this.end = this._walkAt(leg, len, {});
     leg.hEnd = this.end.heading;
     return this;
@@ -153,7 +206,7 @@ export class Itin {
   _walkAt(g, dist, out) {
     const d = g.d0 + (g.rev ? -dist : dist);
     g.route.sample(d, out, g.side, g.rev);
-    const kb = 1 - clamp(dist / BLEND_M);
+    const kb = 1 - clamp(dist / (g.bl || BLEND_M));
     if (kb > 0) {
       const e = kb * kb * (3 - 2 * kb);
       out.X += g.ox * e; out.Y += g.oy * e; out.Z += g.oz * e;
@@ -185,7 +238,7 @@ export class Itin {
   }
   /** finish: link the stand legs' turn-in / turn-out headings to their neighbours */
   done() {
-    const L = this.legs;
+    const L = this.legs = dressLegs(this.legs);
     for (let i = 0; i < L.length; i++) {
       const g = L[i];
       if (g.kind !== STAND || !g.turn) continue;
@@ -215,6 +268,9 @@ export class Itin {
       const dist = Math.abs(g.d1 - g.d0) * k;
       this._walkAt(g, dist, out);
       out.m = g.m0 + dist;
+      // (metres his feet have gone: an outer lane's corner is longer)
+      const sd = g.rev ? -g.side : g.side;
+      out.mf = out.m + g.x0 + (sd && g.route.laneAt ? Math.abs(g.route.laneAt(g.d0 + (g.rev ? -dist : dist), sd) - g.route.laneAt(g.d0, sd)) - dist : 0);
       out.pose = g.pose; out.phase = null; out.walking = true; out.still = false;
       return out;
     }
@@ -297,7 +353,7 @@ export function applySample(ctx, slot, s) {
   // a slot g4/sets.js's SetCast posed last: forget its prop caches
   if (slot._by === 'set') { slot._by = 'itin'; slot._p2 = 'set'; slot._prop = undefined; slot._hand = null; }
   slot.place(s.X, s.Y, s.Z).heading(s.heading);
-  if (s.walking) slot.pose(s.pose, stride(ctx, slot, s.pose, s.m));
+  if (s.walking) slot.pose(s.pose, stride(ctx, slot, s.pose, s.lead ? s.m : s.mf ?? s.m));
   else slot.pose(s.pose, s.phase == null ? undefined : s.phase);
   // two props (people setProps(right, left)); setProp alone never clears the left hand, so going back to one prop
   // goes through setProps(right, null). The Slot's own cache is kept in step with the right hand.
@@ -306,6 +362,7 @@ export function applySample(ctx, slot, s) {
     if (slot._p2 !== key2) { slot._p2 = key2; slot.actor.setProps(s.prop || null, s.left ?? null); slot._prop = s.prop || null; slot._hand = 'right'; }
     if (!key2) slot.prop(s.prop, s.hand);
   } else slot.prop(s.prop, s.hand);
+  slot.laid(s.leg?.laid);
   slot.show();
 }
 

@@ -15,12 +15,16 @@
 // Ha'azinu and the afternoon's the Shirah of the week (Rosh HaShanah 31a), each timed by the audio's clock for that song
 // (songTimeline).
 import { Script } from './script.js';
-import { add, cue, SRV } from './day.js';
+import { add, cue, win, SRV } from './day.js';
+import { takeUp } from './morning.js';
+import { restOf } from '../../lib/hands.js';
 import { spreadTimeline, psalmOfDay, CUE_LEAD, MAX_WALK_S, D_SET, GAP_S } from './plan.js';
 import { musafConcert } from '../g6/musaf.js';
 import { rcConcert } from '../g7/concert.js';
 import { concertClock } from '../g6/common.js';
 import { rand } from '../../lib/core.js';
+import { playClock } from './strings.js';
+import { landing } from '../../../people/contents.js';
 
 const SEED = 0x6735;
 // the Levites on the duchan's one-amah step: offsets (amot) from Ben Arza along Y and instruments ⚙. North of the
@@ -152,9 +156,8 @@ export function buildSession(ctx, P, W, D, o) {
     const m = P.music[side];
     const react = 0.01 + 0.05 * rand(SEED, boy ? 'br' : 'lr', i, o.key);
     const inst = boy || LEVITES[i].inst === 'officer' ? null : LEVITES[i].inst;
-    // a lyre hangs in the left hand; played, the clip holds it in the left (people draws the right-hand prop there)
-    const props = inst === 'cymbal' ? ['cymbal', 'cymbal'] : inst ? [null, inst] : [null, null];
-    const playing = inst && inst !== 'cymbal' ? [inst, null] : props;
+    // a lyre rests against the left hip, carried and played (people/lyres.js)
+    const props = inst === 'cymbal' ? ['cymbal', 'cymbal'] : [inst, null];
     const S = Script.from(o.arriveLevites - 0.3, m.inside, 90, `${boy ? 'boy' : 'levi'}${i}`, props);
     S.hide(o.arriveLevites + react, m.inside, 90);
     const y = ax + dy;
@@ -182,7 +185,7 @@ export function buildSession(ctx, P, W, D, o) {
           S.act(sec(2), { pose: 'play_cymbal', phase: [0, 1], heading: 270 });
           tc = S.now();
         } else until(c0, { pose: 'stand', heading: 270, sway: 2, seed: seed + 7 * s, props });
-        if (inst === 'kinnor' || inst === 'nevel') until(c1, { pose: inst === 'nevel' ? 'play_nevel' : 'play_kinnor', phase: { cycle: inst === 'nevel' ? 2.0 : 1.67, off: rand(SEED, 'pl', i) }, heading: 270, props: playing });
+        if (inst === 'kinnor' || inst === 'nevel') until(c1, { pose: `play_${inst}`, phase: playClock(inst, T.song ? { song: T.song } : { psalm: T.psalm }, s, Math.floor(rand(SEED, 'pl', i) * 8)), heading: 270, props });
         else until(c1, { pose: 'sing', heading: 270 });
       }
     }
@@ -208,18 +211,25 @@ function concertKohanim(ctx, P, W, D, c) {
   // "he bent to pour" (Tamid 7:3 שחה לנסך): people's pour_low — down over the cups, the jug tipped over its lip as the
   // cymbal sounds (its 0.32–0.5 tilt ends at cym0), held while the wine runs, righted, up ⚙ seconds
   const bendAndPour = (S) => {
-    S.act(sec(2.2), { pose: 'pour_low', phase: [0, 0.3], heading: 180 });
+    const C = A.cupsC;
+    S.act(sec(2.2), { pose: 'pour_low', phase: [0, 0.3], heading: 180, props: [landing('wine_jug:wine/0.9>0', C[0], C[1], C[2]), null] });
     S.act(sec(1.8), { pose: 'pour_low', phase: [0.3, 0.5], heading: 180 });
     S.act(sec(1.4), { pose: 'pour_low', phase: [0.5, 0.62], heading: 180 });
     S.act(sec(2.0), { pose: 'pour_low', phase: [0.62, 1], heading: 180 });
+    S.act(sec(0.5), { pose: 'stand', heading: 180, props: ['wine_jug:none', null] });
   };
 
   // ---- the trumpeters: wait by the tables, up on the table of the fats, the first set, to Ben Arza, the other two sets
   c.trumpeters.forEach((tp, j) => {
-    const S = tp.from || Script.from(tp.t0, P.doors.gazit, 90, `trump${j}`);
+    const S = tp.from || Script.from(tp.t0, P.doors.gazit, 90, `trump${j}`, ['trumpet', null]);
     if (!tp.from) S.walk([...P.way.gazitToApron, P.way.apronS, P.way.sw, [200.4, 302.0, AZ], [203.4, 296.0, AZ]], { speed: 1.15 });
-    const waitAt = [203.6, A.marble.min[1] + 1.6 - 1.2 * j, AZ];
-    S.walk([[203.4, 290.0, AZ], waitAt], { speed: 1.0, props: ['trumpet', null] });
+    const waitAt = [204.1, A.marble.min[1] + 1.6 - 1.2 * j, AZ];
+    S.walk([[203.4, 290.0, AZ], waitAt], { speed: 1.0 });
+    if (tp.from) {
+      // his trumpet from the table, where the two lie since the morning ⚙
+      const t = takeUp(S, ['trumpet', null], { pose: 'reach_table', heading: 90 });
+      win(D, j ? 'trumpet#1' : 'trumpet', t - 90, t, restOf('trumpet', waitAt, 90, A.marble.max[2], true).at, 90);
+    }
     S.until(T.L0 - 0.32 - 0.03 * j, { pose: 'stand', heading: 75, sway: 8, seed: SEED + 200 + j });
     const st = A.marbleStand(1 - j), top = A.marbleTop(1 - j);
     S.walk([[203.6, j ? A.marble.min[1] - 0.9 : A.marble.max[1] + 0.9, AZ], st], { speed: 0.9 });
@@ -255,16 +265,16 @@ function concertKohanim(ctx, P, W, D, c) {
     } else S.walk([[203.4, 279.5, AZ]], { speed: 1.0 });
     S.walk([wineWait], { speed: 1.0 });
     S.until(c.pickJug - 0.1, { pose: 'stand', heading: 90, sway: 8, seed: SEED + 230 });
-    S.act(0.06, { pose: 'bow', phase: [0, 0.42], heading: 85 });
-    S.act(0.06, { pose: 'bow', phase: [0.7, 1], props: ['wine_jug', null] });
-    S.shift([R.west, wineOnRamp[1] + 0.4, R.kevZ(wineOnRamp[1] + 0.4)], 0.05, { heading: 0 });
+    S.act(0.06, { pose: 'reach_down', phase: [0, 0.42], heading: 85 });
+    S.act(0.06, { pose: 'reach_down', phase: [0.7, 1], props: ['wine_jug:wine/0.9', null] });
+    S.shift([R.west, wineOnRamp[1] + 0.4, R.kevZ(wineOnRamp[1] + 0.4)], 0.12, { heading: 0 });
     // up the ramp and to the left, to the SW horn — he will come back on his heel (Zevachim 6:3; Sukkah 4:9)
     S.walk([[R.west, R.head - 0.8, A.ZT], [R.west, R.head + 0.8, A.ZT], [A.wk.W + 1.9, A.wk.S + 0.2, A.ZT], c.kg ? A.wineAt : pourAt], { speed: 0.9 });
     if (c.kg) {
       S.until(T.L0 - 0.3, { pose: 'stand', face: A.pourAt, sway: 4, seed: SEED + 231 });
-      S.act(0.07, { pose: 'carry', face: A.pourAt });
-      S.act(0.05, { pose: 'stand', face: A.pourAt, props: null });
-      S.shift([A.wineAt[0] + 0.3, A.wineAt[1] - 0.45, A.ZT], 0.05);
+      S.act(0.6 / 15, { pose: 'give', phase: [0, 0.6], face: A.pourAt });
+      S.act(0.4 / 15, { pose: 'give', phase: [0.6, 1], face: A.pourAt, props: null });
+      S.shift([A.wineAt[0] + 0.3, A.wineAt[1] - 0.45, A.ZT], 0.09);
       S.until(pourDone + 0.1, { pose: 'stand', face: A.cupsC, sway: 3, seed: SEED + 232 });
     } else {
       S.until(cym0 - sec(4), { pose: 'stand', heading: 180, sway: 2, seed: SEED + 233 });
@@ -283,7 +293,7 @@ function concertKohanim(ctx, P, W, D, c) {
       S = Script.from(sg.handover.t, sg.handover.at, sg.handover.h, 'segan-lib', ['sudar', 'sudar']);
       S.walk([A.seganAt], { speed: 0.5 });
     } else {
-      S = Script.from(sg.t0, P.doors.gazit, 90, 'segan-lib');
+      S = Script.from(sg.t0, P.doors.gazit, 90, 'segan-lib', ['sudar', 'sudar']);
       S.walk([...P.way.gazitToApron, P.way.apronS, P.way.sw, [200.4, 302.0, AZ], [203.4, 296.0, AZ], [203.4, 279.5, AZ], [207.5, 275.6, AZ], [R.west + 1.0, R.foot - 1.5, AZ]], { speed: 1.15 });
       S.until(c.pickJug + 0.08, { pose: 'stand', heading: 0, sway: 6, seed: SEED + 240 });
       S.walk([[R.west + 1.0, R.foot + 0.6, AZ], [R.west + 1.0, R.head - 0.8, A.ZT], [R.west + 1.0, R.head + 0.8, A.ZT], [A.wk.W + 2.6, A.wk.S + 0.9, A.ZT], A.seganAt], { speed: 0.88, props: ['sudar', 'sudar'] });
@@ -302,7 +312,7 @@ function concertKohanim(ctx, P, W, D, c) {
   if (c.kg) {
     const S = Script.from(c.kg.t, A.pourAt, 225, 'kg-lib');
     S.until(T.L0 - 0.25, { pose: 'stand', heading: 225, sway: 3, seed: SEED + 250 });
-    S.act(0.05, { pose: 'stand', heading: 200, props: ['wine_jug', null] });
+    S.act(0.05, { pose: 'stand', heading: 200, props: ['wine_jug:wine/0.9', null] });
     S.walk([pourAt], { speed: 0.5 });
     S.until(cym0 - sec(4), { pose: 'stand', heading: 180, sway: 2, seed: SEED + 251 });
     bendAndPour(S);

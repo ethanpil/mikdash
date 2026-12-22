@@ -199,6 +199,7 @@ export function buildRC(ctx, sim) {
   const byKey = Object.fromEntries(AN.map((a) => [a.key, a]));
   // the walking lanes between the ring columns (205, 213, 221, 229) and outside them ⚙
   const laneNear = (x) => [201, 209, 217, 225, 233].reduce((b, l) => (Math.abs(l - x) < Math.abs(b - x) ? l : b), 201);
+  const throwers = [];             // the Scripts that throw on the pile (lib/throw.js layThrown)
   const crewOf = (a, c) => scripts[a.crew][(a.c0 || 0) + c];
   const setCrew = (a, c, s) => { scripts[a.crew][(a.c0 || 0) + c] = s; };
 
@@ -280,7 +281,7 @@ export function buildRC(ctx, sim) {
       horns.forEach(([X, Y, h], j) => {
         r.walk([[X, Y, SOV]], { speed: 0.9, props: MZ, zExact: true });
         t.blood.goat.push(r.now() + 0.05);
-        r.act(0.22, { pose: 'sprinkle', heading: h, props: MZ, zExact: true });
+        r.act(0.22, { pose: 'daub_horn', phase: [0, 1], heading: h, props: MZ, zExact: true });
         void j;
       });
       // back round to the SE corner (the sovev is walked to the right — the way back the same ledge) and down
@@ -460,6 +461,8 @@ export function buildRC(ctx, sim) {
       s.act(0.07, { pose: 'carry_heavy', face: [224, 321.5], props, zExact: true });
       s.act(0.18, { pose: 'toss_heavy', phase: [0, 0.55], face: [224, 321.5], props, zExact: true });
       tossAt.push(s.now());
+      (s.thrown ||= []).push({ t: s.now(), at: s.cur.slice(), h: s.h, pose: 'toss_heavy', props: [props[0], null] });
+      throwers.push(s);
       s.act(0.14, { pose: 'toss_heavy', phase: [0.55, 1], face: [224, 321.5], zExact: true });
     });
     t.toss[key] = [Math.min(...tossAt), Math.max(...tossAt)];
@@ -607,6 +610,7 @@ export function buildRC(ctx, sim) {
         s.until(tToss - 0.2, { pose: 'stand', heading: 90, sway: 4, seed: 0x7b50 + i, zExact: true });
         s.act(0.08, { pose: 'bow', phase: [0.2, 0.6], heading: 90, props: [c.right, c.left], zExact: true });
         s.act(0.3, { pose: 'toss', phase: [0, 1], face: [224, 321.5], props: [c.right, c.left], zExact: true });
+        throwers.push(s);
         tossAt.push(s.now());
         s.act(0.08, { pose: 'stand', heading: 0, zExact: true });
         s.walk(exitTop(jit(0x7b60, 0.3, key, i)), { speed: SPEED.walk });
@@ -631,6 +635,7 @@ export function buildRC(ctx, sim) {
       s.walk([[wk.E - 0.2, wk.S + 0.4, ZT], [wk.E - 0.2, yF, ZT]], { speed: SPEED.ramp, pose: 'carry_walk', props: ['solet', null], zExact: true });
       s.act(0.08, { pose: 'carry', heading: 270, props: ['solet', null], zExact: true });
       s.act(0.32, { pose: 'toss', phase: [0, 1], heading: 270, props: ['solet', null], zExact: true });
+      throwers.push(s);
       tFlourEnd = Math.max(tFlourEnd, s.now());
       s.act(0.08, { pose: 'stand', heading: 0, zExact: true });
       s.walk(exitTop(0.2 * j), { speed: SPEED.walk });
@@ -713,6 +718,7 @@ export function buildRC(ctx, sim) {
     s.act(0.1, { pose: 'carry', heading: 270, props: ['eimurim_goat', null], zExact: true });
     t.goatFats = s.now() + 0.15;
     s.act(0.32, { pose: 'toss', phase: [0, 1], heading: 270, props: ['eimurim_goat', null], zExact: true });
+    throwers.push(s);
     s.act(0.08, { pose: 'stand', heading: 0, zExact: true });
     s.walk(exitTop(0), { speed: SPEED.walk });
     s.walk(home(R.west + 1.6), { speed: SPEED.walk });
@@ -741,7 +747,7 @@ export function buildRC(ctx, sim) {
   // wrap for the cyclic clock
   for (const it of items) { it.show = it.show.map((x) => wrap(Number.isFinite(x) ? x : (win.limbs?.[1] ?? M0 + 50))); it.keys = it.keys.map((k) => ({ ...k, t: wrap(k.t) })); }
   return {
-    M0, win, scripts, animals, items, warn, t, procs, AN,
+    M0, win, scripts, animals, items, warn, t, procs, AN, throwers,
     // a bull's groups: the centre's Script and the men placed across it while they carry (rosh-chodesh-musaf.js)
     follow: follow.map((f) => ({ ...f, t0: wrap(f.t0), t1: wrap(f.t1) })),
     leads: leads.map(([a0, b0, pool, slot, crew, cs]) => [wrap(a0), wrap(Number.isFinite(b0) ? b0 : a0 + 1), pool, slot, crew, cs]),

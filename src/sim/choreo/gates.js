@@ -147,7 +147,7 @@ export default {
     // the great gate opened from within: its opener in the doorway until the next service takes over
     if (state.openerAt && within(t, wrap(P.great - 0.6), P.greatEnd)) {
       const [X, Y, Z] = state.openerAt;
-      state.opener.slot(0).placeNear(X, Y, Z).heading(90).pose('stand').prop('keys', 'right').show();
+      state.opener.slot(0).placeNear(X, Y, Z).heading(90).pose('stand').props('teni', 'keys').show();
     }
     nivreshet(ctx, state, sim, t, P);
   },
@@ -347,11 +347,10 @@ function clearingMen(ctx, state, sim, t, P) {
   for (let k = 0; k < 2; k++) {
     const a = state.clearing.slot(k);
     const q = W.path.offset(clamp(d - k * 1.3, 0, W.path.length), k ? -0.45 : 0.45, 0, k ? state.tmp2 : state.tmp);
-    const atDoor = pose === 'stand' && d >= dFront - 0.01;
     const phase = pose === 'walk' ? walkPhase(ctx, a, d - k * 1.3) : undefined;
     a.placeNear(q.X, q.Y, Number.isFinite(q.Z) ? q.Z : 22).heading(q.heading)
-      // four vessels in their hands: the Teni, the Kuz and two keys (Tamid 3:6); one hand shown each
-      .prop(k === 0 ? (atDoor ? 'keys' : 'teni') : 'kuz', 'right')
+      // four vessels in their hands: the Teni, the Kuz and two keys (Tamid 3:6); the second key not shown
+      .props(k === 0 ? 'teni' : 'kuz', k === 0 ? 'keys' : null)
       .pose(pose, phase).show();
   }
 }

@@ -56,6 +56,7 @@ export function clothCage(P, rig) {
   _a.set(0, 0, -1).applyQuaternion(rootQ);
   _yaw.setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(-_a.x, -_a.z));
   const up = {}, hem = {};
+  let trail = 0;
   for (const s of ['l', 'r']) {
     const thighQ = P.world(I[`thigh_${s}`]).q.clone();
     const shinQ = P.world(I[`shin_${s}`]).q.clone();
@@ -69,15 +70,18 @@ export function clothCage(P, rig) {
     const shinWorld = Math.acos(Math.max(-1, Math.min(1, _b.dot(_down)))) * 180 / Math.PI;
     const k = Math.max(smooth(28, 62, flexRel), smooth(35, 70, flexWorld), smooth(55, 85, shinWorld));
     // upper panel: half-way pelvis → thigh when hanging, the thigh itself when following
-    _q0.copy(pelvisQ).slerp(thighQ, 0.55);
+    // (a leg going out behind at the end of a stride draws the cloth after it, or the heel stands clear of the hem)
+    _b.applyQuaternion(_q0.copy(_yaw).invert());
+    const t = smooth(0.3, 0.62, _b.z) * (1 - k); if (t > trail) trail = t;
+    _q0.copy(pelvisQ).slerp(thighQ, 0.55 + 0.25 * t);
     _q0.slerp(thighQ, k);
     up[s] = _q0.clone();
     // hem panel: near-vertical (yaw only) with a little shin swing when hanging, the shin when following
-    _q1.copy(_yaw).slerp(shinQ, 0.4);
+    _q1.copy(_yaw).slerp(shinQ, 0.4 + 0.35 * t);
     hem[s] = _q1.clone().slerp(shinQ, k);
   }
-  capPair(up.l, up.r, CAP);
-  capPair(hem.l, hem.r, CAP);
+  capPair(up.l, up.r, CAP + 12 * trail);
+  capPair(hem.l, hem.r, CAP + 26 * trail);
   // parents first: the hem bones are children of the upper ones
   P.setWorldQ(I.skt_l, up.l);
   P.setWorldQ(I.skt_r, up.r);

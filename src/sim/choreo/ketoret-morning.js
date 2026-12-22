@@ -15,7 +15,7 @@
 // published on ctx.__g3.prost for other groups' figures in the courts (g3/plan.js peopleProstration).
 import { places } from './g3/places.js';
 import { runScripts, FreeProps, evalScript } from './g3/script.js';
-import { POOLS, newDay } from './g3/day.js';
+import { POOLS, newDay, finish } from './g3/day.js';
 import { windows, prostPhase, PROSTRATE_S, CUE_LEAD, BLESS_DOWN } from './g3/plan.js';
 import { buildMorning } from './g3/morning.js';
 import { buildAfternoon } from './g3/afternoon.js';
@@ -27,9 +27,8 @@ import { followView, lastNear, stagedRetime, siteOf } from '../lib/watch.js';
 import { ketoret as inspectHooks } from './describe/sanctuary.js';
 
 const SEED = 0x6730;
-const COALS = 'g3.mizbach-hazahav.coals', GLOW = 'g3.pan-coals', LEDGE = 'g3.pan-coals.ledge';
 const CURTAIN = 'curtain:heichal.gate-curtain';
-const PROPS = ['teni', 'kuz', 'machtah_gold', 'kaf', 'kaf_covered', 'magrefah', 'psachter', 'psachter_inverted'];
+const PROPS = ['keys', 'trumpet', 'trumpet#1', 'coals_scattered', 'coal_bed', 'incense_bed', 'teni', 'kuz', 'machtah_gold', 'kaf', 'kaf_covered', 'kaf_cover', 'bazach_open', 'magrefah', 'psachter', 'psachter_inverted'];
 const CROWD_AREA = [{ min: [260, 263, 6], max: [395, 398, 7.5] }, { min: [244, 263, 13.5], max: [255, 398, 15] }];
 const TEXT = {
   maamad: { en: 'The men of this week\'s ma\'amad stand in Ezrat Yisrael over the offering of all Israel — "how can a man\'s offering be brought and he not stand by it?" (Taanit 4:2)', he: 'אַנְשֵׁי מַעֲמָד' },
@@ -80,7 +79,7 @@ export default {
       crowds: [band(0, 10), band(1, 10), band(2, 10)], streamIn: stream(270, 0), streamOut: stream(90, 1),
       curtain: sim.door(CURTAIN),
       silverPan: ctx.movables?.get?.('altar.machtah') || null, panVis: null,
-      coals: null, glow: null, ledge: null, incense: null, incenseV: 0, veil: null, veilV: -1,
+      incense: null, incenseV: 0, veil: null, veilV: -1,
       plan: null, planGen: -1, out: {}, fns: {}, choir: null, choirKey: '', hushKey: '', ends, rt,
       fmt: (m) => ctx.time?.format?.(m) ?? '--',
     };
@@ -133,6 +132,7 @@ function plan(ctx, sim, state) {
     D.m = buildMorning(ctx, P, W, D);
     D.a = buildAfternoon(ctx, P, W, D, D.m);
     D.s = buildSongs(ctx, P, W, D, D.m, sim);
+    finish(D);
   } catch (e) {
     console.error('[sim:g3] plan failed', e);
     state.plan = null; state.planGen = sim.generation;
@@ -141,8 +141,18 @@ function plan(ctx, sim, state) {
   D.curtain.sort((a, b) => a.t - b.t);
   D.prost.sort((a, b) => a - b);
   D.cues.sort((a, b) => a.t - b.t);
+  // what lies on the golden altar: the coals heaped and levelled, alive until well after the incense, then their ash, until
+  // it is cleared the next morning (Tamid 3:9, 6:2)
+  const C = P.heichal.goldC, bed = (m) => `coal_bed:${m}`, q5 = (x) => (Math.round(x * 20) / 20).toFixed(2);
+  const on = D.coals.map((c) => c.on), clear = D.ash;
+  (D.props.coal_bed = []);
+  D.coals.forEach((c, i) => {
+    const next = i + 1 < on.length ? on[i + 1] : clear[1] + 1440;
+    D.props.coal_bed.push({ t0: c.on, t1: Math.min(next, c.burn + 22), at: C, h: 0, c: (m) => bed(`coals/${q5(m < 0.03 ? 0.05 + 0.5 * (m / 0.03) : 0.55 + 0.45 * clamp((m - 0.04) / (c.spread - c.on - 0.04)))}`) });
+    if (next > c.burn + 22) D.props.coal_bed.push({ t0: c.burn + 22, t1: next, at: C, h: 0, c: (m) => { const t = c.burn + 22 + m - (i + 1 < on.length ? 0 : 1440); return bed(`ash/${q5(i + 1 < on.length || t < clear[0] ? 0.5 : clear[2](t))}`); } });
+  });
   // the vessels' days: wrapped so the free props' windows read on the cyclic clock
-  for (const name of PROPS) state.props.setWindows(name, (D.props[name] || []).map((w) => ({ t0: wrap(w.t0), t1: wrap(w.t1), at: w.at, h: w.h })));
+  for (const name of PROPS) state.props.setWindows(name, (D.props[name] || []).map((w) => ({ t0: wrap(w.t0), t1: wrap(w.t1), at: w.at, h: w.h, c: w.c })));
   D.crowdWins = [
     // on Shabbat the people stay for the musaf's song and its prostrations ⚙
     { w: [W.MM[0], Math.max(W.MM[1], D.s.musaf ? D.s.musaf.end + 1 : W.MM[1])], key: 'am' }, { w: W.MA, key: 'pm' },
@@ -191,15 +201,6 @@ function lamps(S, D, t, sim) {
   }
 }
 
-const level = (t, on, burn) => {
-  const a = since(t, wrap(on));
-  if (a > 300) return 0;
-  const up = smooth(0, 0.06, a);
-  if (!(burn === burn)) return a < 40 ? up : 0;
-  const b = a - (burn - on);
-  return up * (b < 6 ? 1 : clamp(1 - (b - 6) / 34)) * (b < 0 ? 1 : 0.85 + 0.15 * clamp(1 - b / 6));
-};
-
 /**
  * The smoke that has reached the ceiling spreads under it (Yoma 53a: up like a staff to the beams, then over the house):
  * a thin layer that widens and deepens over the minutes after the kindling and then clears, a function of sim time ⚙.
@@ -225,20 +226,11 @@ function veil(fx, S, D, t) {
   S.veil.set(0.2 * depth, 1.5 + 15 * spread, 0.4 + 2.4 * deep);
 }
 
-/** the coals, the incense column and the coals in the pans: this module's own fires (added at 0), wanted while they burn */
+/** the incense's smoke (the coals in the pans and on the altar are the vessels' own contents: people/contents.js) */
 function fires(ctx, S, D, t, sim) {
   const fx = ctx.fx;
   if (!fx?.add) return;
   const H = S.P.heichal;
-  // the coals heaped on the golden altar (Tamid 6:2): glowing until the incense, dying away after it ⚙
-  let c = 0;
-  for (const e of D.coals) c = Math.max(c, level(t, e.on, e.burn));
-  c = Math.round(c * 100) / 100;
-  if (!S.coals && c > 0) {
-    // no point light (fx light:false): from the coals on its top it lit the altar's own gold sides, which then glowed ⚙
-    try { S.coals = fx.add({ id: COALS, kind: 'brazier', pos: [H.goldC[0], H.goldC[1], H.goldC[2] + 0.02], size: 0.13, intensity: 0, schedule: 'always', smoke: false, light: false }); } catch { S.coals = null; }
-  }
-  if (S.coals && c > 0) sim.fireWant(COALS, c);
   // the incense column: rising straight from the golden altar (Yoma 38a; Avot 5:5)
   let inc = 0;
   for (const e of D.incense) {
@@ -257,36 +249,6 @@ function fires(ctx, S, D, t, sim) {
   if (S.incense && inc !== S.incenseV) {
     S.incenseV = inc;
     if (inc <= 0) { try { S.incense.remove(); } catch { /* */ } S.incense = null; } else S.incense.setIntensity(inc);
-  }
-  // the coals in the pan, carried from the incense pile to the golden altar (a small flame at his hand ⚙), and standing
-  // in the gold pan on the yesod ramp's ledge (a small brazier, an ember bed with low flames, that reads in daylight ⚙)
-  let g = null, onLedge = null;
-  for (const e of D.glow) {
-    if (!(since(t, wrap(e.t0)) < e.t1 - e.t0)) continue;
-    if (e.at) onLedge = onLedge || e; else g = g || e;
-  }
-  const lv = onLedge ? 1 : 0;
-  if (lv > 0 && !S.ledge) {
-    try { S.ledge = fx.add({ id: LEDGE, kind: 'brazier', pos: onLedge.at, size: 0.1, intensity: 0, schedule: 'always', smoke: false, light: false }); } catch { S.ledge = null; }
-  }
-  if (S.ledge && lv > 0) sim.fireWant(LEDGE, lv);
-  let gv = 0, pos = null;
-  if (g) {
-    const slot = S.pools[g.slot[0]]?.slot(g.slot[1]);
-    if (slot?.want && slot._g3h !== undefined) {
-      const h = slot._g3h * Math.PI / 180;
-      const x = slot._g3X, y = slot._g3Y, z = slot._g3Z;
-      pos = g.hand ? [x + Math.sin(h + 1.57) * 0.5 + Math.sin(h) * 0.25, y + Math.cos(h + 1.57) * 0.5 + Math.cos(h) * 0.25, z + 1.55]
-        : [x + Math.sin(h) * 0.62, y + Math.cos(h) * 0.62, z + 2.1];
-      gv = 0.85;
-    }
-  }
-  if (gv > 0 && !S.glow) {
-    try { S.glow = fx.add({ id: GLOW, kind: 'lamp', pos: pos || [0, 0, 0], size: 0.09, intensity: 0, schedule: 'always', smoke: false }); } catch { S.glow = null; }
-  }
-  if (S.glow) {
-    if (pos) S.glow.setPosition?.(pos);
-    if (gv > 0) sim.fireWant(GLOW, gv);
   }
 }
 

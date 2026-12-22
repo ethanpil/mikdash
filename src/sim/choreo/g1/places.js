@@ -160,20 +160,14 @@ export function altarPlaces(ctx) {
     limbStack: [0, 1, 2, 3, 4, 5].map((k) => { const X = xW - 1.8 + (k % 2) * 1.6, Y = yFoot + 6 + Math.floor(k / 2) * 3.2; return [X, Y, rampZ(Y)]; }),
     onPile: null,
   };
-  // on the burning pile: limbs and fats laid on its south flank, which faces the ramp (the ramp-top view sees them in
-  // front of the flames) ⚙. The great pile as altar/fire.js builds it: layers of billets 2·0.12·0.88 apart from
-  // 0.096 above its floor, narrowing 0.18 a layer on each side, odd layers offset half a spacing (0.186): a limb lies
-  // on the outermost billet of a layer, against the next layer up. [4] is terumat-hadeshen's leftover limb spot (its
-  // leftoverLimbs: gx − 1.6, gy + 2.2 on top of the pile) — the small hours' last limb hands over there.
-  // (origin at the limb's middle: lifted by half its thickness so it rests on the billet rather than in it)
-  const flank = (j, X) => [X, g.min[1] + 0.15 + 0.18 * j + (j % 2 ? 0.186 : 0), g.min[2] + 0.096 + 0.2112 * j + 0.12 + 0.12];
-  A.onPile = [flank(6, gx - 2.05), flank(6, gx - 0.75), flank(6, gx + 0.55), flank(4, gx - 1.3), [gx - 1.6, gy + 2.2, g.max[2] + 0.02],
-    flank(4, gx + 0.05), flank(6, gx + 1.6), flank(4, gx + 1.2)];
+  // where on the burning pile the evening's limbs and fats are thrown ⚙: on its south side, before the stations and in
+  // the ramp-top view, each coming to rest there on the logs (world/altar/burn-plan.js); [4] the leftover limb of dawn
+  // (terumat-hadeshen's leftoverLimbs), on the west side near the north
+  A.onPile = [[gx - 2.0, g.min[1] + 2.0], [gx - 0.4, g.min[1] + 2.2], [gx + 1.2, g.min[1] + 1.8], [gx - 1.4, g.min[1] + 1.4], [gx - 1.6, gy + 2.2],
+    [gx + 0.2, g.min[1] + 1.6], [gx + 2.0, g.min[1] + 2.2], [gx + 2.2, gy + 1.2]];
   // the one kohen's place between his turnings after midnight: on the altar top south of the pile, back from its heat,
   // facing it with his fork (in the ramp-top view) ⚙
   A.waitAt = [gx - 0.4, g.min[1] - 4.6, Zt];
-  // the forks are kept with the vessels by the ramp's west foot (terumat-hadeshen's tools; Tamid 2:1) ⚙
-  A.forkRest = [xW - 1.4, yFoot - 0.6, zFoot];
   return A;
 }
 

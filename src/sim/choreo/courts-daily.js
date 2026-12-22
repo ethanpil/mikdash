@@ -24,6 +24,7 @@
 // (t, date, seed). Arrivals and departures are through the Chuldah tunnels and over Kiponus' bridge (the Mount),
 // through the door of Pinchas' chamber (the kohanim by day) and Beit HaMoked's wicket (the kohanim at night).
 import { clamp, smooth, rand, since, within, wrap } from '../lib/core.js';
+import { landing } from '../../people/contents.js';
 import { crossed } from '../lib/cue.js';
 import { AMAH, w2m } from '../../core/units.js';
 import { SITE } from '../../data/site.js';
@@ -1239,7 +1240,15 @@ function meal(state, P, seed, sim) {
     while (left > 0.05 && n < 1500) {
       const d = Math.min(left, 1.5 + 3 * rand(seed, 'ck', night ? 1 : 0, n));
       const r = rand(seed, 'cp', night ? 1 : 0, n);
-      it.stand(d, 90 + (r - 0.5) * 20, { pose: r < 0.55 ? 'stoke' : r < 0.8 ? 'stand' : 'pour', prop: r < 0.55 ? 'fork' : r < 0.8 ? null : 'bowl', at: COOK, turn: n === 0 });
+      const h = 90 + (r - 0.5) * 20;
+      if (r < 0.55 || d < 1) it.stand(d, h, { pose: 'stoke', prop: 'fork', at: COOK, turn: n === 0 });
+      else if (r < 0.8) it.stand(d, h, { pose: 'stand', at: COOK, turn: n === 0 });
+      else {      // a bowl of water into the cauldron
+        const a = (h * Math.PI) / 180, w = 'bowl:water/0.8';
+        it.stand(0.3, h, { pose: 'carry', prop: w, at: COOK, turn: n === 0 });
+        it.stand(0.1, h, { pose: 'pour', phase: (q) => q, prop: landing(`${w}>0`, COOK[0] + Math.sin(a) * 1.0, COOK[1] + Math.cos(a) * 1.0, 17.6), at: COOK, turn: false });
+        it.stand(d - 0.4, h, { pose: 'stand', prop: 'bowl', at: COOK, turn: false });
+      }
       left -= d; n++;
     }
     const tOut = it.T;
@@ -1268,10 +1277,19 @@ function scourAt(it, k, from, sc, P, e0, seed) {
   const end = sc[1] - 1.0 - 0.25 * k;       // clock minute they set off for the Moked
   const dur = Math.max(1, end - (e0 + it.T));
   if (k === 0) {
-    it.stand(dur, S.face, { pose: 'kneel', prop: 'bowl', phase: (q, u) => (u < 0.35 ? (u / 0.35) * 0.5 : u > dur - 0.35 ? 0.5 + ((u - dur + 0.35) / 0.35) * 0.5 : 0.5) });
+    it.stand(dur, S.face, { pose: 'kneel', prop: 'bowl', phase: (q, u) => (u < 0.35 ? (u / 0.35) * 0.5 : u > dur - 0.35 ? 0.5 + ((u - dur + 0.35) / 0.35) * 0.5 : 0.5 + 0.022 * Math.sin(u * 420) * Math.max(0, Math.sin(u * 23)) ** 0.5) });      // rubbing, with pauses
   } else if (k === 1) {
-    let left = dur, n = 0;
-    while (left > 0.05 && n < 300) { const d = Math.min(left, 1.2 + 2 * rand(seed, "sp", n)); it.stand(d, S.face, { pose: n % 2 ? 'stand' : 'pour', prop: 'wine_jug', turn: n === 0 }); left -= d; n++; }
+    let left = dur - 0.35, n = 0;
+    it.stand(0.35, S.face, { pose: 'stand', prop: 'wine_jug:water/0.85' });     // (the jug of hot water taken up from beside the hearth)
+    while (left > 0.05 && n < 300) {
+      const d = Math.min(left, 1.2 + 2 * rand(seed, 'sp', n)), f = Math.max(0.1, 0.85 - 0.12 * (n >> 1)), g = Math.max(0.1, f - 0.12), a = (S.face * Math.PI) / 180;
+      if (n % 2 || d < 0.3) it.stand(d, S.face, { pose: 'stand', prop: `wine_jug:water/${(n % 2 ? g : f).toFixed(2)}`, turn: n === 0 });
+      else {
+        it.stand(0.1, S.face, { pose: 'pour', phase: (q) => q, prop: landing(`wine_jug:water/${f.toFixed(2)}>${g.toFixed(2)}`, S.at[0] + Math.sin(a) * 0.9, S.at[1] + Math.cos(a) * 0.9, 16.3), turn: n === 0 });
+        it.stand(d - 0.1, S.face, { pose: 'stand', prop: `wine_jug:water/${g.toFixed(2)}`, turn: false });
+      }
+      left -= d; n++;
+    }
   } else {
     // the earthenware pot (people's clay_pot, the period's Jerusalem cooking ware) thrown down and broken (Lev 6:21 —
     // in a holy place, Zevachim 11:4), its sherds swept up (clay_pot_broken where it fell, until swept) ⚙ who, how

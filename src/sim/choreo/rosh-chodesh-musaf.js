@@ -13,6 +13,7 @@
 // name and concurrent use, reused from procession to procession (the walk holds a bull's 13 parts at most); a bull's
 // flayed carcass and hide are free props in the figure's place (the bulls at scale 1). A bull's groups — a limb carried
 // whole by two or three (Yoma 2:7; Rambam MK 6:18–19) — are placed across their centre's Script (follow below).
+import { layThrown } from '../lib/throw.js';
 import { runScripts, phaseFn, evalScript, setLead, within, applyFigure } from './g2/lib.js';
 import { rcPlan } from './g7/concert.js';
 import { PROCESSIONS } from './g7/plan.js';
@@ -105,6 +106,7 @@ function plan(ctx, sim, state) {
     for (const [k, [name, seed]] of Object.entries(CREW_POOLS)) state.crews[k] = sim.pool({ name, role: 'kohen', count: SIZES[k], seed, importance: k === 'teams' ? 3 : 2, ...(k.startsWith('bull') ? { scale: 1 } : {}) });
   }
   state.props.setPlan(P ? P.items : []);
+  layThrown(ctx, 'rosh-chodesh', P ? P.throwers : []);
   if (!P) return null;
   const T = P.t, at = P.at;
   const first = (o) => Math.min(...Object.values(o).filter(Number.isFinite));

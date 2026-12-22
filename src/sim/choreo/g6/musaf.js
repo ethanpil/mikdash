@@ -251,7 +251,7 @@ export function buildMusaf(ctx, sim, opts = {}) {
     [['forelegs', 'limb_foreleg', 'limb_foreleg']],
     [['tail', 'limb_oketz', null], ['lleg', 'limb_oketz', 'limb']],
     [['breast', 'limb_chazeh', null], ['neck', 'limb_chazeh', 'limb_gerah']],
-    [['rflank', 'limb_dofen', null], ['lflank', 'limb_dofen', 'limb_dofen']],
+    [['rflank', 'limb_dofen', null], ['lflank', 'limb_dofen', 'limb_dofen_l']],
     [['innards', 'entrails_bazach', null]],
   ];
   const FR = { head: 0.29, shanks: 0.32, hide: 0.5, forelegs: 0.56, rleg: 0.6, open: 0.62, innards: 0.645, breast: 0.68, rflank: 0.72, neck: 0.76, lflank: 0.8, tail: 0.84, lleg: 0.88, row: 0.91 };
@@ -387,6 +387,9 @@ export function buildMusaf(ctx, sim, opts = {}) {
         s.walk([[sp[0], sp[1], R.kevZ(sp[1])]], { speed: SPEED.slow, props: [null, 'salt'] });
         s.act(0.2, { pose: 'salt', heading: RH, props: [null, 'salt'] });
       }
+      s.walk([[spot(i, 0)[0] + (i ? 0 : 0.4) - 0.3 * j, ys + 0.95 * j, R.kevZ(ys + 0.95 * j)]], { speed: SPEED.walk, props: [null, 'salt'] });
+      s.act(0.07, { pose: 'bow', phase: [0, 0.4], face: salt, props: [null, 'salt'] });
+      s.act(0.06, { pose: 'bow', phase: [0.7, 1], face: salt });
       t.salted[i] = Math.max(t.salted[i], s.now());
       const off = [[R.west + 2.4, s.cur[1] - 1.0, R.kevZ(s.cur[1] - 1.0)], [R.west + 2.4, R.foot + 0.4, R.kevZ(R.foot + 0.4)], [R.west + 1.8, R.foot - 1.4, Z]];
       if (i === 0) {

@@ -13,8 +13,12 @@ import { ARCHETYPES, ROLES, ANIMALS, GARB } from './roles.js';
 import { buildFigure } from './build.js';
 import { halterPoint } from './animals.js';
 import { gripOffset } from './clips.js';
-import { PROPS, HELD_VESSELS, buildPropGeometry, propAttach, propTip } from './props.js';
-import { createPeopleMaterial, createPeopleDepthMaterials, HUMAN_RIG_ID } from './material.js';
+import { PROPS, HELD_VESSELS, buildPropGeometry, propAttach, propTip, propPlacement } from './props.js';
+import { LYRES, sounding, stringAt } from './lyres.js';
+import * as GW from './giveway.js';
+import { isRun, stridePhase, watchFeet, poseFor, placeFeet } from './footwork.js';
+import { parseProp, baseProp, CONTENTS, INSIDE, surface, fillAt, flow, flowing, releasePhase } from './contents.js';
+import { createPeopleMaterial, createPeopleDepthMaterials, HUMAN_RIG_ID, EMBER } from './material.js';
 import { ContactShadows, poseFootprint, hoofPrints } from './contact.js';
 import { figuresCastShadows } from '../core/quality.js';
 import { compileScene, rendersOffscreen } from '../render/warmup.js';
@@ -102,9 +106,16 @@ function variantOf(arch, clip, v) {
 /** a crowd member's variant key: decorrelated from its phase offset */
 const memberVar = (c, i) => (c.off[i] * 7.31) % 1;
 /** the clip a prop asks for in a pose (PROPS[name].poses, e.g. wood on the shoulder → carry_log), if the rig has it */
-function propClip(arch, prop, pose) {
+function propClip(arch, prop, pose, prop2 = null) {
   const pp = prop && PROPS[prop.name]?.poses?.[pose];
-  return pp ? arch.clip(pp) : null;
+  if (!prop2) return pp ? arch.clip(pp) : null;
+  const both = prop && PROPS[prop.name]?.poses2?.[pose];
+  if (both) return arch.clip(both);
+  // a second vessel in the left hand: both arms carry ('<clip>_2'); alone there, the left one ('<clip>_l')
+  const lp = PROPS[prop2.name]?.poses?.[pose];
+  if (!lp) return pp ? arch.clip(pp) : null;
+  if (!prop) return arch.clip(`${lp}_l`);
+  return (pp && (arch.clip(`${pp}_2`) || arch.clip(pp))) || arch.clip(`${lp}_l`);
 }
 const _bathWarned = new Set();
 /** 'bathe' on a role with no bathing figure immerses it in its clothes: say so once per role */
@@ -122,6 +133,12 @@ const _v3 = new Vector3();
 const _sph = new Sphere();
 const _fa = [0, 0, 0];
 const _fb = [0, 0, 0];
+const _fc = [0, 0, 0];
+const _mv = new Matrix4();
+const FEET_M = 32;       // nearer than this (m) a man who turns or shifts on the spot steps (footwork.js)
+const CONTENTS_M = 45;
+const _sa = new Vector3(), _sb = new Vector3();
+const PINCH = { name: '_pinch', side: 'r', c: parseProp('_pinch:salt/1>0') };   // what he strews from the bowl in his left hand (clip salt)   // beyond this (m) what a vessel holds is not drawn: a few pixels
 const _e2 = new Float32Array(16);
 
 // distinct prop batches (draw calls) per frame by tier (low … ultra); see the draw loop
@@ -340,6 +357,14 @@ class PropVariant {
     sys.batches.push(b);
     return b;
   }
+  rebuild() {
+    this.geos.forEach((old, l) => {
+      if (!old) return;
+      this.geos[l] = buildPropGeometry(this.name, this.grip, this.side, l);
+      this.batches[l]?.setGeometry(this.geos[l]);
+      old.dispose();
+    });
+  }
   dispose() {
     for (const b of this.batches) b?.dispose();
     for (const g of this.geos) g?.dispose();
@@ -387,6 +412,9 @@ function zArg(Z) {
   return { exact: null, near: null };
 }
 
+const TURN_RATE = 300, TURN_STEP = 7;   // degrees a second a man turns in his place; what is let pass in one frame
+const turnOf = (a, b) => { const d = (b - a) % 360; return d > 180 ? d - 360 : d < -180 ? d + 360 : d; };
+
 /** A single figure (person, animal or free-standing prop). See ARCHITECTURE.md §10. */
 export class Actor {
   constructor(sys, arch, opts = {}) {
@@ -426,6 +454,7 @@ export class Actor {
     this.fade = 0;
     this.scratch = -1;
     this.scratchEpoch = -1;
+    this.gx = 0; this.gz = 0; this._gi = -1;      // how far he has given way (giveway.js), m
     this.prop = null;
     this.prop2 = null;
     this.leader = null;
@@ -461,11 +490,18 @@ export class Actor {
   }
   setPosition(v) { this._floor = null; this.object3D.position.copy(v); this._placed(); return this; }
   setHeading(deg) {
+    const from = this.yawDeg ?? deg, w = this._fw, p = this.object3D.position;
     this.heading = deg;
-    this.object3D.rotation.set(0, headingToYaw(deg), 0);
-    this._placed();
+    // a man on his feet in plain sight comes round at a man's pace: a script may face him about between two frames
+    if (w && this.visible && !this.sys.snapping && !this.arch?.isAnimal && Math.abs(turnOf(from, deg)) > TURN_STEP && this.sys.turns && Math.hypot(p.x - w.x, p.z - w.z) < 0.6) {
+      if (!this.turning) { this.turning = true; this.sys.turning.push(this); }
+      return this;
+    }
+    this.turning = false;
+    this._yaw(deg);
     return this;
   }
+  _yaw(deg) { this.yawDeg = deg; this.object3D.rotation.set(0, headingToYaw(deg), 0); this._placed(); }
   /** its position / rotation changed: matrix and world matrix now (matrixAutoUpdate is off) */
   _placed() { this.object3D.updateMatrix(); this.object3D.updateMatrixWorld(); }
   /** name: a pose (ARCHITECTURE §10); phase: 0..1 (omit → auto-advance at the clip's natural rate) */
@@ -483,7 +519,7 @@ export class Actor {
     if (BATH_POSES.has(n) && !this.arch.isAnimal) warnBathe(this.role, this.roleDef);
     this._req = name;
     // a prop may be held its own way in a pose (a log or bundle on the shoulder: carry_log)
-    let clip = (!v && propClip(this.arch, this.prop, n)) || variantOf(this.arch, this.arch.clip(n), this.vkey);
+    let clip = (!v && propClip(this.arch, this.prop, n, this.prop2)) || variantOf(this.arch, this.arch.clip(n), this.vkey);
     if (!clip) {
       if (!this.sys._warnedPose.has(`${this.arch.key}:${n}`)) {
         this.sys._warnedPose.add(`${this.arch.key}:${n}`);
@@ -509,14 +545,21 @@ export class Actor {
    * setProps as it was.
    */
   setProp(name, hand = 'right') {
-    if (name && !PROPS[name]) { console.warn(`[people] unknown prop "${name}"`); name = null; }
-    const was = this.prop?.name;
-    this.prop = name ? { name, side: /^l/i.test(hand || '') ? 'l' : 'r' } : null;
+    const c = name ? parseProp(name) : null;   // (what the vessel holds: contents.js)
+    if (c && !PROPS[c.name]) { console.warn(`[people] unknown prop "${name}"`); name = null; }
+    const was = this.prop?.name, was2 = this.prop2?.name;
+    if (c) name = c.name;
+    this.prop = name ? { name, side: /^l/i.test(hand || '') ? 'l' : 'r', c: c.content ? c : null } : null;
     if (!name && !this._inSetProps) this.prop2 = null;
-    // the pose's clip may depend on the prop (PROPS[name].poses): re-resolve it
-    if (this._req && this.arch && (name !== was) && (PROPS[name]?.poses || PROPS[was]?.poses)) this.setPose(this._req, this.auto ? undefined : this.phase);
+    // the pose's clip may depend on the props (PROPS[name].poses): re-resolve it
+    if (!this._inSetProps) this._reclip(was, was2);
     this.sys._syncFlames(this);
     return this;
+  }
+  _reclip(was, was2) {
+    const a = this.prop?.name, b = this.prop2?.name;
+    if (!this._req || !this.arch || (a === was && b === was2)) return;
+    if (PROPS[a]?.poses || PROPS[was]?.poses || PROPS[b]?.poses || PROPS[was2]?.poses) this.setPose(this._req, this.auto ? undefined : this.phase);
   }
   /**
    * Two props, one per hand (additive API): e.g. the tamid limb-bearers of Tamid 4:3 — setProps('limb_head', 'limb')
@@ -524,10 +567,13 @@ export class Actor {
    * left fist.
    */
   setProps(right, left) {
+    const was = this.prop?.name, was2 = this.prop2?.name;
     this._inSetProps = true;
     try { this.setProp(right || null, 'right'); } finally { this._inSetProps = false; }
-    if (left && !PROPS[left]) { console.warn(`[people] unknown prop "${left}"`); left = null; }
-    this.prop2 = left ? { name: left, side: 'l' } : null;
+    const c = left ? parseProp(left) : null;
+    if (c && !PROPS[c.name]) { console.warn(`[people] unknown prop "${left}"`); left = null; }
+    this.prop2 = left ? { name: c.name, side: 'l', c: c.content ? c : null } : null;
+    this._reclip(was, was2);
     return this;
   }
   /**
@@ -598,12 +644,26 @@ export class Actor {
     this.scale = Number.isFinite(s) && s > 0 ? clamp(s, 0.8, 1.2) : this._scale0;
     return this;
   }
-  setVisible(b) { this._flush(); this.visible = !!b; this.object3D.visible = this.visible; this.sys._syncFlames(this); return this; }
+  setVisible(b) { this._flush(); this.visible = !!b; this.object3D.visible = this.visible; this.sys._syncFlames(this); if (this._laid) this._laid.setVisible(this.visible && !!this._laidKey); return this; }
+  /** what he has set down beside him while his hands are at something else: { name, at: [X, Y, Z] (site amot), h } | null */
+  setLaid(l) {
+    if (!l) { if (this._laidKey) { this._laidKey = null; this._laid?.setVisible(false); } return this; }
+    if (this._laidKey === l) return this;
+    this._laidKey = l;
+    const n = baseProp(l.name);
+    if (this._laid?.prop?.name !== n) { this._laid?.dispose(); this._laid = this.sys.spawnProp(n); }
+    this._laid?.setSite(l.at[0], l.at[1], l.at[2]).setHeading(l.h);
+    this._laid?.setContents?.(l.name);
+    this._laid?.setVisible(this.visible);
+    return this;
+  }
   /** auto-advanced walking speed (m/s) for locomotion poses without an explicit phase */
   setSpeed(mps) { this._flush(); this.speed = mps; return this; }
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this._laid?.dispose();
+    this._laid = null;
     if (this.scratch >= 0) { this.sys.atlas.freeScratch(this.scratch); this.scratch = -1; }
     this.prop = null;
     this.prop2 = null;
@@ -649,13 +709,16 @@ export class Actor {
 export class PropActor extends Actor {
   constructor(sys, name, opts = {}) {
     super(sys, null, { kind: 'prop', role: null, seed: opts.seed });
-    this.object3D.name = `prop:${name}`;
-    this.prop = { name, side: 'r', free: true };
+    const c = parseProp(name);
+    this.object3D.name = `prop:${c.name}`;
+    this.prop = { name: c.name, side: 'r', free: true, c: c.content ? c : null };
     this.scale = 1;
     sys._syncFlames(this); // a free torch burns too
   }
   setPose() { return this; }
   setProp() { return this; }
+  /** what stands in the vessel now ('mizrak_gold:blood/0.6'; the vessel itself does not change) */
+  setContents(str) { const c = parseProp(str); this.prop.c = c.content ? c : null; return this; }
 }
 
 // --------------------------------------------------------------------------------------------- crowds
@@ -833,6 +896,7 @@ export class Crowd {
     return this;
   }
   setProp(name, hand = 'right') {
+    name = baseProp(name);
     this.prop = name && PROPS[name] ? { name, side: /^l/i.test(hand) ? 'l' : 'r' } : null;
     this.sys._syncFlames(this);
     return this;
@@ -942,6 +1006,7 @@ export class PeopleSystem {
     this._clock = 0;          // real seconds of update() (clamped per frame like dt): the actors' lazy ticks (Actor._flush)
     this.spawnCount = 0;
     this.snapping = false;
+    this.turning = []; this.turns = false;   // figures coming round to a new heading (Actor.setHeading)
     this._warnedPose = new Set();
     this.frustum = new Frustum();
     this.stats = { figures: 0, drawn: 0, lod: [0, 0, 0, 0], props: 0, batches: 0, culled: 0, overBudget: 0, far: 0, dropped: 0 };
@@ -1128,6 +1193,11 @@ export class PeopleSystem {
     return a;
   }
 
+  /** build the drawn props of a kind again (their parts have been loaded: limbs.js) */
+  rebuildProps(which) {
+    for (const v of this.props.values()) if (which(PROPS[v.name])) v.rebuild();
+  }
+
   propVariant(name, grip, side) {
     // perf-cpu: found through nested Maps (asked for every drawn prop every frame); this.props keeps the flat list
     const pv = this._pv || (this._pv = new Map());
@@ -1168,7 +1238,7 @@ export class PeopleSystem {
     return a;
   }
   spawnProp(name, opts = {}) {
-    if (!PROPS[name]) { console.warn(`[people] unknown prop "${name}"`); return null; }
+    if (!PROPS[baseProp(name)]) { console.warn(`[people] unknown prop "${name}"`); return null; }
     const a = new PropActor(this, name, opts);
     this.actors.add(a);
     return a;
@@ -1324,6 +1394,7 @@ export class PeopleSystem {
     const me = a.object3D.matrixWorld.elements;
     for (let q = 0; q < 16; q++) e16[q] = me[q];
     if (a.scale !== 1) for (let q = 0; q < 12; q++) if ((q & 3) !== 3) e16[q] *= a.scale;
+    if (a.gx || a.gz) { e16[12] += a.gx; e16[14] += a.gz; }     // he has given way (giveway.js)
     return e16;
   }
 
@@ -1342,6 +1413,7 @@ export class PeopleSystem {
     this._clock += dt;
     const ctx = this.ctx;
     const cam = ctx.camera;
+    EMBER.value = EMBER_NITS * fireScale(ctx);
     const pv = this._physVersion();
     if (pv !== this._physVer) { this._physVer = pv; this._refloor(); }
     cam.updateMatrixWorld();
@@ -1362,6 +1434,14 @@ export class PeopleSystem {
     const snap = this.snapping || paused !== this._paused || !!ctx.params?.shot;
     this._paused = paused;
     this._lists();
+    // those coming round to a new heading (Actor.setHeading); at a fast clock, in stills and after a jump they are there
+    this.turns = !snap && dt > 0 && (ctx.time?.speed ?? 1) <= 3;
+    for (let q = this.turning.length - 1; q >= 0; q--) {
+      const a = this.turning[q], d = turnOf(a.yawDeg, a.heading), step = TURN_RATE * dt;
+      const there = !a.turning || a.disposed || !a.visible || !this.turns || Math.abs(d) <= step;
+      if (!a.disposed && a.turning) a._yaw(there ? a.heading : a.yawDeg + Math.sign(d) * step);
+      if (there) { a.turning = false; this.turning[q] = this.turning[this.turning.length - 1]; this.turning.pop(); }
+    }
     const AL = this._alist, CL = this._clist;
     // (perf-cpu: only the figures that may be drawn advance now; a hidden one catches up when needed — Actor._flush)
     for (let q = 0; q < AL.length; q++) { const a = AL[q]; if (a.visible || a.fade > 0 || a.scratch >= 0) a._flush(); }
@@ -1404,6 +1484,26 @@ export class PeopleSystem {
         C.d[n] = Math.sqrt(dx * dx + dy * dy + dz * dz);
         C.owner[n] = c; C.idx[n] = i; n++;
       }
+    }
+    // ---- those near the eye give way to each other (giveway.js)
+    GW.begin();
+    for (let q = 0; q < n; q++) {
+      const a = C.owner[q];
+      if (C.idx[q] !== -1 || !a.arch || a.arch.isAnimal) continue;
+      a._gi = -1;
+      if (C.d[q] + 1e5 > GW.GIVE_M) continue;
+      const p = a.object3D.position;
+      a._gi = GW.add(p.x, p.y, p.z, a.object3D.rotation.y, GW.yields(a.clip));
+    }
+    GW.giveWay();
+    const ease = snap || dt <= 0 ? 1 : Math.min(1, dt * 7);
+    for (let q = 0; q < n; q++) {
+      const a = C.owner[q];
+      if (C.idx[q] !== -1 || !a.arch || a.arch.isAnimal) continue;
+      const tx = a._gi >= 0 ? GW.OX[a._gi] : 0, tz = a._gi >= 0 ? GW.OZ[a._gi] : 0;
+      if (tx === 0 && tz === 0 && a.gx === 0 && a.gz === 0) continue;
+      a.gx += (tx - a.gx) * ease; a.gz += (tz - a.gz) * ease;
+      if (tx === 0 && tz === 0 && Math.abs(a.gx) + Math.abs(a.gz) < 1e-3) a.gx = a.gz = 0;
     }
     // ---- budget: nearest first (actors first); LOD0–2 up to maxFigures, then LOD3 up to the far cap
     let order = null;
@@ -1459,7 +1559,10 @@ export class PeopleSystem {
         if (!a.arch) { // free prop
           const v = this.propVariant(prop.name, 'free', 'r');
           const b = this._propBatch(v, dist < 25 ? 0 : 1);
-          if (b) { b.push(e16, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, -1); st.props++; }
+          if (b) {
+            b.push(e16, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, -1); st.props++;
+            if (prop.c && dist < CONTENTS_M) this._pushContents(prop, 'free', null, 0, e16, _fa, null, dist < 25 ? 0 : 1, null);
+          }
           if (a.flames.length) this._placeFreeFlame(a, frame);
           continue;
         }
@@ -1469,7 +1572,10 @@ export class PeopleSystem {
         if (a.autoProp) mask &= ~1;  // asleep under his own mantle (Tamid 1:1): not also wearing it
         if (arch.isAnimal) mask = (mask & ~56) | (clip.halter ? 8 | (a.leader ? 0 : 16) : 0) | (clip.cord ? 32 : 0);
         mA = a.morph[0]; mB = a.morph[1];
+        if (!arch.isAnimal && clip.stride > 0) phase = stridePhase(a, clip, phase, clip.stride * (a.scale || 1), dt);
         if (prevClip && this._crossfade(a, arch, clip, phase, prevClip, prevPhase, fade)) { prevClip = null; fade = -1; }
+        // turning or shifting where he stands: his feet step (footwork.js)
+        if (!arch.isAnimal && watchFeet(a, clip.stride > 0, isRun(clip), dt) && dist < FEET_M && this._feet(a, arch, clip, phase, fade === -1, dt)) { prevClip = null; fade = -1; }
       }
       alpha *= this._farFade(owner, C.idx[ci], k, cutIn, cutOut, frame, fstep);
       const near = this._nearFade(owner, C.idx[ci], e16, arch, frame, fstep, cx, cy, cz);
@@ -1528,15 +1634,16 @@ export class PeopleSystem {
         let np = 0;
         if (grip === 'pair') {
           const pg = clip.pairGrip || 'fist';
-          if (s1) { PL[np++] = prop.name; PL[np++] = 'r'; PL[np++] = pg; }
-          const left = prop2 || prop;
-          if (prop2 ? s2 : s1) { PL[np++] = left.name; PL[np++] = 'l'; PL[np++] = pg; }
+          if (s1) { PL[np++] = prop; PL[np++] = pg === 'palm' ? prop.side : 'r'; PL[np++] = pg; }
+          // (one part on open palms is one part, not two; only a pair of cymbals is named once)
+          if (prop2 ? s2 : s1 && pg !== 'palm') { PL[np++] = prop2 || prop; PL[np++] = 'l'; PL[np++] = pg; }
         } else {
-          if (s1) { PL[np++] = prop.name; PL[np++] = clip.hand || prop.side; PL[np++] = grip; }
-          if (s2 && (grip === 'fist' || grip.startsWith('pillow')) && (clip.hand || prop?.side || 'r') !== 'l') { PL[np++] = prop2.name; PL[np++] = 'l'; PL[np++] = 'fist'; }
+          if (s1) { PL[np++] = prop; PL[np++] = clip.hand || prop.side; PL[np++] = grip; }
+          if (s2 && (grip === 'fist' || grip === 'palm' && clip.name.endsWith('_2') || grip.startsWith('pillow')) && (clip.hand || prop?.side || 'r') !== 'l') { PL[np++] = prop2; PL[np++] = 'l'; PL[np++] = 'fist'; }
         }
+        if (clip.name === 'salt' && lod < 2 && dist < 14) this._pushContents(PINCH, 'palm', clip, phase, e16, _fa, propAttach('_pinch', 'palm', 'r', arch.rig), lod, 'r', arch);
         for (let q = 0; q < np; q += 3) {
-          const name = PL[q], side = PL[q + 1], gcls = PL[q + 2];
+          const pr = PL[q], name = pr.name, side = PL[q + 1], gcls = PL[q + 2];
           const att = propAttach(name, gcls, side, arch.rig);
           if (!att) continue;
           const v = this.propVariant(name, att.cls || gcls, side);
@@ -1544,6 +1651,8 @@ export class PeopleSystem {
           if (!pb) continue;
           pb.push(e16, _fa[0], _fa[1], _fa[2], 1, _fa[0], _fa[1], _fa[2], 0, att.x, att.y, att.z, att.bone);
           st.props++;
+          if (lod === 0 && clip.grip === 'lyre' && LYRES[name] && dist < 9 && /^play_/.test(clip.name)) this._pushStrings(LYRES[name], name, clip, phase, e16, _fa, att, arch);
+          if (pr.c && lod < 2 && dist < CONTENTS_M) this._pushContents(pr, att.cls || gcls, clip, phase, e16, _fa, att, lod, side, arch);
         }
       }
       // torch anchors
@@ -1574,6 +1683,75 @@ export class PeopleSystem {
     let nb = 0;
     for (let q = 0; q < BL.length; q++) if (BL[q].n > 0) nb++;
     st.batches = nb;
+  }
+
+  /**
+   * What a vessel holds and what is leaving it (contents.js): the surface of its contents and, in a pose that pours,
+   * throws or sprinkles (RELEASE), the drops on their way. Placed on the CPU as free props of the substances' own meshes.
+   */
+  _pushContents(pr, cls, clip, phase, e16, fa, att, lod, side, arch) {
+    const P = pr.c, c = CONTENTS[P.content], I = INSIDE[pr.name];
+    if (!I) return;
+    const e = this._ce || (this._ce = new Float32Array(16));
+    this._vesselMatrix(pr.name, cls, e16, fa, att, side, arch, _mv);
+    const f = clip ? fillAt(P, clip, phase) : P.f0;
+    if (surface(_mv, I, c, f, e)) this._pushFree(`_s_${P.content}`, lod, e);
+    if (!clip || !flowing(P, clip, phase)) return;
+    const rp = releasePhase(clip, phase);
+    if (rp !== phase) { this.atlas.sample(clip, rp, _fc); this._vesselMatrix(pr.name, cls, e16, _fc, att, side, arch, _mv); }
+    const b = this._contentBatch(`_d_${P.content}`, lod);
+    if (!b) return;
+    _v3.set(-e16[8], 0, -e16[10]).normalize();   // the way he faces
+    this._dropBatch = b;
+    flow(_mv, I, P, clip, phase, _v3, e, this._dropPush ||= () => { this._dropBatch.push(this._ce, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, -1); });
+  }
+  /** the strings of a lyre that sound at this phase, swinging where they were plucked and dying away (lyres.js) */
+  _pushStrings(L, name, clip, phase, e16, fa, att, arch) {
+    this._vesselMatrix(name, 'lyre', e16, fa, att, 'r', arch, _mv);
+    const e = this._ce || (this._ce = new Float32Array(16)), sec = 1 / (clip.rate * L.plucks.length);
+    for (const s of sounding(L, phase, this._snd ||= [])) {
+      const amp = 0.0035 * Math.exp(-s.age * sec * 2.6);
+      if (amp < 0.0006) continue;
+      stringAt(L, s.i, 0, _sa); stringAt(L, s.i, 1, _sb);
+      _sb.sub(_sa); _sa.z -= 0.0006;
+      // columns: the swing (x), the string itself (y), the face (z)
+      _m2.set(amp, _sb.x, 0, _sa.x, 0, _sb.y, 0, _sa.y, 0, _sb.z, 0.01, _sa.z, 0, 0, 0, 1).premultiply(_mv).toArray(e);
+      this._pushFree('_string', 0, e);
+    }
+  }
+  /** a held (or free: att null) prop's own frame → world */
+  _vesselMatrix(name, cls, e16, fa, att, side, arch, out) {
+    out.fromArray(e16);
+    if (att) {
+      const rest = arch.rig.rest[att.bone];
+      this.atlas.boneMatrix(arch.rig, fa[0], fa[1], fa[2], att.bone, _m2);
+      out.multiply(_m2).multiply(_m.makeTranslation(att.x - rest.x, att.y - rest.y, att.z - rest.z));
+    }
+    return out.multiply(propPlacement(name, cls, side || 'r'));
+  }
+  _pushFree(name, lod, e) {
+    const b = this._contentBatch(name, lod);
+    if (b) b.push(e, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, -1);
+  }
+  /** the contents' batches are few (one a substance) and stand outside the tier's prop-batch cap: a vessel that is
+   *  drawn is drawn full */
+  _contentBatch(name, lod) {
+    const v = this.propVariant(name, 'free', 'r');
+    let b = v.batch(lod);
+    if (!this._drawable(b)) { if (this.held(b.material)) this._want(b.material); b = v.batch(lod ? 0 : 1); if (!this._drawable(b)) return null; }
+    return b;
+  }
+
+  /** the pose with its feet planted and stepping, in the figure's scratch frame (footwork.js); false: as it is */
+  _feet(a, arch, clip, phase, blended, dt) {
+    const at = this.atlas, rig = arch.rig;
+    if (a.scratch < 0 || a.scratchEpoch !== at.epoch) { a.scratch = at.allocScratch(); a.scratchEpoch = at.epoch; }
+    if (a.scratch < 0) return false;
+    const P = poseFor(rig);
+    if (blended) P.lp.copy(this._lp[2]); else at.localAt(rig, clip, phase, P.lp);
+    if (!placeFeet(a, P, rig, clip.stride > 0, dt, phase)) return false;
+    at.writeScratch(a.scratch, rig, P.lp);
+    return true;
   }
 
   /** the batch a prop variant draws in at `lod` this frame, or null (held / linking, or over the tier's prop-batch cap) */
@@ -1806,6 +1984,16 @@ class RopeSet {
 const _rT = new Vector3(), _rN = new Vector3(), _rB = new Vector3(), _rUp = new Vector3(0, 1, 0), _rP = new Vector3(), _rQ = new Vector3();
 /** a point t along a lead rope from A to B sagging by `sag` at its middle */
 function ropeAt(A, B, sag, t, o) { return o.lerpVectors(A, B, t).addScaledVector(_rUp, -sag * 4 * t * (1 - t)); }
+
+const EMBER_NITS = 900;   // a live coal's glow, cd/m² over its colour (≈ 1100 K), as the hearths' embers
+/** cd/m² → scene units for what glows by itself (as world/materials fireEmissionScale) */
+function fireScale(ctx) {
+  const env = ctx.env || {}, fx = ctx.fx?.emissionScale;
+  if (Number.isFinite(fx)) return fx;
+  const P = (env.preExposure > 0 ? env.preExposure : 1) * (Number.isFinite(env.fireScale) ? env.fireScale : 1);
+  const cap = (ctx.quality?.post ? 3 : 0.75) / Math.max(env.exposure || 1, 1e-6);
+  return P * Math.min(1, (1.8 * cap) / (2.5e4 * P));
+}
 
 /** a crowd member's torch flame (crowd.flames hold up to 24, by member index), or undefined */
 function flameOf(c, i) {

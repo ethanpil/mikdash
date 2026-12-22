@@ -34,8 +34,12 @@ export function places(ctx) {
     goldC: [...C2(gold), gold.max[2]],
     // before the golden altar, on its east (the incense man faces west) ⚙
     goldEast: [gold.max[0] + 1.3, (gold.min[1] + gold.max[1]) / 2, HE],
-    // the Teni set down before him (Tamid 3:9 "set it before him") ⚙
-    teniAt: [gold.max[0] + 0.6, gold.min[1] - 0.15, HE],
+    // up to it: his hands reach over its middle (people's lay_incense, pour_pan, spread_coals) ⚙
+    goldNear: [gold.max[0] + 0.65, (gold.min[1] + gold.max[1]) / 2, HE],
+    // clearing its ashes: the Teni at his left foot ⚙
+    ashStand: [gold.max[0] + 0.8, (gold.min[1] + gold.max[1]) / 2 + 0.1, HE],
+    // the Teni set down before him, at his left (Tamid 3:9 "set it before him"): clips scoop_ash reaches it there ⚙
+    teniAt: [gold.max[0] + 0.8 - 0.68, (gold.min[1] + gold.max[1]) / 2 + 0.1 - 0.56, HE],
     // the lamps, east → west (index 0 the easternmost; site heichal.menorah lampOrder)
     lamp: (i) => [men.max[0] - (i * (men.max[0] - men.min[0])) / (nLamps - 1), (men.min[1] + men.max[1]) / 2, men.max[2]],
     // the stone of three steps (Tamid 3:9): its foot (north), its top step, and its second step where the Kuz rests
@@ -227,12 +231,12 @@ export function upSteps(P, y, yIn = y) {
   return [[s.foot, y, P.AZ], [s.top.X - 0.6, y, P.HE], [s.box.min[0] - 2.5, yIn, P.HE]];
 }
 /** from the Ulam's opening along the axis through the great gate into the Kodesh */
-export function intoKodesh(P, y = P.heichal.axisY) {
-  const g = P.heichal.gate, a = P.heichal.axisY;
+export function intoKodesh(P, y = P.heichal.axisY, a = P.heichal.axisY) {
+  const g = P.heichal.gate;
   return [[g.max[0] + 6, a, P.HE], [g.max[0] + 0.5, a, P.HE], [g.min[0] - 1.5, a, P.HE], [g.min[0] - 3.5, y, P.HE]];
 }
-/** out of the Kodesh along the axis to the top of the Ulam's steps at Y */
-export function outOfKodesh(P, y) {
-  const g = P.heichal.gate, a = P.heichal.axisY, s = P.steps;
+/** out of the Kodesh along the axis to the top of the Ulam's steps at Y (a: another lane of the gate, ten amot wide, than its middle) */
+export function outOfKodesh(P, y, a = P.heichal.axisY) {
+  const g = P.heichal.gate, s = P.steps;
   return [[g.min[0] - 1.5, a, P.HE], [g.max[0] + 0.5, a, P.HE], [g.max[0] + 6, a, P.HE], [s.box.min[0] - 2.5, y, P.HE], [s.top.X - 0.6, y, P.HE]];
 }
