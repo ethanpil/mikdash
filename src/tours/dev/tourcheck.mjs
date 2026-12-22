@@ -58,7 +58,8 @@ function clockOf(kind, from = FROM) {
   if (BASIC.includes(kind)) {
     for (let i = 0; i < 40 && !ok; i++) { time.setDate(plus(from, i)); ok = time.dayType === kind && !time.occasions.length; }
   } else {
-    const d = time.occasions.includes(kind) ? from : time.nextOccasion?.(kind);
+    // (as the engine: a festival's own service, not the Shabbat form of it)
+    const d = time.occasions.includes(kind) && time.dayType !== 'shabbat' ? from : time.nextOccasion?.(kind, undefined, { notShabbat: true });
     if (d) ok = time.setDate(d);
   }
   times.set(kind, ok ? time : null);
