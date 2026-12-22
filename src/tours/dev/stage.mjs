@@ -14,6 +14,8 @@ const v3 = (p) => new Vector3(p[0] * A, (p[2] ?? 0) * A, -p[1] * A);
 export async function openStage(date = '2026-11-02') {
   const S = await openSim({ date }), { ctx, rt } = S, T = ctx.time;
   const { PoseBuilder } = await S.load('/src/people/pose.js');
+  // (a door stands where its leaves stand now, also after the clock went back: node-sim's own keeps the widest)
+  for (const [id, o] of ctx.movables) if (String(id).startsWith('door:') && o.userData?.openGroup) { const G = new Map(), u = o.userData; u.openGroup = (g, f) => { G.set(g, f); u.openAmount = Math.max(...G.values()); }; }
   const heard = [];
   ctx.audio = { cue: (id) => { heard.push(id); return null; }, tekiahSet: () => { heard.push('tekiahSet'); return null; }, libation: () => { heard.push('libation'); return null; } };
   ctx.bus.on('caption', (e) => { if (e?.id) heard.push(e.id); });
@@ -107,6 +109,8 @@ const isPose = (f, what) => f.pose === what || f.slot?._pose === what;
 export function doing(X, E, what, all = false) {
   return X.figures().filter((f) => { if (!isPose(f, what)) return false; const dx = f.x - E.eye.x, dz = f.z - E.eye.z, d = Math.hypot(dx, dz); return all || (d < 25 && (d < 2 || (dx * Math.sin(E.h) - dz * Math.cos(E.h)) / d > 0.55)); });
 }
+/** is a crowd near the eye in the action (its members are not figures: they are judged from the picture) */
+const crowdIn = (X, E, what) => X.S.rt.entries.some((e) => (e.crowds || []).some((c) => c.want && c._pose === what && Math.hypot(c.pos.x - E.eye.x, c.pos.z - E.eye.z) < 25));
 /**
  * The begin of a stop's action at or after minute t: { t0 (minute) | null, who (its figure's slot), had (already in it), end }.
  * span: how many seconds to look; step: seconds.
@@ -119,10 +123,14 @@ export function begins(X, act, t, E, span, step = 0.5) {
   for (let i = 0; i < 3; i++) X.play(1e-5);
   if (how === 'pose') {
     const had = new Map(doing(X, E, what).map((f) => [f.slot, f]));
+    let many = crowdIn(X, E, what);
     for (let u = 0; u <= span; u += step) {
       X.at(t + u / 60);
       const now = doing(X, E, what), one = now.find((f) => !had.has(f.slot));
       if (one) { let end = u; for (; end < u + 240; end += step) { X.at(t + end / 60); if (!X.figures().some((f) => f.slot === one.slot && isPose(f, what))) break; } return { t0: t + u / 60, after: u, who: one.slot, owner: `${one.owner}/${one.pool}#${one.i}`, had: had.size, len: end - u }; }
+      const c = crowdIn(X, E, what);
+      if (c && !many) return { t0: t + u / 60, after: u, crowd: true };
+      many = c;
       for (const k of [...had.keys()]) if (!now.some((f) => f.slot === k)) had.delete(k);
     }
     return { t0: null, had: had.size };

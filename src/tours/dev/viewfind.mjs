@@ -3,17 +3,19 @@
 //
 //   node src/tours/dev/viewfind.mjs WORLD.bin tour:3,7 [tour …] [--date 2026-11-02] [--top 4] [--json trial.json]
 //   node src/tours/dev/viewfind.mjs WORLD.bin --who "ketoret-morning/gazit#3" --t sunrise+64.3 [--len 20] [--day shabbat]
+//   node src/tours/dev/viewfind.mjs WORLD.bin --jobs jobs.json   ([{ name, day?, t, len?, who | find }])
 //
-// WORLD.bin: the built world as triangles, written once by `node tools/bake/export-soup.mjs WORLD.bin` (a browser; the gates
+// WORLD.bin ("-": no walls, men alone): the built world as triangles, written once by `node tools/bake/export-soup.mjs WORLD.bin` (a browser; the gates
 // stand open in it). --json writes the finds as trial stops for `tourcheck.mjs --at trial.json --sheet DIR`.
 import fs from 'node:fs';
 import { BufferAttribute, BufferGeometry, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { TOURS } from '../index.js';
-import { A, EYE, begins, eyeOf, openStage, sight } from './stage.mjs';
+import { A, EYE, begins, clockName, eyeOf, openStage, sight } from './stage.mjs';
 
 /** the built world: { hits(a, b), floor(x, y, z), free(p) } in metres */
 export function openWorld(file) {
+  if (file === '-') return { hits: () => false, floor: (x, y, z) => y, free: () => true }; // (no world: men alone, on level ground)
   const b = fs.readFileSync(file), n = b.readUInt32LE(0), all = new Float32Array(b.buffer.slice(b.byteOffset + 4, b.byteOffset + 4 + n * 48));
   const pos = new Float32Array(n * 9);
   for (let i = 0; i < n; i++) for (let k = 0; k < 9; k++) pos[i * 9 + k] = all[i * 12 + k];
@@ -58,7 +60,7 @@ export function views(X, W, slot, t0, len, { dist = [2.5, 4.3], from = 0 } = {})
     const k = at.length, H = hands / (2 * k), V = seen / k, S = share / k, B = side / k;
     if (V < 0.7 || close > 1) continue;
     sc = H * 4 + V * 2 - Math.max(0, 0.38 - S) * 8 - Math.max(0, S - 0.56) * 8 - Math.max(0, B - 95) / 25 - Math.abs(B - 55) / 90 - close * 0.6;
-    out.push({ at: [x / A, -z / A, y / A].map((q) => +q.toFixed(1)), look: [aim.x / A, -aim.z / A, aim.y / A].map((q) => +q.toFixed(1)), score: +sc.toFixed(2), share: Math.round(S * 100), side: Math.round(B), hands: Math.round(H * 100), seen: Math.round(V * 100), a });
+    out.push({ at: [x / A, -z / A, y / A].map((q) => +q.toFixed(1)), look: [aim.x / A, -aim.z / A, aim.y / A].map((q) => +q.toFixed(1)), score: +sc.toFixed(2), share: Math.round(S * 100), side: Math.round(B), hands: Math.round(H * 100), seen: Math.round(V * 100), a, h: at[0].f.h, d: +(d / A).toFixed(1) });
   }
   return out.sort((p, q) => q.score - p.score);
 }
@@ -71,9 +73,21 @@ if (process.argv[1]?.endsWith('viewfind.mjs')) {
     const L = views(X, W, slot, t0, len), keep = [];
     for (const v of L) { if (keep.every((k) => Math.abs(((v.a - k.a + 540) % 360) - 180) >= 30)) keep.push(v); if (keep.length >= top) break; }
     console.log(`${name}: ${L.length} places`);
-    keep.forEach((v) => { console.log(`   at [${v.at.join(', ')}] look [${v.look.join(', ')}]  height ${v.share} %  side ${v.side}  hands ${v.hands} %  seen ${v.seen} %  score ${v.score}`); trial.push({ ...base, at: v.at, look: v.look, title: { en: `${name} ${v.at} (${v.share}%, ${v.side})`, he: '' } }); });
+    keep.forEach((v) => { console.log(`   at [${v.at.join(', ')}] look [${v.look.join(', ')}]  height ${v.share} %  side ${v.side}  from ${Math.round((v.a - (v.h ?? 0) + 720) % 360)}  hands ${v.hands} %  seen ${v.seen} %  score ${v.score}`); trial.push({ ...base, at: v.at, look: v.look, title: { en: `${name} ${v.at} (${v.share}%, ${v.side})`, he: '' } }); });
   };
-  if (opt.who) {
+  if (opt.jobs) {
+    // [{ name, day, t, len, who: 'owner/pool#i' } or { …, find: { in, pose, … } }]: many men in one start
+    for (const j of JSON.parse(fs.readFileSync(opt.jobs, 'utf8'))) {
+      X.toKind(j.day || 'weekday');
+      let t0 = T.resolve(j.t || '0');
+      if (j.find) { const s = X.settle({ t: j.t || 'sunrise', find: { lead: 0, ...j.find } }); if (!s.found?.t0) { console.log(`${j.name}: ${JSON.stringify(j.find)} finds nothing`); continue; } t0 = s.found.t0; }
+      X.at(t0 + 0.02);
+      const p = j.find && X.settle({ t: j.t || 'sunrise', find: { lead: 0, ...j.find } }).found?.at;
+      const f = X.figures().filter((g) => (p ? Math.hypot(g.x / A - p[0], -g.z / A - p[1]) < 0.8 : `${g.owner}/${g.pool}#${g.i}` === j.who))[0];
+      if (!f) { console.log(`${j.name}: ${j.who || 'the man'} is not there at ${clockName(X, t0)}`); continue; }
+      show(`${j.name} (${f.owner}/${f.pool}#${f.i} ${f.pose} h${Math.round(f.h)}, ${clockName(X, t0)})`, f.slot, t0, j.len || 8, { t: j.t || t0, day: j.day });
+    }
+  } else if (opt.who) {
     X.toKind(opt.day || 'weekday');
     const t0 = T.resolve(opt.t); X.at(t0);
     const f = X.figures().find((g) => `${g.owner}/${g.pool}#${g.i}` === opt.who);

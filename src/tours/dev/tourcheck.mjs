@@ -7,7 +7,8 @@
 //       --sheet DIR    a picture of each stop and one contact sheet per tour (DIR/<tour>.jpg)
 //       --stops 3,7    only these stops (counted from 1); or by tour: `--live morning:3,7 night:1`
 //       --q low|medium|high|ultra   (default low)    --size 480x270    --lang he   the sheet's captions in Hebrew
-//       --from 2027-06-20   the kinds of day are looked for from this date on (default 2 November 2026)
+//       --from 2027-06-20   the kinds of day are looked for from this date on (default 2 November 2026; without --live also
+//                           20 June 2027, or several: --from 2026-11-02,2026-12-15)
 //       --quick        no action check (see below)
 //       --at "event=… t=… at=X,Y,Z look=X,Y,Z day=…"   one trial view instead of a tour (with --sheet)
 //   node src/tours/dev/tourcheck.mjs --serve [port]         boots the app once and keeps it: --live runs started meanwhile
@@ -57,7 +58,7 @@ const DAY = 864e5;
 const plus = (d, n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const times = new Map();
 /** the clock on the next plain day of a kind ('weekday', 'friday', 'shabbat', else an occasion of the calendar), or null */
-const FROM = opt.from || '2026-11-02';
+const FROM = (opt.from || '2026-11-02').split(',')[0];
 function clockOf(kind, from = FROM) {
   if (times.has(kind)) return times.get(kind);
   const time = createTime(null, { date: from });
@@ -153,11 +154,13 @@ async function checkTour(def) {
 }
 
 // ---------------------------------------------------------------- the actions, in Node
+// (of many in the same action the one the picture shows best)
+const worth = (v) => (v.seen ? 9 : 0) + v.hands * 2 - Math.max(0, 0.35 - v.share) * 12 - Math.max(0, v.side - 100) / 15;
 const LEAD = 5; // seconds a stop should arrive before its action
 async function stage(list) {
   const { openStage, begins, eyeOf, sight, doing, clockName } = await import('./stage.mjs');
   const wall = opt.world ? ((W) => (a, b) => W.hits(a, b))((await import('./viewfind.mjs')).openWorld(opt.world)) : null;
-  for (const from of opt.from ? [opt.from] : [FROM, '2027-06-20']) {
+  for (const from of opt.from ? opt.from.split(',') : [FROM, '2027-06-20']) {
     const X = await openStage(from), T = X.ctx.time;
     for (const { def, stops } of list) {
       const pick = picked.get(def.id) || opt.stops, only = pick ? new Set(pick.split(',').map((n) => +n - 1)) : null;
@@ -182,7 +185,7 @@ async function stage(list) {
         let line = `${def.id} ${i + 1}`.padEnd(16) + `${from}  ${T.format(b.t0)}  ${s.act} +${b.after.toFixed(1)} s`;
         if (b.who) {
           X.at(b.t0 + Math.min(1.8, b.len * 0.6) / 60);
-          const F = X.figures(), men = doing(X, E, s.act.slice(5)).map((f) => ({ f, v: sight(X, E, f, F, wall) })).sort((p, q) => (q.v.seen * 9 + q.v.hands * 2 + q.v.share) - (p.v.seen * 9 + p.v.hands * 2 + p.v.share));
+          const F = X.figures(), men = doing(X, E, s.act.slice(5)).map((f) => ({ f, v: sight(X, E, f, F, wall) })).sort((p, q) => worth(q.v) - worth(p.v));
           const m = men[0];
           if (!m) continue;
           const v = m.v;
