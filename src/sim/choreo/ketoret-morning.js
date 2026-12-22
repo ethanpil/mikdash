@@ -295,7 +295,9 @@ function crowds(ctx, S, D, t, sim) {
       c.show(true);
       let ph = NaN;
       for (let i = 0; i < D.prost.length; i++) { const p = prostPhase(t, D.prost[i] + BAND_LAG[j], pd); if (p === p) { ph = p; break; } }
-      if (ph === ph) c.pose('prostrate', Math.round(ph * PH_Q) / PH_Q); else c.pose('stand');
+      const H = S.hold && ph !== ph ? S.hold(t) : null; // (Sukkot: the lulav and the etrog in their hands, g10/four-kinds.js)
+      if (S.hold) c.props(H?.props?.[0] || null, H?.props?.[1] || null);
+      if (ph === ph) c.pose('prostrate', Math.round(ph * PH_Q) / PH_Q); else if (H) c.pose(H.pose, H.phase); else c.pose('stand');
     }
     if (within(t, wrap(t0 - 4), wrap(t0 + 0.4))) { S.streamIn.show(true); S.streamIn.pose('walk'); }
     if (within(t, wrap(t1 + 0.1), wrap(t1 + 3.6))) { S.streamOut.show(true); S.streamOut.pose('walk'); }
