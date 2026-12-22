@@ -7,8 +7,8 @@
 import { Rng, Biquad, hash, finish, loopify, secs, toDb, db, analyze } from './dsp.js';
 import { trumpets, cymbal, kinnorPhrase, nevelPhrase, chalilPhrase, bells } from './instruments.js';
 import { gateBoom, greatGateOpen, magrefah, muchni, knock, footsteps, keys, crowdProstrate, potBreak } from './foley.js';
-import { barkai, gevini, shalomCall, grinderChant, bleat, babble } from './calls.js';
-import { fire, torch, water, wind, insects, dovesCue, dovesBed, sheepBed } from './nature.js';
+import { barkai, gevini, shalomCall, grinderChant } from './calls.js';
+import { fire, torch, water, wind } from './nature.js';
 import { renderPsalm, choirCalibration, PSALM_BY_DAY } from './music.js';
 import { impulse } from './ir.js';
 
@@ -58,8 +58,6 @@ export const CUES = {
   chalil: (sr, r, o) => mono(chalilPhrase(sr, r, o)),
   bells: (sr, r, o) => mono(bells(sr, r, o)),
   'grinder-chant': (sr, r, o) => mono(grinderChant(sr, r, o)),
-  sheep: (sr, r, o) => mono(bleat(sr, r, o)),
-  doves: (sr, r) => mono(dovesCue(sr, r)),
   'crowd-prostrate': (sr, r, o) => mono(crowdProstrate(sr, r, o)),
   footsteps: (sr, r, o) => mono(footsteps(sr, r, o)),
   keys: (sr, r, o) => mono(keys(sr, r, o)),
@@ -83,19 +81,12 @@ function normGain(chs, sr, target) {
   return Math.min(db(target - loudestWindowDb(kw, sr)), db(-1) / Math.max(1e-9, p));
 }
 
-// loops: [length (s), render(sr, rng, dur, opts, tier) â†’ channels, norm: 'rms' (steady beds) | 'window' (sparse), (opts) â†’ dB after norm]
-const TIER_BABBLE = { low: 8, medium: 12, high: 16, ultra: 20 };
+// loops: [length (s), render(sr, rng, dur, opts, tier) â†’ channels, norm: 'rms' (steady beds) | 'window' (sparse)]
 export const LOOPS = {
   fire: [12, (sr, r, d, o) => fire(sr, r, d, o)],
   torch: [8, (sr, r, d) => torch(sr, r, d)],
   'water-channel': [10, (sr, r, d) => water(sr, r, d)],
-  // o.women: share of women's voices (0 for the kohanim and Levites on duty); o.sparse: fewer talkers
-  'crowd-murmur': [16, (sr, r, d, o, tier) => [babble(sr, r, { duration: d, talkers: Math.max(4, Math.round((TIER_BABBLE[tier] || 12) * (o.sparse ? 0.6 : 1))), women: o.women })]],
   wind: [20, (sr, r, d) => wind(sr, r, d)],
-  doves: [24, (sr, r, d) => dovesBed(sr, r, d), 'window'],
-  sheep: [20, (sr, r, d) => sheepBed(sr, r, d), 'window'],
-  // the bed's power follows the calling rate: fewer chirps on a cool night, not louder ones (4th field: dB after norm)
-  'night-insects': [16, (sr, r, d, o) => insects(sr, r, d, { temp: o.temp }), 'rms', (o) => 10 * Math.log10(Math.max(0.25, Math.min(1.3, (7.2 * (o.temp ?? 24) - 32) / 140.8)))],
   choir: [0, (sr, r, d, o, tier) => choir(sr, r, { ...o, section: o.section ?? 0 }, tier), 'window'],
   bells: [0, (sr, r, d, o) => [bells(sr, r, { steps: 12, ...o })], 'window'],
 };
@@ -151,7 +142,7 @@ export function synthesize({ kind, id, opts = {}, sr = 48000, seed, tier = 'medi
     else { // steady beds: long-term RMS -20 dBFS (peak-capped)
       let e = 0, m = 0, p = 0;
       for (const c of chs) for (let i = 0; i < c.length; i++) { e += c[i] * c[i]; m++; p = Math.max(p, Math.abs(c[i])); }
-      gainTo(chs, Math.min(db(-20 - toDb(Math.sqrt(e / Math.max(1, m))) + (def[3]?.(opts) || 0)), db(-1) / Math.max(1e-9, p)));
+      gainTo(chs, Math.min(db(-20 - toDb(Math.sqrt(e / Math.max(1, m)))), db(-1) / Math.max(1e-9, p)));
     }
   }
   for (const c of chs) for (let i = 0; i < c.length; i++) if (!Number.isFinite(c[i])) c[i] = 0;
