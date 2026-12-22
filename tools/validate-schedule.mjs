@@ -5,6 +5,8 @@ import { computeZmanim, hebrewDate, occasionsOf } from '../src/time/zmanim.js';
 import { OFFERING_TYPES, OFFERING_RULES, STATIONS, NESACHIM } from '../src/data/offerings.js';
 import { ZONE_CONTENT, SANCTITY_SCALE } from '../src/data/zones-content.js';
 import { GLOSSARY } from '../src/data/glossary.js';
+import { DAY_CHANGES, FESTIVAL_ACTIONS, FESTIVAL_EVENTS } from '../src/data/schedule-festivals.js';
+import { festivalDays } from './festival-days.mjs';
 
 const errors = [], warns = [];
 const err = (m) => errors.push(m), warn = (m) => warns.push(m);
@@ -86,10 +88,10 @@ for (const e of EVENTS) {
       if (o.description !== undefined && (typeof o.description !== 'string' || o.description.length < 80 || o.description.split(BS2).length > 3)) err(`${tag}: byDay.${d}.description`);
       if (o.sounds !== undefined && !(Array.isArray(o.sounds) && o.sounds.every((x) => CUES.has(x)))) err(`${tag}: byDay.${d}.sounds`);
     }
-    for (const d of Object.keys(e.byDay || {})) { const c = eventsFor(d, { occasions: e.occasion ? [e.occasion] : [] }).find((x) => x.id === e.id); if (!c || (e.byDay[d].summary && c.summary !== e.byDay[d].summary)) err(`${tag}: eventsFor('${d}') does not give its byDay text`); }
+    for (const d of Object.keys(e.byDay || {})) { const c = eventsFor(d, { occasions: [].concat(e.occasion || []) }).find((x) => x.id === e.id); if (!c || (e.byDay[d].summary && c.summary !== e.byDay[d].summary)) err(`${tag}: eventsFor('${d}') does not give its byDay text`); }
   }
   // occasions (Rosh Chodesh): `occasion` names one of OCCASIONS; `byOccasion` overrides only what may change that day
-  if (e.occasion !== undefined && !OCCASIONS.includes(e.occasion)) err(`${tag}: occasion ${e.occasion} (one of ${OCCASIONS})`);
+  if (e.occasion !== undefined && ![].concat(e.occasion).every((o) => OCCASIONS.includes(o))) err(`${tag}: occasion ${e.occasion} (one of ${OCCASIONS})`);
   if (e.occasion !== undefined && e.byOccasion !== undefined) err(`${tag}: an occasion's own event has no byOccasion`);
   for (const [k, o] of Object.entries(e.byOccasion || {})) {
     if (!OCCASIONS.includes(k)) err(`${tag}: byOccasion.${k} is not an occasion`);
@@ -103,6 +105,24 @@ for (const e of EVENTS) {
   }
 }
 
+// the festivals' changes to the ordinary events (schedule-festivals.js DAY_CHANGES): known tags, known ids, known keys
+for (const [tag, c] of Object.entries(DAY_CHANGES)) {
+  if (!OCCASIONS.includes(tag)) err(`DAY_CHANGES.${tag} is not an occasion`);
+  for (const part of [c, c.weekday, c.friday, c.shabbat]) {
+    if (!part) continue;
+    for (const id of [...(part.hide || []), ...(part.show || []), ...Object.keys(part.set || {})]) if (!ids.has(id)) err(`DAY_CHANGES.${tag}: unknown event ${id}`);
+    for (const [id, o] of Object.entries(part.set || {})) {
+      const bad = Object.keys(o).filter((x) => !['when', 'timing', 'title', 'summary', 'description', 'participants', 'sources', 'sounds', 'offerings', 'byDay'].includes(x));
+      if (bad.length) err(`DAY_CHANGES.${tag}.${id}: keys ${bad}`);
+      if (o.title && !(o.title.en && o.title.he)) err(`DAY_CHANGES.${tag}.${id}: title en/he`);
+      if (o.summary !== undefined && o.summary.length < 20) err(`DAY_CHANGES.${tag}.${id}: summary`);
+      if (o.description !== undefined && (o.description.length < 80 || o.description.split('\n\n').length > 3)) err(`DAY_CHANGES.${tag}.${id}: description`);
+      if (o.timing && (!CONF.has(o.timing.confidence) || !o.timing.note)) err(`DAY_CHANGES.${tag}.${id}: timing`);
+      for (const w of [o.when, o.byDay?.shabbat?.when]) if (w) for (const k of ['start', 'end']) if (!Number.isFinite(resolver(DEFAULT)(w[k]))) err(`DAY_CHANGES.${tag}.${id}: when.${k}`);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- durations on every date (wrap past midnight allowed)
 // times(z, list): each event's window by its own `when` — the list is EVENTS, or a day's eventsFor copies (a Rosh
 // Chodesh day's byOccasion / byDay windows)
@@ -110,6 +130,12 @@ const times = (z, list = EVENTS) => { const r = resolver(z); const m = {}; for (
 // the day lists checked below: every day type, as an ordinary day and as Rosh Chodesh
 const RC = { occasions: ['rosh-chodesh'] };
 const DAY_LISTS = DAY_TYPES.flatMap((dt) => [{ dt, occ: '', list: eventsFor(dt) }, { dt, occ: 'rosh-chodesh', list: eventsFor(dt, RC) }]);
+// the festivals, each on its own real date (one for every day type it can fall on), with that date's tags and zmanim
+const FEST = festivalDays().map((d) => ({ ...d, list: eventsFor(d.dt, { occasions: d.occ, weekday: d.wd }) }));
+for (const { date, dt, name, list } of FEST) {
+  const T = times(zFor(date), list);
+  for (const e of list) { const { t0, t1 } = T[e.id], dur = wrap(t1 - t0); if (!(dur > 0 && dur <= 15 * 60)) err(`${date} ${name} ${dt} ${e.id}: duration ${dur.toFixed(1)} min (${hm(t0)}→${hm(t1)})`); }
+}
 for (const ds of DATES) {
   for (const { dt, occ, list } of [{ dt: '', occ: '', list: EVENTS }, ...DAY_LISTS.filter((d) => d.occ)]) {
     const T = times(zFor(ds), list);
@@ -181,6 +207,35 @@ const seqCheck = (ds, T, pairs, tag = '') => {
     if (!(aEnd <= bStart + 1e-6 && bStart < 20 * 60)) err(`${ds}${tag}: ${a} (${hm(A.t0)}–${hm(A.t1)}) should end before ${b} starts (${hm(B.t0)})`);
   }
 };
+// the festivals' own order (docs/decisions/festivals.md)
+const chain = (...l) => l.slice(1).map((b, i) => [l[i], b]);
+const FEST_SEQ = [
+  ...chain('fest-hallel', 'fest-musaf-slaughter', 'fest-musaf-song'), ['fest-musaf-goat', 'fest-musaf-song'], ['fest-musaf-flaying', 'fest-musaf-song'], ['fest-musaf-limbs', 'fest-musaf-song'],
+  ['shabbat-musaf', 'fest-hallel'], ['shabbat-musaf', 'fest-musaf-slaughter'], ['rc-musaf-limbs', 'fest-musaf-slaughter'], ['fest-musaf-song', 'private-offerings'], ['fest-musaf-song', 'showbread-swap'], ['gates-opened', 'fest-court-fills'],
+  ...chain('song-weekday', 'fest-hallel'), ...chain('song-friday', 'fest-hallel'), ...chain('song-shabbat', 'fest-hallel'),
+  ...chain('ep-two-loaves', 'afternoon-lottery', 'tamid-afternoon', 'ketoret-afternoon', 'menorah-lighting', 'afternoon-limbs', 'afternoon-song', 'ep-group-1', 'ep-group-2', 'ep-group-3', 'ep-washing', 'locking-up'), ['ep-going-out', 'locking-up'],
+  ...chain('omer-brought', 'omer-prepared'), ...chain('fest-musaf-song', 'omer-waving', 'omer-handful', 'tamid-afternoon'),
+  ...chain('fest-musaf-song', 'shavuot-loaves', 'shavuot-bread-animals', 'shavuot-loaves-divided', 'private-offerings', 'tamid-afternoon'), ...chain('shavuot-bikkurim', 'shavuot-bikkurim-court', 'tamid-afternoon'),
+  ...chain('rh-new-moon', 'rc-musaf-slaughter', 'rh-shofar', 'tamid-afternoon'), ['fest-musaf-song', 'rh-shofar'],
+  ...chain('yk-animals-pass', 'yk-oath', 'yk-vigil'),
+  ...chain('yk-vigil-late', 'barkai', 'yk-immersion-1', 'great-gate', 'yk-tamid', 'yk-incense-morning', 'yk-tamid-altar', 'libation', 'song-weekday', 'yk-musaf', 'yk-immersion-2', 'yk-confession-1', 'yk-lots', 'yk-confession-2', 'yk-coals',
+    'yk-incense-inside', 'yk-bull-blood', 'yk-goat-slaughter', 'yk-blood-inside', 'yk-scapegoat', 'yk-goat-way', 'yk-signal', 'yk-reading', 'yk-immersion-3', 'yk-rams', 'yk-rams-altar', 'yk-tamid-afternoon', 'yk-immersion-4', 'yk-pan-out',
+    'yk-immersion-5', 'yk-incense-afternoon', 'afternoon-song', 'yk-going-home', 'locking-up'), ...chain('yk-scapegoat', 'yk-emurim', 'yk-bodies-out', 'yk-reading'), ['yk-incense-afternoon', 'afternoon-song-shabbat'],
+  ...chain('sukkot-water-gate', 'sukkot-water-pouring', 'fest-hallel'), ...chain('fest-musaf-song', 'sukkot-aravah', 'private-offerings'), ...chain('fest-musaf-song', 'hoshana-circuits', 'private-offerings'),
+  ...chain('afternoon-song', 'sbh-lighting', 'sbh-dancing'), ...chain('sbh-dancing-late', 'sbh-cockcrow', 'sukkot-water-gate'),
+];
+for (const [a, b] of FEST_SEQ) if (!byId[a] || !byId[b]) err(`FEST_SEQ names unknown event ${a} / ${b}`);
+for (const { date, dt, name, list } of FEST) {
+  const T = times(zFor(date), list);
+  // (where the ashes are lifted just after midnight, Gevini's call at cockcrow comes after the first lottery, not before it)
+  seqCheck(date, T, [...SEQ, ...FEST_SEQ].filter(([a]) => a !== 'gevini' || wrap(T['memuneh-knock'].t0) > 120), ` ${dt} ${name}`);
+  for (const [a, b] of INSIDE) {
+    const A = T[a], B = T[b];
+    if (!A || !B) continue;
+    const s = wrap(A.t0 - B.t0), e2 = wrap(A.t1 - B.t0), len = wrap(B.t1 - B.t0);
+    if (!(s <= len && e2 <= len && s <= e2)) err(`${date} ${name}: ${a} (${hm(A.t0)}–${hm(A.t1)}) not inside ${b} (${hm(B.t0)}–${hm(B.t1)})`);
+  }
+}
 for (const ds of DATES) {
   const T = times(zFor(ds));
   seqCheck(ds, T, SEQ.filter(([a, b]) => byId[a] && byId[b] && !RC_ONLY(a) && !RC_ONLY(b)));
@@ -191,6 +246,16 @@ for (const ds of DATES) {
     const A = T[a], B = T[b];
     const s = wrap(A.t0 - B.t0), e2 = wrap(A.t1 - B.t0), len = wrap(B.t1 - B.t0);
     if (!(s <= len && e2 <= len && s <= e2)) err(`${ds}: ${a} (${hm(A.t0)}–${hm(A.t1)}) not inside ${b} (${hm(B.t0)}–${hm(B.t1)})`);
+  }
+}
+
+// the promised actions (FESTIVAL_ACTIONS): every festival event has one, and it falls inside the event on every date
+for (const e of FESTIVAL_EVENTS) if (!FESTIVAL_ACTIONS[e.id]) err(`${e.id}: no FESTIVAL_ACTIONS entry (when does the thing to see begin?)`);
+for (const { date, list } of FEST) {
+  const R = resolver(zFor(date)), T = times(zFor(date), list);
+  for (const e of list) for (const [a, lasts] of FESTIVAL_ACTIONS[e.id] || []) {
+    const after = typeof a === 'number' ? a : wrap(R(a) - T[e.id].t0), len = wrap(T[e.id].t1 - T[e.id].t0);
+    if (!(after >= 0 && lasts > 0 && after + lasts <= len + 0.05)) err(`${date} ${e.id}: action at +${after.toFixed(1)} for ${lasts} min is outside the event (${len.toFixed(1)} min)`);
   }
 }
 
@@ -207,10 +272,12 @@ const CREW = {
   nine: ['second-lottery', 'lamb-watered', 'tamid-slaughter', 'flaying', 'limbs-to-ramp', 'gazit-shema', 'third-fourth-lottery', 'birkat-kohanim', 'limbs-up'],
   'incense-man': ['third-fourth-lottery', 'coal-pan', 'ketoret-morning', 'birkat-kohanim'],
   'pan-man': ['coal-pan', 'into-heichal', 'birkat-kohanim'],
-  trumpeters: ['gates-blasts', 'libation', 'song-weekday', 'song-friday', 'song-shabbat', 'shabbat-musaf', 'rc-musaf-song', 'afternoon-song', 'afternoon-song-shabbat', 'friday-blasts-work', 'friday-blasts-holy'],
+  trumpeters: ['gates-blasts', 'libation', 'song-weekday', 'song-friday', 'song-shabbat', 'shabbat-musaf', 'rc-musaf-song', 'fest-musaf-song', 'sukkot-water-gate', 'sukkot-aravah', 'hoshana-circuits', 'rh-shofar', 'ep-group-1', 'ep-group-2', 'ep-group-3', 'sbh-cockcrow', 'afternoon-song', 'afternoon-song-shabbat', 'friday-blasts-work', 'friday-blasts-holy'],
   segan: ['limbs-up', 'libation', 'afternoon-song', 'afternoon-song-shabbat'],
   'kohen-gadol': ['ketoret-morning', 'birkat-kohanim', 'limbs-up', 'showbread-eaten'],
-  choir: ['song-weekday', 'song-friday', 'song-shabbat', 'shabbat-musaf', 'rc-musaf-song', 'afternoon-song', 'afternoon-song-shabbat'],
+  choir: ['song-weekday', 'song-friday', 'song-shabbat', 'shabbat-musaf', 'rc-musaf-song', 'fest-musaf-song', 'fest-hallel', 'ep-group-1', 'ep-group-2', 'ep-group-3', 'shavuot-bikkurim-court', 'afternoon-song', 'afternoon-song-shabbat'],
+  // the one man of Yom Kippur
+  'kohen-gadol-yk': EVENTS.filter((e) => e.choreo === 'yom-kippur' && (e.participants || []).some((p) => p.role.startsWith('kohen_gadol'))).map((e) => e.id),
   maamad: ['maamad-morning', 'maamad-afternoon'],
   sanhedrin: ['sanhedrin', 'court-in-chel'],
   'ish-har-habayit': ['ish-har-habayit', 'sleeping-guard'],
@@ -228,8 +295,8 @@ const CREW = {
 };
 for (const [crew, list] of Object.entries(CREW)) for (const id of list) if (!byId[id]) err(`CREW ${crew}: unknown ${id}`);
 for (const ds of DATES) {
-  for (const { dt, occ, list } of DAY_LISTS) {
-    const T = times(zFor(ds), list);
+  for (const { dt, occ, list, date } of ds === DATES[0] ? [...DAY_LISTS, ...FEST.map((f) => ({ ...f, occ: f.name }))] : DAY_LISTS) {
+    const T = times(zFor(date || ds), list);
     const on = new Set(list.map((e) => e.id));
     for (const [crew, list] of Object.entries(CREW)) {
       const L = list.filter((id) => on.has(id));
@@ -323,7 +390,7 @@ for (const e of EVENTS) {
   for (const [mn, mx] of SITE.zones.soreg.boxes) if (inBox([v[0], v[1], v[2] + 0.3], { min: mn, max: mx })) err(`${e.id}: view inside the soreg`);
   const ROOMS = { 'beit-hamoked': 'azarah.moked.hall', gazit: 'azarah.chamber.gazit', 'beit-avtinas': 'azarah.beit-avtinas',
     'beit-hatevilah': 'azarah.underground.beit-hatevilah', 'en-chamber-wood': 'en.chamber.wood', 'en-chamber-nazirites': 'en.chamber.nazirites',
-    'lishkat-chavitin': 'azarah.chamber.chavitin' };
+    'lishkat-chavitin': 'azarah.chamber.chavitin', 'etz-parhedrin': 'azarah.chamber.etz' };
   const ch = chambersAt(v).filter((c) => c !== ROOMS[vz]); if (ch.length) warn(`${e.id}: view inside chamber ${ch}`);
   // not when the fabric met is the event's own element (the muchni seen at the kiyor)
   const sh = sightHit(v, e.view.heading, p);
@@ -388,10 +455,11 @@ console.log(`EVENTS ${EVENTS.length}; weekday ${eventsFor('weekday').length}, fr
     if (occasionsOf(hebrewDate(c)).includes('rosh-chodesh')) out.push(`${d.toISOString().slice(0, 10)} (${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()]}, ${hebrewDate(c).en})`);
   }
   console.log(`Rosh Chodesh after 2026-11-02: ${out.join(', ')}`);
+  console.log(`festival days checked: ${FEST.map((f) => `${f.name} ${f.date} ${f.dt} (${f.list.length} events)`).join(', ')}`);
 }
 console.log(`choreo ids (${new Set(EVENTS.map((e) => e.choreo)).size}): ${[...new Set(EVENTS.map((e) => e.choreo))].join(', ')}`);
 console.log('\n-- default date 2026-11-02 (alot 04:42, sunrise 05:56, sunset 16:49, tzeit 17:26):');
-for (const e of [...EVENTS].sort((a, b) => wrap(T0[a.id].t0 - 12 * 60) - wrap(T0[b.id].t0 - 12 * 60)))
+for (const e of EVENTS.filter((e) => !e.occasion).sort((a, b) => wrap(T0[a.id].t0 - 12 * 60) - wrap(T0[b.id].t0 - 12 * 60)))
   console.log(`${hm(T0[e.id].t0)}–${hm(T0[e.id].t1)}  ${e.id.padEnd(26)} [${e.dayTypes.join(',')}] ${e.timing.confidence}`);
 if (process.argv.includes('--views')) console.log('\n' + viewRows.join('\n'));
 console.log(`\nwarnings (${warns.length}):\n  ${warns.join('\n  ')}`);
