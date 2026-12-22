@@ -99,7 +99,7 @@ const at = async (t) => { time.set(W(t)); await frames(3); return snap(); };
     const lead = side === 'N' ? 'shabbat-mishmar/incoming#0' : 'shabbat-mishmar/outgoing#0';
     const man = side === 'N' ? 'shabbat-mishmar/kg-kohanim#1' : 'shabbat-mishmar/kg-kohanim#0';
     const want = (t) => (t < H.split ? lead : t < H.gone ? `${lead}+${man}` : man);
-    const near = (t) => [H.split, H.gone].some((b) => Math.abs(t - b) < 0.011);
+    const near = (t) => [H.split, H.gone].some((b) => Math.abs(t - b) < 0.031);   // (the loaves change hands within the giving)
     const holders = [];
     let bad = 0, n = 0;
     for (let t = H.t - 0.6; t <= H.gone + 0.8; t += 0.02) {

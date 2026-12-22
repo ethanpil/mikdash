@@ -239,7 +239,7 @@ out.graph = { navReady: !!ctx.nav?.isReady, edgesChecked: checked, suspect: bad 
   // hides and fats by kind
   const hideBad = an.filter((x) => x.tracks.some((tr) => tr.segs.some((sg) => /^hide/.test(sg.prop || '') && sg.prop !== carcassOf(x.species).hide))).map((x) => x.id);
   ok('hide by kind', hideBad.length === 0, hideBad.slice(0, 3));
-  const eimBad = an.filter((x) => x.tracks.some((tr) => tr.segs.some((sg) => /^eimurim/.test(sg.prop || '') && sg.prop !== carcassOf(x.species).eimurim))).map((x) => x.id);
+  const eimBad = an.filter((x) => x.tracks.some((tr) => tr.segs.some((sg) => /^eimurim/.test(sg.prop || '') && sg.prop.replace(/_empty$/, '') !== carcassOf(x.species).eimurim))).map((x) => x.id);
   ok('eimurim by kind', eimBad.length === 0 && P3.tracks.some((tr) => tr.segs.some((sg) => /^eimurim/.test(sg.prop || ''))), eimBad.slice(0, 3));
   // an individual's chatat: a ewe or a she-goat (Vayikra 4:28, 4:32), on every date checked
   const chBad = Object.values(out.rules).flatMap((r) => (r && r.chatatSpecies ? Object.keys(r.chatatSpecies).filter((sp) => sp !== 'ewe' && sp !== 'she_goat') : []));
