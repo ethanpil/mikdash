@@ -130,4 +130,6 @@ it was laid, which hand gives, where the log of oil stood.
 - The limbs' and vessels' weight is not acted: arms do not tire or give.
 - The incense is right in its actions, but on the low and high settings the room is so dark at dawn that little of it is seen
   (exposure in the Kodesh, not touched here).
+- Inside the Kodesh on Yom Kippur only the figure and the gold bowl are seen (the same darkness); the drops themselves were seen in
+  the plain-render check, not in the app.
 - Nobody has compared the hands on the lyres with a player's.
