@@ -2,7 +2,7 @@
 // court in the Chel and the shofar are staged in src/sim/choreo/g9/rosh-hashana.js, the two musafim by rosh-chodesh-musaf and
 // festival-musaf. Beit Yaazek, where the witnesses waited, was in the city: told, not shown.
 export default [
-  { event: 'tamid-blood', t: 'sunrise+3.03', stay: 16, act: 'pose:throw', at: [241, 346, 16], look: [233, 337.5, 18.8],
+  { event: 'tamid-blood', t: 'sunrise+3.33', stay: 16, act: 'pose:throw', at: [241, 346, 16], look: [233, 337.5, 18.8],
     title: { en: 'Is today the day?', he: 'האם היום ראש השנה?' },
     text: { en: 'It is the morning after the last day of Elul. No calendar hangs on the wall. If someone saw the new moon last night, today is Rosh Hashana. If not, it may be tomorrow. The daily lamb is offered either way.', he: 'זה הבוקר שאחרי סוף אלול. אין לוח תלוי על הקיר. אם ראה אדם אמש את הלבנה החדשה, היום ראש השנה. ואם לא, אולי מחר. את כבש התמיד מקריבים בכל מקרה.' },
     sources: ['Rosh HaShanah 1:3–4', 'Rosh HaShanah 4:4', 'Zevachim 10:1'] },
@@ -10,7 +10,7 @@ export default [
     title: { en: 'Two men saw the moon', he: 'שניים שראו את הלבנה' },
     text: { en: 'Two witnesses have come to the great court. The judges ask the first one while the other waits apart. Was the moon north of the sun or south of it? How high was it? Which way did it lean? He shows them with his hand.', he: 'שני עדים באו לפני בית הדין הגדול. הדיינים שואלים את הראשון, והשני ממתין רחוק. לצפונה של החמה הייתה הלבנה או לדרומה? כמה הייתה גבוהה? לאן הייתה נוטה? הוא מראה להם בידו.' },
     sources: ['Rosh HaShanah 2:6', 'Rambam Kiddush HaChodesh 2:4'] },
-  { event: 'rh-new-moon', t: 'sunrise+89.9', stay: 24, act: 'cue:rh-holy', at: [16, 380.5, 0], look: [33, 381, 4],
+  { event: 'rh-new-moon', t: 'sunrise+89.9', stay: 24, act: 'cue:rh-new-moon', at: [18.6, 383.6, 0], look: [33, 381, 4],
     title: { en: '“Sanctified!”', he: '״מקודש!״' },
     text: { en: 'The two agree. The head of the court says one word, “Sanctified!”, and all the people call back, “Sanctified! Sanctified!” In this moment today becomes Rosh Hashana, here and in every place where the news arrives.', he: 'דבריהם מכוונים. ראש בית הדין אומר מילה אחת: ״מקודש!״ וכל העם עונים אחריו: ״מקודש! מקודש!״ ברגע זה נעשה היום ראש השנה.' },
     sources: ['Rosh HaShanah 2:7', 'Vayikra 23:4'] },
@@ -30,7 +30,7 @@ export default [
     title: { en: '“Blow the shofar at the new moon”', he: '״תקעו בחודש שופר״' },
     text: { en: 'The song of this day is Psalm 81. It calls for the shofar “at the covering, for our festival day”. Of all the festivals only this one falls when the moon is still covered, a dark sky with a thin line in it.', he: 'שיר היום הזה הוא מזמור פ״א: ״תקעו בחודש שופר, בכסה ליום חגנו״. איזהו חג שהלבנה מתכסה בו? הווי אומר זה ראש השנה.' },
     sources: ['Tehillim 81:4', 'Rosh HaShanah 8a–b', 'Rosh HaShanah 30b'] },
-  { event: 'rh-shofar', t: 'sunrise+222.55', stay: 40, act: 'pose:blow_shofar', at: [282, 327, 6], look: [268.6, 330.5, 16.6],
+  { event: 'rh-shofar', t: 'sunrise+222.55', stay: 40, act: 'pose:blow_shofar', at: [276.5, 336, 6], look: [268.6, 330.5, 15.4],
     title: { en: 'The shofar', he: 'שופר מאריך' },
     text: { en: 'This is what everyone came for. A man blows a ram’s horn whose mouth is covered with gold, and on each side of him stands a man with a trumpet. The trumpets stop first and the shofar goes on, because the shofar is the command of this day.', he: 'לשם כך באו כולם. האיש שבאמצע תוקע בקרן של איל שפיה מצופה זהב, ומשני צדדיו שניים עם חצוצרות. החצוצרות מקצרות והשופר מאריך, כי מצוות היום בשופר.' },
     sources: ['Rosh HaShanah 3:3', 'Bamidbar 29:1', 'Tehillim 98:6'] },
@@ -42,7 +42,7 @@ export default [
     title: { en: 'Do not be sad', he: 'אל תעצבו' },
     text: { en: 'The priests eat the meat of the day’s two goats here in the court. In the city families sit down to a festive meal. When Ezra saw the people crying on this day he told them, “Eat good things, drink sweet drinks, and send some to those who have nothing.”', he: 'הכהנים אוכלים כאן בעזרה את בשר שני השעירים של היום. בעיר יושבות המשפחות לסעודת חג. כשראו עזרא והלויים שהעם בוכה ביום הזה אמרו להם: ״אכלו משמנים ושתו ממתקים ושלחו מנות לאין נכון לו״.' },
     sources: ['Nechemiah 8:9–10', 'Zevachim 5:3'] },
-  { t: 'sunset+16', at: [216.3, 261.2, 36], find: { sky: 'moon' },
+  { t: 'sunset+16', at: [300, 170, 0], find: { sky: 'moon' },
     title: { en: 'Ten days', he: 'עשרה ימים' },
     text: { en: 'The sun is down, and the thin moon that began it all stands in the west. In nine days it will be almost half full, and this court will hold its breath for Yom Kippur.', he: 'השמש שקעה, והלבנה הדקה שבה התחיל הכול עומדת במערב. עוד תשעה ימים תגדל, וכל העזרה תמתין ליום הכיפורים.' },
     sources: ['Vayikra 23:24–27', 'Rosh HaShanah 1:2'] },
