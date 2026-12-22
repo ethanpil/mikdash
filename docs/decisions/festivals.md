@@ -515,6 +515,21 @@ the first fruits is the prepared bull with its horn vertices made gold and the w
 they are dots. The families of the western rings come in south of the rings and those who carry a lamb away go by the north, so
 that nobody walks through anybody.
 
+After the merge of the corrected actions (`actions-real.md`):
+- The fats of the Pesach belong to the altar's fire from the kohen's hands on: `groupPart` calls `layThrown` when the day is
+  planned, for all three groups, so a jump of the clock finds them burning. He goes back with the empty dish.
+- A knife lies ready at each ring and a flaying knife at each hook and staff; each man takes it up and lays it back. ⚙ where.
+- The smooth staffs lie on the floor (Pesachim 5:9). The lamb is laid by the staff, the two lift both to their shoulders, and
+  lay them down again after the flaying. The lamb is tied in its hide on the floor and then slung (65b). ⚙ the order of hands.
+- The omer's handful: `take_handful` (the hand comes from above the deep vessel's rim) and `lay_handful`, opened over the vessel
+  the second kohen holds (Zevachim 6:1). `PINCHED` in `contents.js` names what the right hand alone lets go of, by clip.
+- The first fruits are waved with `wave_basket`: held by the rims, the kohen's hands beneath (Bikkurim 3:6). With plain `wave`
+  the basket lay on its side, and only a view from the side showed it: look at every held thing from its side.
+- A pose with the grip `palm` draws what is named FIRST in `props`, in the clip's own hand: `[V, null]`, not `[null, V]`, or the
+  vessel is not drawn at all.
+- `HELD_VESSELS` has the trumpet, flute, knives, limbs and the omer's things too: on low, LOD 2 begins about 3 m away, and a
+  trumpeter raised empty hands.
+
 Not staged, and told as out of sight or not told: the reaping in the field, the market of new grain, the seder in the city,
 the craftsmen in the streets, the baking of the two loaves on the eve, the shabbat-only waiting of the three companies on
 the Mount and the Chel (Pesachim 5:10), the festival's own shalmei simchah as such (individuals' offerings run instead).
