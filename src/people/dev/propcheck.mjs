@@ -4,7 +4,8 @@ import { PROPS, buildPropGeometry, propAttach } from '../props.js';
 import { HUMAN_CLIPS } from '../clips.js';
 import { getRig } from '../rig.js';
 import { addFestivalPeople } from '../festival.js';
-addFestivalPeople();
+import { addSukkotPeople } from '../sukkot.js';
+addFestivalPeople(); addSukkotPeople();
 const names = process.argv[2] ? process.argv[2].split(',') : Object.keys(PROPS);
 let bad = 0;
 for (const n of names) {
