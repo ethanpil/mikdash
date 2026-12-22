@@ -188,7 +188,7 @@ export function createTours(app) {
   const bWalk = btn('walk', t('Walk there'), () => { S.set('tourWay', 'walk'); step(1, true); }, '.mk-tour__walk');
   const nTxt = h('span', t('Next'));
   const bNext = h('button.mk-btn.mk-tour__next', { type: 'button', on: { click: () => { S.set('tourWay', 'auto'); step(1, false); } } }, nTxt, ico('next'));
-  const bStop = btn('stop', t('Stop here'), () => ctx.player.cancel?.());
+  const bStop = btn('stop', t('Stop here'), () => halt());
   const bFast = btn('fwd', t('Faster'), () => faster());
   const bOn = btn('walk', t('Walk on'), () => go(tour.i, { walk: true }), '.mk-btn--primary');
   const bThere = btn('skip', t('Go straight there'), () => go(tour.i, { walk: false }));
@@ -228,7 +228,7 @@ export function createTours(app) {
     const at = n.foreign ? { lang: 'en', dir: 'ltr' } : {};
     return [i ? ' · ' : null, c.url ? h('a', { href: c.url, target: '_blank', rel: 'noopener noreferrer', ...at }, n.text) : h('span', at, n.text)];
   })];
-  const paintCount = () => setText(count, `${L(tour.def.title)} · ${t('Stop {i} of {n}', { i: tour.i + 1, n: tour.stops.length }).replace(/ /g, '\u00a0')}`);
+  const paintCount = () => setText(count, `${L(tour.def.title)}\u00a0· ${t('Stop {i} of {n}', { i: tour.i + 1, n: tour.stops.length }).replace(/ /g, '\u00a0')}`);
   function paintStop() {
     const s = tour.stops[tour.i], n = tour.stops.length;
     paintCount();
@@ -309,7 +309,7 @@ export function createTours(app) {
     tour.pace = PACE.find(([m]) => w.distance < m)[1];
     tour.leftM = w.distance;
     tour.state = 'walking';
-    tour.touched = false;
+    tour.halt = false;
     paintWalk();
     app.announce(`${title.textContent}. ${text.textContent}`);
     map.walk(site(w.path), SEE_ALL_SAME + 0.8);
@@ -331,6 +331,7 @@ export function createTours(app) {
     const now = settle(ctx, s), pose = poseOf(now);
     settled = now;
     tour.hour = T.resolve(now.t);
+    if (tour.halt) return 'stopped';
     let ok = false;
     try { ok = await ctx.player.goTo(target, { way: 'walk', pace: tour.pace, label: { en: s.title.en } }); } catch (e) { console.error('[tours] walk', e); }
     if (my !== token || !tour) return null;
@@ -366,6 +367,8 @@ export function createTours(app) {
       if (p) { const me = w2m(ctx.player.position); let bi = 0, bd = Infinity; p.forEach(([X, Y], i) => { const d = (X - me.X) ** 2 + (Y - me.Y) ** 2; if (d < bd) { bd = d; bi = i; } }); map.route([[me.X, me.Y], ...p.slice(bi + 1)]); }
     }
   }
+  /** stop on the way (also before the first step is taken) */
+  function halt() { tour.halt = true; ctx.player.cancel?.(); }
   function faster() {
     if (tour?.state !== 'walking') return;
     tour.pace = Math.min(PACE_MAX, tour.pace * FASTER);
@@ -420,7 +423,7 @@ export function createTours(app) {
   /** pause, or go on: back to the stop's view if the visitor looked away or walked off */
   function toggle() {
     if (!tour) return;
-    if (tour.state === 'walking') { ctx.player.cancel?.(); return; }
+    if (tour.state === 'walking') { halt(); return; }
     if (tour.state === 'stray') { go(tour.i, { walk: true }); return; }
     if (tour.state === 'on') { tour.state = 'paused'; paintState(); app.announce(t('Paused')); return; }
     if (tour.state !== 'held' && tour.state !== 'paused') return;
