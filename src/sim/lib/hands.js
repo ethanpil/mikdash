@@ -22,7 +22,7 @@ export const handPose = (pose, phase, tz) => (pose === 'bow' && PART(phase) ? (t
  */
 /** gestures of the hands: played at a man's own pace */
 export const isGesture = (pose) => GESTURE.has(pose);
-const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_pan', 'strike', 'lay_heavy', 'toss_heavy', 'daub_horn', 'change_hands', 'give', 'give_limb', 'give_limbs', 'give_out', ...['down', 'table'].flatMap((w) => ['', '_pan', '_kaf', '_limb', '_limbs', '_tool', '_tool_by'].map((s) => `reach_${w}${s}`))]);
+const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_pan', 'strike', 'lay_heavy', 'toss_heavy', 'daub_horn', 'daub_horn_low', 'let_fall_2', 'change_hands', 'give', 'give_limb', 'give_limbs', 'give_out', ...['down', 'table'].flatMap((w) => ['', '_pan', '_kaf', '_limb', '_limbs', '_tool', '_tool_by'].map((s) => `reach_${w}${s}`))]);
 export function gesturePhase(pose, a, b, elMin, dMin) {
   const even = a + (b - a) * (dMin > 1e-9 ? clamp(elMin / dMin) : 1);
   if (!GESTURE.has(pose)) return even;
@@ -127,7 +127,7 @@ export function standFor(prop, at, heading, z = at[2], table = false) {
 }
 
 /** what he may have about him without a thing being taken up or put down where he stands */
-const ABOUT_HIM = /^(handful|palm_oil|palm_blood|lot|coins|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|wipe_cloth|scroll|reed_pen)$/;
+const ABOUT_HIM = /^(handful|kometz|palm_oil|palm_blood|lot|coins|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|wipe_cloth|scroll|reed_pen)$/;
 const STILL = /^(stand|stand_hold|carry|carry_limbs|carry_limb|carry_shoulder|carry_heavy|sway|torch)$/, LOW = /^(basket|bird_cage|wine_jug|kuz|teni|folded|log|wood|clay_pot|sal_)/;
 const STANDING = /^(stand|stand_hold|carry|hold_\w+)$/, PASS = 0.028;      // … and to pass a thing from hand to hand
 const PRONE = /^(prostrate|kneel)/, BUSY = /^(throw|toss|pour_out|receive|give|sprinkle|daub_horn|palm_out|sprinkle_palm|anoint_\w+|change_hands|reach|lift_mitre|lead|slaughter|lay_heavy|bow$)/;

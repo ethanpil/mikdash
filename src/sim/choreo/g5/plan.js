@@ -1321,9 +1321,9 @@ function scriptMeal(P, job, lane) {
   arriveAt(G, H, 'MOK_X', hAt, tKm - 0.5, { prop: 'bowl' });
   H.hold(tKm, { pose: 'carry', h: (hK + 180) % 360, prop: 'bowl' });
   K.hold(tKm, { pose: 'kemitzah', h: hK, prop: 'solet', hand: 'left' });
-  const drop = landing('handful:flour/0.85>0', hAt[0] - Math.sin(aK) * 0.62, hAt[1] - Math.cos(aK) * 0.62, 16 + 2.1);
-  K.holdFor(0.27, { pose: 'lay_incense', ph: one(), h: hK, prop: drop, prop2: 'solet' });
-  H.holdFor(0.14, { pose: 'carry', h: (hK + 180) % 360, prop: 'bowl' });
+  const drop = landing('kometz:flour/0.85>0', hAt[0] - Math.sin(aK) * 0.62, hAt[1] - Math.cos(aK) * 0.62, 16 + 2.1);
+  K.holdFor(0.1, { pose: 'let_fall_2', ph: one(), h: hK, prop: drop, prop2: 'solet' });
+  H.holdFor(0.055, { pose: 'carry', h: (hK + 180) % 360, prop: 'bowl' });
   H.holdFor(0.14, { pose: 'carry', h: (hK + 180) % 360, prop: 'bowl:flour/0.3' });
   mark(B, 'kemitzah', t2, K.t, { zone: 'azarah', view: view(G.V.westRamp), parent: 'meal-offerings' });
   // salt from Lishkat HaMelach, up the ramp, burned with the frankincense (Vayikra 2:2, 2:13; Middot 5:3)

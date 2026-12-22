@@ -235,12 +235,12 @@ export function buildMorning(ctx, P, W, D) {
   toOtherHand(B1, 'kuz', false, lampAt(6));
   for (const i of [6, 5, 4, 3, 2]) {
     const L = lampAt(i);
-    B1.act(0.06, { pose: 'stand', face: L, props: [null, 'kuz'] });
+    B1.act(0.06, { pose: 'stand', face: L, props: [null, i === 6 ? 'kuz' : 'kuz:ash/0.3'] });      // (the wicks and ash of each lamp into it, Tamid 3:9)
     B1.act(0.3, { pose: 'tend_lamp', phase: { cycle: 1 / 0.3, off: rand(SEED, 'lp', i) }, face: L });
     D.lampOut[i] = B1.now() - 0.12;
   }
   B1.act(0.04, { pose: 'stand', heading: 0 });
-  toOtherHand(B1, 'kuz', true);
+  toOtherHand(B1, 'kuz:ash/0.3', true);
   B1.act(0.1, { pose: 'reach_down', phase: [0, 0.4] });
   const tKuzDown = B1.now();
   B1.act(0.08, { pose: 'reach_down', phase: [0.7, 1], props: null });
@@ -485,7 +485,7 @@ export function buildMorning(ctx, P, W, D) {
   B2.act(0.06, { pose: 'stand', heading: 0 });
   B2.act(0.08, { pose: 'reach_down', phase: [0, 0.42] });
   const tKuzUp = B2.now();
-  B2.act(0.07, { pose: 'reach_down', phase: [0.7, 1], props: ['kuz', null] });
+  B2.act(0.07, { pose: 'reach_down', phase: [0.7, 1], props: ['kuz:ash/0.3', null] });
   B2.shift(H.stoneFoot, 0.07, { heading: 0 });
   B2.walk([kB], { speed: 0.9 });
   B2.act(0.06, { pose: 'reach_down', phase: [0, 0.4], heading: 160 });
@@ -495,11 +495,11 @@ export function buildMorning(ctx, P, W, D) {
   B2.act(PR, { pose: 'prostrate', phase: [0, 1], heading: 270 });
   B2.act(0.06, { pose: 'reach_down', phase: [0, 0.4], heading: 160 });
   const tKuzBeside1 = B2.now();
-  B2.act(0.05, { pose: 'reach_down', phase: [0.7, 1], props: ['kuz', null] });
+  B2.act(0.05, { pose: 'reach_down', phase: [0.7, 1], props: ['kuz:ash/0.3', null] });
   const bTop = [topX, 323.9, HE];
   B2.walk([[150, 329.0, HE], ...outOfKodesh(P, 324.6), bTop], { speed: WALK });
-  win(D, 'kuz', tKuzDown, tKuzUp, H.kuzAt, 90);
-  win(D, 'kuz', tKuzBeside, tKuzBeside1, besideB.at, besideB.h);
+  win(D, 'kuz:ash/0.3', tKuzDown, tKuzUp, H.kuzAt, 90);
+  win(D, 'kuz:ash/0.3', tKuzBeside, tKuzBeside1, besideB.at, besideB.h);
   cue(D, 'lamp0', tLamp0, { caption: TEXT.lamp, at: [H.stoneTop[0], H.stoneTop[1] + 3, HE], range: 26, id: 'into-heichal-lamp' });
 
   // P: the coals heaped on the golden altar and spread with the rim of the pan (Tamid 6:2) ⚙ the pan set by him to prostrate

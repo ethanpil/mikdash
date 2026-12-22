@@ -13,11 +13,11 @@ import { ARCHETYPES, ROLES, ANIMALS, GARB } from './roles.js';
 import { buildFigure } from './build.js';
 import { halterPoint } from './animals.js';
 import { gripOffset } from './clips.js';
-import { PROPS, HELD_VESSELS, buildPropGeometry, propAttach, propTip, propPlacement } from './props.js';
+import { inHands, PROPS, HELD_VESSELS, buildPropGeometry, propAttach, propTip, propPlacement } from './props.js';
 import { LYRES, sounding, stringAt } from './lyres.js';
 import * as GW from './giveway.js';
 import { isRun, stridePhase, watchFeet, poseFor, placeFeet } from './footwork.js';
-import { parseProp, baseProp, CONTENTS, INSIDE, surface, fillAt, flow, flowing, releasePhase } from './contents.js';
+import { parseProp, baseProp, CONTENTS, INSIDE, surface, fillAt, flow, flowing, flicked, releasePhase } from './contents.js';
 import { createPeopleMaterial, createPeopleDepthMaterials, HUMAN_RIG_ID, EMBER } from './material.js';
 import { ContactShadows, poseFootprint, hoofPrints } from './contact.js';
 import { figuresCastShadows } from '../core/quality.js';
@@ -1633,18 +1633,12 @@ export class PeopleSystem {
       // (props do not dither: a figure fading at the camera lets go of them first)
       const s1 = showProp(prop, lod, alpha, near, actorV), s2 = showProp(prop2, lod, alpha, near, actorV);
       if (s1 || s2) {
-        const grip = clip.grip || 'fist';
-        let np = 0;
-        if (grip === 'pair') {
-          const pg = clip.pairGrip || 'fist';
-          if (s1) { PL[np++] = prop; PL[np++] = pg === 'palm' ? prop.side : 'r'; PL[np++] = pg; }
-          // (one part on open palms is one part, not two; only a pair of cymbals is named once)
-          if (prop2 ? s2 : s1 && pg !== 'palm') { PL[np++] = prop2 || prop; PL[np++] = 'l'; PL[np++] = pg; }
-        } else {
-          if (s1) { PL[np++] = prop; PL[np++] = clip.hand || prop.side; PL[np++] = grip; }
-          if (s2 && (grip === 'fist' || grip === 'palm' && clip.name.endsWith('_2') || grip.startsWith('pillow')) && (!prop || (clip.hand || prop.side || 'r') !== 'l')) { PL[np++] = prop2; PL[np++] = 'l'; PL[np++] = 'fist'; }
-        }
+        const np = inHands(clip, s1 ? prop : null, s2 ? prop2 : null, PL);
         if (clip.name === 'salt' && lod < 2 && dist < 14) this._pushContents(PINCH, 'palm', clip, phase, e16, _fa, propAttach('_pinch', 'palm', 'r', arch.rig), lod, 'r', arch);
+        if (lod < 2 && dist < 20) {      // (the finger's drops: sprinkling)
+          const T = flicked(prop2 || prop, clip, phase);
+          if (T) this._pushDrops(T, 'palm', clip, phase, T.R.at[0] + 0.02, e16, propAttach('_finger', 'palm', 'r', arch.rig), lod, 'r', arch, T.R);
+        }
         for (let q = 0; q < np; q += 3) {
           const pr = PL[q], name = pr.name, side = PL[q + 1], gcls = PL[q + 2];
           const att = propAttach(name, gcls, side, arch.rig);
@@ -1700,13 +1694,17 @@ export class PeopleSystem {
     const f = clip ? fillAt(P, clip, phase) : P.f0;
     if (surface(_mv, I, c, f, e)) this._pushFree(`_s_${P.content}`, lod, e);
     if (!clip || !flowing(P, clip, phase)) return;
-    const rp = releasePhase(clip, phase);
-    if (rp !== phase) { this.atlas.sample(clip, rp, _fc); this._vesselMatrix(pr.name, cls, e16, _fc, att, side, arch, _mv); }
-    const b = this._contentBatch(`_d_${P.content}`, lod);
+    this._pushDrops(pr, cls, clip, phase, releasePhase(clip, phase), e16, att, lod, side, arch);
+  }
+  /** what is in the air on its way from a hand's vessel (or fingertip), the hand as it was at the release rp */
+  _pushDrops(pr, cls, clip, phase, rp, e16, att, lod, side, arch, R) {
+    const e = this._ce || (this._ce = new Float32Array(16));
+    this.atlas.sample(clip, rp, _fc); this._vesselMatrix(pr.name, cls, e16, _fc, att, side, arch, _mv);
+    const b = this._contentBatch(`_d_${pr.c.content}`, lod);
     if (!b) return;
     _v3.set(-e16[8], 0, -e16[10]).normalize();   // the way he faces
     this._dropBatch = b;
-    flow(_mv, I, P, clip, phase, _v3, e, this._dropPush ||= () => { this._dropBatch.push(this._ce, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, -1); });
+    flow(_mv, INSIDE[pr.name], pr.c, clip, phase, _v3, e, this._dropPush ||= () => { this._dropBatch.push(this._ce, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, -1); }, R);
   }
   /** the strings of a lyre that sound at this phase, swinging where they were plucked and dying away (lyres.js) */
   _pushStrings(L, name, clip, phase, e16, fa, att, arch) {

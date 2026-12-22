@@ -305,7 +305,7 @@ export function buildMusaf(ctx, sim, spec) {
       const SOV = 22;
       const rs = ctx.elOpt?.('altar.kevesh.ramp-sovev')?.params;
       const rsZ = (y) => (rs ? rs.from[2] + ((rs.to[2] - rs.from[2]) * (y - rs.from[1])) / (rs.to[1] - rs.from[1]) : SOV);
-      const horns = [[231.5, 307.0, 135], [231.5, 336.0, 45], [202.5, 336.0, 315], [202.5, 307.0, 225]];
+      const horns = [[231.5, 307.0, 315], [231.5, 336.0, 225], [202.5, 336.0, 135], [202.5, 307.0, 45]];      // (his face to the horn)
       r.walk([[a.lane - 0.6, a.rStand[1], Z], [a.lane - 0.6, 343.6, Z], [P.way.eastLine, 340, Z], [P.way.eastLine, 301, Z], [234.5, 297.5, Z], [228, 285, Z], [R.east, 274.3, Z], [R.east, 282, R.kevZ(282)], [223.6, 301.6, R.kevZ(301.6)]],
         { speed: SPEED.walk, props: MZR });
       r.walk([[226.0, 302.5, rsZ(302.5)], [226.0, 306.3, SOV], [226.0, 307.0, SOV]], { speed: 0.8, props: MZR, zExact: true });

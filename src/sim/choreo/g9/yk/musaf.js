@@ -27,8 +27,8 @@ function bloodHorns(C, K, a) {
   [[231.5, 307.0, 135], [231.5, 336.0, 45], [202.5, 336.0, 315], [202.5, 307.0, 225]].forEach(([X, Y, h], j) => {
     K.walk([[X, Y, SOV]], { speed: 0.95, props: full });
     const in_ = (h + 180) % 360, rad = (in_ * Math.PI) / 180, t = K.now();
-    K.act(0.2, { pose: 'sprinkle', phase: (m) => 0.02 + 0.5 * Math.min(1, m / 0.06), heading: in_, props: full });
-    C.marks(markItems([{ X: X + Math.sin(rad) * 1.45, Y: Y + Math.cos(rad) * 1.45, Z: 24.4, h }], false, t + 0.08, t + 600));
+    K.act(0.2, { pose: 'daub_horn', phase: [0, 1], heading: in_, props: full });
+    C.marks(markItems([{ X: X + Math.sin(rad) * 0.69, Y: Y + Math.cos(rad) * 0.69, Z: 25.2, h }], false, t + 0.12, t + 600));
     out.push(t + 0.05); void j;
   });
   K.walk([[202.5, 336.0, SOV], [231.5, 336.0, SOV], [231.5, 307.0, SOV], [226.0, 307.0, SOV], [226.0, 306.3, SOV], [226.0, 302.5, rsZ(302.5)]], { speed: 1.1, props: [`${VESSEL}:blood/0.7`, null] });

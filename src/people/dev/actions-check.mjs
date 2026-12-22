@@ -6,6 +6,7 @@
 //             for small shifts and turns, so with it only what is faster than 0.4 m/s counts
 //   fast      he is moved faster than his legs can answer for, or a walk's stride does not match the way he goes
 //   swing     something held that has no carrying pose of its own: it hangs at his side or swings with the arm
+//   undrawn   something a hand is given that the pose does not draw in that hand (props.js inHands)
 //   empty     a vessel that pours, throws or is carried full in this rite, with nothing in it
 //   nowhere   a cast or a pouring whose landing place the script does not name, or which is out of reach
 //   tempo     a gesture of the hands played far slower or faster than a man makes it
@@ -21,6 +22,7 @@ const S = await openSim({ date: arg('date', '2026-12-22') });
 if (S.errors.length) console.log(S.errors.join('\n').slice(0, 2000));
 const { PoseBuilder } = await S.load('/src/people/pose.js'), { INSIDE, RELEASE } = await S.load('/src/people/contents.js');
 const T0 = +arg('from', 0), T1 = +arg('to', 1440), STEP = +arg('step', 4) / 60, DT = 0.12, only = arg('only', '');
+const { inHands, propAttach } = await S.load('/src/people/props.js'), held = [];
 const PB = new Map(), pb = (rig) => { if (!PB.has(rig)) PB.set(rig, new PoseBuilder(rig)); return PB.get(rig); };
 const F = {};
 const flag = (kind, f, t, v, extra = '') => {
@@ -60,8 +62,11 @@ for (let t = T0; t < T1; t += STEP) {
       if (!STEPS && d < 0.01 && Math.abs(angd(b.h - f.h)) / DT > 25 && !f.C.stride) flag('turn', f, t, Math.abs(angd(b.h - f.h)) / DT);
       if (!f.C.loop && !Number.isNaN(f.phase)) { const r = Math.abs(wrapd(b.phase - f.phase)) / DT / f.C.rate; if (r > 0.01 && (r < 0.45 || r > 2.2) && !/prostrate|kneel|bow|bathe|circle_lot/.test(f.clip)) flag('tempo', f, t, r < 1 ? 1 / r : r, r < 1 ? 'slow' : 'fast'); }
     }
+    const nh = inHands(f.C.name ? f.C : { ...f.C, name: f.clip }, f.prop, f.prop2, held);
     for (const [p, side] of [[f.prop, 'r'], [f.prop2, 'l']]) {
       if (!p) continue;
+      let drawn = false; for (let q = 0; q < nh; q += 3) drawn ||= held[q] === p && !!propAttach(p.name, held[q + 2], held[q + 1], f.rig);
+      if (!drawn) flag('undrawn', f, t, 1, p.name);
       if (/^(stand|walk|bow|run)(~\d)?$/.test(f.clip)) flag('swing', f, t, 1);
       if (INSIDE[p.name] && RELEASE[f.clip] && RELEASE[f.clip].kind !== 'fill' && !p.content && !/:none$/.test(p.str) && !/^cup_gold$/.test(p.name)) flag('empty', f, t, 1);
       if (p.content && RELEASE[f.clip] && p.f1 < p.f0 && !p.to && RELEASE[f.clip].kind !== 'sift' && f.clip !== 'scoop_ash') flag('nowhere', f, t, 1);
@@ -100,7 +105,7 @@ for (const [f, t0, t1] of later) {
 }
 void seen;
 console.log(`${arg('date', '2026-12-22')} ${S.ctx.time.dayType} ${S.ctx.time.occasions}: ${samples} figure samples, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-for (const k of ['slide', 'glide', 'turn', 'fast', 'swing', 'empty', 'nowhere', 'tempo', 'appears', 'unseen', 'through']) {
+for (const k of ['slide', 'glide', 'turn', 'fast', 'swing', 'empty', 'nowhere', 'undrawn', 'tempo', 'appears', 'unseen', 'through']) {
   const L = Object.entries(F[k] || {}).sort((a, b) => b[1].n - a[1].n);
   console.log(`${k.padEnd(8)} ${L.length} kinds, ${L.reduce((s, x) => s + x[1].n, 0)} samples`);
   if (process.argv.includes('--list')) for (const [n, o] of L.slice(0, +arg('max', 40))) console.log(`   ${n}  x${o.n} max ${o.max} t ${o.t} #${o.i} @${o.at}`);
