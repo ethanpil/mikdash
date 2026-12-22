@@ -1,7 +1,7 @@
 // "The afternoon offering": from the last private offerings to the song that ends the day's service. The afternoon's
 // own minutes are counted from its events (`find: { event, min }`), because a seasonal hour is longer in summer.
 export default [
-  { event: 'tenufah', t: 'd6.9', stay: 24, at: [246, 330, 16],
+  { event: 'tenufah', t: 'd6.9', stay: 24, at: [235, 331.5, 16], look: [238.4, 320, 17.8],
     find: { in: 'private-offerings', pose: 'wave' }, act: 'pose:wave',
     title: { en: 'The last offerings of the day', he: 'אחרוני הקרבנות' },
     text: { en: 'Someone’s peace offering is almost done. He holds its parts, the priest puts his hands beneath the owner’s, and they wave them out and back, up and down. It must be soon: after the afternoon lamb nothing more is offered today.', he: 'קרבן השלמים של אדם אחד כמעט הושלם. הוא מחזיק את החלקים, הכהן מניח את ידיו מתחת לידי הבעלים, ויחד הם מוליכים ומביאים, מעלים ומורידים. צריך למהר: אחרי תמיד של בין הערביים לא מקריבים עוד היום.' },
@@ -22,7 +22,7 @@ export default [
     title: { en: 'The second lamb', he: 'הכבש השני' },
     text: { en: 'The morning over again, with one change. This morning the lamb stood at the north-west of the altar; now it stood at the north-east, because the sun has moved across and it must be offered facing the light of the day. Its blood goes to the same corners.', he: 'כמו בבוקר, ורק דבר אחד השתנה. בשחר עמד הכבש מצפון מערב למזבח, ועכשיו מצפון מזרח, כי השמש עברה לצד השני והוא נשחט כנגד היום. הדם ניתן באותן הקרנות.' },
     sources: ['Tamid 4:1', 'Tamid 31b', 'Pesachim 5:1'] },
-  { event: 'ketoret-afternoon', t: 'd9.243', stay: 20, act: 'cue:crowd-prostrate', at: [252, 343, 13.5], look: [249.6, 366, 15.5], find: { event: 'ketoret-afternoon', min: 5.2, lead: 8 },
+  { event: 'ketoret-afternoon', t: 'd9.243', stay: 20, act: 'pose:prostrate', at: [236, 360, 16], look: [249.6, 367.8, 15], find: { event: 'ketoret-afternoon', min: 5.08, lead: 6 },
     title: { en: 'Bowing in the court', he: 'משתחווים בעזרה' },
     text: { en: 'Inside, the second half of the day’s incense has just been burned. Out here the people fall on their faces. They stand packed close, says the Mishnah, and when they bow there is room for everyone.', he: 'בפנים הוקטר זה עתה חציה השני של קטורת היום. כאן בחוץ נופלים העם על פניהם. עומדים צפופים, אומרת המשנה, ומשתחווים רווחים.' },
     sources: ['Shemot 30:8', 'Keritot 6a', 'Avot 5:5'] },
