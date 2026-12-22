@@ -42,8 +42,28 @@ before its end the next stretch is planned from the point where it will take ove
   are its own: nearer or farther (×0.5 to ×2.4) along the same line of sight.
 - Reduced motion: no flight, only still pictures with cuts between them.
 - `app.layout.free` moves the picture's middle to the part the card leaves free, and the sizes of picture count only that part.
-- A stop may help: `drone: { subject: 'pose:throw' | 'pool:name' | 'thing' | 'place', look, side: 'left' | 'right' | 'back', dist: 1.3, wide: true }`.
-  None needs it so far; mend the general rule before adding one.
+- A man who walks into the camera, or a turn too fast for the eye, becomes one cut to where the view is good again.
+- A wide view of a place keeps the ground before the stop in the picture (the stop often speaks of what is there), and must
+  see what the stop looks at.
+- Nobody is followed while he stands within a door leaf, bathes or dresses.
+
+## What a stop can carry
+
+The general rules need nothing. What helps them is what a good stop has anyway: `event`; `act: 'pose:…'` (that man is
+followed), `act: 'door:…'` (the door is the subject), `act: 'cue:crowd…'` (the crowd is); and a `look` at the thing itself,
+not behind it. Where that is not enough, `drone: { … }` with any of:
+
+| field | meaning |
+|---|---|
+| `subject: 'pose:receive'`, `'pool:lambs'` | follow whoever takes this pose, or this pool of the module |
+| `subject: 'thing'` or `'place'` | nobody is followed: a slow glide at the thing or the place that is looked at |
+| `look` | what to look at, if it is not the stop's own `look` (same forms) |
+| `side: 'left' \| 'right' \| 'back'` | from which side of the man, when his front hides the work |
+| `dist: 1.35` | farther (or nearer) than usual, 0.4 to 3; helps in a tight group |
+| `wide: true` | stay with the whole group |
+
+Only the lamb between the hooks (morning) needs one. Mend the general rule before adding another, and look at the sheet: a
+hint that raised the number (`side: 'left'` there) cut off the men's heads.
 
 ## The check
 

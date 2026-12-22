@@ -40,7 +40,7 @@ export function createDrone(app) {
   // ---------------- planning, in slices
   function* work({ t0, from, opening, wasLead }) {
     const T = ctx.time, still = !!app.reducedMotion?.(), speed = T.paused ? 0 : clamp(T.speed || 1, 0, 60);
-    sight.refresh(stand, 60);
+    sight.refresh(stand, 60, true);
     const story = yield* tellStory(ctx, probe, stop, { t0, speed, n: N, step: STEP, stand, heading: standHeading, wasLead, inside: sight.inLeaf });
     const f = story.focus;
     sight.refresh(f, 60);

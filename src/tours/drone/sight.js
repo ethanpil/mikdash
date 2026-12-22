@@ -50,11 +50,12 @@ export function createSight(ctx) {
     ctx.scene.traverse((o) => { if (o.isMesh && FLAT.test(o.name) && !NOT.test(o.name)) meshes.push(o); });
     ctx.movables?.forEach?.((o, id) => { if (/^(door|curtain):/.test(id)) o.traverse?.((c) => { if (c.isMesh && !meshes.includes(c)) meshes.push(c); }); });
   }
-  function refresh(by, r = 45) {
+  function refresh(by, r = 45, set = false) { // set: the hour has just been set, and nothing is drawn yet
     if (!meshes?.length) gather();
     boxes = []; hinges = [];
     for (const o of meshes) {
       if (!o.visible || !o.geometry) continue;
+      if (set) o.updateWorldMatrix(true, false);
       const parts = partsOf(o.geometry);
       for (let i = 0, n = o.isInstancedMesh ? o.count : 1; i < n; i++) {
         if (o.isInstancedMesh) { m.fromArray(o.instanceMatrix.array, 16 * i); m.premultiply(o.matrixWorld); } else m.copy(o.matrixWorld);
