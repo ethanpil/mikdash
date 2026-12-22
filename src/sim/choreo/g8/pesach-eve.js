@@ -19,6 +19,7 @@ import { landing } from '../../../people/contents.js';
 import { addFestivalPeople } from '../../../people/festival.js';
 import { STAFF_PAIR, ARMS_LOAD } from '../../../people/festival-clips.js';
 import { restOf } from '../../lib/hands.js';
+import { emptied, layThrown } from '../../lib/throw.js';
 import { from } from './held.js';
 import { BowlRow, FULL, ROW_HALF, ROW_TAU } from './rows.js';
 
@@ -190,10 +191,10 @@ function altarTrip(P, t, tb, until) {
   S.act(c * 0.3, { pose: 'reach_table', phase: [0.7, 1], heading: 0, props: E });
   S.walk([[EAST - 0.8, LANE - 0.6, Z], [EAST - 0.8, 302, Z], [234, 296, Z], [P.ramp.east + 3, P.ramp.foot - 2, Z], [P.ramp.east, P.ramp.foot - 0.6, Z], ...rampUp(P), [a.wk.E, a.wk.S + 0.3, a.ZT], [a.wk.E, a.greatFace[1], a.ZT]], { speed: 1.05, pose: 'carry_walk', props: E });
   const toss = S.now();
-  S.once('toss', { face: [a.great.min[0] + 2, a.greatFace[1]], props: E, phase: [0, 0.5] });
-  S.once('toss', { face: [a.great.min[0] + 2, a.greatFace[1]], phase: [0.5, 1] });
-  S.walk([[a.wk.E, a.wk.S, a.ZT], [P.ramp.west + 4, P.ramp.head + 0.6, a.ZT], ...rampDown(P)], { speed: 1.1 });
-  S.walk([[P.ramp.east + 3.6, P.ramp.foot - 3.2, Z], [235.4, 296, Z], [EAST + 1, 302, Z], [EAST + 1, 352, Z]], { speed: 1.2 });
+  S.once('toss', { face: [a.great.min[0] + 2, a.greatFace[1]], props: E });      // the fire has the fats from his hands on (lib/throw.js)
+  const D = E.map(emptied);
+  S.walk([[a.wk.E, a.wk.S, a.ZT], [P.ramp.west + 4, P.ramp.head + 0.6, a.ZT], ...rampDown(P)], { speed: 1.1, props: D });
+  S.walk([[P.ramp.east + 3.6, P.ramp.foot - 3.2, Z], [235.4, 296, Z], [EAST + 1, 302, Z], [EAST + 1, 352, Z]], { speed: 1.2, props: D });
   void until;
   return { S, take, toss, x };
 }
@@ -232,7 +233,11 @@ function planGroup(P, id, t0) {
 
 const groupPart = (id) => ({
   lead: 2.6, lag: 1,
-  plan: ({ ctx }, ev) => planGroup(places(ctx), id, ev.t0),
+  plan: ({ ctx }, ev) => {
+    const P = planGroup(places(ctx), id, ev.t0);
+    layThrown(ctx, `pesach:${id}`, P.trips.map((q) => q.S), { pace: 0.5 });
+    return P;
+  },
   update(k, m, S, ev) { updateGroup(k, m, S.plan, ev, k.shared()); },
   hide: (k) => k.shared().free.hideAll(),
 });
