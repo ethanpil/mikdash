@@ -31,7 +31,7 @@ export default [
     title: { en: 'Only joyful', he: 'והיית אך שמח' },
     text: { en: 'In the time of the Temple, joy on a festival means a meal with the meat of peace offerings. “You shall be only joyful,” says the Torah of these days, and the Sages learned from it that the eighth day is included, from its very first night.', he: 'בזמן שבית המקדש קיים, אין שמחה אלא בבשר שלמים. ״והיית אך שמח״ נאמר בחג הזה, ומכאן למדו חכמים לרבות את יום טוב האחרון, ואת לילו.' },
     sources: ['Devarim 16:15', 'Sukkah 48a', 'Pesachim 109a'] },
-  { event: 'women-court', t: 'd6.5',
+  { event: 'women-court', t: 'd6.5', at: [352, 340, 6], look: [290, 326, 9],
     title: { en: 'They blessed the king', he: 'ויברכו את המלך' },
     text: { en: 'Everyone sleeps one more night in Jerusalem before the road. When Solomon finished his Temple, he too sent the people home at the end of Sukkot: “They blessed the king and went to their tents, joyful and glad of heart.” That, say the Sages, is the eighth day’s own blessing.', he: 'כולם לנים עוד לילה אחד בירושלים לפני הדרך. גם שלמה, כשחנך את המקדש, שילח את העם בסוף חג הסוכות: ״ויברכו את המלך, וילכו לאוהליהם שמחים וטובי לב״. זו הברכה המיוחדת של היום השמיני.' },
     sources: ['I Kings 8:66', 'Tosefta Sukkah 4:10', 'Sukkah 48a'] },
