@@ -95,7 +95,8 @@ Files: `src/time/zmanim.js` (`occasionsOf`), `src/time/index.js` (`nextOccasion`
 | Feasts | the golden table carried out and shown (`fest-table-shown` in `choreo/festival/common.js`): built: a second table and a copy of the bread; the Kodesh's own table is part of the building's batches, so it stays in its place meanwhile and must not be in the same view | set, moved | g8 |
 | Rejoicing | clips: dance with torches, juggling torches, the leap of joy | clips | g10 |
 
-Sounds that do not exist yet: a shofar (Rosh Hashana now sounds `trumpet-set` alone), the words of the Hallel (the flute
+The shofar of Rosh Hashana sounds with its two trumpets in one cue, `shofar-set` (docs/decisions/sound-recordings.md "The
+shofar"). Sounds that do not exist yet: the words of the Hallel (the flute
 plays, the choir stands silent), the songs of ascents, a dancing crowd. Whoever stages the scene says in its caption
 nothing that is not heard.
 
@@ -300,7 +301,7 @@ Tags: `rosh-hashana`, `yom-tov`. Checked also on 2027-10-02 (shabbat).
 | 08:17–08:27<br>sunrise+170 … sunrise+180 | `fest-musaf-goat`<br>The festival's goat: its blood on the four horns | `mizbeach` | 3 kohen | **08:20** (+2.8) the kohen on the ledge puts the blood on the four horns, 3 min | reconstruction | Zevachim 5:3; Rambam MK 5:7; Rambam TuM 7:2–3 | `festival-musaf` |
 | 08:17–08:53<br>sunrise+170 … sunrise+206 | `fest-musaf-limbs`<br>The festival's limbs on the ramp and on the fire | `kevesh` | 48 kohen, 11 kohen, 56 kohen | **08:19** (+2.2) the first file lays the limbs of a lamb on the ramp, then takes them up; the others follow, the bulls last, 28 min | reconstruction | Yoma 2:5–7; Shekalim 8:8; Rambam TuM 6:3; Rambam TuM 7:2 | `festival-musaf` |
 | 08:55–09:07<br>sunrise+208 … sunrise+220 | `fest-musaf-song`<br>The song of Rosh Hashana: "Blow the shofar at the new moon" | `ezrat-kohanim` | 12 levi, 4 levi_boy, 3 kohen, 60 israelite | **08:55** (+0.5) the first three blasts, then the song, 11 min | ordering | Rosh Hashana 30b; Sukkah 5:5; Sukkah 55a; Rambam TuM 6:9; Tehillim 81:4 | `libation-song` |
-| 09:09–09:23<br>sunrise+222 … sunrise+236 | `rh-shofar`<br>The shofar, between two silver trumpets | `fifteen-steps` | 1 kohen, 2 kohen, 50 israelite, 20 woman | **09:10** (+0.7) the first blasts of the shofar between the trumpets, 1.5 min<br>**09:13** (+4) the second, 1.5 min<br>**09:16** (+7.5) the third, 1.5 min | reconstruction | Rosh Hashana 3:3–5; Rosh Hashana 4:1; Rosh Hashana 27a; Tehillim 98:6; Rambam Shofar 1:1–2 | `rosh-hashana` |
+| 09:09–09:23<br>sunrise+222 … sunrise+236 | `rh-shofar`<br>The shofar, between two silver trumpets | `fifteen-steps` | 1 kohen, 2 kohen, 50 israelite, 20 woman | **09:10** (+0.7) the first blasts of the shofar between the trumpets, 0.25 min<br>**09:13** (+4) the second, 0.25 min<br>**09:16** (+7.5) the third, 0.25 min | reconstruction | Rosh Hashana 3:3–5; Rosh Hashana 4:1; Rosh Hashana 27a; Tehillim 98:6; Rosh Hashana 4:9; Rambam Shofar 1:1–2 | `rosh-hashana` |
 
 Ordinary events that do not run: `night-turning`, `sanhedrin`, `private-offerings`, `kayitz-hamizbeach`, `wood-chamber`, `nazirites`, `metzora`, `parvah`, `private-flaying`, `altar-blood`, `altar-limbs`, `bird-offerings`, `meal-offerings`, `tenufah`, `nikanor-purifications`, `notar-burning`, `seals-sale`, `seals`.
 
@@ -586,7 +587,7 @@ and `tamid-morning.js` leave out the men whose part he takes.
 | Scene | What is seen | From the sources | Reconstruction |
 |---|---|---|---|
 | `rh-new-moon` | Two witnesses are asked one after the other, the second waiting apart; "Sanctified!" and the people's answer. | Rosh Hashana 2:6–7 | The court (`sanhedrin.js`, seated from the event's start) sits in the Chel, where it sat on festivals (Sanhedrin 88b). Beit Yaazek (2:5) was in the city |
-| `rh-shofar` | One shofar with gold at its mouth between two trumpets, at the head of the fifteen steps; the shofar goes on after the trumpets stop. | Rosh Hashana 3:3, 27a | The place and the hour. The audio has no shofar yet: the trumpets are heard |
+| `rh-shofar` | One shofar with gold at its mouth between two trumpets, at the head of the fifteen steps; they begin together, the trumpets stop first and are let down while the shofar goes on. Three times teki'ah, teru'ah, teki'ah. | Rosh Hashana 3:3, 4:9, 27a | The place and the hour; the lengths in seconds, the pitch, and the teru'ah as nine short blasts |
 | The night | He sits with the sages in Lishkat Parhedrin; young kohanim snap their fingers, he stands on the floor. | Yoma 1:6–7 | — |
 | Five immersions | A sheet is held up on the roof (first by the Water Gate, four times on the Parvah's roof). He goes behind it in one dress and comes out in the other; garments are handed in, water is poured from a golden jug over his hands and feet. **What is behind the sheet is never drawn.** | Yoma 3:2–6, 7:3–4, 31a | How the sheet was held |
 | The two temidim, the musaf | He makes the cut and another completes it; he receives, throws, goes up the middle of the ramp and casts every part; the empty dish goes back to its bearer. | Yoma 3:4, 4:5; Rambam AYK 4:1–2 | The limbs of the bull that two or three carry are lifted by them as he stands with them |
@@ -607,7 +608,7 @@ Between the parts he waits: the Mishnah leaves two gaps, for the goat to reach t
 afternoon tamid. He sits in the Gazit in the second ⚙.
 
 Not staged, and told as out of sight or not told: the cliff, the booths, the burning, the feast, the Name (never sounded),
-the shofar's sound, Psalm 29 in the afternoon of Rosh Hashana.
+Psalm 29 in the afternoon of Rosh Hashana.
 
 Checks: `node src/people/dev/actions-check.mjs --date 2027-10-11 --from 270 --to 1080 --step 3 --list --only yk-` runs the day
 without a browser and lists what slides, glides, appears or is poured from an empty vessel.

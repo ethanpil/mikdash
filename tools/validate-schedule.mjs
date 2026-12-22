@@ -38,7 +38,7 @@ const zFor = (ds) => { const [y, m, d] = ds.split('-').map(Number); return makeZ
 
 // ---------------------------------------------------------------- contract
 const ROLES = new Set('kohen kohen_gadol kohen_gadol_white segan levi levi_boy israelite woman elder sanhedrin guard_levi nazir child'.split(' '));
-const CUES = new Set('trumpet-tekiah trumpet-teruah gate-boom great-gate-open magrefah muchni knock barkai gevini shalom-call cymbal choir-psalm kinnor nevel chalil bells grinder-chant sheep doves crowd-prostrate footsteps keys'.split(' '));
+const CUES = new Set('trumpet-tekiah trumpet-teruah shofar-set gate-boom great-gate-open magrefah muchni knock barkai gevini shalom-call cymbal choir-psalm kinnor nevel chalil bells grinder-chant sheep doves crowd-prostrate footsteps keys'.split(' '));
 const CONF = new Set(['explicit', 'ordering', 'reconstruction']);
 const LAYERS = new Set(['halachic', 'ritual', 'aggadah']);
 const DT = new Set([...DAY_TYPES, 'occasional']);

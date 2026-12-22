@@ -134,7 +134,7 @@ export function chalilPhrase(sr, rng, o = {}) {
 // Silver trumpets (chatzotzrot): additive brass tone whose spectrum brightens with blowing pressure
 // ---------------------------------------------------------------------------------------------
 /** One trumpet note into out. o: { t, dur, f, amp, staccato } */
-function trumpetNote(out, sr, rng, o) {
+export function trumpetNote(out, sr, rng, o) {
   const start = Math.round(o.t * sr), rel = o.staccato ? 0.035 : 0.09;
   const n = Math.min(out.length - start, secs(o.dur + rel + 0.02, sr));
   if (n <= 0) return;
