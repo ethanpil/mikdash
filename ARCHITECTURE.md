@@ -307,7 +307,7 @@ free walk or a moment of the day. No interface in `shot=1`.
 | `shell/` | bar and panel, place strip, first screen, target ring, bird's-eye, sound switch |
 | `pages/` | Explore, Now, Map, More, and the pages under them, registered through the module registry |
 | `console/` | cards, search, travel, Show me, captions, marks, picking, gamepad, layout, icons |
-| `map/`, `mappanel.js` | the map: five steps of detail, names, badges, people (`docs/interface-core.md` 4.5) |
+| `map/`, `mappanel.js` | the map: five steps of detail, names, badges, people (`docs/interface-core.md` 4.5); `inset.js`: a tour's small one |
 | `timepanel.js` | the dial |
 | `plain.js`, `../data/plain.js` | names and texts at the Simple level; Scholar shows the full data |
 | `i18n/` | English is the key, `he.js` the Hebrew, loaded when chosen |

@@ -26,6 +26,10 @@ export const SETTING_DEFS = {
   reducedMotion: { type: 'bool', def: () => mq('(prefers-reduced-motion: reduce)') },
   travelWay: { type: 'enum', values: ['walk', 'run'], def: 'walk' },
   travelPace: { type: 'enum-num', values: PACES, def: 1 },
+  /** a tour's map, as the visitor left it, and how it goes on by itself: on foot after "Walk there" was chosen, until "Next" is */
+  tourMap: { type: 'enum', values: ['small', 'large', 'off'], def: 'small' },
+  tourDrone: { type: 'bool', def: false }, // the view follows the action from the air (src/tours/drone.js)
+  tourWay: { type: 'enum', values: ['auto', 'walk'], def: 'auto' },
   /** read by the player: 'drag' never captures the mouse; 'lock' (pointer lock) is an option */
   lookMode: { type: 'enum', values: ['drag', 'lock'], def: 'drag' },
   /** a thumb stick on touch screens; without it a finger anywhere looks round and a tap on the ground walks there */

@@ -1,6 +1,7 @@
 // The day a tour is shown on. A kind of day is 'weekday', 'friday' or 'shabbat' (such a day with no other occasion on it)
-// or an occasion of ctx.time ('rosh-chodesh', 'pesach' …; src/time/zmanim.js). A tour has one (def.day, 'weekday' when it
-// says nothing) and a stop may have another (the eve, the day after): it is then looked for beside the tour's own day.
+// or an occasion of ctx.time ('rosh-chodesh', 'pesach' …; src/time/zmanim.js: it belongs to the date's daytime, and an
+// evening to the date before it). A tour has one (def.day, 'weekday' when it says nothing) and a stop may have another (the
+// eve, the day after): it is then looked for beside the tour's own day.
 import { createTime } from '../time/index.js';
 import { addDays } from '../ui/format.js';
 
@@ -12,10 +13,11 @@ let probe = null; // a clock of our own to ask about dates without touching the 
 const at = (date) => { probe ||= createTime(null, { t: '12:00', paused: true }); if (probe.dateString !== date) probe.setDate(date); return probe; };
 export const isKind = (date, kind) => { const T = at(date); return PLAIN.has(kind) ? T.dayType === kind && !T.occasions.length : T.occasions.includes(kind); };
 
-/** the first date of a kind from `date` on (that date included), or null when the calendar does not know it */
+/** the first date of a kind from `date` on (that date included; a festival not on Shabbat), or null when the calendar does not know it */
 export function onOrAfter(date, kind) {
-  if (isKind(date, kind)) return date;
-  if (!PLAIN.has(kind)) return at(date).nextOccasion(kind) || null;
+  const festival = !PLAIN.has(kind);
+  if (isKind(date, kind) && !(festival && at(date).dayType === 'shabbat')) return date;
+  if (festival) return at(date).nextOccasion(kind, undefined, { notShabbat: true }) || null;
   for (let i = 1; i < 120; i++) { const d = addDays(date, i); if (isKind(d, kind)) return d; }
   return null;
 }

@@ -71,7 +71,10 @@ const VIEWS = {
   place: () => __mikdash.ui.card('zone:azarah'),
   rite: () => __mikdash.ui.card('event:ketoret-morning'),
   search: () => __mikdash.ui.search('menorah'),
-  tour: async () => { await __mikdash.ui.tour('morning'); },
+  tour: async () => { __mikdash.settings.set('tourMap', 'small'); await __mikdash.ui.tour('morning'); },
+  tourmap: () => { document.querySelector('.mk-tmap__size').click(); },
+  // (on foot, stopped on the way: the walk's own card shows for a moment before)
+  tourwalk: async () => { __mikdash.settings.set('tourMap', 'small'); await __mikdash.ui.tour('morning'); for (let i = 0; i < 80 && document.querySelector('.mk-tour__walk').disabled; i++) await new Promise((r) => { setTimeout(r, 100); }); document.querySelector('.mk-tour__walk').click(); __mikdash.settings.set('tourWay', 'auto'); },
 };
 async function auditAll(page, w, h, touch) {
   await page.setViewportSize({ width: w, height: h });
@@ -88,7 +91,7 @@ async function auditAll(page, w, h, touch) {
     let bad = 0;
     for (const [view, open] of Object.entries(VIEWS)) {
       await run(page, open);
-      await sleep(page, view === 'tour' || view === 'map' ? 900 : 350);
+      await sleep(page, /^tour(?!s)|^map$/.test(view) ? 1100 : 350);
       // (the map draws itself in small steps: its last one)
       if (view.startsWith('map')) await page.waitForFunction(() => __mikdash.ui.map?.settled, null, { timeout: 20000, polling: 60 }).catch(() => {});
       const list = await run(page, async (o) => (await import('/src/ui/dev/audit.js')).audit(o), { touch });
@@ -105,6 +108,8 @@ async function behave(page, touch) {
   const tag = touch ? 'phone' : 'desktop';
   const ok = (name, v, extra = '') => check(`${tag}: ${name}`, !!v, v ? '' : extra);
   const press = async (sel) => { if (touch) await page.tap(sel); else await page.click(sel); await sleep(page, 350); };
+  // (on a software renderer a frame can take a second: what comes with the frames is waited for, not timed)
+  const until = async (fn, a, ms = 60000) => { try { await page.waitForFunction(fn, a, { timeout: ms, polling: 100 }); return true; } catch { return false; } };
   const pos = () => run(page, () => { const p = __mikdash.player.position; return [p.x, p.z]; });
   const reset = () => run(page, () => { __mikdash.ui.enter(); __mikdash.ui.close(); });
 
@@ -258,20 +263,76 @@ async function behave(page, touch) {
   ok('"Go now" is there at once', await run(page, () => /azarah|ezrat|mizbeach|slaughter|haulam/.test(__mikdash.zones?.current || __mikdash.ui.console.place().list.at(-1)?.zone || '')), await run(page, () => JSON.stringify(__mikdash.ui.console.place().list.at(-1))));
   await reset();
 
+  // Shift and the side keys: sideways, at a walk; with a forward key it runs
+  if (!touch) {
+    await run(page, () => { __mikdash.engine.drawing = false; __mikdash.player.teleport({ at: [250, 100] }); __mikdash.player.setLook(0, 0); document.activeElement?.blur?.(); });
+    await sleep(page, 400);
+    const move = async (...keys) => { const a = await run(page, () => [__mikdash.player.position.x, __mikdash.player.position.z, __mikdash.player.heading, 0]); for (const k of keys) await page.keyboard.down(k); await sleep(page, 1200); const b = await run(page, () => [__mikdash.player.position.x, __mikdash.player.position.z, __mikdash.player.heading]); for (const k of keys) await page.keyboard.up(k); await sleep(page, 250); return { dx: b[0] - a[0], dz: b[1] - a[1], turn: Math.abs(((b[2] - a[2] + 540) % 360) - 180) }; };
+    let m = await move('Shift', 'ArrowRight');
+    ok('Shift and → step to the right without turning', m.turn < 1 && m.dx > 0.5 && m.dx < 2.6 && Math.abs(m.dz) < 0.2, JSON.stringify(m));
+    m = await move('Shift', 'ArrowLeft');
+    ok('Shift and ← step to the left', m.turn < 1 && m.dx < -0.5, JSON.stringify(m));
+    m = await move('Shift', 'KeyD');
+    ok('Shift and D step sideways at a walk', m.dx > 0.5 && m.dx < 2.6, JSON.stringify(m));
+    m = await move('ArrowRight');
+    ok('without Shift the arrows turn', m.turn > 5 && Math.hypot(m.dx, m.dz) < 0.2, JSON.stringify(m));
+    await run(page, () => __mikdash.player.setLook(0, 0));
+    m = await move('Shift', 'ArrowUp', 'ArrowRight');
+    ok('Shift with both runs at a slant', m.dx > 1.2 && m.dz < -1.2 && m.turn < 1, JSON.stringify(m));
+    await run(page, () => { __mikdash.engine.drawing = true; });
+  }
+
   // moments
   await run(page, () => { __mikdash.time.setSpeed(600); __mikdash.ui.moment('incense'); });
-  await sleep(page, 600);
+  await until(() => __mikdash.time.speed === 1 && Math.abs(__mikdash.time.t - __mikdash.time.resolve('sunrise+64')) < 3, null, 15000);
   ok('a moment runs at the clock\'s own pace', (await run(page, () => __mikdash.time.speed)) === 1);
   ok('a moment sets the hour', await run(page, () => Math.abs(__mikdash.time.t - __mikdash.time.resolve('sunrise+64')) < 3), String(await run(page, () => __mikdash.time.t)));
 
   // a tour
   await run(page, () => { __mikdash.ui.tour('morning'); });
-  await sleep(page, 2200);
+  await until(() => __mikdash.ui.console.state().tour?.state === 'on');
   s = await st(page);
   ok('a tour starts at its first stop', s.tour?.i === 0 && s.tour.state === 'on', JSON.stringify(s.tour));
   ok('the four buttons make way for it', await run(page, () => getComputedStyle(document.querySelector('.mk-bar')).visibility === 'hidden'));
+  const card = () => run(page, () => ({ t: document.querySelector('.mk-tour__t').textContent, h: document.querySelector('.mk-tour__h').checkVisibility() ? document.querySelector('.mk-tour__h').textContent : '', p: document.querySelector('.mk-tour__p').textContent, b: [...document.querySelectorAll('.mk-tour__acts .mk-btn')].filter((b) => b.checkVisibility()).map((b) => b.textContent) }));
+  const tourIs = (state, ms) => until((x) => __mikdash.ui.console.state().tour?.state === x, state, ms);
+  let c = await card();
+  ok('its card says the hour, and when that is today', /^\D.* \(\d{1,2}:\d\d[ap]m today\)$/.test(c.h), c.h);
+  ok('its map shows the whole Mount first', (await st(page)).tour.map.mode === 'overview', JSON.stringify((await st(page)).tour.map));
+  await run(page, () => { __mikdash.engine.drawing = false; });
+  ok('then comes to the place', await until(() => { const m = __mikdash.ui.console.state().tour.map; return m.mode === 'place' && m.still && m.k > 1; }), JSON.stringify((await st(page)).tour.map));
+  ok('no more than 60 ms of drawing in a frame', (await st(page)).tour.map.longest < 60, String((await st(page)).tour.map.longest));
+  await press('.mk-tmap__size');
+  const big = await run(page, () => document.querySelector('.mk-tour__mapbox').getBoundingClientRect().height);
+  await press('.mk-tmap__size');
+  ok('the map grows and shrinks, and is remembered', big > 1.25 * await run(page, () => document.querySelector('.mk-tour__mapbox').getBoundingClientRect().height) && await run(page, () => __mikdash.settings.get('tourMap')) === 'small');
+  await press('.mk-tour__map');
+  ok('the map can be put away', await run(page, () => !document.querySelector('.mk-tour__mapbox').checkVisibility()));
+  await press('.mk-tour__map');
+  // on foot to the next stop
+  const w0 = await pos();
+  ok('there is a way on foot to the second stop', c.b.includes('Walk there') && await until(() => !document.querySelector('.mk-tour__walk').disabled), c.b.join(' | '));
+  await press('.mk-tour__walk');
+  ok('"Walk there" sets out', await tourIs('walking'));
+  c = await card();
+  ok('the card says where to and how far', /^Walking to: ./.test(c.t) && /\d+ m to go/.test(c.p) && c.b.join() === 'Stop here,Faster,Go straight there', JSON.stringify(c));
+  await sleep(page, 2500);
+  await press('.mk-tour__acts .mk-btn:nth-child(1)');
+  ok('"Stop here" stops on the way', await tourIs('stray', 8000), JSON.stringify((await st(page)).tour));
+  const w1 = await pos();
+  ok('it was a walk, not a jump', Math.hypot(w1[0] - w0[0], w1[1] - w0[1]) > 0.5 && Math.hypot(w1[0] - w0[0], w1[1] - w0[1]) < 30, `${w0} → ${w1}`);
   await press('.mk-tour__acts .mk-btn--primary');
-  await sleep(page, 2200);
+  ok('"Walk on" goes on', await tourIs('walking'));
+  for (let i = 0; i < 4; i++) await run(page, () => document.querySelector('.mk-tour__acts .mk-btn:nth-child(2)').click());
+  ok('it arrives', await tourIs('on', 90000), JSON.stringify((await st(page)).tour));
+  ok('at the stop\'s own hour', await run(page, async () => { const s = (await (await import('/src/tours/index.js')).TOURS.find((x) => x.id === 'morning').load()).default[1]; const { settle } = await import('/src/tours/find.js'); const d = __mikdash.time.t - __mikdash.time.resolve(settle(__mikdash, s).t); return Math.abs(d) < 0.6 ? '' : d; }) === '');
+  await run(page, () => { __mikdash.engine.drawing = true; __mikdash.settings.set('tourWay', 'auto'); });
+  await press('.mk-tour__acts .mk-btn:nth-child(1)');
+  await tourIs('on');
+  ok('Back goes back', (await st(page)).tour?.i === 0);
+  await press('.mk-tour__acts .mk-btn--primary');
+  await sleep(page, 200);
+  await tourIs('on');
   ok('Next goes to the second stop', (await st(page)).tour?.i === 1);
   await press('.mk-tour__acts .mk-btn:nth-child(2)');
   ok('Pause holds it', (await st(page)).tour?.state === 'paused');
@@ -280,7 +341,8 @@ async function behave(page, touch) {
   await sleep(page, 900);
   ok('Go on resumes it', (await st(page)).tour?.state === 'on', JSON.stringify((await st(page)).tour));
   await run(page, () => __mikdash.ui.setLanguage('he'));
-  await sleep(page, 3500);
+  await sleep(page, 1500);
+  await tourIs('on');
   s = await st(page);
   ok('a change of language in a tour stays at its stop', s.tour?.i === 1 && await run(page, () => document.documentElement.dir === 'rtl' && /[א-ת]/.test(document.querySelector('.mk-tour__p').textContent)), JSON.stringify(s.tour));
   await run(page, () => __mikdash.ui.setLanguage('en'));
@@ -291,6 +353,17 @@ async function behave(page, touch) {
   ok('hurried to its end, the tour leaves the view clear', (await st(page)).tour?.state === 'end' && await run(page, () => +getComputedStyle(document.querySelector('.mk-veil')).opacity < 0.05), JSON.stringify((await st(page)).tour));
   await press('.mk-tour__end');
   ok('End leaves the tour', !(await st(page)).tour);
+  const day = await run(page, () => __mikdash.time.dateString);
+  await run(page, () => { __mikdash.time.setDate('2026-11-07'); }); // a Shabbat: the tour of a weekday moves on to one
+  await run(page, () => { __mikdash.ui.tour('morning'); });
+  await tourIs('on');
+  ok('a tour goes to a day of its own kind', await run(page, () => __mikdash.time.dayType) === 'weekday', await run(page, () => __mikdash.time.dateString));
+  for (let i = 0; i < 40 && (await st(page)).tour?.state !== 'end'; i++) await run(page, () => { document.querySelector('.mk-tour__next').click(); });
+  ok('its end offers the way back to the day before it', (await card()).b.includes('Back to the day you came from'), (await card()).b.join(' | '));
+  await run(page, () => [...document.querySelectorAll('.mk-tour__acts .mk-btn')].find((b) => /Back to the day/.test(b.textContent)).click());
+  await until(() => __mikdash.time.dateString === '2026-11-07', null, 15000);
+  ok('and goes there', await run(page, () => __mikdash.time.dateString) === '2026-11-07' && !(await st(page)).tour, await run(page, () => __mikdash.time.dateString));
+  await run(page, (d) => { __mikdash.time.setDate(d); }, day);
 
   // reading level
   await run(page, () => { __mikdash.ui.open('settings'); __mikdash.ui.setLevel('scholar'); });
@@ -312,7 +385,7 @@ async function behave(page, touch) {
     o.section = ui.open('demo') && has('section');
     ui.open('listen'); await wait(100); o.listen = has('listen');
     ui.card('event:ketoret-morning'); await wait(100); o.action = !!document.querySelector('[data-act="module-demo-act"]');
-    ui.search('zzyzx'); await wait(900); o.found = document.querySelectorAll('.mk-sres').length;
+    ui.search('zzyzx'); for (let i = 0; i < 80 && (o.found = document.querySelectorAll('.mk-sres').length) < 2; i++) await wait(100);
     off(); ui.close();
     o.gone = !ui.open('demo');
     ui.close();
