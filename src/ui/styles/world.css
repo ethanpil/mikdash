@@ -57,7 +57,7 @@
 .mk-rprompt { left: 50%; top: calc(50% + 2rem); transform: translateX(-50%); display: flex; align-items: center; gap: .5rem; }
 .mk-ptip.in, .mk-rprompt.in, .mk-ptip.on, .mk-rprompt.on { opacity: 1; }
 .mk-rprompt__v { color: var(--mk-ink2); font-weight: 500; }
-#ui-root button.mk-namechip { position: absolute; z-index: 4; left: calc((var(--mk-free-l, 0px) + 100vw - var(--mk-free-r, 0px)) / 2); bottom: calc(var(--mk-free-b, 0px) + var(--mk-bottom-gap, 0px) + .8rem); transform: translateX(-50%); display: flex; align-items: center; gap: .8rem; min-height: var(--mk-hit); max-width: calc(100vw - 1.6rem); padding: .4rem 1.1rem; border-radius: 1rem; background: var(--mk-panel); box-shadow: var(--mk-shadow); font-weight: 600; }
+#ui-root button.mk-namechip { position: absolute; z-index: 4; left: 0; top: 0; display: flex; align-items: center; gap: .8rem; min-height: var(--mk-hit); max-width: calc(100vw - 1.6rem); padding: .4rem 1.1rem; border-radius: 1rem; background: var(--mk-panel); box-shadow: var(--mk-shadow); font-weight: 600; }
 .mk-namechip__more { color: var(--mk-accent); text-decoration: underline; text-underline-offset: .18em; }
 .mk-pop { position: absolute; z-index: 9; display: grid; gap: .3rem; padding: .6rem; border-radius: 1.1rem; background: var(--mk-panel); box-shadow: var(--mk-shadow); width: max-content; max-width: min(22rem, calc(100vw - 1.2rem)); max-height: 60dvh; overflow: auto; }
 .mk-chooser__h { padding: .2rem .6rem !important; font-weight: 700; }

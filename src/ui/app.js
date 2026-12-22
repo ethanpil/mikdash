@@ -504,7 +504,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
     if (gone) return;
     idle(() => { try { if (!gone) app.mapPanel?.()?.prewarm?.(); } catch (e) { console.error('[ui] map prewarm failed', e); } }, 3000);
     idle(() => { app.content.load(); app.searchEngine.load(); }, 5000);
-    if (!keep) idle(registerWorker, 20000);
+    idle(registerWorker, 20000);
   });
   let gone = false, vertOn = null, themeAcc = 0;
   if (!boot.drawn) {
@@ -556,6 +556,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
     markers.setHidden(shell.fullScreen() || welcome.open || app.showbar.active || tours.running);
     part('markers', markers.tick, dt);
     part('pick', pick.tick, dt);
+    if (ctx.player?.mode !== 'fly') app.birdseye.onFoot();
     const v = ctx.player?.mode === 'fly' && !tours.running && !welcome.open;
     if (v !== vertOn) { vertOn = v; flyBar.hidden = !v; photo.hidden = !ctx.photo?.available; app.updateCaptionGap(); }
     if ((themeAcc += dt) > 1) { themeAcc = 0; applyTheme(); }

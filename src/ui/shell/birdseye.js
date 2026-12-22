@@ -8,12 +8,14 @@ const OUT = 230, UP = 165;          // amot from the aim, and above it
 export function createBirdseye(app) {
   const { ctx } = app;
   let left = null; // where the visitor stood
+  let rising = false;
   return {
     get on() { return ctx.player?.mode === 'fly'; },
     async up() {
       const P = ctx.player;
       if (!P || P.mode === 'fly') return;
       const s = w2m(P.position);
+      rising = true;
       left = { at: [s.X, s.Y, s.Z], heading: P.heading, pitch: P.pitch };
       P.cancel?.();
       let dx = s.X - AIM[0], dy = s.Y - AIM[1];
@@ -23,6 +25,7 @@ export function createBirdseye(app) {
       const k = OUT / Math.hypot(dx, dy);
       await app.fade(1, 220);
       P.teleport({ pos: [AIM[0] + dx * k, AIM[1] + dy * k, AIM[2] + UP] });
+      rising = false;
       const q = app.travel.lookAtWorld(m2w(...AIM));
       if (q) P.setLook(q.heading, q.up);
       await app.fade(0, 380);
@@ -39,6 +42,8 @@ export function createBirdseye(app) {
       P.setLook(l.heading, l.pitch);
       await app.fade(0, 380);
     },
+    /** each frame on foot: a flight ended by the F key, a tour or a moment leaves no spot to go back to */
+    onFoot() { if (!rising) left = null; },
     toggle() { return this.on ? this.down() : this.up(); },
   };
 }

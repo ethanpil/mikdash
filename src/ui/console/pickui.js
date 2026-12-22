@@ -98,7 +98,7 @@ export function createPickUI(app) {
    */
   function pickAt(x, y, { source = 'click', pointerType = 'mouse', places = true, announceOnly = false, ground = null } = {}) {
     const I = ins();
-    if (!I?.pick) return false;
+    if (!I?.pick) return !places && !!ground?.(); // (?inspect=0: the ground still takes a tap)
     let hit = null;
     try { hit = Number.isFinite(x) ? I.pick(x, y) : I.pickCenter(); } catch (e) { console.error('[ui] pick', e); }
     // a tap or a free click on the building is scenery: a chip names it and opens its card. E and an aimed click open it

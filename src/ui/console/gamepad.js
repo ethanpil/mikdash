@@ -9,7 +9,7 @@ const REPEAT0 = 400, REPEAT = 90;
 
 export function createGamepad(app) {
   const { ctx } = app;
-  let pads = 0;
+  let pads = [...(navigator.getGamepads?.() || [])].filter(Boolean).length; // (one known before a change of language is not announced again)
   listen(window, 'gamepadconnected', () => { pads++; });
   listen(window, 'gamepaddisconnected', () => { pads = Math.max(0, pads - 1); });
   const prev = new Map(); // button index -> pressed

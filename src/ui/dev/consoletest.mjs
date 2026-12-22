@@ -201,6 +201,20 @@ async function behave(page, touch) {
   const b1 = await pos();
   ok('"Back to walking" returns to the spot', (await run(page, () => __mikdash.player.mode)) === 'walk' && Math.hypot(b1[0] - b0[0], b1[1] - b0[1]) < 1.5, `${b0} → ${b1}`);
 
+  // a flight ended by the F key leaves no spot to be sent back to
+  await run(page, () => __mikdash.ui.console.birdseye());
+  await sleep(page, 600);
+  await run(page, () => { __mikdash.player.setMode('walk'); __mikdash.player.teleport({ at: [280, 330.5, 5] }); });
+  await sleep(page, 400);
+  const f0 = await pos();
+  await run(page, () => __mikdash.player.setMode('fly'));
+  await sleep(page, 200);
+  await press('.mk-flybar .mk-btn--primary');
+  await sleep(page, 700);
+  const f1 = await pos();
+  ok('a later landing does not go back to the first spot', Math.hypot(f1[0] - f0[0], f1[1] - f0[1]) < 3, `${f0} → ${f1}`);
+  await run(page, ([x, z]) => __mikdash.player.teleport({ at: [x / 0.48, -z / 0.48] }), b0);
+
   // the map: nearer, a badge, a thing, a place, back
   await run(page, () => { __mikdash.time.pause(true); __mikdash.time.set(__mikdash.time.parse('sunrise+200')); __mikdash.ui.open('map'); });
   const still = async () => { await sleep(page, 250); await page.waitForFunction(() => __mikdash.ui.map?.settled, null, { timeout: 20000, polling: 60 }).catch(() => {}); };
@@ -245,8 +259,9 @@ async function behave(page, touch) {
   await reset();
 
   // moments
-  await run(page, () => __mikdash.ui.moment('incense'));
+  await run(page, () => { __mikdash.time.setSpeed(600); __mikdash.ui.moment('incense'); });
   await sleep(page, 600);
+  ok('a moment runs at the clock\'s own pace', (await run(page, () => __mikdash.time.speed)) === 1);
   ok('a moment sets the hour', await run(page, () => Math.abs(__mikdash.time.t - __mikdash.time.resolve('sunrise+64')) < 3), String(await run(page, () => __mikdash.time.t)));
 
   // a tour
@@ -270,6 +285,10 @@ async function behave(page, touch) {
   ok('a change of language in a tour stays at its stop', s.tour?.i === 1 && await run(page, () => document.documentElement.dir === 'rtl' && /[א-ת]/.test(document.querySelector('.mk-tour__p').textContent)), JSON.stringify(s.tour));
   await run(page, () => __mikdash.ui.setLanguage('en'));
   await sleep(page, 3000);
+  // Next twice in a moment, at the end: the veil does not stay
+  for (let i = 0; i < 40 && (await st(page)).tour?.state !== 'end'; i++) await run(page, () => { const b = document.querySelector('.mk-tour__acts .mk-btn--primary'); b.click(); });
+  await sleep(page, 1200);
+  ok('hurried to its end, the tour leaves the view clear', (await st(page)).tour?.state === 'end' && await run(page, () => +getComputedStyle(document.querySelector('.mk-veil')).opacity < 0.05), JSON.stringify((await st(page)).tour));
   await press('.mk-tour__end');
   ok('End leaves the tour', !(await st(page)).tour);
 

@@ -19,6 +19,8 @@ export function createTours(app) {
   const { ctx } = app;
   let tour = null; // { def, stops, i, state: 'moving' | 'on' | 'held' | 'paused' | 'end', left, total, pose, back }
   let token = 0;
+  let veil = 0; // the token of the last to draw the veil: whoever is superseded lifts it, unless another has taken it over
+  const lift = (my) => { if (veil === my) app.fade(0, 300); };
 
   // ---------------- poses ----------------
   /** a point given as [X, Y, Z] site amot or { el, f } (a part of a building's box) → world, or null */
@@ -60,8 +62,9 @@ export function createTours(app) {
     const P = ctx.player;
     const pose = poseOf(s);
     if (!pose.target) return null;
+    veil = my;
     await app.fade(1, 260);
-    if (my !== token) return null;
+    if (my !== token) { lift(my); return null; }
     try { ctx.inspect?.show?.cancel?.(); } catch { /* none running */ }
     P.cancel?.();
     if (P.mode === 'fly') P.setMode('walk');
@@ -71,7 +74,7 @@ export function createTours(app) {
     turn(pose);
     // let the figures of the new hour come up behind the veil
     await new Promise((r) => { setTimeout(r, 350); });
-    if (my !== token) { app.fade(0, 300); return null; }
+    if (my !== token) { lift(my); return null; }
     turn(pose);
     await app.fade(0, 420);
     return pose;
@@ -144,6 +147,7 @@ export function createTours(app) {
     const s = tour.stops[i];
     tour.i = i;
     tour.state = 'moving';
+    tour.walking = tour.touched = false;
     paintStop();
     app.announce(`${t('Stop {i} of {n}', { i: i + 1, n: tour.stops.length })}. ${L(s.title)}. ${L(s.text)}`);
     let pose = null;
@@ -238,9 +242,12 @@ export function createTours(app) {
     end();
     app.close();
     const my = ++token;
+    veil = my;
     await app.fade(1, 200);
+    if (my !== token) { lift(my); return false; }
     toDay(m.day);
     ctx.time.pause(false);
+    ctx.time.setSpeed(1);
     const pose = await placeAt(m, { my });
     if (pose) { app.announce(`${L(m.title)}. ${L(m.text)}`); app.toast(`${L(m.title)} · ${L(m.text)}`, 5000); }
     return !!pose;
