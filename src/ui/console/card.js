@@ -294,7 +294,7 @@ function buildCard(app, card, opts = {}) {
     // a rite says when in the row's own words; the other subjects what they are doing
     const ev = ev0;
     let s = ev || kind === 'place' ? '' : tx(now?.text);
-    if (s && isHe() && !now.text.he && /^(Now ·|In |Starting now|Earlier today)/.test(s)) { // (the moment of its rite: said in the page's language)
+    if (s && isHe() && now.when && !now.text.he) { // (the moment of its rite: said in the page's language)
       const r = app.data.times(ctx.schedule?.byId?.(now.eventId)), at = ctx.time?.t;
       if (r) s = /^Now/.test(s) ? t('Now · {time} left', { time: duration((r.t1 - at + 1440) % 1440) }) : `≈ ${clock(r.t0)}–${clock(r.t1)}`;
     }

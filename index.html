@@ -29,9 +29,13 @@
     (function () {
       var get = function (k) { try { return localStorage.getItem('mikdash.' + k); } catch (e) { return null; } }, d = document.documentElement;
       d.dataset.theme = get('theme') === 'dark' ? 'dark' : 'light';
-      // a link may name the language (?lang=he): it is kept, as when it is chosen in the settings
+      // a link may name the language (?lang=he): it is kept, as when it is chosen in the settings, and leaves the address,
+      // so that a later choice stands after a reload
       var u = (/[?&]lang=(he|en)\b/.exec(location.search) || [])[1];
-      if (u) try { localStorage.setItem('mikdash.language', u); } catch (e) { /* storage unavailable: settings.js reads the link */ }
+      if (u) try {
+        localStorage.setItem('mikdash.language', u);
+        history.replaceState(history.state, '', location.pathname + location.search.replace(/([?&])lang=[^&]*(&|$)/, function (m, a, b) { return b ? a : ''; }) + location.hash);
+      } catch (e) { /* storage unavailable: settings.js reads the link */ }
       var l = u || get('language') || (/^(he|iw)\b/i.test(navigator.language || '') ? 'he' : 'en');
       if (l === 'he') { d.lang = 'he'; d.dir = 'rtl'; }
     })();

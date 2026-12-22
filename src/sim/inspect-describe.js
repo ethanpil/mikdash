@@ -309,11 +309,12 @@ export function createDescriber(ctx, { schedule, runtime, zones, picker, directo
   }
 
   // ------------------------------------------------------------------------------------- common pieces
+  /** when a rite is, in words; `when` marks it apart from what someone is doing (the card says it in the page's language) */
   const fmtNow = (ev, t) => {
     if (!ev || !Number.isFinite(ev.t0)) return null;
-    if (within(t, ev.t0, ev.t1)) return { text: { en: `Now · ${dur(since(ev.t1, t))} left` }, eventId: ev.id, progress: since(t, ev.t0) / (since(ev.t1, ev.t0) || 1), until: ev.t1 };
-    if (ev.t0 > t) return { text: { en: ev.t0 - t < 1 ? `Starting now (≈${hhmm(ev.t0)})` : `In ${dur(ev.t0 - t)} (≈${hhmm(ev.t0)})` }, eventId: ev.id };
-    return { text: { en: `Earlier today (≈${hhmm(ev.t0)}–${hhmm(ev.t1)})` }, eventId: ev.id };
+    if (within(t, ev.t0, ev.t1)) return { text: { en: `Now · ${dur(since(ev.t1, t))} left` }, eventId: ev.id, when: true, progress: since(t, ev.t0) / (since(ev.t1, ev.t0) || 1), until: ev.t1 };
+    if (ev.t0 > t) return { text: { en: ev.t0 - t < 1 ? `Starting now (≈${hhmm(ev.t0)})` : `In ${dur(ev.t0 - t)} (≈${hhmm(ev.t0)})` }, eventId: ev.id, when: true };
+    return { text: { en: `Earlier today (≈${hhmm(ev.t0)}–${hhmm(ev.t1)})` }, eventId: ev.id, when: true };
   };
   function goTo(at, heading, label) {
     if (!at) return null;
