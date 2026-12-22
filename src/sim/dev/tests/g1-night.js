@@ -259,7 +259,7 @@ res.cost.simTotal = { ms: r3(rt.stats.ms), peak: r3(rt.stats.msPeak) };
   if (T.keri) { await seeAt(T.keri[1] + 6); ok('keri sit_floor', any('moked-night', 'keri:off', (s) => s._pose === 'sit_floor' || s._pose === 'kneel'), slots('moked-night', 'keri:off').map((s) => s._pose).join()); }
   // charred limbs on the pile in the small hours
   await seeAt(90);
-  const ch = (E['altar-night'].state?.props?.live || []).filter((L) => L.vis && /_charred$/.test(L.name || ''));
+  const ch = ctx.altarFire.list(90).filter((L) => L.owner === 'night' && L.char > 0.8);
   ok('charred limbs on the pile', ch.length > 0, ch.length);
   // the breeches at the niches (Tamid 5:3)
   const l34 = ctx.schedule.byId('third-fourth-lottery');
