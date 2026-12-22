@@ -2,6 +2,7 @@
 // WALK along an authored route, CARRIED on another figure's walk), built once per date by the plan and evaluated as a
 // pure function of the sim time t. Times are minutes on the civil clock (no midnight wrap: the stream runs by day).
 import { SitePath } from '../../lib/path.js';
+import { dressSteps, partPhase } from '../../lib/hands.js';
 
 export const HOLD = 0, WALK = 1, CARRIED = 2;
 const AM = 0.48;
@@ -10,6 +11,8 @@ const AM = 0.48;
  * segment (or over [a, b] minutes from its start); CYC = repeat every p minutes; FIX = held at v */
 export const WALKPH = { k: 'walk' };
 export const one = (a = 0, b = null) => ({ k: 'one', a, b });
+/** … a part of it (a man who only goes down, or comes up again) */
+export const part = (p0, p1, a = 0, b = null) => ({ k: 'one', a, b, p0, p1 });
 export const cyc = (p, o = 0) => ({ k: 'cyc', p, o });
 export const fix = (v) => ({ k: 'fix', v });
 
@@ -176,14 +179,42 @@ export function sampleSeg(s, t, out, tmp) {
   return out;
 }
 
+/**
+ * A figure's whole track dressed for what the hands do when its times are final (lib/hands.js dressSteps); returns the
+ * segments (some are more than one now). Not for animals.
+ */
+export function dressSegs(segs) {
+  if (!segs.some((s) => s.prop || s.prop2)) return segs;
+  const out = [];
+  dressSteps(segs.map((s) => {
+    const left = s.hand === 'left', ph = s.kind === HOLD && s.ph?.k === 'one' ? s.ph : null;
+    return { d: s.t1 - s.t0, still: s.kind === HOLD, pose: s.pose, r: left ? s.prop2 : s.prop, l: left ? s.prop : s.prop2, h: s.kind === HOLD ? s.h : null, pos: s.kind === HOLD ? [s.X, s.Y, s.Z] : null,
+      phase: ph ? [ph.p0 ?? 0, ph.p1 ?? 1] : null, table: s.table };
+  })).forEach((parts, i) => {
+    const s = segs[i];
+    let t = s.t0;
+    parts.forEach((u, q) => {
+      const n = parts.length === 1 ? s : { ...s, t0: t, t1: q === parts.length - 1 ? s.t1 : t + u.d };
+      t += u.d;
+      if (partPhase(u, 0) !== null) n.ph = { k: 'play', u: s.ph?.b != null && u.whole && !u.of ? { ...u, d: s.ph.b - (s.ph.a || 0) } : u, t: n.t0 + (u.whole && !u.of ? s.ph?.a || 0 : 0) };
+      n.pose = u.pose;
+      if (s.hand === 'left' && !u.r) { n.prop = u.l; n.prop2 = null; } else { n.prop = u.r; n.prop2 = u.l; n.hand = 'right'; }
+      out.push(n);
+    });
+  });
+  return out;
+}
+
 /** the phase a segment asks for at t (undefined = let people animate it) */
 export function phaseOf(s, t, walkPhase) {
   const ph = s.ph;
   if (!ph) return undefined;
   switch (ph.k) {
     case 'walk': return walkPhase;
+    case 'play': return partPhase(ph.u, t - ph.t);
     case 'one': {
       const a = s.t0 + (ph.a || 0), b = ph.b == null ? s.t1 : s.t0 + ph.b;
+      if (ph.p0 != null) return ph.p0 + (ph.p1 - ph.p0) * Math.min(1, Math.max(0, (t - a) / Math.max(1e-6, b - a)));
       return Math.min(1, Math.max(0, (t - a) / Math.max(1e-6, b - a)));
     }
     case 'cyc': { const x = (t - s.t0 + (ph.o || 0)) / ph.p; return x - Math.floor(x); }
