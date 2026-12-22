@@ -346,7 +346,8 @@ export function buildMorning(ctx, P, W, D) {
   // the incense man and his friend: the kaf, with the bazach in it, from the silver table (Tamid 5:4) ⚙
   const I1 = Script.from(tl1 - 0.46, P.doors.gazit, 90, 'I');
   const F1 = Script.from(tl1 - 0.36, P.doors.gazit, 90, 'F');
-  I1.walk(toTable, { speed: 1.25 });
+  I1.walk([...toTable.slice(0, -1), [206.4, 283.7, AZ], [208.6, 284.2, AZ]], { speed: 1.25 });
+  if (I1.now() < tGoldUp + 0.1) I1.until(tGoldUp + 0.1, { pose: 'stand', heading: 215 });      // (the man of the pan first)
   I1.walk([[tableE[0], A.onSilver(3)[1], AZ]], { speed: 0.8 });
   I1.act(0.07, { pose: 'reach_table', phase: [0, 0.4], heading: 270 });
   const tKafUp = I1.now();
@@ -747,7 +748,7 @@ export function buildMorning(ctx, P, W, D) {
   // the five: the inner altar's and the Menorah's ashes to Beit HaDeshen (site altar.beit-hadeshen), then the vessels
   // back on the silver table ⚙; out by the south chambers
   const dsh = A.deshenStand;
-  const vesselsBack = (S, k, name, ash) => {
+  const vesselsBack = (S, k, name, ash, after = 0) => {
     const path = [[steps.foot, 321.0, AZ], [P.apronX, 320.9, AZ], way.sw, [200.4, 302.0, AZ], [203.4, 296.0, AZ], [203.4, 279.5, AZ]];
     const cw = S === I1 ? 'walk' : 'carry_walk';
     if (ash) {
@@ -756,11 +757,15 @@ export function buildMorning(ctx, P, W, D) {
       once(S, 'pour_low', { heading: 255, props: [landing(`${name}:ash/${k ? 0.3 : 0.7}>0`, dsh[0] + 0.4 * k - 1.05, dsh[1] - 0.6 + 0.9 * k, AZ + 0.1), null] });
       S.act(0.02, { pose: 'stand', heading: 255, props: [name, null] });
       S.walk([[224.6, 273.6, AZ], [207.5, 275.4, AZ], [tableE[0], A.onSilver(k)[1], AZ]], { speed: 1.0, pose: 'walk' });
-    } else S.walk([...path, [207.0, 283.6, AZ], [tableE[0], A.onSilver(k)[1], AZ]], { speed: 1.0, pose: cw });
+    } else { // round the table's north end, one after another
+      S.walk([...path.slice(0, -1), [203.4, 283.7, AZ], ...(after ? [[206.4, 283.7, AZ], [208.6, 284.2, AZ]] : [[207.0, 283.6, AZ]])], { speed: 1.0, pose: cw });
+      if (after && S.now() < after + 0.1) S.until(after + 0.1, { pose: 'stand', heading: 215 });
+      S.walk([[tableE[0], A.onSilver(k)[1], AZ]], { speed: 0.9, pose: cw });
+    }
     S.act(0.06, { pose: 'reach_table', phase: [0, 0.4], heading: 270 });
     const tDown = S.now();
     S.act(0.05, { pose: 'reach_table', phase: [0.7, 1], props: null });
-    S.walk([[203.4, 279.5, AZ], [196.0, 279.0, AZ], ...[...way.medichinOut].reverse(), P.doors.medichin], { speed: WALK });
+    S.walk([[207.4, 279.2, AZ], [203.4, 278.9, AZ], [196.0, 279.0, AZ], ...[...way.medichinOut].reverse(), P.doors.medichin], { speed: WALK });
     S.hide(S.now() + 0.01);
     if (name) out.after[name] = tDown;
     return tDown;
@@ -768,11 +773,13 @@ export function buildMorning(ctx, P, W, D) {
   const tTeniBack = vesselsBack(A2, 0, 'teni', true);
   const tKuzBack = vesselsBack(B2, 1, 'kuz', true);
   const tGoldBack = vesselsBack(P1, 2, 'machtah_gold', false);
-  const tKafBack = vesselsBack(I1, 3, 'kaf', false);
-  F1.walk([[steps.foot, 321.6, AZ], [P.apronX, 320.9, AZ], way.sw, [200.4, 302.0, AZ], [203.4, 296.0, AZ], [203.4, 283.0, AZ], [207.0, 283.6, AZ], [tableE[0] + 0.6, A.onSilver(3)[1] + 0.6, AZ]], { speed: 1.0, pose: 'walk' });
+  const tKafBack = vesselsBack(I1, 3, 'kaf', false, tGoldBack);
+  F1.walk([[steps.foot, 321.6, AZ], [P.apronX, 320.9, AZ], way.sw, [200.4, 302.0, AZ], [203.4, 296.0, AZ], [203.4, 283.7, AZ], [207.6, 285.0, AZ], [209.2, 286.4, AZ]], { speed: 1.0, pose: 'walk' });
+  if (F1.now() < tKafBack + 0.1) F1.until(tKafBack + 0.1, { pose: 'stand', heading: 225 });
+  F1.walk([[tableE[0], A.onSilver(3)[1], AZ]], { speed: 0.9, pose: 'walk' });
   F1.act(0.06, { pose: 'reach_table', phase: [0, 0.4], heading: 260 });
   F1.act(0.05, { pose: 'reach_table', phase: [0.7, 1], props: null });     // the bazach back into the kaf ⚙
-  F1.walk([[203.4, 279.5, AZ], [196.0, 279.0, AZ], ...[...way.medichinOut].reverse(), P.doors.medichin], { speed: WALK });
+  F1.walk([[207.4, 279.2, AZ], [203.4, 278.9, AZ], [196.0, 279.0, AZ], ...[...way.medichinOut].reverse(), P.doors.medichin], { speed: WALK });
   F1.hide(F1.now() + 0.01);
   out.vessels = { teni: tTeniBack, kuz: tKuzBack, machtah_gold: tGoldBack, kaf: tKafBack, lockup: LK0 };
   // the Teni and the Kuz stay on the silver table until the vessels go back in at the locking ⚙
