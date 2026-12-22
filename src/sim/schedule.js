@@ -20,6 +20,9 @@ export function sitePoint(ctx, spec) {
   return null;
 }
 
+/** an occasion's event (`occasion`: one tag or a list) only on a date that has one of them */
+const onOccasion = (ev, occ) => !ev.occasion || [].concat(ev.occasion).some((k) => (occ || []).includes(k));
+
 export function createSchedule(ctx, mod, zones) {
   const time = ctx.time;
   const ALL = Array.isArray(mod?.EVENTS) ? mod.EVENTS : Array.isArray(mod?.default) ? mod.default : [];
@@ -43,7 +46,7 @@ export function createSchedule(ctx, mod, zones) {
   function dayOk(ev) {
     const d = time?.dayType;
     // an occasion's event (Rosh Chodesh) only on a date that has it (ctx.time.occasions)
-    if (ev.occasion && !(time?.occasions || []).includes(ev.occasion)) return false;
+    if (!onOccasion(ev, time?.occasions)) return false;
     if (Number.isInteger(ev.onWeekday) && ev.onWeekday !== time?.weekday) return false;
     return !ev.dayTypes || !d || ev.dayTypes.includes(d);
   }
@@ -287,7 +290,7 @@ export function createSchedule(ctx, mod, zones) {
     const occasions = occasionsOf(hebrewDate(date));
     let list = null;
     if (eventsFor) { try { list = eventsFor(dayType, { dayType, date, occasions, weekday: wd }); } catch { list = null; } }
-    if (!Array.isArray(list)) list = ALL.filter((ev) => (!ev.dayTypes || ev.dayTypes.includes(dayType)) && (!ev.occasion || occasions.includes(ev.occasion)) && (!Number.isInteger(ev.onWeekday) || ev.onWeekday === wd));
+    if (!Array.isArray(list)) list = ALL.filter((ev) => (!ev.dayTypes || ev.dayTypes.includes(dayType)) && onOccasion(ev, occasions) && (!Number.isInteger(ev.onWeekday) || ev.onWeekday === wd));
     const out = [];
     // resolve with the next date's zmanim: time.resolve reads time.zmanim (synchronous; restored at once)
     const z0 = time.zmanim;

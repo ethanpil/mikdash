@@ -612,6 +612,10 @@ const wrap = (t) => ((t % 1440) + 1440) % 1440;
  * midnight, shaahDay? }). opts.prevDayType — day type of the previous civil date (its night's tail is this date's
  * small hours; default: 'friday' before a 'shabbat', 'shabbat' before nothing known → 'weekday').
  * opts.hebrew — { month (Nisan = 1), day } of the daytime, to open the bikkurim lane in season.
+ * opts.occasions — ctx.time.occasions: on Yom Kippur and Rosh Hashana no individual's offering is brought; on a pilgrim
+ * festival's yom tov only the olah of appearing and the shelamim of the festival and its joy (Beitzah 2:4; Chagigah 1:3;
+ * Rambam Chagigah 1:8–10), and nothing left over is burned (Shabbat 24b); on the eve of Pesach no todah, whose loaves are
+ * chametz (Pesachim 13b). [] of occasions: the ordinary day.
  * Returns [{ id, t0, t1, offerings: [type ids], lanes: [lane ids], note, sources }].
  */
 export function offeringWindows(dayType, zmanim, opts = {}) {
@@ -639,18 +643,20 @@ export function offeringWindows(dayType, zmanim, opts = {}) {
     add('turning', Math.max(0, midnight > 720 ? 0 : midnight), z.alot - 39, [], ['ramp'], 'limbs and fats turned on the pile until the clearing (Rambam TuM 1:6)', ['Rambam TuM 1:6', 'Tamid 2:1']);
   }
 
-  if (dayType !== 'shabbat') {
-    add('notar', z.sunrise + 106, z.sunrise + 136, ['chatat', 'asham'], ['blood'], 'yesterday\'s left-over most-holy meat burned by day in the court, east of the ramp', ['Rambam Pesulei HaMukdashin 19:4–5', 'Rambam MK 7:3']);
-    const day = [...DAILY];
+  const occ = opts.occasions || [];
+  const none = occ.includes('yom-kippur') || occ.includes('rosh-hashana'), yomTov = !none && occ.includes('yom-tov');
+  if (dayType !== 'shabbat' && !none) {
+    if (!yomTov) add('notar', z.sunrise + 106, z.sunrise + 136, ['chatat', 'asham'], ['blood'], 'yesterday\'s left-over most-holy meat burned by day in the court, east of the ramp', ['Rambam Pesulei HaMukdashin 19:4–5', 'Rambam MK 7:3']);
+    const day = yomTov ? ['olah', 'shelamim'] : occ.includes('erev-pesach') ? DAILY.filter((k) => k !== 'todah') : [...DAILY];
     const h = opts.hebrew;
     const inSeason = (h && OFFERING_TYPES.bikkurim.season) ? (() => {
       const md = (x) => x.month * 100 + x.day; const s = OFFERING_TYPES.bikkurim.season; const v = h.month * 100 + h.day;
       return (v >= md(s.recite.from) && v <= md(s.recite.to)) ? 'recite' : (v >= md(s.noRecite.from) && v <= md(s.noRecite.to)) ? 'no-recite' : null;
     })() : null;
-    if (inSeason) day.push('bikkurim');
+    if (inSeason && !yomTov) day.push('bikkurim');
     add('individual', z.sunrise + 106, dayH(8.3), day, Object.keys(OFFERING_RULES.lanes).filter((k) => k !== 'note'),
       `individuals' offerings between the temidim${inSeason ? `; bikkurim in season (${inSeason === 'recite' ? 'with' : 'without'} the declaration)` : ''}`, ['Pesachim 58b', 'Pesachim 59a', 'Rambam TuM 1:3']);
-    add('meal-day', dayH(3), dayH(8.3), ['chatat', 'asham', 'chatat-haof', 'minchat-solet', 'minchat-machavat', 'minchat-marcheshet', 'minchat-maafeh', 'minchat-chotei'], [], 'male kohanim eat the most-holy portions in the court', ['Zevachim 5:3']);
+    add('meal-day', dayH(3), dayH(8.3), ['chatat', 'asham', 'chatat-haof', 'minchat-solet', 'minchat-machavat', 'minchat-marcheshet', 'minchat-maafeh', 'minchat-chotei'].filter((k) => !yomTov || k === 'chatat'), [], 'male kohanim eat the most-holy portions in the court', ['Zevachim 5:3']);
     // after the afternoon tamid: the day's last fats and limbs; on Friday only until sunset
     add('evening-burning', dayH(9.65), dayType === 'friday' ? z.sunset - 2 : nightMid, ['olah', 'chatat', 'asham', 'shelamim', 'todah', 'bechor'], ['ramp'],
       dayType === 'friday' ? 'the last fats and limbs on the fire before Shabbat (Rambam TuM 1:7 with Kesef Mishneh; Yoma 46a)' : 'the day\'s remaining fats and limbs on the fire until midnight; fallen limbs put back',

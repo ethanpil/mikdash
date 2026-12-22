@@ -28,6 +28,10 @@
 //              the lower ramp (as the tamid's wine — Tamid 4:3) for libation-song's pourer, whose pour starts the song
 //   goat       its fats (eimurim_goat) up after the olot's limbs (Zevachim 10:2: "the limbs of an olah before the fats of a
 //              chatat"); its meat left hanging for the kohanim's meal (Zevachim 5:3 — not staged)
+// The same plan stages any festival's musaf (buildMusaf(ctx, sim, spec); docs/decisions/festivals.md "The musaf"): spec
+// names the windows' events, the animals (a selection of ANIMALS), when the round starts and where the limbs are laid —
+// 'horns' (Rosh Chodesh alone) or 'ramp', the lower half of the ramp on its east side (Rambam TuM 6:3), from where the
+// same men take them up to the fire ⚙.
 // ⚙ = staging (docs/decisions/rosh-chodesh.md). Absolute minutes, unwrapped near sunrise; wrapped at the end.
 import { Script, SPEED, jit, walkMin, headingOf } from '../g2/lib.js';
 import { places, rampDown } from '../g2/places.js';
@@ -50,6 +54,8 @@ export const ANIMALS = [
   { key: 'L7', kind: 'lamb', pool: 'lambs', slot: 6, ring: [221, 355.5], lane: 225, team: 0, crew: 'lambs', c0: 48, pillar: 5 },
   { key: 'goat', kind: 'goat', pool: 'goat', slot: 0, ring: [229, 359.5], lane: 225, team: 2, crew: 'goat', pillar: 0 },
 ];
+/** the eighth lamb of 16 Nisan, that comes with the omer (Vayikra 23:12): the free ring, the second lamb's hook after it */
+export const L8 = { key: 'L8', kind: 'lamb', pool: 'lambs', slot: 7, ring: [229, 355.5], lane: 225, team: 1, crew: 'lambs', c0: 56, pillar: 2 };
 /** the processions to the altar, in order (bulls last: their flaying is longest ⚙) */
 export const PROCESSIONS = ['L1', 'L2', 'L3', 'ram', 'L4', 'L5', 'L6', 'L7', 'bullA', 'bullB'];
 /** crew pools and their sizes (Yoma 2:5–7); 'teams' = three slaughterers and three receivers; 'goat' = its flayer and holder */
@@ -121,29 +127,48 @@ function evWin(sim, id, base) {
   return [t0, t0 + ((w[1] - w[0] + 1440) % 1440)];
 }
 
+/** Rosh Chodesh's musaf (Bamidbar 28:11–15) */
+export const RC_SPEC = {
+  ev: { slaughter: 'rc-musaf-slaughter', goat: 'rc-goat-chatat', flaying: 'rc-musaf-flaying', limbs: 'rc-musaf-limbs', song: 'rc-musaf-song' },
+  animals: ANIMALS, crews: CREWS, procs: PROCESSIONS, lay: 'horns',
+};
+export const buildRC = (ctx, sim) => buildMusaf(ctx, sim, RC_SPEC);
+/** the minutes of the cuts after a round's start, in the verse's order (each waits for its team's receiver) ⚙ */
+const CUTS = [['bullA', 1.6], ['bullB', 2.6], ['ram', 3.6], ['L1', 5.2], ['L2', 6.2], ['L3', 7.2], ['L4', 8.6], ['L5', 9.6], ['L6', 10.6], ['L7', 12.0], ['L8', 13.0], ['goat', 13.6]];
+
 /**
- * The plan for the current date, or null when it is not Rosh Chodesh (no 'rc-musaf-slaughter' event today). Returns
+ * One round of a musaf on the current date, or null when its event does not run today. spec: { ev (event ids),
+ * animals, crews, procs, lay: 'horns' | 'ramp', at? (minutes after the slaughter's window opens at which the round
+ * starts), free? (absolute minute from which the altar's top is free: the round before), until? (absolute minute its last
+ * hides and carcass are gone), wine? (false: no jug left for the song — not the last round), solo? (Yom Kippur: the one
+ * man who does the whole service, g9/yk/musaf.js — slay(a) → { cut, blood } in place of the teams; take(S, props, pose, t)
+ * → the minute he throws what S hands him; wine(S, t) → the minute he pours; near(t): he stands by the pile) }. Returns
  * { M0, win: { slaughter, goat, flaying, limbs, song }, scripts: { [crew]: Script[] }, animals: { [pool]: Script[] },
  * leads: [[t0, t1, animalPool, slot, crewPool, crewSlot]], items, t, at, procs, wine: { at, laid, pick }, warn }.
  */
-export function buildRC(ctx, sim) {
+export function buildMusaf(ctx, sim, spec) {
   const zm = ctx.time?.zmanim || {};
   const sr = zm.sunrise ?? 356;
-  const W = evWin(sim, 'rc-musaf-slaughter', sr);
+  const EV = spec.ev, onRamp = spec.lay === 'ramp', solo = spec.solo || null;
+  const W = evWin(sim, EV.slaughter, sr);
   if (!W) return null;
   const win = {
-    slaughter: W, goat: evWin(sim, 'rc-goat-chatat', sr), flaying: evWin(sim, 'rc-musaf-flaying', sr),
-    limbs: evWin(sim, 'rc-musaf-limbs', sr), song: evWin(sim, 'rc-musaf-song', sr),
+    slaughter: W, goat: evWin(sim, EV.goat, sr), flaying: evWin(sim, EV.flaying, sr),
+    limbs: evWin(sim, EV.limbs, sr), song: evWin(sim, EV.song, sr),
   };
-  const M0 = W[0];
+  const M0 = W[0] + (spec.at || 0);
+  const lastProc = spec.procs[spec.procs.length - 1];
+  // when the round's hides and its goat's carcass are cleared
+  const until = spec.until ?? (win.limbs ? win.limbs[1] : NaN);
   const m = (u) => M0 + u;
   const P = places(ctx), A = P.altar, R = P.ramp, ZT = A.ZT, gz = P.gazit;
   const wk = A.wk;
   const warn = [];
   const items = [];
   const t = { cut: {}, hang: {}, row: {}, rowEnd: {}, top: {}, toss: {}, pour: [], blood: {} };
-  const scripts = Object.fromEntries(Object.entries(CREWS).map(([k, n]) => [k, Array.from({ length: n }, () => null)]));
-  const animals = { bulls: [null, null], ram: [null], lambs: Array.from({ length: 7 }, () => null), goat: [null] };
+  const scripts = Object.fromEntries(Object.entries(spec.crews).map(([k, n]) => [k, Array.from({ length: n }, () => null)]));
+  const animals = {};
+  for (const a of spec.animals) (animals[a.pool] ||= [])[a.slot] = null;
   const leads = [];
 
   // ---------------------------------------------------------------------------------------------- places
@@ -175,7 +200,7 @@ export function buildRC(ctx, sim) {
   const exitTop = (x0) => [[wk.E, wk.N, ZT], [wk.W, wk.N, ZT], [wk.W, wk.S, ZT], [R.west + 1.6, wk.S, ZT], ...rampDown(P, R.west + 1.6 + x0)];
 
   // ---------------------------------------------------------------------------------------------- the animals' places
-  const AN = ANIMALS.map((a) => {
+  const AN = spec.animals.map((a) => {
     const hook = Number.isFinite(a.pillar) ? P.slaughter.hook(a.pillar) : null;
     const h = HALF[a.kind];
     const spot = [a.ring[0] + 0.15, a.ring[1] + h, Z];
@@ -227,16 +252,22 @@ export function buildRC(ctx, sim) {
   // ---------------------------------------------------------------------------------------------- the teams
   // three slaughterers and three receivers out of the Gazit to their first rings; the cuts in the verse's order, each
   // team's next when its receiver is back from the corners ⚙
-  const order = [['bullA', 1.6], ['bullB', 2.6], ['ram', 3.6], ['L1', 5.2], ['L2', 6.2], ['L3', 7.2], ['L4', 8.6], ['L5', 9.6], ['L6', 10.6], ['L7', 12.0], ['goat', 13.6]];
+  const order = (spec.cuts || CUTS).filter(([k]) => byKey[k]);
   const S = [0, 1, 2].map((k) => Script.from(m(-2.4 + 0.3 * k), gz.inside, 90, `slaughterer${k}`));
   const Rv = [0, 1, 2].map((k) => Script.from(m(-2.25 + 0.3 * k), gz.inside, 90, `receiver${k}`));
-  for (let k = 0; k < 3; k++) {
+  if (!solo) for (let k = 0; k < 3; k++) {
     S[k].walk([...north, [200, NP - 1.4 - 0.5 * k, Z]], { speed: SPEED.walk, props: KN });
     Rv[k].walk([...north, [199.4, NP - 2.2 - 0.5 * k, Z]], { speed: SPEED.walk, props: MZ });
   }
   const ready = [m(0), m(0), m(0)];         // when each team's receiver can be at its next ring
   for (const [key, u] of order) {
     const a = byKey[key];
+    if (solo) {
+      const q = solo.slay(a, Math.max(m(u), a.arrive + 0.6));
+      t.cut[key] = q.cut; t.blood[key] = q.blood; a.bind = q.cut - 0.75;
+      if (a.kind === 'goat') t.goatBloodEnd = q.end;
+      continue;
+    }
     const k = a.team, s = S[k], r = Rv[k];
     // to the ring: from the Gazit by the passage north of the nanasin and down the animal's lane; between rings by the
     // nearest lane, the strip north of the altar and the next lane — never across a ring column ⚙
@@ -298,7 +329,7 @@ export function buildRC(ctx, sim) {
     }
     ready[k] = r.now();
   }
-  for (let k = 0; k < 3; k++) {
+  if (!solo) for (let k = 0; k < 3; k++) {
     S[k].walk([[laneNear(S[k].cur[0]), S[k].cur[1], Z], [laneNear(S[k].cur[0]), 376, Z], [laneNear(S[k].cur[0]), NP + 2.2, Z], [200, NP + 2.2, Z], ...backN], { speed: SPEED.walk, props: KN });
     Rv[k].walk([[199.4, 350, Z], [199.4, NP + 2.2, Z], ...backN], { speed: SPEED.walk, props: MZ });
     scripts.teams[2 * k] = S[k];
@@ -343,7 +374,7 @@ export function buildRC(ctx, sim) {
       lb.until(a.flay0 + 0.14 * F, { pose: 'bound', phase: 0, heading: 180 });
       items.push({ name: 'bull_flaying', show: [a.flay0 + 0.14 * F, a.flay0 + 0.72 * F], keys: at0 });
       a.dressed = { name: 'bull_dressed', show: [a.flay0 + 0.72 * F, NaN], keys: at0 };
-      items.push(a.dressed, { name: 'hide_bull', show: [a.flay0 + 0.72 * F, win.limbs ? win.limbs[1] : a.flay0 + 50], keys: at0 });
+      items.push(a.dressed, { name: 'hide_bull', show: [a.flay0 + 0.72 * F, Number.isFinite(until) ? until : a.flay0 + 50], keys: at0 });
       for (let c = 0; c < 2; c++) {
         const s = crewOf(a, c);
         const at = [a.spot[0] - 2.0, a.spot[1] + (c ? 1.1 : -0.9), Z];      // both on its west side; the parts are given east
@@ -378,14 +409,17 @@ export function buildRC(ctx, sim) {
     a.flayer0 = s0;
   }
   // the goat on the first lamb's hook: that lamb's parts must be gone first
-  if (t.hang.goat < t.hang.L1 + FLAY.lamb + 1.5) warn.push('goat hung before L1 is cut down?');
+  if (byKey.goat && byKey.L1 && t.hang.goat < t.hang.L1 + FLAY.lamb + 1.5) warn.push('goat hung before L1 is cut down?');
 
   // ---------------------------------------------------------------------------------------------- the processions
   // one at a time on the east side of the altar's top: a procession's file reaches the top when the last one's flour
   // men have thrown theirs and gone (eastFree); the wine men up the west half when its men have come down (Zevachim 6:3)
-  let eastFree = -Infinity, swFree = -Infinity;
+  let eastFree = solo ? solo.up(spec.free) : spec.free ?? -Infinity, swFree = eastFree;
   const procs = [];
   const walkTo = (pts, sp) => walkMin(pts[0], pts.slice(1), sp);
+  // the lower half of the ramp, its east side: where a file lays its parts (the first the highest), then takes them up ⚙
+  const RAMP_LAY = 1.6;                                 // minutes a file spends there
+  const layY = (i) => R.halfY - 1.2 - 1.25 * i;
   // ---------------------------------------------------------------------------------------------- a bull's file
   // (people props bull_*, clips carry_heavy / lay_heavy / toss_heavy; docs/decisions/rosh-chodesh.md "Bull-scale props")
   // Each part goes to its group: one man, or two or three side by side carrying the limb whole between them (Yoma 2:7;
@@ -399,8 +433,8 @@ export function buildRC(ctx, sim) {
   const XE = P.way.eastLine + 2.5;                      // east of the men going home up the east line
   const leftOf = (h) => { const r = (h * Math.PI) / 180; return [-Math.cos(r), Math.sin(r)]; };
   const off = (c, h, dx) => { const [lx, ly] = leftOf(h); return [c[0] + dx * lx, c[1] + dx * ly, c[2] ?? Z]; };
-  function bullFile(a, spec, key) {
-    const gs = bullGroups(spec), ng = gs.length;
+  function bullFile(a, carry, key) {
+    const gs = bullGroups(carry), ng = gs.length;
     const tpS = [a.spot[0] + 2.7, a.spot[1] - 1.9, Z], tpN = [a.spot[0] + 2.7, a.spot[1] + 1.6, Z];
     const tp = (g) => (g % 2 ? tpN : tpS);
     const hT = (g) => headingOf(tp(g)[0], tp(g)[1], a.spot[0], a.spot[1]);
@@ -416,10 +450,11 @@ export function buildRC(ctx, sim) {
     const yF = R.foot - 0.5;
     const toFoot = [[XE, rowY, Z], [XE, 303.0, Z], [231.2, 303.0, Z], [231.2, yF, Z], [R.east, yF, Z]];
     const onTop = (g) => [[wk.E - gs[g].ext, wk.S + gs[g].ext, ZT], [wk.E - 0.2 - gs[g].ext, slotY[g], ZT]];
+    const layG = (g) => { const y = R.halfY - 1.6 - 2.1 * (g >> 1); return [g % 2 ? R.mid + 1.9 : R.mid + 5.9, y, R.kevZ(y)]; };
     const LAY_X = wk.E - 0.4;                            // the lead faces east here: his part goes on the walk's outer half
     // timing: the takes 0.16 min apart, the row pushed so the file reaches the top when the east walk is free
     const takeDur = 0.16 * ng + 0.45;
-    const toTop = walkTo([[rowX[0], rowY, Z], ...toFoot, ...upEast(R.east), ...onTop(0)], SP.file) + 0.2;
+    const toTop = walkTo([[rowX[0], rowY, Z], ...toFoot, ...upEast(R.east), ...onTop(0)], SP.file) + 0.2 + (onRamp ? RAMP_LAY + 0.4 : 0);
     const row0 = Math.max(a.flay0 + FLAY.bull, eastFree - takeDur - toTop + 0.2);
     t.row[key] = row0;
     const tw = (g) => row0 + 0.16 * g;
@@ -438,10 +473,28 @@ export function buildRC(ctx, sim) {
       s.walk([...via, [rowX[g], yW, Z], [rowX[g], rowY, Z]], { speed: SPEED.slow, pose: 'carry_heavy_walk', props });
       s.until(rowEnd + 0.03 * g, { pose: 'carry_heavy', heading: 90, props, sway: 2, seed: 0x7b20 + g });
       s.walk(toFoot, { speed: SP.file, pose: 'carry_heavy_walk', props });
+      if (onRamp) { s.walk([[layG(g)[0], yF, Z], [layG(g)[0], R.foot + 0.6, R.kevZ(R.foot + 0.6)], layG(g)], { speed: SP.ramp, pose: 'carry_heavy_walk', props }); return; }
       s.walk(upEast(R.east + jit(0x7b31, 0.15, key, g)), { speed: SP.ramp, pose: 'carry_heavy_walk', props });
       s.walk(onTop(g), { speed: SP.ramp, pose: 'carry_heavy_walk', props, zExact: true });
       tTop.push(s.now());
     });
+    if (onRamp) {
+      // in two columns on the ramp's lower half, laid before them, then taken up again two by two, the highest first
+      const tl = C.map((s, g) => { s.act(0.12, { pose: 'lay_heavy', phase: [0, 0.5], heading: 0, props: [gs[g].c.right, null] }); const x = s.now(); s.act(0.12, { pose: 'lay_heavy', phase: [0.5, 1], heading: 0 }); return x; });
+      const all = Math.max(...tl) + 0.5;
+      t.lay = t.lay || {}; t.lay[key] = [Math.min(...tl), all];
+      C.forEach((s, g) => {
+        const props = [gs[g].c.right, null], at = layG(g);
+        s.until(all + 0.07 * g, { pose: 'stand', heading: 0, sway: 3, seed: 0x7b58 + g });
+        s.act(0.12, { pose: 'lay_heavy', phase: [1, 0.5], heading: 0 });
+        const la = off(at, 0, gs[g].dx[0]), y = la[1] + 1.08;
+        items.push({ name: props[0], show: [tl[g], s.now()], keys: [{ t: tl[g], X: la[0], Y: y, Z: R.kevZ(y) + 0.05, h: 0 }], part: [key, g] });
+        s.act(0.12, { pose: 'lay_heavy', phase: [0.5, 0], heading: 0, props });
+        s.walk(upEast(at[0] + (R.east - at[0]) * 0.4).slice(1), { speed: SP.ramp, pose: 'carry_heavy_walk', props });
+        s.walk(onTop(g), { speed: SP.ramp, pose: 'carry_heavy_walk', props, zExact: true });
+        tTop.push(s.now());
+      });
+    }
     // laid between the horns on the walk's outer half, a breath for all to see, then picked up and thrown on the pile
     const allLaid = Math.max(...tTop) + 0.45;
     const tToss0 = allLaid + 0.5;
@@ -449,6 +502,16 @@ export function buildRC(ctx, sim) {
     const tossAt = [];
     gs.forEach((gr, g) => {
       const s = C[g], props = [gr.c.right, null];
+      if (onRamp) {
+        if (solo && !g) solo.near(tToss0 - 0.2);
+        s.until(tToss0 + 0.1 * g - 0.18, { pose: 'carry_heavy', face: [224, 321.5], props, sway: 2, seed: 0x7b50 + g, zExact: true });
+        s.act(0.18, { pose: 'toss_heavy', phase: [0, 0.55], face: [224, 321.5], props, zExact: true });
+        tossAt.push(s.now());
+        (s.thrown ||= []).push({ t: s.now(), at: s.cur.slice(), h: s.h, pose: 'toss_heavy', props: [props[0], null] });
+        throwers.push(s);
+        s.act(0.14, { pose: 'toss_heavy', phase: [0.55, 1], face: [224, 321.5], zExact: true });
+        return;
+      }
       s.act(0.06, { pose: 'carry_heavy', heading: 90, props, zExact: true });
       s.shift([LAY_X, s.cur[1], ZT], 0.04, { pose: 'carry_heavy_walk', heading: 90, props, zExact: true });
       s.act(0.15, { pose: 'lay_heavy', phase: [0, 0.5], heading: 90, props, zExact: true });
@@ -507,29 +570,30 @@ export function buildRC(ctx, sim) {
       });
     });
     for (const s of C) warn.push(...s.warn);
+    if (solo) solo.wait(Math.max(...tossAt) + 0.2);
     return { nf, lastDown };
   }
 
-  for (const key of PROCESSIONS) {
+  for (const key of spec.procs) {
     const a = byKey[key];
-    const spec = CARRY[a.kind];
-    const n = spec.length;
+    const carry = CARRY[a.kind];
+    const n = carry.length;
     const isBull = a.kind === 'bull';
     // a bull's parts go by groups (bullFile above); the lamb's, the ram's: each carrier his own, two take points
-    const { nf, lastDown: down0 } = isBull ? bullFile(a, spec, key) : (() => {
+    const { nf, lastDown: down0 } = isBull ? bullFile(a, carry, key) : (() => {
       // take points (two, alternating) and the row (Tamid 4:3: "they stood in a row with the limbs in their hands")
       const take = [[a.hook[0] + 1.0, a.hook[1] - 1.35, Z], [a.hook[0] + 0.2, a.hook[1] - 2.05, Z]];
       const faceT = [a.hook[0], a.hook[1]];
       const rowY = a.hook[1] - 3.45;
       const rowX0 = a.hook[0] + 0.4;
-      const flesh = spec.map((c, i) => [c, i]).filter(([c]) => c.role === 'limb' || c.role === 'innards');
+      const flesh = carry.map((c, i) => [c, i]).filter(([c]) => c.role === 'limb' || c.role === 'innards');
       const nf = flesh.length;
       const rowAt = (i) => [rowX0 - 1.2 * (nf - 1 - i), rowY, Z];     // the head of the file stands farthest west
       const fromRowToTop = [...toRamp(rowY), rampFootE(), ...upEast(R.east)];
       // the earliest the parts can be handed out, then pushed so the file reaches the top after eastFree
       const ready = a.flay0 + FLAY[a.kind];
       const takeDur = 0.11 * nf + 0.35;
-      const toTop = walkTo([rowAt(0), ...fromRowToTop], SP.file) + 0.2;
+      const toTop = walkTo([rowAt(0), ...fromRowToTop], SP.file) + 0.2 + (onRamp ? RAMP_LAY : 0);
       let row0 = Math.max(ready, eastFree - takeDur - toTop + 0.2);
       t.row[key] = row0;
       // the flayer until then
@@ -585,13 +649,35 @@ export function buildRC(ctx, sim) {
       a.dressed.show[1] = tw(nf - 1);
       // the file: head first, 0.02 min apart (≈ 1.3 m) to the ramp, up its east half, along the south and east walk
       const tTop = [];
-      flesh.forEach(([c, ci], i) => {
+      const file = flesh.map(([c, ci], i) => {
+        void ci;
         const s = takes[i];
         const props = [c.right, c.left];
         const wp = c.pose === 'carry' ? 'carry_walk' : 'carry_limbs_walk';
         s.until(rowEnd + 0.03 * i, { pose: c.pose, heading: 270, props, sway: 3, seed: 0x7b20 + i });
         s.walk([...toRamp(rowY), rampFootE(jit(0x7b30, 0.3, key, i))], { speed: SP.file, pose: wp, props });
-        s.walk(upEast(R.east + jit(0x7b31, 0.25, key, i)), { speed: SP.ramp, pose: wp, props });
+        if (onRamp) s.walk([[R.east, R.foot + 0.6, R.kevZ(R.foot + 0.6)], [R.east, layY(i), R.kevZ(layY(i))]], { speed: SP.ramp, pose: wp, props });
+        return { s, props, wp };
+      });
+      if (onRamp) {
+        // laid on the ramp before each man, a breath with all of them there, then taken up again, the highest first
+        const tl0 = file.map(({ s, props }) => { s.act(0.12, { pose: 'bow', phase: [0, 0.45], heading: 0, props }); const x = s.now(); s.act(0.1, { pose: 'bow', phase: [0.7, 1], heading: 0 }); return x; });
+        const all = Math.max(...tl0) + 0.5;
+        t.lay = t.lay || {}; t.lay[key] = [Math.min(...tl0), all];
+        file.forEach(({ s, props }, i) => {
+          const tp = all + 0.05 * i, y = layY(i) + 0.75;
+          s.until(tp, { pose: 'stand', heading: 0, sway: 4, seed: 0x7b48 + i });
+          s.act(0.1, { pose: 'bow', phase: [0, 0.45], heading: 0 });
+          const names = props.filter(Boolean), tk = s.now();
+          names.forEach((nm, j) => items.push({ name: nm, show: [tl0[i], tk], keys: [{ t: tl0[i], X: R.east + (names.length > 1 ? (j ? 0.34 : -0.34) : 0), Y: y, Z: R.kevZ(y) + 0.07, h: 90 + jit(0x7b41, 10, key, i * 2 + j) }], part: [key, i] }));
+          s.act(0.1, { pose: 'bow', phase: [0.7, 1], heading: 0, props });
+        });
+      }
+      flesh.forEach(([c, ci], i) => {
+        void c; void ci;
+        const { s, props, wp } = file[i];
+        if (onRamp) s.walk(upEast(R.east + jit(0x7b31, 0.25, key, i)).slice(1), { speed: SP.ramp, pose: wp, props });
+        else s.walk(upEast(R.east + jit(0x7b31, 0.25, key, i)), { speed: SP.ramp, pose: wp, props });
         const slotY = wk.N - 1.6 - 1.12 * i;
         s.walk([[wk.E, wk.S, ZT], [wk.E - 0.2, slotY, ZT]], { speed: SP.ramp, pose: wp, props, zExact: true });
         tTop.push(s.now());
@@ -605,6 +691,23 @@ export function buildRC(ctx, sim) {
       flesh.forEach(([c, ci], i) => {
         const s = takes[i];
         const slotY = wk.N - 1.6 - 1.12 * i;
+        if (solo) {
+          tossAt.push(solo.take(s, [c.right, c.left], c.pose, tToss0));
+          s.act(0.08, { pose: 'stand', heading: 0, zExact: true, props: s.left || null });
+          s.walk(exitTop(jit(0x7b60, 0.3, key, i)), { speed: SPEED.walk, props: s.left || null });
+          s.walk(home(R.west + 1.6 + jit(0x7b61, 0.3, key, i)), { speed: SPEED.walk, props: s.left || null });
+          return;
+        }
+        if (onRamp) {
+          s.until(tToss0 - 0.3 + 0.07 * i, { pose: c.pose, face: [224, 321.5], props: [c.right, c.left], sway: 3, seed: 0x7b50 + i, zExact: true });
+          s.act(0.3, { pose: 'toss', phase: [0, 1], face: [224, 321.5], props: [c.right, c.left], zExact: true });
+          throwers.push(s);
+          tossAt.push(s.now());
+          s.act(0.08, { pose: 'stand', heading: 0, zExact: true });
+          s.walk(exitTop(jit(0x7b60, 0.3, key, i)), { speed: SPEED.walk });
+          s.walk(home(R.west + 1.6 + jit(0x7b61, 0.3, key, i)), { speed: SPEED.walk });
+          return;
+        }
         s.act(0.12, { pose: 'bow', phase: [0, 0.45], heading: 90, props: [c.right, c.left], zExact: true });
         const tl = s.now();
         s.act(0.1, { pose: 'bow', phase: [0.7, 1], heading: 90, zExact: true });
@@ -626,7 +729,7 @@ export function buildRC(ctx, sim) {
     let lastDown = down0;
     // the flour men: from the chavitin makers' chamber by Nikanor (as g6/musaf.js ⚙) behind the file, up the east half;
     // they wait at the south-east corner until the limbs are on the fire, then throw the flour on the pile
-    const fl = spec.map((c, i) => [c, i]).filter(([c]) => c.role === 'flour');
+    const fl = carry.map((c, i) => [c, i]).filter(([c]) => c.role === 'flour');
     let tFlourEnd = t.toss[key][1];
     fl.forEach(([c, ci], j) => {
       const tArr = t.top[key][1] + 0.3 + 0.12 * j;
@@ -637,23 +740,26 @@ export function buildRC(ctx, sim) {
       const yF = 318.4 + 2.2 * (fl.length - 1 - j);      // the first the farthest north: none passes another
       s.until(t.toss[key][1] + 0.25 + 0.1 * j, { pose: 'carry', heading: 0, props: ['solet', null], zExact: true });
       s.walk([[wk.E - 0.2, wk.S + 0.4, ZT], [wk.E - 0.2, yF, ZT]], { speed: SPEED.ramp, pose: 'carry_walk', props: ['solet', null], zExact: true });
-      s.act(0.08, { pose: 'carry', heading: 270, props: ['solet', null], zExact: true });
-      s.act(0.32, { pose: 'toss', phase: [0, 1], heading: 270, props: ['solet', null], zExact: true });
-      throwers.push(s);
+      if (solo) solo.take(s, ['solet', null], 'carry', s.now());
+      else {
+        s.act(0.08, { pose: 'carry', heading: 270, props: ['solet', null], zExact: true });
+        s.act(0.32, { pose: 'toss', phase: [0, 1], heading: 270, props: ['solet', null], zExact: true });
+        throwers.push(s);
+      }
       tFlourEnd = Math.max(tFlourEnd, s.now());
-      s.act(0.08, { pose: 'stand', heading: 0, zExact: true });
-      s.walk(exitTop(0.2 * j), { speed: SPEED.walk });
+      s.act(0.08, { pose: 'stand', heading: 0, zExact: true, props: s.left || null });
+      s.walk(exitTop(0.2 * j), { speed: SPEED.walk, props: s.left || null });
       lastDown = Math.max(lastDown, s.now());
-      s.walk(home(R.west + 1.6 + 0.2 * j), { speed: SPEED.walk });
+      s.walk(home(R.west + 1.6 + 0.2 * j), { speed: SPEED.walk, props: s.left || null });
       setCrew(a, ci, s);
     });
     // the east walk is free when the last flour man has turned the NE corner
     eastFree = tFlourEnd + 0.6;
     // the wine: up the west half to the silver cups at the SW horn and poured, one after another; the last bull's last
     // jug is left on the lower ramp for the song's pourer (libation-song)
-    const wn = spec.map((c, i) => [c, i]).filter(([c]) => c.role === 'wine');
+    const wn = carry.map((c, i) => [c, i]).filter(([c]) => c.role === 'wine');
     wn.forEach(([c, ci], j) => {
-      const last = key === PROCESSIONS[PROCESSIONS.length - 1] && j === wn.length - 1;
+      const last = spec.wine !== false && key === lastProc && j === wn.length - 1;
       const from = [251, 320.4 + 0.5 * j, 13.5];
       const wait = [R.west - 1.6 - 1.1 * j, R.foot - 2.6, Z];
       const pts = [[246, 320.4, 13.5], [240.5, 320.8, Z], [P.way.eastLine - 0.4, 301, Z], ...P.way.eastBend.slice(1), [231.2, Y_WINE + 0.3 * j, Z], [R.west + 2, Y_WINE, Z], wait];
@@ -680,22 +786,25 @@ export function buildRC(ctx, sim) {
       }
       const start = Math.max(tUp, swFree);
       s.until(start, { pose: 'carry', heading: 0, props: ['wine_jug', null] });
-      const upW = [...upWest(R.west - 1.7), [wk.W + 1.6, wk.S + 0.5, ZT], swAt];
+      const upW = [...upWest(R.west - 1.7), [wk.W + (solo ? 2.6 : 1.6), wk.S + 0.5, ZT], solo ? [wk.W + 1.85, wk.S + 0.35, ZT] : swAt];
       s.walk(upW, { speed: SPEED.ramp, pose: 'carry_walk', props: ['wine_jug', null] });
-      s.act(0.1, { pose: 'carry', heading: 225, props: ['wine_jug', null], zExact: true });
-      t.pour.push(s.now() + 0.1);
-      s.act(0.45, { pose: 'pour', phase: [0, 1], heading: 225, props: ['wine_jug', null], zExact: true });
-      s.act(0.1, { pose: 'stand', heading: 225, props: ['wine_jug', null], zExact: true });
+      if (solo) t.pour.push(solo.wine(s, tFlourEnd));
+      else {
+        s.act(0.1, { pose: 'carry', heading: 225, props: ['wine_jug', null], zExact: true });
+        t.pour.push(s.now() + 0.1);
+        s.act(0.45, { pose: 'pour', phase: [0, 1], heading: 225, props: ['wine_jug', null], zExact: true });
+        s.act(0.1, { pose: 'stand', heading: 225, props: ['wine_jug', null], zExact: true });
+      }
       // back on his heels (Zevachim 6:3): the way he came, facing the altar ⚙ — walked
       s.walk([...upW].reverse().slice(1), { speed: SPEED.ramp, props: ['wine_jug', null] });
       swFree = s.now() + 0.05;
       s.walk([[R.west - 1.7, R.foot - 1.2, Z], ...home(R.west - 1.7)], { speed: SPEED.walk, props: ['wine_jug', null] });
     });
-    procs.push({ key, kind: a.kind, n, flesh: nf, flour: fl.length, wine: wn.length, row: t.row[key], rowEnd: t.rowEnd[key], top: t.top[key], toss: t.toss[key], eastFree });
+    procs.push({ key, kind: a.kind, n, flesh: nf, flour: fl.length, wine: wn.length, row: t.row[key], rowEnd: t.rowEnd[key], top: t.top[key], toss: t.toss[key], eastFree, lay: t.lay?.[key] });
   }
 
   // ---------------------------------------------------------------------------------------------- the goat's fats
-  {
+  if (byKey.goat) {
     const a = byKey.goat;
     const s = a.flayer0;
     const F = FLAY.goat;
@@ -719,14 +828,17 @@ export function buildRC(ctx, sim) {
     s.act(0.1, { pose: 'bow', phase: [0, 0.45], heading: 36 });
     s.act(0.1, { pose: 'bow', phase: [0.7, 1], heading: 36, props: ['eimurim_goat', null] });
     s.walkBy(tAt, pts, { pose: 'carry_walk', props: ['eimurim_goat', null], zExact: false });
-    s.act(0.1, { pose: 'carry', heading: 270, props: ['eimurim_goat', null], zExact: true });
-    t.goatFats = s.now() + 0.15;
-    s.act(0.32, { pose: 'toss', phase: [0, 1], heading: 270, props: ['eimurim_goat', null], zExact: true });
-    throwers.push(s);
-    s.act(0.08, { pose: 'stand', heading: 0, zExact: true });
-    s.walk(exitTop(0), { speed: SPEED.walk });
-    s.walk(home(R.west + 1.6), { speed: SPEED.walk });
-    a.dressed.show[1] = win.limbs ? win.limbs[1] : s.now() + 8;
+    if (solo) t.goatFats = solo.take(s, ['eimurim_goat', null], 'carry', s.now());
+    else {
+      s.act(0.1, { pose: 'carry', heading: 270, props: ['eimurim_goat', null], zExact: true });
+      t.goatFats = s.now() + 0.15;
+      s.act(0.32, { pose: 'toss', phase: [0, 1], heading: 270, props: ['eimurim_goat', null], zExact: true });
+      throwers.push(s);
+    }
+    s.act(0.08, { pose: 'stand', heading: 0, zExact: true, props: s.left || null });
+    s.walk(exitTop(0), { speed: SPEED.walk, props: s.left || null });
+    s.walk(home(R.west + 1.6), { speed: SPEED.walk, props: s.left || null });
+    a.dressed.show[1] = Number.isFinite(until) ? until : s.now() + 8;
     eastFree = Math.max(eastFree, t.goatFats + 0.6);
   }
 
@@ -734,10 +846,11 @@ export function buildRC(ctx, sim) {
   // libation-song's pourer takes the jug from the ramp (its musaf session: wine.pick) at the song's window
   const songW = win.song || [eastFree + 1, eastFree + 13];
   t.pickW = Math.max(songW[0] + 0.5, (t.pour.length ? Math.max(...t.pour) : 0) + 1.0, eastFree + 0.4);
-  if (t.pickW > songW[0] + 3) warn.push(`song's wine late ${(t.pickW - songW[0]).toFixed(1)}`);
+  if (spec.wine !== false && t.pickW > songW[0] + 3) warn.push(`song's wine late ${(t.pickW - songW[0]).toFixed(1)}`);
   t.tPour = t.pickW + 0.9;
+  if (spec.wine === false) { t.pickW = NaN; t.tPour = NaN; }
   for (const it of items) if (it.wine) it.show[1] = t.pickW;
-  if (win.limbs && eastFree > win.limbs[1] + 0.5) warn.push(`limbs run past their window ${(eastFree - win.limbs[1]).toFixed(1)}`);
+  if (win.limbs && spec.wine !== false && eastFree > win.limbs[1] + 0.5) warn.push(`limbs run past their window ${(eastFree - win.limbs[1]).toFixed(1)}`);
 
   // the animals' scripts into their pools
   for (const a of AN) {
@@ -751,7 +864,7 @@ export function buildRC(ctx, sim) {
   // wrap for the cyclic clock
   for (const it of items) { it.show = it.show.map((x) => wrap(Number.isFinite(x) ? x : (win.limbs?.[1] ?? M0 + 50))); it.keys = it.keys.map((k) => ({ ...k, t: wrap(k.t) })); }
   return {
-    M0, win, scripts, animals, items, warn, t, procs, AN, throwers,
+    M0, win, scripts, animals, items, warn, t, procs, AN, end: eastFree, throwers,
     // a bull's groups: the centre's Script and the men placed across it while they carry (rosh-chodesh-musaf.js)
     follow: follow.map((f) => ({ ...f, t0: wrap(f.t0), t1: wrap(f.t1) })),
     leads: leads.map(([a0, b0, pool, slot, crew, cs]) => [wrap(a0), wrap(Number.isFinite(b0) ? b0 : a0 + 1), pool, slot, crew, cs]),

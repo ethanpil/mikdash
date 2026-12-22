@@ -45,7 +45,7 @@ export class Script {
   }
   /**
    * Walk through points [[X,Y,Z], ...]. opts: speed (m/s) | until (absolute minute of arrival), pose ('walk' | 'run' |
-   * 'carry_walk' | …), props ([right, left]; omitted = as before).
+   * 'carry_walk' | …), props ([right, left]; omitted = as before), back: true (backwards, his face to where he comes from).
    */
   walk(points, opts = {}) {
     const pts = [this.cur, ...points.map((p) => [p[0], p[1], p[2] ?? this.cur[2]])];
@@ -56,7 +56,7 @@ export class Script {
       d = opts.until - this.now();
       if (d < 0.01) { this.warn.push(`walk ${this.name} late ${d.toFixed(2)}`); d = Math.max(0.01, L / (3.2 * 60)); }
     } else d = L / ((opts.speed || 1.15) * 60);
-    const st = { kind: 'walk', d, path, L, pose: opts.pose || 'walk', props: opts.props, dist0: this.dist };
+    const st = { kind: 'walk', d, path, L, pose: opts.pose || 'walk', props: opts.props, dist0: this.dist, back: !!opts.back };
     this.dist += L;
     const last = pts[pts.length - 1];
     this._push(st);
@@ -65,6 +65,7 @@ export class Script {
       const a = pts[i - 1], b = pts[i];
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-4) { this.h = headingOf(a[0], a[1], b[0], b[1]); break; }
     }
+    if (st.back) this.h = (this.h + 180) % 360;
     st.hOut = this.h;
     return this;
   }
@@ -148,10 +149,11 @@ export function evalScript(S, t, out, walkPhase, floorAt) {
       const ax = a.X, ay = a.Y;
       const b = st.path.sample(Math.min(st.L, d + LOOK), _q2);
       out.h = headingOf(ax, ay, b.X, b.Y);
+      if (st.back) out.h = (out.h + 180) % 360;
     } else out.h = st.hOut;
     if (d < 1) out.h = lerpH(st.hIn, out.h, smooth(0, 1, d));
     out.pose = st.pose;
-    out.ph = walkPhase ? walkPhase(st.pose, st.dist0 + d) : undefined;
+    out.ph = walkPhase ? walkPhase(st.pose, st.dist0 + (st.back ? st.L - d : d)) : undefined;
   } else if (st.kind === 'shift') {
     out.X = st.a[0] + (st.b[0] - st.a[0]) * k; out.Y = st.a[1] + (st.b[1] - st.a[1]) * k; out.Z = st.a[2] + (st.b[2] - st.a[2]) * smooth(0, 1, k);
     out.h = lerpH(st.hIn, st.h, smooth(0, 1, k));

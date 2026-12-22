@@ -66,17 +66,27 @@ outer steps. A tour or a moment may be in daylight.
 `index.js` lists the tours; `data/<id>.js` holds the stops, loaded when a tour starts:
 
 ```js
+// index.js: group 'day' | 'special' | 'topic' (its heading on the Tours page), day: the kind of day it is shown on
+{ id, group, day: 'shabbat', minutes, stops, cover, title: { en, he }, lead: { en, he }, load }
+// a stop:
 { event: 'ketoret-morning',      // stand and look as the schedule's event does …
   at: [X, Y, Z], look: [X, Y, Z] | { el, f: [0..1, 0..1, 0..1] },   // … or here
   t: 'sunrise+65',               // the hour (ctx.time.resolve)
+  when: { en, he },              // the hour's name, when the one worked out from t will not do
+  day: 'erev-pesach',            // another day than the tour's
   walk: true,                    // walk from the stop before, instead of a fade
+  stay: 34,                      // at least so many seconds here
   title: { en, he }, text: { en, he }, sources: ['Tamid 6:3'] }
 ```
 
 A stop is one to three short sentences and names a primary source; nothing may be said that the project's own data does
 not support. It moves on after the time it takes to read it (2.3 words a second) and four seconds to look. Looking round
-or walking holds the tour; "Go on" returns to the stop's view. The card has Back, Pause, Next and End tour; it replaces
-the four buttons while the tour runs. Keys: Space, `N`, `B`, Esc.
+or walking holds the tour; "Go on" returns to the stop's view.
+
+The card: a small map (the whole Mount, then the place, then live), the title, the hour ("Sunrise (6:35am today)"), the
+text, the sources; Back, Pause, Walk there, Next and End tour. On the way to a stop: where to and how far, Stop here,
+Faster, Go straight there. It replaces the four buttons while the tour runs. Keys: Space, `N`, `B`, `M` (the map), Esc.
+How the hour, the day, the map and the walk work: `docs/decisions/tours-2.md`.
 
 "Pick a moment" (`moments.js`) uses the same engine without the card.
 

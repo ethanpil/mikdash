@@ -55,9 +55,9 @@ Format: **choice** — why (source / reasoning) — alternative. ⚙ = staging (
   calendar's 30th of a full month is a month not sanctified on its 30th, an ordinary day in the Mikdash; today's two days
   are a later custom of the fixed calendar. So the next Rosh Chodesh after 2 Nov 2026 is **Wed 11 Nov 2026 (1 Kislev)**;
   30 Cheshvan (10 Nov) is ordinary. — Both days (the brief's lead), which would stage the musaf twice a month.
-- **1 Tishrei is `rosh-hashanah`, not `rosh-chodesh`.** — It is a festival (its own musaf and song, TuM 6:9, 9:1; the
-  shofar; no individuals' offerings); staging only the Rosh Chodesh musaf on it would mislead. It shows an ordinary day,
-  as every festival does (Top 9). — Stage the Rosh Chodesh part alone.
+- **1 Tishrei is `rosh-hashana`, not `rosh-chodesh`.** — It is a festival (its own musaf and song, TuM 6:9, 9:1; the
+  shofar; no individuals' offerings); staging only the Rosh Chodesh musaf on it would mislead. (Now staged:
+  docs/decisions/festivals.md; the new moon's musaf is offered on it first.) — Stage the Rosh Chodesh part alone.
 - **The occasion belongs to the civil date's DAYTIME**, as dayType does: its small hours are the night before, its
   evening after sunset already the next date (`occasionsEvening`; the UI badge follows `occasionsAt(t)`). — The musaf is
   a daytime service; nothing visible at night belongs to the new month (the night's burning is the day's limbs, as on

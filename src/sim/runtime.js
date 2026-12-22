@@ -13,6 +13,12 @@
 //     dispose?(ctx, state, sim),
 //   }
 //
+// A module of a festival (docs/decisions/festivals.md) is a short registrar: { id, aliases?, lead?, lag?, importance?,
+// load: () => import('./g9/…') }. Its code is fetched, and its pools made, on the first date that has one of its events
+// (at boot when the boot's date has, else on the date's change: the scene appears as soon as it has loaded); an ordinary
+// day carries nothing of it. The loaded module's default export is the module itself (init, update, …; the registrar's
+// own fields are kept where it has none). runtime.loads: a promise, done when nothing is loading.
+//
 // Determinism: update receives the sim time t; it must not accumulate state across frames (dt — real seconds since
 // its previous update — is for smoothing only). After 'time:jump' / 'time:date' every relevant choreo is updated in
 // the same frame, so the world re-poses instantly. Sound/caption cues go through cueAt(state, key, tCue, fn), never
@@ -93,6 +99,8 @@ export async function createRuntime(ctx, schedule) {
     fires: fireBoard,
     /** a choreo's per-date plan (its module's exported plan()), or null — see sim.planOf */
     planOf: (id) => planOf(id),
+    /** done when no festival module is loading (tests and shots after a change of date wait for it) */
+    get loads() { return Promise.all(entries.map((e) => e.loading)).then(() => {}); },
     /** the boot's plan job (lib/planjob.js): stats { ms, slices, flushedMs, startedAt, doneAt, order } */
     plans,
     update,
@@ -113,7 +121,7 @@ export async function createRuntime(ctx, schedule) {
   }));
   for (const it of loaded) {
     const mod = it?.mod;
-    if (!mod?.id || typeof mod.update !== 'function') { if (it) console.warn(`[sim] ${it.path}: no default { id, update }`); continue; }
+    if (!mod?.id || (typeof mod.update !== 'function' && typeof mod.load !== 'function')) { if (it) console.warn(`[sim] ${it.path}: no default { id, update }`); continue; }
     const e = makeEntry(mod);
     entries.push(e);
     for (const k of [mod.id, ...(mod.aliases || [])]) {
@@ -127,7 +135,7 @@ export async function createRuntime(ctx, schedule) {
       mod, id: mod.id, events: [], fixture: false, state: null, inited: false, failed: false,
       relevant: false, lod: 0, dist: 0, nextAt: 0, acc: 0, jumped: true, forced: true, lastUpdate: 0,
       pools: [], crowds: [], doorWants: [], fireWants: [], bounds: null, autoBounds: true, importance: mod.importance ?? 1,
-      ms: 0, updates: 0,
+      ms: 0, updates: 0, loading: null,
     };
     e.handle = { runtime, entry: e, crossing: { ok: false, from: 0, span: 0 }, fired: new Map() };
     e.sim = makeSim(e);
@@ -261,6 +269,20 @@ export async function createRuntime(ctx, schedule) {
     };
   }
 
+  /** fetch a festival's module on the first date that has one of its events */
+  let booted = false;
+  function fetchModule(e) {
+    e.loading = Promise.resolve().then(() => e.mod.load()).then((m) => {
+      const { load, ...own } = e.mod;
+      void load;
+      e.mod = { ...own, ...m.default };
+      e.importance = e.mod.importance ?? e.importance;
+      if (booted) init(e);      // (at boot with the others, and warmed with them behind the loader)
+      e.jumped = true;
+    }).catch((err) => { console.error(`[sim] choreo "${e.id}" failed to load — disabled`, err); e.failed = true; })
+      .finally(() => { e.loading = null; });
+  }
+
   // the modules that plan their day in the plan job (planRank), in order — set once every module is initialised
   let ranked = null;
   const planStepsList = () => ranked.filter((e) => !e.failed).map((e) => ({
@@ -286,6 +308,7 @@ export async function createRuntime(ctx, schedule) {
       const imp = Math.max(0, ...e.events.map((ev) => ev.importance || 1));
       e.importance = e.mod.importance ?? (imp || 1);
       e.jumped = true;
+      if (e.mod.load && e.events.length && !e.loading && !e.failed) fetchModule(e);
     }
     // a new date in play (the clock through midnight, the date picker): the ranked modules plan it in the plan job's
     // slices between frames, as at boot, and show nothing until their plan is in (gate-sim-data — it was one frame of
@@ -297,7 +320,7 @@ export async function createRuntime(ctx, schedule) {
   /** a choreo's per-date plan through its module's exported plan() (initialised first if it was not yet) */
   function planOf(id) {
     const x = byId.get(id);
-    if (!x || x.failed || typeof x.mod.plan !== 'function') return null;
+    if (!x || x.failed || x.mod.load || typeof x.mod.plan !== 'function') return null;
     if (!x.inited && !init(x)) return null;
     try { return x.mod.plan(ctx, x.state, x.sim) ?? null; } catch (err) { console.error(`[sim] choreo "${x.id}" plan failed`, err); return null; }
   }
@@ -343,7 +366,7 @@ export async function createRuntime(ctx, schedule) {
     }
     for (let i = 0; i < entries.length; i++) {
       const e = entries[i];
-      if (e.failed) continue;
+      if (e.failed || e.mod.load) continue;
       const m = e.mod;
       const lead = m.lead ?? 2, lag = m.lag ?? 2;
       let rel = !!m.always;
@@ -513,8 +536,10 @@ export async function createRuntime(ctx, schedule) {
   }
 
   remap();
+  await runtime.loads;            // (the festival modules of the boot's own date; none on an ordinary day)
+  booted = true;
   // initialise every choreo now (pools spawned hidden) and warm their figures on the first frame
-  for (const e of entries) if (!e.failed && !e.inited) init(e);
+  for (const e of entries) if (!e.failed && !e.inited && !e.mod.load) init(e);
   // the heavy per-date plans: steps of the boot's plan job, in the order they read one another's (planRank)
   ranked = entries.filter((e) => e.inited && !e.failed && Number.isFinite(e.mod.planRank) && typeof e.mod.plan === 'function')
     .sort((a, b) => a.mod.planRank - b.mod.planRank);

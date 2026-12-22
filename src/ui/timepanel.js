@@ -6,7 +6,7 @@ import { h, he, setText, clear, append } from './dom.js';
 import { ico } from './console/icons.js';
 import {
   seasonal, seasonalLabelHe, fromDial, clock, elapsedPhrase, hebrewAt, civilDate, civilShort, addDays,
-  dayBadge, isRoshChodesh, PSALM_OF_DAY,
+  dayBadge, occasionName, OCCASION_LABEL, FESTIVAL_JUMPS, PSALM_OF_DAY,
 } from './format.js';
 import { ZMAN_ANGLES } from '../time/zmanim.js';
 import { t as tr, N, isHe } from './i18n/index.js';
@@ -327,7 +327,8 @@ export function createTimeControl(app, opts = {}) {
     teaser.textContent = tr('In the Temple the day was counted as twelve hours from sunrise to sunset, and the night as twelve more. So the hours are longer in summer: today a day hour is {day} minutes and a night hour {night}.', { day, night });
     explainLead.textContent = tr('The Mishnah counts this way (sha’ot zmaniyot), and the times here follow the reckoning of the Vilna Gaon. The afternoon offering was slaughtered at eight and a half hours and offered at nine and a half (Pesachim 5:1): today about {a} and {b}.', { a: at(8.5), b: at(9.5) });
     clear(explainMore).append(
-      h('p.mk-p', tr('Dawn is when the sun is {a}° below the horizon, and nightfall, when three medium stars appear, {b}°. The clock times are those of Israel’s winter clock, and are marked ≈ because the Mishnah counts hours, not minutes.', { a: Math.abs(ZMAN_ANGLES.alot), b: Math.abs(ZMAN_ANGLES.tzeit) })));
+      h('p.mk-p', tr('Dawn is when the sun is {a}° below the horizon, and nightfall, when three medium stars appear, {b}°. The clock times are those of Israel’s winter clock, and are marked ≈ because the Mishnah counts hours, not minutes.', { a: Math.abs(ZMAN_ANGLES.alot), b: Math.abs(ZMAN_ANGLES.tzeit) })),
+      h('p.mk-p', tr('On a tour, each stop names its hour in this way. The time in brackets is when that hour falls today in Jerusalem, on today’s clock.')));
     if (!simple) explainMore.append(h('p.mk-p', tr('On the dial the day runs across the top, from sunrise at the left to sunset at the right, and the night across the bottom. The outer lines are the services of the day; the long watches are the thin inner line.')));
   }
 
@@ -431,7 +432,7 @@ export function createTimeControl(app, opts = {}) {
     if (time.speed !== last.speed) for (const b of speedSeg.children) b.setAttribute('aria-pressed', +b.dataset.speed === time.speed ? 'true' : 'false');
     const evening = t >= time.zmanim.sunset;
     const badge = dayBadge(time, t);
-    const dateKey = `${time.dateString}|${evening}|${badge}|${isRoshChodesh(time, t)}`;
+    const dateKey = `${time.dateString}|${evening}|${badge}|${occasionName(time, t)}`;
     if (dateKey !== last.date) {
       const hd = hebrewAt(time, t);
       setText(dateEn, isHe() ? `${time.date.d}.${time.date.m}` : civilShort(time));
@@ -439,12 +440,14 @@ export function createTimeControl(app, opts = {}) {
       const full = isHe() ? hd?.he || civilDate(time) : `${civilDate(time)}${hd?.en ? ` · ${hd.en}` : ''}`;
       dateMain.setAttribute('aria-label', `${full}. ${tr('Choose another date')}`);
       dateInput.value = time.dateString;
-      const rc = isRoshChodesh(time, t);
+      const name = occasionName(time, t);
       append(clear(dateMeta), [
         h('p.mk-p.mk-muted', isHe() ? hd?.he || '' : full),
-        h('p.mk-p.mk-muted', [dayName(time, badge), rc ? tr('Rosh Chodesh') : null, simple ? null : tr('The Levites sing Psalm {n}', { n: PSALM_OF_DAY[time.weekday] }), evening ? tr('After sunset it is already the next Hebrew day') : null].filter(Boolean).join(' · ')),
+        h('p.mk-p.mk-muted', [name && time.dayType === 'weekday' ? null : dayName(time, badge), name ? tr(name) : null, simple ? null : tr('The Levites sing Psalm {n}', { n: PSALM_OF_DAY[time.weekday] }), evening ? tr('After sunset it is already the next Hebrew day') : null].filter(Boolean).join(' · ')),
         h('div.mk-go', time.dayType === 'shabbat' ? null : h('button.mk-btn', { type: 'button', on: { click: nextShabbat } }, tr('Next Shabbat')),
           time.nextOccasion ? h('button.mk-btn', { type: 'button', on: { click: () => { const tm = T(); const d = tm?.nextOccasion?.('rosh-chodesh'); if (d) tm.setDate(d); } } }, tr('Next Rosh Chodesh')) : null),
+        time.nextOccasion ? h('details.mk-fold', h('summary', tr('Go to a festival')), h('div.mk-go',
+          FESTIVAL_JUMPS.map((id) => h('button.mk-btn', { type: 'button', 'data-day': id, on: { click: () => { const tm = T(); const d = tm?.nextOccasion?.(id, undefined, { notShabbat: true }); if (d) tm.setDate(d); } } }, tr(OCCASION_LABEL[id]))))) : null,
       ]);
     }
     last = { hour: info.hour, half: info.half, date: dateKey, speed: time.speed, paused: time.paused };

@@ -1,13 +1,15 @@
 // Render service: turns (kind, id, synthesis options) into cached AudioBuffers in module Workers (falls back
-// to rendering on the main thread if a Worker cannot start). Two lanes, each its own Worker and queue, so a
-// multi-second choir or crowd render never delays a trumpet blast. AudioBuffers are context-independent, so
+// to rendering on the main thread if a Worker cannot start); the recorded background sounds (recordings.js) come through
+// the same cache, fetched and decoded instead of rendered. Two lanes, each its own Worker and queue, so a
+// multi-second choir render never delays a trumpet blast. AudioBuffers are context-independent, so
 // cues can be rendered before the AudioContext exists.
 
-const HEAVY = new Set(['choir-psalm', 'choir', 'crowd-murmur']);
+import { Recordings, recordingFor, hasSynth } from './recordings.js';
+
 // the Levites' song has its own lane: it renders for seconds (a section is 13–71 s of audio, rendered verse by verse),
-// and must not hold up the crowd beds behind it
+// and must not hold up a trumpet blast
 const MUSIC = new Set(['choir-psalm', 'choir']);
-const laneOf = (id) => (MUSIC.has(id) ? 'music' : HEAVY.has(id) ? 'heavy' : 'light');
+const laneOf = (id) => (MUSIC.has(id) ? 'music' : 'light');
 
 class Lane {
   constructor(name, owner) { this.name = name; this.owner = owner; this.queue = []; this.busy = false; this.worker = null; this.jobs = new Map(); this.seq = 0; }
@@ -71,11 +73,12 @@ async function runLocal(msg) {
 }
 
 export class Renderer {
-  constructor({ tier = 'medium', budgetMB = 80 } = {}) {
+  constructor({ tier = 'medium', budgetMB = 80, ready } = {}) {
+    this.recordings = new Recordings({ tier, ready });
     this.tier = tier;
     this.budget = budgetMB * 1024 * 1024;
     this.cache = new Map(); // key -> { promise, buffer, bytes, used, pinned }
-    this.lanes = { light: new Lane('light', this), heavy: new Lane('heavy', this), music: new Lane('music', this) };
+    this.lanes = { light: new Lane('light', this), music: new Lane('music', this) };
     this.workerFailed = false;
     this.stats = { renders: 0, ms: 0, bytes: 0, failures: 0 };
     // the song's render speed: Worker seconds per second of audio (running mean; 0.5 until measured — 0.15–0.95 seen)
@@ -88,13 +91,13 @@ export class Renderer {
     return (lane.worker || this.workerFailed ? 0 : 1.5) + (lane.name === 'music' ? this.musicRate : 0.3) * seconds;
   }
 
-  get queue() { return [...this.lanes.light.queue, ...this.lanes.heavy.queue, ...this.lanes.music.queue]; }
-  get worker() { return this.lanes.light.worker || this.lanes.heavy.worker || this.lanes.music.worker; }
+  get queue() { return [...this.lanes.light.queue, ...this.lanes.music.queue]; }
+  get worker() { return this.lanes.light.worker || this.lanes.music.worker; }
 
-  /** Cache key. The heavy renders (choir, crowd) also depend on the quality tier (singer/talker counts). */
+  /** Cache key. The choir's renders also depend on the quality tier (singer counts). */
   key(kind, id, opts, sr) {
     const o = opts && Object.keys(opts).length ? JSON.stringify(opts, Object.keys(opts).sort()) : '';
-    return `${kind}:${id}:${sr}:${o}${HEAVY.has(id) ? `:${this.tier}` : ''}`;
+    return `${kind}:${id}:${sr}:${o}${MUSIC.has(id) ? `:${this.tier}` : ''}`;
   }
 
   /**
@@ -119,7 +122,12 @@ export class Renderer {
     promise.catch(() => {});
     e = { promise, buffer: null, bytes: 0, used: performance.now(), pinned: pin, hold: +hold || 0, kind, id, sr, opts, tier: this.tier };
     this.cache.set(key, e);
-    lane.push({ key, kind, id, opts, sr, tier: this.tier, priority, resolve, reject });
+    const job = { key, kind, id, opts, sr, tier: this.tier, priority, resolve, reject };
+    if (!recordingFor(kind, id, opts)) lane.push(job);
+    else this.recordings.load(kind, id, opts).then((buf) => this.keep(job, buf), (err) => {
+      // no file (offline, missing, a browser that cannot decode it): the synthesised bed where there is one, else silence
+      if (hasSynth(id)) lane.push(job); else { err.silent = true; this.fail(job, err); }
+    });
     return promise;
   }
 
@@ -139,13 +147,14 @@ export class Renderer {
 
   /**
    * Quality change: drop rendered buffers the new tier will never ask for again (other synthesis rate, another
-   * tier's choir/crowd, impulse responses of another length). Buffers still playing stay alive in their nodes.
+   * tier's choir, impulse responses of another length). Buffers still playing stay alive in their nodes.
    */
   retier(tier, synthRate, irMaxLen) {
     this.tier = tier;
+    this.recordings.setTier(tier);
     const rate = typeof synthRate === 'function' ? synthRate : () => synthRate; // per id (the choir has its own rate)
     for (const [k, e] of this.cache) {
-      const stale = e.kind === 'ir' ? e.opts?.maxLen !== irMaxLen : e.sr !== rate(e.id) || (HEAVY.has(e.id) && e.tier !== tier);
+      const stale = e.kind === 'ir' ? e.opts?.maxLen !== irMaxLen : e.sr !== rate(e.id) || (MUSIC.has(e.id) && e.tier !== tier);
       if (!stale) continue;
       if (e.buffer) this.cache.delete(k); else e.pinned = false;
     }
@@ -154,11 +163,16 @@ export class Renderer {
 
   done(job, r) {
     const buf = toAudioBuffer(r.channels, r.sampleRate);
+    this.stats.renders++; this.stats.ms += r.ms || 0;
+    if (MUSIC.has(job.id) && r.ms > 0 && buf.duration > 1) this.musicRate = this.musicRate * 0.6 + (r.ms / 1000 / buf.duration) * 0.4;
+    this.keep(job, buf);
+  }
+
+  /** a job's buffer is there: into the cache, and to whoever waits for it */
+  keep(job, buf) {
     const e = this.cache.get(job.key);
     // a finished render counts as just used: a long render requested more than 15 s ago must not be the first evicted
     if (e) { e.buffer = buf; e.bytes = buf.length * buf.numberOfChannels * 4; e.used = performance.now(); }
-    this.stats.renders++; this.stats.ms += r.ms || 0;
-    if (MUSIC.has(job.id) && r.ms > 0 && buf.duration > 1) this.musicRate = this.musicRate * 0.6 + (r.ms / 1000 / buf.duration) * 0.4;
     job.resolve(buf);
     this.evict();
   }

@@ -250,7 +250,7 @@ export function crowdProstrate(sr, rng, o = {}) {
     bp.process(w); bp2.process(w);
     ex[i] = (bp.bp + bp2.bp * 0.5) * e;
   }
-  addInto(out, ex, 0, 0.35);
+  addInto(out, ex, 0, 0.14); // (a louder one was a sigh of the whole court)
   return out;
 }
 

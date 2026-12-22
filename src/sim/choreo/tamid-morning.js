@@ -116,18 +116,20 @@ export default {
     const P = plan(ctx, sim, state);
     if (!P) return;
     const S = state, out = S.out;
-    runScripts(ctx, S.crew, P.M.crew, t, out, S.fns.crew);
-    runScripts(ctx, S.fetch, P.M.fetch, t, out, S.fns.fetch);
+    // on Yom Kippur the lamb is slaughtered, and all that follows done, by the High Priest himself (yk-tamid, another
+    // module): these men and the lamb are shown until the knife, and no longer (docs/decisions/festivals.md)
+    const handed = !P.own && since(t, wrap(P.M.t.bind)) < 720;
+    if (!handed) { runScripts(ctx, S.crew, P.M.crew, t, out, S.fns.crew); runScripts(ctx, S.fetch, P.M.fetch, t, out, S.fns.fetch); }
     runScripts(ctx, S.bearers, P.V, t, out, S.fns.bearers);
-    runScripts(ctx, S.up, P.U, t, out, S.fns.up);
-    if (P.KG) { runScripts(ctx, S.kg, [P.KG.kg], t, out, S.fns.kg); runScripts(ctx, S.segan, [P.KG.segan], t, out, S.fns.segan); }
-    lambs(ctx, S, P, t);
+    if (P.own) runScripts(ctx, S.up, P.U, t, out, S.fns.up);
+    if (P.own && P.KG) { runScripts(ctx, S.kg, [P.KG.kg], t, out, S.fns.kg); runScripts(ctx, S.segan, [P.KG.segan], t, out, S.fns.segan); }
+    lambs(ctx, S, P, t, handed);
     S.props.update(t);
     // the wicket stands open while they fetch the lamb through it (Middot 1:7; Tamid 3:3) ⚙
     let a = 0;
     for (const w of P.wicket) { const L = since(w[1], w[0]); if (within(t, w[0], w[1])) a = Math.max(a, window4(since(t, w[0]), 0, 0.12, L - 0.12, L)); }
     if (a > 0) S.wicket.set(a);
-    cues(ctx, S, P, sim);
+    if (!handed) cues(ctx, S, P, sim);
   },
 
   /** the day's plan, for sim.planOf('tamid-morning'): read by gazit-shema.js (M.t.gazitIn — each man's arrival in the Gazit) */
@@ -151,7 +153,9 @@ function plan(ctx, sim, state) {
   const A = PA.A;
   const ret = buildReturn(P, Wall.a.up[1]);
   const VT = vesselTable(P);
-  const items = [...M.items];
+  // (Yom Kippur: the High Priest's own tamid, another module's — its carcass, limbs and hide are that one's to show)
+  const own = !!sim.event('tamid-slaughter');
+  const items = own ? [...M.items] : [];
   const gz = P.gazit;
 
   // ---------------------------------------------------------------------------------------------- the vessels (Tamid 3:4)
@@ -289,7 +293,7 @@ function plan(ctx, sim, state) {
   // both temidim's parts on the great pile from their throw (Tamid 7:3), burning for hours: the altar's own module draws
   // them from the moment they leave the hand (world/altar/burning.js); this module is always relevant, so the afternoon's
   // stay after tamid-afternoon's window
-  layThrown(ctx, 'tamid', [...U, KG?.kg, ...A.crew]);
+  layThrown(ctx, 'tamid', own ? [...U, KG?.kg, ...A.crew] : []);
   // the salt kept on the ramp, always ⚙
   const salt = cfgFor('morning', ctx, P, Wall).salt;
   for (const q of [0, 1]) {
@@ -332,7 +336,7 @@ function plan(ctx, sim, state) {
 
   const T = M.t;
   const P2 = {
-    M, A, V, U, ret, lambIdle, LS, sunset, sunrise, KG,
+    own, M, A, V, U, ret, lambIdle, LS, sunset, sunrise, KG,
     wicket: [[Wall.m.fetch[0] + 0.6, T.atWater + 0.4]].map((w) => [wrap(w[0]), wrap(w[1])]),
     leads: M.leads.map(([a, b, who]) => [wrap(a), wrap(b), who]),
     cue: {
@@ -368,13 +372,13 @@ function stagedEnds(ctx, sim, state) {
 }
 
 /** the lambs of the chamber: the day's two tamid lambs and the six kept with them (Arachin 2:5) */
-function lambs(ctx, S, P, t) {
+function lambs(ctx, S, P, t, handed = false) {
   const out = S.out;
   // slot 0: the morning tamid lamb — in the chamber, then the service
   const s0 = S.lambs.slot(0);
   if (!S.fns.lamb[0]) S.fns.lamb[0] = phaseFn(ctx, s0);
   evalScript(P.lambIdle[0], t, out, null);
-  if (!out.vis) evalScript(P.M.lamb, t, out, S.fns.lamb[0]);
+  if (!out.vis && !handed) evalScript(P.M.lamb, t, out, S.fns.lamb[0]);
   if (out.vis) {
     if (out.zx) s0.place(out.X, out.Y, out.Z); else s0.placeNear(out.X, out.Y, out.Z);
     s0.heading(out.h).pose(out.pose, out.ph).show();

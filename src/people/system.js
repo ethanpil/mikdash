@@ -438,6 +438,7 @@ export class Actor {
     const roleDef = ROLES[opts.role] || null;
     this.roleDef = roleDef;
     this.tint = makeTint(R, roleDef, this.kind === 'animal', arch?.isAnimal ? arch.def : null);
+    if (opts.coat != null) { this.tint[1] = 0; this.tint[2] = opts.coat + (this.tint[2] % 1); this.tint[3] = opts.coat + (this.tint[3] % 1); }   // a coat chosen (roles.js coats)
     this._tint0 = this.tint.slice();
     this.garb = roleDef?.garb || null;
     if (this.garb) garbTint(this.tint, this._tint0, this.garb);
@@ -585,6 +586,8 @@ export class Actor {
     this.leadSide = /^l/i.test(hand || '') ? 'l' : 'r';
     return this;
   }
+  /** a goat's strand of crimson wool (Yoma 4:2): 'head' for the one sent away, 'neck' for the one to be slaughtered, null */
+  setWool(where) { if (this.kind !== 'human') this.mask = where === 'head' ? 64 : where === 'neck' ? 128 : 0; return this; }
   /** the prop actually drawn: the one set, else the automatic one (the folded garments of a sleeping kohen) */
   get shownProp() {
     if (this.prop || !this.autoProp) return this.prop;
@@ -1231,7 +1234,7 @@ export class PeopleSystem {
   }
   spawnAnimal(kind = 'lamb', opts = {}) {
     if (!ANIMALS[kind]) { console.warn(`[people] unknown animal "${kind}" — using lamb`); kind = 'lamb'; }
-    const a = new Actor(this, this.arch(kind), { role: null, kind: 'animal', seed: opts.seed });
+    const a = new Actor(this, this.arch(kind), { role: null, kind: 'animal', seed: opts.seed, coat: opts.coat });
     a.animal = kind;
     this.actors.add(a);
     if (opts.scale != null) a.setScale(opts.scale);

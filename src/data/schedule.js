@@ -120,6 +120,8 @@
 // Participants use the roles of ARCHITECTURE §10; counts the sources do not give are staging numbers, said so in `note`.
 // Sound ids are the cue ids of §11.
 
+import { FESTIVAL_EVENTS, FESTIVAL_OCCASIONS, DAY_CHANGES } from './schedule-festivals.js';
+
 const ALL = ['weekday', 'friday', 'shabbat'];
 const WEEKDAYS = ['weekday', 'friday']; // days on which individuals' offerings are brought (none on Shabbat)
 
@@ -1606,7 +1608,7 @@ In Abaye's order of the service the two logs follow the incense pile (Yoma 33a),
     id: 'rc-musaf-slaughter',
     title: { en: 'Rosh Chodesh musaf: two bulls, a ram and seven lambs slaughtered in the north', he: 'מוסף ראש חודש — שחיטה בצפון' },
     dayTypes: ALL,
-    occasion: 'rosh-chodesh',
+    occasion: ['rosh-chodesh', 'rosh-hashana'],
     when: { start: sunrise(106), end: sunrise(124) },
     timing: { confidence: 'ordering', note: 'The musaf of Rosh Chodesh after the morning tamid (Rambam TuM 7:1), its libations and song done (Yoma 33a: the libations before the musafim). The animals one after another in the verse\'s order, three rings at once, and the minutes are reconstruction.' },
     zone: 'slaughter-zone',
@@ -1630,7 +1632,7 @@ In Abaye's order of the service the two logs follow the incense pile (Yoma 33a),
     id: 'rc-goat-chatat',
     title: { en: 'The goat of Rosh Chodesh: its blood on the four horns', he: 'שעיר ראש חודש — ארבע מתנות על ארבע קרנות' },
     dayTypes: ALL,
-    occasion: 'rosh-chodesh',
+    occasion: ['rosh-chodesh', 'rosh-hashana'],
     when: { start: sunrise(119), end: sunrise(129) },
     timing: { confidence: 'reconstruction', note: 'After the olot in the verse\'s order (Bamidbar 28:15); the minutes are reconstruction.' },
     zone: 'mizbeach',
@@ -1654,7 +1656,7 @@ In Abaye's order of the service the two logs follow the incense pile (Yoma 33a),
     id: 'rc-musaf-flaying',
     title: { en: 'Rosh Chodesh: the musaf flayed and cut', he: 'הפשט ונתוח של מוסף ראש חודש' },
     dayTypes: ALL,
-    occasion: 'rosh-chodesh',
+    occasion: ['rosh-chodesh', 'rosh-hashana'],
     when: { start: sunrise(108), end: sunrise(150) },
     timing: { confidence: 'reconstruction', note: 'Flayed as soon as each is slaughtered; the minutes are reconstruction.' },
     zone: 'slaughter-zone',
@@ -1674,7 +1676,7 @@ In Abaye's order of the service the two logs follow the incense pile (Yoma 33a),
     id: 'rc-musaf-limbs',
     title: { en: 'Rosh Chodesh: the limbs laid on the altar between the horns', he: 'אברי ראש חודש על המזבח בין קרן לקרן' },
     dayTypes: ALL,
-    occasion: 'rosh-chodesh',
+    occasion: ['rosh-chodesh', 'rosh-hashana'],
     when: { start: sunrise(118), end: sunrise(156) },
     timing: { confidence: 'reconstruction', note: 'After the flaying of each animal; the minutes are reconstruction.' },
     zone: 'mizbeach',
@@ -2499,23 +2501,54 @@ In Abaye's order of the service the two logs follow the incense pile (Yoma 33a),
 // with those fields replaced; every other event is the data's own object. A byDay text must be true of the WHOLE civil
 // date of that day type: a window that wraps midnight holds two nights (a 'friday' date's small hours are Thursday night).
 //
-// OCCASIONS (docs/decisions/rosh-chodesh.md): ctx.time.occasions lists what the civil date's daytime is besides its day
-// type — ['rosh-chodesh'] on the 1st of a month (not 1 Tishrei). An event with `occasion: 'rosh-chodesh'` runs only on
-// such a day; an ordinary event may carry `byOccasion: { 'rosh-chodesh': { when?, timing?, summary?, description?,
-// sounds? } }` — what changes on it that day (the individuals' offerings wait for the musaf; on Shabbat the showbread
-// follows both musafim). A byDay text of an occasion event may also give its `when` (the Shabbat Rosh Chodesh windows).
+// OCCASIONS (docs/decisions/rosh-chodesh.md, docs/decisions/festivals.md): ctx.time.occasions lists what the civil date's
+// daytime is besides its day type — ['rosh-chodesh'] on the 1st of a month (not 1 Tishrei), or a festival's own name with
+// helper tags (time/zmanim.js occasionsOf). An event with `occasion` (one tag, or a list: any of them) runs only on such
+// a day; an ordinary event may carry `byOccasion: { 'rosh-chodesh': { when?, timing?, summary?, description?, sounds? } }`
+// — what changes on it that day (the individuals' offerings wait for the musaf; on Shabbat the showbread follows both
+// musafim). The festivals' events and all they change, hide or bring in are in schedule-festivals.js (DAY_CHANGES). A
+// byDay text of an occasion event may also give its `when` (the Shabbat windows).
 // eventsFor(dayType, time) reads time.occasions and time.weekday (`onWeekday`: an event of one civil weekday only — none
-// without a time) (no occasions when no time is given: the ordinary day, as before); on an
-// ordinary day every event is returned exactly as before.
-export const OCCASIONS = ['rosh-chodesh'];
+// without a time) (no occasions when no time is given: the ordinary day, as before); on an ordinary day every event is
+// returned exactly as before: the very same objects.
+EVENTS.push(...FESTIVAL_EVENTS);
+export const OCCASIONS = ['rosh-chodesh', ...FESTIVAL_OCCASIONS];
+const has1 = (occ, o) => (Array.isArray(o) ? o.some((k) => occ.includes(k)) : occ.includes(o));
+
+const DAY_PLANS = new Map();
+/** the changes of a set of occasions on a day type, general tags first: { hide, show, set: id → [changes] } */
+function dayChanges(dayType, occ) {
+  const k = `${dayType}|${occ.join(',')}`;
+  let P = DAY_PLANS.get(k);
+  if (P) return P;
+  P = { hide: new Set(), show: new Set(), set: new Map() };
+  for (const tag of [...occ].reverse()) {
+    const c = DAY_CHANGES[tag];
+    if (!c) continue;
+    for (const part of [c, c[dayType]]) {
+      if (!part) continue;
+      for (const id of part.hide || []) { P.hide.add(id); P.show.delete(id); }
+      for (const id of part.show || []) { P.show.add(id); P.hide.delete(id); }
+      for (const [id, o] of Object.entries(part.set || {})) { if (!P.set.has(id)) P.set.set(id, []); P.set.get(id).push(o); }
+    }
+  }
+  DAY_PLANS.set(k, P);
+  return P;
+}
 const DAY_COPIES = new Map();
-function onDay(ev, dayType, occ) {
+function onDay(ev, dayType, occ, ch) {
   const o = ev.byDay?.[dayType];
   const oo = occ.length && ev.byOccasion ? occ.map((k) => ev.byOccasion[k]).filter(Boolean) : [];
-  if (!o && !oo.length) return ev;
-  const k = `${ev.id}|${dayType}|${oo.length ? occ.join(',') : ''}`;
+  const ff = ch?.set.get(ev.id) || [];
+  if (!o && !oo.length && !ff.length) return ev;
+  const k = `${ev.id}|${dayType}|${oo.length || ff.length ? occ.join(',') : ''}`;
   let c = DAY_COPIES.get(k);
-  if (!c) DAY_COPIES.set(k, (c = Object.assign({ ...ev }, o || {}, ...oo)));
+  if (!c) {
+    // a festival's change may itself have a Shabbat form (its byDay), which then has the last word
+    c = Object.assign({ ...ev }, o || {}, ...oo);
+    for (const f of ff) { const { byDay, ...rest } = f; Object.assign(c, rest, byDay?.[dayType] || {}); }
+    DAY_COPIES.set(k, c);
+  }
   return c;
 }
 
@@ -2525,9 +2558,11 @@ function onDay(ev, dayType, occ) {
  */
 export function eventsFor(dayType, time) {
   const occ = Array.isArray(time?.occasions) ? time.occasions.filter((k) => OCCASIONS.includes(k)) : [];
+  const ch = occ.length ? dayChanges(dayType, occ) : null;
   // an event of one civil weekday (`onWeekday`: 0 = Sunday — the kanim put back after Shabbat) only when time says so
   const wd = Number.isInteger(time?.weekday) ? time.weekday : null;
-  return EVENTS.filter((e) => (!e.dayTypes || e.dayTypes.includes(dayType)) && (!e.occasion || occ.includes(e.occasion))
+  return EVENTS.filter((e) => (!e.dayTypes || e.dayTypes.includes(dayType) || (ch?.show.has(e.id) && dayType !== 'occasional'))
+    && (!e.occasion || has1(occ, e.occasion)) && !ch?.hide.has(e.id)
     && (!Number.isInteger(e.onWeekday) || e.onWeekday === wd))
-    .map((e) => onDay(e, dayType, occ));
+    .map((e) => onDay(e, dayType, occ, ch));
 }

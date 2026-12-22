@@ -16,6 +16,7 @@
 //   free     — standing/lying on its own (no bone).
 //   palm / pour / rims — hand classes like fist with their own seating: on the open palm; upright for tipping over the
 //              lip (pour_low); a basket held by its rims (wave_basket). A prop without one falls back to its fist grip.
+import { festivalProps } from './yk-props.js';
 import { limbInto } from './limbs.js';
 import { Vector3, Matrix4, Euler, Quaternion, Color } from 'three';
 import { MeshBuilder, PAT, CLS, envelope } from './builder.js';
@@ -26,7 +27,7 @@ import { PoseBuilder, poseToSkin } from './pose.js';
 import { clothCage, clothSkin } from './cloth.js';
 import { RECIPES } from './human.js';
 import { MAX_BONES } from './rig.js';
-import { DEG, smooth, lerp, clamp } from './util.js';
+import { DEG, TAU, smooth, lerp, clamp } from './util.js';
 import { STAFF, handQ, RIMS_HAND, SLAIN_HANDS, HEAVY, BULL_CLIPS } from './clips.js';
 import { QUAD_CLIPS } from './animal-clips.js';
 import { AMAH } from '../core/units.js';
@@ -2894,7 +2895,7 @@ PROPS._string = { cache: true, grips: { free: { rot: ID(), pos: [0, 0, 0] } }, b
   S(B, 'string');
   for (const s of [-1, 1]) B.ribbon(Array.from({ length: lod ? 5 : 9 }, (_, i, n = lod ? 4 : 8) => V(s * Math.sin((i / n) * Math.PI), i / n, 0)), 0.25, { side: V(1, 0, 0), weights: 0 });
 } };
-Object.assign(PROPS, OFFERING_PROPS, SERVICE_PROPS, PEOPLE4_PROPS, BULL_PROPS, contentProps(S, sg), markProps(S));
+Object.assign(PROPS, OFFERING_PROPS, SERVICE_PROPS, PEOPLE4_PROPS, BULL_PROPS, contentProps(S, sg), markProps(S), festivalProps({ S, sg, curve, eul }));
 for (const [poses, names] of [
   [{ stand: 'cup_hands' }, ['handful']],
   [BOWL_POSES, ['mizrak_gold', 'mizrak_silver', 'bowl', 'cup_gold', 'teni', 'bazach', 'bazach_open']],
@@ -2913,7 +2914,7 @@ for (const k of Object.keys(PROPS)) if (/^limb(_|$)/.test(k)) {
 const held = (stand, walk = `${stand}_walk`) => ({ stand, walk });
 for (const [poses, names] of [
   [held('hold_blade'), ['knife', 'knife_flay', 'razor']],
-  [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'taper', 'taper_out', 'reed_pen', 'sudar', 'cymbal', 'lot']],
+  [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'shofar_gold', 'taper', 'taper_out', 'reed_pen', 'sudar', 'cymbal', 'lot']],
   [held('hold_over'), ['magrefah', 'fork']],
   [held('hold_tool'), ['keys', 'migbaat', 'bird_cage', 'bird_cage_pigeons']],
   [held('hold_palm'), ['salt', 'coins', 'bread_piece', 'wipe_cloth', 'palm_oil', 'palm_blood']],
@@ -3097,3 +3098,5 @@ export const PROP_NAMES = Object.keys(PROPS).filter((k) => k[0] !== '_');   // (
 /** dev tools only (src/people/dev): the sleepers' bedding internals */
 export const _bedding = { sleeperField, coverHeights, sampleH, COVER };
 export { Color, Quaternion };
+/** what festival-props.js builds its things from */
+export const PROP_KIT = { S, vessel, rod, rodY, curve, sg, eul, PALM, ID };

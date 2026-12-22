@@ -19,6 +19,7 @@
 // only movement and flight input stop a trip. Bus: travel:* (goto.js), player:tap | inspect | intent (input.js).
 import { createPhysics } from './physics.js';
 import { createNav } from './nav/index.js';
+import { reaches } from './nav/climbs.js';
 import { createController, BODY } from './controller.js';
 import { createInput } from './input.js';
 import { createAuto, resolveTarget, pickFloor, SPEEDS } from './goto.js';
@@ -140,7 +141,7 @@ export async function init(ctx) {
     set mode(m) { player.setMode(m); },
     get velocity() { return ctrl.vel; },
     get grounded() { return ctrl.state.grounded; },
-    get running() { return input.state.run; },
+    get running() { return input.state.run && !input.state.side; },
     get locked() { return input.state.locked; },
     speeds: { ...SPEEDS, instant: Infinity },
     body: BODY,
@@ -153,6 +154,17 @@ export async function init(ctx) {
      */
     goTo: (target, speedOrOpts = 'walk') => auto.goTo(target, speedOrOpts),
     cancel: () => auto.cancel(),
+    /** the way on foot to a goTo target from here (or from another target), without setting out: { path (world feet points), distance (m) } | null (no way, or not known yet) */
+    wayTo(target, from = null) {
+      if (!nav.isReady) return null;
+      const a = from ? resolveTarget(ctx, physics, from) : null, start = a ? a.feet : ctrl.feet;
+      const r = resolveTarget(ctx, physics, target, start.y);
+      const pts = r && !r.air && !a?.air ? nav.findPath(start, r.feet) : null;
+      if (!pts || !reaches(pts, r.feet)) return null;
+      let distance = 0;
+      for (let i = 1; i < pts.length; i++) distance += pts[i].distanceTo(pts[i - 1]);
+      return { path: pts, distance };
+    },
     /** the current trip's pace (clamped 0.25..10); emits travel:pace; returns the pace */
     setPace: (p) => auto.setPace(p),
     /** the current trip's way, 'walk' ↔ 'run'; emits travel:pace */

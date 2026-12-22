@@ -135,10 +135,11 @@ ctx.time = {
   t,                 // minutes since local midnight, Israel Standard Time (UTC+2), cyclic [0,1440)
   speed, paused,     // speed = sim-seconds per real-second (1 = real time)
   date: { y, m, d }, weekday /*0=Sun*/, hebrew: { day, month, monthName, year, he },
-  dayType,           // 'weekday' | 'friday' | 'shabbat'  (festivals: future)
-  occasions,         // [] | ['rosh-chodesh'] — orthogonal to dayType (a Shabbat Rosh Chodesh is both); belongs to the
+  dayType,           // 'weekday' | 'friday' | 'shabbat'  (a festival keeps its weekday's type)
+  occasions,         // [] | ['rosh-chodesh'] | ['sukkot', 'yom-tov', 'regel', …] (a festival's own name first, then helper
+                     // tags: docs/decisions/festivals.md) — orthogonal to dayType (a Shabbat Rosh Chodesh is both); belongs to the
                      // civil date's DAYTIME as dayType does. roshChodesh (bool), occasionsEvening, occasionsAt(t),
-                     // nextOccasion(id) -> 'YYYY-MM-DD'. Rosh Chodesh = the 1st of a month only, never 1 Tishrei.
+                     // nextOccasion(id, from?, { notShabbat }?) -> 'YYYY-MM-DD'. Rosh Chodesh = the 1st of a month only, never 1 Tishrei.
   zmanim: { alot, sunrise, chatzot, minchaGedola, minchaKetana, plagHamincha, sunset, tzeit, midnight,
             shaahDay, shaahNight },   // minutes; GRA hours (sunrise→sunset; sunset→sunrise), alot = sun −16.1°
   set(t), setDate('YYYY-MM-DD'), setSpeed(n), pause(bool),
@@ -218,7 +219,8 @@ export const EVENTS = [{
   id: 'tamid-morning-slaughter',
   title: { en, he },
   dayTypes: ['weekday','friday','shabbat'],        // omit = all
-  occasion: 'rosh-chodesh',                        // optional: active only on a date carrying that occasion
+  occasion: 'rosh-chodesh',                        // optional: active only on a date carrying that occasion (or one of a list);
+                                                   // the festivals' events and what they change: data/schedule-festivals.js
   onWeekday: 0,                                    // optional: only on that weekday (0 = Sunday … 6 = Shabbat)
   byOccasion: { 'rosh-chodesh': { when, … } },     // optional overrides on such a date (as byDay per day type);
                                                    // read through eventsFor(dayType, time)
@@ -278,11 +280,12 @@ Levites: no Mishnaic uniform — keep plain and flag).
 
 ## 11. Audio — `src/audio/` (audio task)
 
-Procedural WebAudio only. `ctx.audio = { unlock(), cue(id, worldPos?, opts), loop(id, worldPos?, opts) ->
+The background is recordings (`public/assets/audio/`, docs/decisions/sound-recordings.md), the rest procedural Web Audio.
+`ctx.audio = { unlock(), cue(id, worldPos?, opts), loop(id, worldPos?, opts) ->
 { setGain, stop, setPosition }, setMaster(v) }`. Cue ids: `trumpet-tekiah trumpet-teruah gate-boom
 great-gate-open magrefah muchni knock barkai gevini shalom-call cymbal choir-psalm kinnor nevel chalil bells
-grinder-chant sheep doves crowd-prostrate footsteps keys`. Loops: `fire torch water-channel crowd-murmur
-wind doves sheep night-insects choir`. Spatialized (HRTF on high, equalpower otherwise), distance-attenuated.
+grinder-chant sheep doves songbird swifts crowd-prostrate footsteps keys`. Loops: `fire torch water-channel
+crowd-murmur wind sparrows night-insects choir`. Spatialized (HRTF on high, equalpower otherwise), distance-attenuated.
 
 ## 12. Player — `src/player/` (player task)
 
@@ -308,7 +311,7 @@ free walk or a moment of the day. No interface in `shot=1`.
 | `shell/` | bar and panel, place strip, first screen, target ring, bird's-eye, sound switch |
 | `pages/` | Explore, Now, Map, More, and the pages under them, registered through the module registry |
 | `console/` | cards, search, travel, Show me, captions, marks, picking, gamepad, layout, icons |
-| `map/`, `mappanel.js` | the map: five steps of detail, names, badges, people (`docs/interface-core.md` 4.5) |
+| `map/`, `mappanel.js` | the map: five steps of detail, names, badges, people (`docs/interface-core.md` 4.5); `inset.js`: a tour's small one |
 | `timepanel.js` | the dial |
 | `plain.js`, `../data/plain.js` | names and texts at the Simple level; Scholar shows the full data |
 | `i18n/` | English is the key, `he.js` the Hebrew, loaded when chosen |

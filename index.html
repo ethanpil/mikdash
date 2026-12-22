@@ -90,7 +90,7 @@
 <body>
   <canvas id="scene"></canvas>
   <div id="ui-root"></div>
-  <div id="boot"><picture><source media="(orientation: portrait)" srcset="/assets/welcome/tall.webp" /><img src="/assets/welcome/wide.webp" alt="" fetchpriority="high" /></picture>
+  <div id="boot"><picture><source media="(orientation: portrait)" srcset="/assets/welcome/tall.webp" /><img src="/assets/welcome/wide.webp" srcset="/assets/welcome/wide.webp 1600w, /assets/welcome/wide-2560.webp 2560w" sizes="max(100vw, 178vh)" alt="" fetchpriority="high" /></picture>
     <div><!-- the logo (public/brand/logo.svg) on its blue tile: inline, so it is there at the first paint -->
     <svg class="mk-logo" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="20" fill="#1f5fae"/><g transform="translate(9 9) scale(.82)"><path fill="#fff6e0" d="M8 92V8H92V92Z"/><path fill="#8fb0d6" d="M8 92V46L92 62V92Z"/><g fill="#1f5fae"><rect x="40.76" y="57.56" width="18.48" height="0.84"/><rect x="39.92" y="55.88" width="20.16" height="0.84"/><rect x="39.08" y="54.2" width="21.84" height="0.84"/><rect x="38.24" y="52.52" width="23.52" height="0.84"/><rect x="37.4" y="50.84" width="25.2" height="0.84"/></g><path fill="#f7b733" d="M41.6 92V58.4H58.4V92Z"/></g></svg>
     <div class="boot-name" dir="ltr"><span lang="en">Mikdash</span> <span lang="he">מקדש</span></div><div class="bar"><div id="boot-progress"></div></div>

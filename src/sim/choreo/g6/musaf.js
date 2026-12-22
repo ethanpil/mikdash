@@ -26,7 +26,7 @@
 import { Script, SPEED, jit, walkMin, seedFrom } from '../g2/lib.js';
 import { rampDown, circuit } from '../g2/places.js';
 import { CARRIERS_FALLBACK } from '../g2/tamid.js';
-import { g6places, evWin, Z, wrap, HAAZINU, haazinuSection, concertClock } from './common.js';
+import { laterMusaf, g6places, evWin, Z, wrap, HAAZINU, haazinuSection, concertClock } from './common.js';
 import { clamp } from '../../lib/core.js';
 import { AMAH } from '../../../core/units.js';
 
@@ -581,7 +581,7 @@ export function musafPlan(ctx, sim, pourBySong = false) {
       M.claimed = !!pourBySong;
       // Shabbat Rosh Chodesh: no song over this musaf — Rosh Chodesh's displaces Shabbat's, once, after both musafim's
       // libations (Rambam TuM 6:10; Sukkah 55a with Rashi; g7/concert.js): this wine is poured by its own man, silent
-      M.noSong = !!ctx.time?.roshChodesh;
+      M.noSong = laterMusaf(ctx);
       const S = M.song, T = M.t;
       M.concert = {
         generation: gen, event: 'shabbat-musaf', claimed: !!pourBySong,
@@ -607,4 +607,4 @@ export function musafPlan(ctx, sim, pourBySong = false) {
  * libation-song's brother 12 (on Shabbat morning he hands it to the Kohen Gadol, Tamid 7:3); the jug on the ramp was
  * laid by the second lottery's wine man (MC.WN), as at the tamid.
  */
-export function musafConcert(ctx, sim) { return ctx.time?.roshChodesh ? null : musafPlan(ctx, sim, true)?.concert || null; }
+export function musafConcert(ctx, sim) { return laterMusaf(ctx) ? null : musafPlan(ctx, sim, true)?.concert || null; }

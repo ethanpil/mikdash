@@ -20,7 +20,7 @@ const SPACE_ACOUSTICS = {
   court: { rc: 14, alpha: 0.5, enclosed: false }, hall: { rc: 3, alpha: 0, enclosed: true }, chamber: { rc: 1.6, alpha: 0, enclosed: true },
   heichal: { rc: 2, alpha: 0, enclosed: true }, tight: { rc: 1.3, alpha: 0, enclosed: true },
 };
-// outdoor beds (wind, insects, doves) heard from each space: gain and lowpass cutoff
+// outdoor beds (wind, insects, small birds) heard from each space: gain and lowpass cutoff
 const BED_BY_SPACE = {
   open: [1, 20000], mount: [1, 20000], stoa: [0.75, 9000], court: [0.8, 14000], hall: [0.22, 1100], chamber: [0.16, 900],
   heichal: [0.1, 650], tight: [0.12, 700],
@@ -41,7 +41,10 @@ export class AudioEngine {
     this.ac = null;
     this.state = 'locked';
     this.userVolume = 0.8;
-    this.renderer = new Renderer({ tier: this.tier, budgetMB: CACHE_MB[this.tier] || 80 });
+    this.background = 1;       // the visitor's own level for the background (setBackground)
+    // the recorded sounds are fetched only once the first view is drawn
+    const ready = new Promise((r) => { if (ctx.bus?.on) ctx.bus.on('firstFrame', () => r()); else r(); });
+    this.renderer = new Renderer({ tier: this.tier, budgetMB: CACHE_MB[this.tier] || 80, ready });
     this.voices = new Set();   // playing one-shots
     this.pending = new Set();  // one-shots scheduled for later (no voice slot yet)
     this.inflight = new Set(); // one-shots whose buffer is still rendering
@@ -103,6 +106,14 @@ export class AudioEngine {
     this.userVolume = Math.max(0, Math.min(1, v));
     if (this.master) this.master.gain.setTargetAtTime(this.userVolume, this.ac.currentTime, 0.05);
   }
+
+  /** the background's level (linear) against the service: every voice made with opts.background (ambience.js) */
+  setBackground(g) {
+    this.background = Math.max(0, g);
+    for (const v of [...this.voices, ...this.loops]) if (v.opts.background) this.applyGain(v, 0.2);
+  }
+  /** a voice's linear level before distance */
+  level(v) { return v.levelLin * v.userGain * (v.opts.background ? this.background : 1); }
 
   setHidden(hidden) {
     this.hidden = hidden;
@@ -188,10 +199,10 @@ export class AudioEngine {
 
   /** Estimated linear loudness at the listener (for priorities and culling). */
   estimate(v) {
-    if (!v.spatial) return v.levelLin * v.userGain;
+    if (!v.spatial) return this.level(v);
     const p = this.sourcePos(v);
     const d = p.distanceTo(this.listener);
-    return v.levelLin * v.userGain * Math.min(1, Math.pow(Math.max(d, 0.01) / v.def.r0, -ROLLOFF)) * (1 - 0.6 * (v.occ || 0));
+    return this.level(v) * Math.min(1, Math.pow(Math.max(d, 0.01) / v.def.r0, -ROLLOFF)) * (1 - 0.6 * (v.occ || 0));
   }
 
   cue(rawId, pos, opts = {}) {
@@ -272,7 +283,7 @@ export class AudioEngine {
       };
       const lead = (when - this.ac.currentTime - 0.15) * 1000;
       if (lead > 0) { v.pending = setTimeout(go, lead); this.pending.add(v); } else go();
-    }).catch((e) => { this.inflight.delete(v); v.stopped = true; this.warnOnce(`render:${id}`, `[audio] render failed for ${id}: ${e.message}`); endResolve(false); });
+    }).catch((e) => { this.inflight.delete(v); v.stopped = true; if (!e.silent) this.warnOnce(`render:${id}`, `[audio] render failed for ${id}: ${e.message}`); endResolve(false); });
     return handle;
   }
 
@@ -391,7 +402,7 @@ export class AudioEngine {
     }
     v.nodes = nodes;
     if (v.spatial) { this.placePanner(v, 0); this.updateAcoustics(v, true); }
-    const target = v.levelLin * v.userGain * (v.fade ?? 1);
+    const target = this.level(v) * (v.fade ?? 1);
     g.gain.setValueAtTime(0, when);
     g.gain.linearRampToValueAtTime(target, when + Math.max(0.002, fadeIn));
     return nodes;
@@ -526,7 +537,7 @@ export class AudioEngine {
 
   applyGain(v, t = 0.1) {
     if (!v.nodes || !this.ac) return;
-    v.nodes.g.gain.setTargetAtTime(v.levelLin * v.userGain * (v.fade ?? 1), this.ac.currentTime, t / 3);
+    v.nodes.g.gain.setTargetAtTime(this.level(v) * (v.fade ?? 1), this.ac.currentTime, t / 3);
   }
 
   stopVoice(v, fade = 0.15) {
@@ -643,7 +654,11 @@ export class AudioEngine {
       v.loading = true;
       this.renderer.get('loop', v.id, v.sOpts, sr, { priority: 5 + (v.def.priority || 1), pin: true })
         .then(() => { v.loading = false; })
-        .catch((e) => { v.loading = false; v.failed = true; this.warnOnce(`render:${v.id}`, `[audio] loop render failed ${v.id}: ${e.message}`); });
+        .catch((e) => { 
+          v.loading = false;
+          if (e.silent) { v.blockedUntil = performance.now() + 60000; return; } // a recording that could not be fetched: again in a minute
+          v.failed = true; this.warnOnce(`render:${v.id}`, `[audio] loop render failed ${v.id}: ${e.message}`);
+        });
       return;
     }
     if (!this.admit(v)) return;
