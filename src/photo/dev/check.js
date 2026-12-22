@@ -1,7 +1,9 @@
 // Photo mode on small scenes whose answer is known (run by check.mjs): the numbers below are linear, before the grade.
 //   furnace  a uniform sky of radiance 1 round white and grey balls: white stays 1 (nothing is lost or made), grey ≈ 0.5
+//   resize   the grey ball again, the window halved meanwhile
 //   sun      E = π on a plane of albedo 0.5, no sky: 0.5; in the shadow of a slab: 0
-//   lamp     1 cd, 2 m above a plane of albedo 0.5: 0.5 / π / 4
+//   east     a sky lit in its +x half alone: of a box's two faces, turned 45° to it, the +x one is the bright one
+//   lamp     1 cd, 2 m above a plane of albedo 0.5: 0.5 / π / 4, and a great fire above a slab that hides it: nothing
 //   room     a closed box, sky outside: black (no light through walls)
 //   shader   a material rewritten through onBeforeCompile, an instanced one, a textured one: their colours, seen and as bounce
 import {
@@ -20,14 +22,15 @@ const renderer = new WebGLRenderer({ canvas, preserveDrawingBuffer: true });
 renderer.setSize(W, H, false);
 renderer.toneMapping = NoToneMapping;
 renderer.info.autoReset = false;
+renderer.setClearColor(0x8090ff, 1);   // (the walk has one: it must not get into the sums)
 
-function context({ sky = 0, sun = 0, sunDir = [0, 1, 0], fires = [], eye = [0, 1.7, 6], look = [0, 1, 0], build }) {
+function context({ sky = 0, east = false, sun = 0, sunDir = [0, 1, 0], fires = [], eye = [0, 1.7, 6], look = [0, 1, 0], build }) {
   const scene = new Scene(), camera = new PerspectiveCamera(50, W / H, 0.05, 500);
   camera.position.set(...eye); camera.lookAt(...look); camera.updateMatrixWorld();
   const dome = new Mesh(new BoxGeometry(2, 2, 2), new ShaderMaterial({
     uniforms: { uL: { value: new Vector3(sky, sky, sky) }, uLutScale: { value: 1 }, uOutScale: { value: 1 } }, side: BackSide, depthWrite: false,
-    vertexShader: 'void main() { vec4 p = projectionMatrix * vec4( mat3( modelViewMatrix ) * position, 1.0 ); gl_Position = p.xyww; }',
-    fragmentShader: 'uniform vec3 uL; uniform float uOutScale; void main() { gl_FragColor = vec4( uL * uOutScale, 1.0 ); }',
+    vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * vec4( mat3( modelViewMatrix ) * position, 1.0 ); gl_Position = p.xyww; }',
+    fragmentShader: `varying vec3 vD; uniform vec3 uL; uniform float uOutScale; void main() { gl_FragColor = vec4( uL * uOutScale * ( ${east ? 'step( 0.0, vD.x )' : '1.0'} ), 1.0 ); }`,
   }));
   dome.frustumCulled = false; dome.renderOrder = 1e6;
   scene.add(dome);
@@ -51,13 +54,23 @@ function context({ sky = 0, sun = 0, sunDir = [0, 1, 0], fires = [], eye = [0, 1
 
 const std = (c, r = 1, m = 0, extra = {}) => new MeshStandardMaterial({ color: new Color().setRGB(...[].concat(c, c, c).slice(0, 3)), roughness: r, metalness: m, ...extra });
 
-async function shoot(def, passes, at) {
+async function shoot(def, passes, at, resize = 1) {
   const ctx = context(def), u = surfaceUniforms();
   const set = collect(ctx, u);
   const soup = await capture(renderer, ctx.camera, set, u, 1e5);
   const tree = await buildAsync(soup.pos, soup.pack);
   const t = new PhotoTracer(ctx, set);
   await t.init(tree);
+  let w = W, h = H;
+  if (resize !== 1) {
+    // the window changes size after the first passes: the live frame once, then the picture anew
+    while (t.count < 2) { t.tick(); await new Promise((r) => setTimeout(r, 0)); }
+    t.present();
+    w = W * resize; h = H * resize;
+    t.unhook(); renderer.setSize(w, h, false); ctx.post.pipeline.post.composer.setSize(w, h, false); ctx.post.pipeline.render(); t.hook();
+    t.tick();
+  }
+  t.batch = 1;
   const t0 = performance.now();
   while (t.count < passes) { t.tick(); await new Promise((r) => setTimeout(r, 0)); }
   const ms = (performance.now() - t0) / passes;
@@ -67,12 +80,14 @@ async function shoot(def, passes, at) {
   const out = {};
   const b = new Float32Array(100);
   for (const [k, [x, y]] of Object.entries(at)) {
-    renderer.readRenderTargetPixels(t.sums[0], Math.round(x * W) - 2, Math.round(y * H) - 2, 5, 5, b);
+    renderer.readRenderTargetPixels(t.sums[0], Math.round(x * w) - 2, Math.round(y * h) - 2, 5, 5, b);
     const s = [0, 0, 0, 0];
     b.forEach((v, i) => { s[i % 4] += v / 25 / passes; });
     out[k] = s.map((v) => +v.toFixed(4));
   }
+  out.passes = t.count;
   t.dispose(); set.dispose(); ctx.end();
+  renderer.setSize(W, H, false);
   return { out, ms: Math.round(ms), triangles: soup.count, png };
 }
 
@@ -90,9 +105,12 @@ const checker = () => {
 window.checks = {
   furnace: () => shoot({ sky: 1, eye: [0, 1, 7], look: [0, 1, 0], build(s) { ball(s, std(1, 1), -2.4); ball(s, std(0.5, 0.8), 0); ball(s, std(1, 0.4, 1), 2.4); } }, 48,
     { white: [0.285, 0.5], grey: [0.5, 0.5], metal: [0.715, 0.5] }),
+  resize: () => shoot({ sky: 1, eye: [0, 1, 7], look: [0, 1, 0], build(s) { ball(s, std(0.5, 0.8), 0); } }, 24, { grey: [0.5, 0.5] }, 0.5),
   sun: () => shoot({ sun: Math.PI, sunDir: [0, 1, 0], build(s) { plane(s, std(0.5)); const b = new Mesh(new BoxGeometry(2, 0.2, 2), std(0)); b.position.set(0, 2.5, 0); s.add(b); } }, 16,
     { lit: [0.1, 0.12], shade: [0.5, 0.32] }),
-  lamp: () => shoot({ fires: [{ cd: 1, size: 0.05, pos: [0, 2, 0] }], eye: [0, 3, 5], look: [0, 0, 0], build(s) { plane(s, std(0.5)); } }, 32, { under: [0.5, 0.5] }),
+  east: () => shoot({ sky: 1, east: true, eye: [0, 1, 6], look: [0, 1, 0], build(s) { const b = new Mesh(new BoxGeometry(2, 2, 2), std(0.5)); b.position.y = 1; b.rotation.y = Math.PI / 4; s.add(b); } }, 32,
+    { toEast: [0.56, 0.5], toWest: [0.44, 0.5] }),
+  lamp: () => shoot({ fires: [{ cd: 300, size: 0.5, pos: [0, 30, 0] }, { cd: 1, size: 0.05, pos: [0, 2, 0] }], eye: [0, 3, 5], look: [0, 0, 0], build(s) { plane(s, std(0.5)); const b = new Mesh(new BoxGeometry(8, 0.2, 8), std(0)); b.position.y = 25; s.add(b); } }, 64, { under: [0.5, 0.5] }),
   room: () => shoot({ sky: 100, sun: 100, sunDir: [0.3, 1, 0.2], eye: [0, 1.5, 0], look: [1, 1, -2], build(s) { const b = new Mesh(new BoxGeometry(8, 3, 8), std(0.8, 1, 0, { side: BackSide })); b.position.y = 1.5; s.add(b); } }, 16,
     { wall: [0.5, 0.5], corner: [0.2, 0.2] }),
   shader: () => shoot({ sky: 1, eye: [0, 2, 7], look: [0, 0.8, 0], build(s) {

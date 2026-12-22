@@ -18,7 +18,9 @@ await p.waitForFunction(() => window.ready, null, { timeout: 60000 });
 const near = (a, b2, tol) => Math.abs(a - b2) <= tol;
 const TESTS = {
   furnace: (o) => near(o.white[1], 1, 0.03) && near(o.grey[1], 0.5, 0.06) && o.metal[1] > 0.9 && o.metal[1] < 1.03,
+  resize: (o) => near(o.grey[1], 0.5, 0.06) && near(o.grey[2], 0.48, 0.06),
   sun: (o) => near(o.lit[1], 0.5, 0.03) && o.shade[1] < 0.02,
+  east: (o) => Math.abs(o.toEast[1] - 0.46) < 0.04 && Math.abs(o.toWest[1] - 0.29) < 0.04,   // (the ground below shines alike on both)
   lamp: (o) => near(o.under[1], 0.5 / Math.PI / 4, 0.003),
   room: (o) => o.wall[1] < 1e-4 && o.corner[1] < 1e-4,
   shader: (o) => o.green[1] > 0.3 && o.green[0] < 0.1 && o.red[0] > 0.3 && o.red[1] < 0.1 && o.byGreen[1] > o.byGreen[0] * 1.02 && o.byChecker[0] > o.byChecker[1] && o.sky[3] === 0,
@@ -26,7 +28,8 @@ const TESTS = {
 for (const [k, ok] of Object.entries(TESTS)) {
   if (only.length && !only.includes(k)) continue;
   const r = await p.evaluate((n) => window.checks[n](), k).catch((e) => ({ error: e.message }));
-  const pass = !r.error && ok(r.out);
+  // (the weight, a: one for every pass that met a surface, neither more nor less)
+  const pass = !r.error && ok(r.out) && Object.values(r.out).every((v) => !Array.isArray(v) || v[3] === 1 || v[3] === 0);
   if (!pass) bad++;
   console.log(pass ? 'ok  ' : 'FAIL', k, r.error || JSON.stringify(r.out), `${r.triangles} triangles, ${r.ms} ms a pass`);
   if (dir && r.png) writeFileSync(`${dir}/check-${k}.png`, Buffer.from(r.png.split(',')[1], 'base64'));
