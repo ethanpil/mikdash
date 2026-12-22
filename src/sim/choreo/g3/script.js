@@ -8,6 +8,7 @@
 import { SitePath } from '../../lib/path.js';
 import { clamp, since, rand, smooth } from '../../lib/core.js';
 import { baseProp } from '../../../people/contents.js';
+import { gesturePhase } from '../../lib/hands.js';
 
 const DEG = 180 / Math.PI;
 const TURN = 0.05;      // minutes over which a figure turns to the heading of its next action ⚙
@@ -167,7 +168,7 @@ export function evalScript(S, t, out, walkPhase, floorAt) {
     const el = u - st.u0;
     out.h = st.turn > 0 && el < st.turn ? lerpH(st.hIn, h, smooth(0, st.turn, el)) : ((h % 360) + 360) % 360;
     out.pose = st.pose;
-    out.ph = phaseOf(st.phase, k, el);
+    out.ph = Array.isArray(st.phase) ? gesturePhase(st.pose, st.phase[0], st.phase[1], el, st.d) : phaseOf(st.phase, k, el);
   }
   if (floorAt) out.Z = floorAt(out.X, out.Y, out.Z);
   return out;

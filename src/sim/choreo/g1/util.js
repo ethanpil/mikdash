@@ -8,17 +8,21 @@
 // one person in turn (same seed in each module's pool → the same face and body) without ever showing him twice.
 import { wrap, since, clamp, smooth, lerp } from '../../lib/core.js';
 import { SitePath, headingTo, angleDiff } from '../../lib/path.js';
+import { fitLegs } from '../../lib/hands.js';
 import { m2w, AMAH as AMAH_M } from '../../../core/units.js';
 
 export { SitePath };
 
 /** an episode: { S (start, wrapped), legs, ends (cumulative minutes), total } */
 export function episode(S, legs) {
+  fitLegs(legs, HANDS);
   let c = 0;
   const ends = new Float64Array(legs.length);
   for (let i = 0; i < legs.length; i++) { c += Math.max(0, legs[i].dur); ends[i] = c; }
   return { S: wrap(S), legs, ends, total: c };
 }
+
+const HANDS = { at: (g, k) => g.phase(k * g.dur, g.dur), min: (g) => g.dur, held: (g) => g.props || [g.prop, null], play: (g, f) => { g.phase = f; } };
 
 /** the leg of an episode at t → out { leg, local, i } | null (out reused: no allocation) */
 export function legAt(ep, t, out) {
