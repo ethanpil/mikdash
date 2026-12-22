@@ -17,6 +17,7 @@ export const PAT = {
   BREAD: 30, FLOUR: 31, LIQUID: 32, FEATHER: 33, NAIL: 34, COAT_LONG: 35, MUZZLE: 36, HIDE: 38, CHAR: 39, BARK: 40,
   // prepared parts (prepared.js; their uv lie in the atlases): skin; linen in the box weave; hair; plain linen; fleece; coat; wool
   P_SKIN: 41, P_BOX: 42, P_HAIR: 43, P_LINEN: 44, P_FLEECE: 45, P_COAT: 46, P_WOOL: 47, P_CLAVI: 48,
+  EMBER: 49,   // live coal: its own light (material.js uPEmber), in every program of the props
 };
 // qa-r2: added to a vertex's pattern id: the cloth is kept outside the arms in the vertex shader (mantles; material.js)
 export const MANTLE_ARMS = 64;

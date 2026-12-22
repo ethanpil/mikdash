@@ -18,6 +18,8 @@
 //              lip (pour_low); a basket held by its rims (wave_basket). A prop without one falls back to its fist grip.
 import { Vector3, Matrix4, Euler, Quaternion, Color } from 'three';
 import { MeshBuilder, PAT, CLS, envelope } from './builder.js';
+import { contentProps, markProps, INSIDE } from './contents.js';
+import { LYRES, lyreRot, stringAt } from './lyres.js';
 import { gripOffset, HUMAN_CLIPS } from './clips.js';
 import { PoseBuilder, poseToSkin } from './pose.js';
 import { clothCage, clothSkin } from './cloth.js';
@@ -161,6 +163,7 @@ const basis = (x, y, z) => new Matrix4().makeBasis(V(...x), V(...y), V(...z));
 const VESSELS = new Set(['teni', 'kuz', 'flask', 'kaf', 'bazach', 'mizrak_gold', 'mizrak_silver', 'bowl', 'machtah_silver', 'machtah_gold', 'machtah_gold_yk', 'lot']);
 const eul = (x, y, z) => new Matrix4().makeRotationFromEuler(new Euler(x * DEG, y * DEG, z * DEG, 'XYZ'));
 const ID = () => new Matrix4();
+const PALM_UP = basis([0, 1, 0], [0, 0, -1], [-1, 0, 0]);   // = PALM (below): palm natural frame → fist frame
 const PAN_FIST = basis([0, 0, 1], [-1, 0, 0], [0, -1, 0]);
 
 // coal-pan capacity: a kav = 24 eggs ≈ 1.38 l at R' Chaim Naeh's measures, scaled with the chosen amah standard
@@ -188,6 +191,22 @@ const KAF = (() => {
 // level and the cover on (PAN_FIST alone tipped it 19° in stand, 34° at the walk's back swing)
 const KAF_FIST = PAN_FIST.clone().multiply(new Matrix4().makeRotationX(-19 * DEG));
 const KAF_POSES = { stand: 'stand_hold', walk: 'walk_hold' };
+// how a thing is held at rest and carried (clips.js HOLD_ARMS): never in a hanging, swinging hand
+const BOWL_POSES = { stand: 'hold_bowl', walk: 'hold_bowl_walk' };
+const JUG_POSES = { stand: 'hold_jug', walk: 'hold_jug_walk' };
+const PAN_POSES = { stand: 'hold_pan', walk: 'hold_pan_walk' };
+const TOOL_POSES = { stand: 'hold_tool', walk: 'hold_tool_walk' };
+
+/** the tailpiece let into the belly's foot, and the strings from it over the bridge to the yoke (lyres.js) */
+function lyreStrings(B, lod, L) {
+  const n = L.strings, w = L.tail.x(n - 1) - L.tail.x(0) + 0.026;
+  S(B, 'bronze'); B.box(V(0, L.tail.y, L.tail.z + 0.007), [w, 0.013, 0.014]);
+  S(B, 'string');
+  for (let i = 0; i < n; i++) {
+    const y = stringAt(L, i, 1);
+    B.ribbon([V(L.tail.x(i), L.tail.y, L.tail.z - 0.001), V(L.bridge.x(i), L.bridge.y, L.bridge.z), y, V(y.x, y.y + 0.012, y.z + 0.004)], lod ? 0.0028 : 0.0015, { side: V(1, 0, 0), weights: 0 });
+  }
+}
 
 // ---------------------------------------------------------------------------------------------- catalogue
 export const PROPS = {
@@ -235,40 +254,38 @@ export const PROPS = {
   kinnor: { // lyre of the Mikdash — seven strings (Arachin 13b); a box sound-chest, two arms, a yoke with tuning
     // collars, after the lyres on Judean coins of the period (reconstruction)
     build(B, lod) {
+      const L = LYRES.kinnor;
       S(B, 'wood');
       slab(B, V(0, 0.07, 0), [0.26, 0.14, 0.065], { round: 0.25, nu: sg(lod, 16, 8), nv: sg(lod, 8, 4) });
       S(B, 'woodDark');
-      B.ellipsoid(V(0, 0.08, -0.033), [0.035, 0.035, 0.004], { nu: 12, nv: 3, bone: 0, lat: [0, 0.5], xf: eul(-90, 0, 0) }); // the sound-hole's rim
+      B.ellipsoid(V(0, 0.062, -0.0325), [0.026, 0.026, 0.0016], { nu: 14, nv: 3, bone: 0 });   // the sound-hole
+      B.box(V(0, L.bridge.y, (L.bridge.z - 0.0315) / 2), [0.15, 0.009, -L.bridge.z - 0.0315]);  // the bridge, on the belly
       S(B, 'wood');
-      for (const s of [-1, 1]) curve(B, [V(s * 0.1, 0.13, 0), V(s * 0.14, 0.22, 0), V(s * 0.145, 0.32, 0), V(s * 0.125, 0.43, 0), V(s * 0.1, 0.45, 0)], [0.018, 0.016, 0.014, 0.013, 0.012], sg(lod, 8, 5), { capB: 'dome' });
+      for (const s of [-1, 1]) curve(B, [V(s * 0.1, 0.12, 0), V(s * 0.14, 0.22, 0), V(s * 0.145, 0.32, 0), V(s * 0.125, 0.43, 0), V(s * 0.1, 0.45, 0)], [0.018, 0.016, 0.014, 0.013, 0.012], sg(lod, 8, 5), { capB: 'dome' });
       rod(B, V(-0.16, 0.405, 0), V(0.16, 0.405, 0), 0.012, sg(lod, 8, 5));
-      if (lod === 0) { S(B, 'woodDark'); for (let i = 0; i < 7; i++) { const x = (-0.075 + i * 0.025) * 1.15; rod(B, V(x - 0.005, 0.405, 0), V(x + 0.005, 0.405, 0), 0.016, 6); } }
-      S(B, 'bronze'); B.box(V(0, 0.03, -0.036), [0.13, 0.012, 0.01]);          // the tailpiece
-      S(B, 'string');
-      for (let i = 0; i < 7; i++) {
-        const x = -0.075 + i * 0.025;
-        B.ribbon([V(x, 0.03, -0.038), V(x * 1.02, 0.11, -0.04), V(x * 1.15, 0.397, -0.012)], lod ? 0.003 : 0.0016, { side: V(1, 0, 0), weights: 0 });
-      }
+      if (lod === 0) { S(B, 'woodDark'); for (let i = 0; i < 7; i++) { const x = L.yoke.x(i); rod(B, V(x - 0.005, 0.405, 0), V(x + 0.005, 0.405, 0), 0.016, 6); } }
+      lyreStrings(B, lod, L);
     },
-    grips: { fist: { grip: [0.135, 0.29, 0], rot: eul(0, 180, 0) }, free: { rot: eul(-80, 0, 0), pos: [0, 0.03, 0] } },
+    poses: { stand: 'hold_kinnor', walk: 'hold_kinnor_walk' },
+    grips: { lyre: { rot: lyreRot(LYRES.kinnor) }, fist: { grip: [0.135, 0.29, 0], rot: eul(0, 180, 0) }, free: { rot: eul(-80, 0, 0), pos: [0, 0.03, 0] } },
   },
   nevel: { // the larger lyre with a jar-shaped (nevel) sound-body, ten strings ("nevel asor", Tehillim 33:2),
     // after the coin lyres (reconstruction)
     big: true,
     build(B, lod) {
+      const L = LYRES.nevel;
       S(B, 'woodDark');
-      B.ellipsoid(V(0, 0.16, 0), [0.15, 0.16, 0.07], { nu: sg(lod, 18, 9), nv: sg(lod, 10, 5), bone: 0,
+      B.ellipsoid(V(0, 0.16, 0), [0.15, 0.16, 0.07], { nu: sg(lod, 22, 10), nv: sg(lod, 12, 6), bone: 0,
         deform: (l) => { l.x *= 1 - 0.35 * smooth(0.04, 0.16, l.y); l.z *= 1 - 0.2 * smooth(0.04, 0.16, l.y); return l; } });
-      for (const s of [-1, 1]) curve(B, [V(s * 0.07, 0.27, 0), V(s * 0.14, 0.42, 0), V(s * 0.155, 0.58, 0), V(s * 0.13, 0.72, 0), V(s * 0.1, 0.74, 0)], [0.021, 0.018, 0.016, 0.015, 0.013], sg(lod, 8, 5), { capB: 'dome' });
+      S(B, 'wood');
+      B.box(V(0, L.bridge.y, (L.bridge.z - 0.064) / 2), [0.18, 0.011, -L.bridge.z - 0.064]);
+      for (const s of [-1, 1]) curve(B, [V(s * 0.07, 0.25, 0), V(s * 0.14, 0.42, 0), V(s * 0.155, 0.58, 0), V(s * 0.13, 0.72, 0), V(s * 0.1, 0.74, 0)], [0.021, 0.018, 0.016, 0.015, 0.013], sg(lod, 8, 5), { capB: 'dome' });
       rod(B, V(-0.165, 0.69, 0), V(0.165, 0.69, 0), 0.015, sg(lod, 8, 5));
-      S(B, 'bronze'); B.box(V(0, 0.06, -0.07), [0.17, 0.014, 0.012]);
-      S(B, 'string');
-      for (let i = 0; i < 10; i++) {
-        const x = -0.09 + i * 0.02;
-        B.ribbon([V(x * 0.9, 0.06, -0.075), V(x * 1.2, 0.68, -0.014)], lod ? 0.003 : 0.0018, { side: V(1, 0, 0), weights: 0 });
-      }
+      if (lod === 0) { S(B, 'woodDark'); for (let i = 0; i < 10; i++) { const x = L.yoke.x(i); rod(B, V(x - 0.005, 0.69, 0), V(x + 0.005, 0.69, 0), 0.0195, 6); } }
+      lyreStrings(B, lod, L);
     },
-    grips: { fist: { grip: [0.15, 0.52, 0], rot: eul(0, 180, 0) }, free: { rot: eul(-80, 0, 0), pos: [0, 0.07, 0] } },
+    poses: { stand: 'hold_nevel', walk: 'hold_nevel_walk' },
+    grips: { lyre: { rot: lyreRot(LYRES.nevel) }, fist: { grip: [0.15, 0.52, 0], rot: eul(0, 180, 0) }, free: { rot: eul(-80, 0, 0), pos: [0, 0.07, 0] } },
   },
   cymbal: { // Ben Arza's bronze cymbal (held as a pair)
     build(B, lod) {
@@ -320,6 +337,40 @@ export const PROPS = {
     build(B, lod) { kaf(B, lod); },
     poses: KAF_POSES,
     grips: { fist: { grip: KAF.grip, rot: KAF_FIST }, pour: { grip: KAF.grip, rot: PAN_FIST } },
+  },
+  bazach_open: { // the same dish with its cover off, for pouring out the incense (Tamid 6:3)
+    build(B, lod) {
+      S(B, 'gold');
+      vessel(B, [[0.001, 0], [0.04, 0], [0.058, 0.02], [0.062, 0.03], [0.063, 0.032]], sg(lod, 18, 9), 0.0025);
+    },
+    grips: { fist: { grip: [0.058, 0.026, 0], rot: eul(0, -90, 0) }, pour: { grip: [0, 0.026, 0.058], rot: PAN_FIST } },
+  },
+  kaf_cover: { // the ladle's cover with the cloth on it, laid by (Tamid 5:4, 7:2)
+    build(B, lod) { kaf(B, lod, { lid: true }); },
+    grips: { fist: { grip: [0, KAF.rimY + 0.06, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0.004 - KAF.rimY, 0] } },
+  },
+  handful: { // what lies in both palms cupped together (contents.js; the hands are the vessel: clips cup_hands, lay_incense, scoop_ash)
+    build(B) { S(B, 'flour', { color: '#8a6a4c' }); B.ellipsoid(V(0, 0.002, 0), [0.002, 0.001, 0.002], { nu: 4, nv: 3, bone: 0 }); },
+    grips: { palm: { grip: [0.047, -0.004, 0], rot: PALM_UP }, fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } },
+  },
+  coals_scattered: { // about a kav of coals scattered on the floor as the pan was emptied (Tamid 5:5)
+    build(B, lod) {
+      for (let i = 0; i < (lod ? 12 : 26); i++) {
+        const q = (n) => { const s = Math.sin(i * 91.7 + n * 47.3) * 9137.7; return s - Math.floor(s); };
+        const th = q(1) * TAU, r = 0.26 * Math.sqrt(q(2)), s = 0.011 + 0.012 * q(3);
+        S(B, 'flour', q(4) > 0.5 ? { color: '#d8481a', rough: 0.95, pat: PAT.EMBER } : { color: q(5) > 0.6 ? '#6f6862' : '#1d1715', rough: 0.97, pat: PAT.NONE });
+        B.ellipsoid(V(Math.cos(th) * r, s * 0.7, Math.sin(th) * r), [s * (0.8 + 0.5 * q(6)), s * 0.8, s * (0.8 + 0.5 * q(7))], { nu: lod ? 5 : 7, nv: lod ? 3 : 5, bone: 0 });
+      }
+    },
+    grips: { free: { rot: ID(), pos: [0, 0, 0] } },
+  },
+  coal_bed: { // the coals (later their ash) lying on the golden altar: no vessel, contents only
+    build(B) { S(B, 'flour', { color: '#6f6862' }); B.ellipsoid(V(0, 0, 0), [0.012, 0.002, 0.012], { nu: 6, nv: 3, bone: 0 }); },
+    grips: { free: { rot: ID(), pos: [0, 0, 0] } },
+  },
+  incense_bed: { // the incense lying on those coals
+    build(B) { S(B, 'flour', { color: '#6e4a2c' }); B.ellipsoid(V(0, 0, 0), [0.008, 0.002, 0.008], { nu: 6, nv: 3, bone: 0 }); },
+    grips: { free: { rot: ID(), pos: [0, 0, 0] } },
   },
   bazach: { // the small dish of incense with its cover
     build(B, lod) {
@@ -1303,8 +1354,6 @@ function birdCage(B, lod, kind = 'turtledove') {
 function cupGold(B, lod) {
   S(B, 'gold');
   vessel(B, [[0.001, 0], [0.03, 0], [0.034, 0.006], [0.012, 0.016], [0.011, 0.03], [0.03, 0.04], [0.048, 0.07], [0.052, 0.1], [0.054, 0.104]], sg(lod, 20, 10), 0.002);
-  S(B, 'liquid', { color: '#7f9aa8' });
-  B.ellipsoid(V(0, 0.088, 0), [0.049, 0.002, 0.049], { nu: 14, nv: 2, bone: 0, lat: [0, 0.5] });
 }
 
 /** meal-offering pans (Menachot 5:8): the machavat flat — "its works are hard" — and the marcheshet deep — "its works
@@ -1361,8 +1410,6 @@ function jugWine(B, lod) {
   S(B, 'silver');
   vessel(B, [[0.001, 0], [0.05, 0], [0.075, 0.05], [0.07, 0.12], [0.04, 0.17], [0.034, 0.2], [0.042, 0.215]], sg(lod, 18, 9));
   curve(B, [V(0, 0.19, 0.035), V(0, 0.2, 0.08), V(0, 0.13, 0.085), V(0, 0.08, 0.07)], [0.007, 0.007, 0.007, 0.007], 6);
-  S(B, 'liquid', { color: '#3a0c12' });
-  B.ellipsoid(V(0, 0.2, 0), [0.033, 0.002, 0.033], { nu: 12, nv: 2, bone: 0, lat: [0, 0.5] });
 }
 /** coarse salt in a bowl ("on all your offerings you shall offer salt" — Vayikra 2:13; the limbs were salted on the
  *  ramp, Tamid 4:3) */
@@ -1435,11 +1482,13 @@ export const OFFERING_PROPS = {
 /** the kaf (Tamid 5:4), optionally with its domed cover and the cloth (metotelet) laid over it */
 function kaf(B, lod, o = {}) {
   S(B, 'gold');
+  if (!o.lid) {
   vessel(B, KAF.prof, sg(lod, 22, 11), 0.003);
   if (lod === 0) curve(B, Array.from({ length: 25 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return V(Math.cos(a) * KAF.rimR, KAF.rimY, Math.sin(a) * KAF.rimR); }), Array(25).fill(0.0035), 5);
   rod(B, KAF.h0, KAF.h1, 0.0085, sg(lod, 8, 5));
   B.ellipsoid(KAF.h1, [0.012, 0.012, 0.012], { nu: 8, nv: 5, bone: 0 });
-  if (!o.covered) return;
+  }
+  if (!o.covered && !o.lid) return;
   // the cover: a low gold dome with a knob, seated on the rim
   const R = KAF.rimR + 0.004, Y = KAF.rimY;
   const lid = [[R, Y - 0.004], [R, Y + 0.004], [R * 0.86, Y + 0.022], [R * 0.55, Y + 0.04], [R * 0.2, Y + 0.048], [0.012, Y + 0.05], [0.015, Y + 0.062], [0.001, Y + 0.068]];
@@ -2795,7 +2844,24 @@ export const HELD_VESSELS = new Set(['mizrak_gold', 'mizrak_silver', 'machtah_si
 // props that can stand on the palms in a two-handed carry
 for (const k of ['solet', 'chavitin', 'salt', 'wine_jug', 'marcheshet', 'machavat', 'entrails_bazach', 'cup_gold', 'kaf_covered']) VESSELS.add(k);
 
-Object.assign(PROPS, OFFERING_PROPS, SERVICE_PROPS, PEOPLE4_PROPS, BULL_PROPS);
+// a plucked string while it swings: its two outermost lines, one unit long (y), one unit wide at the middle (system.js)
+PROPS._string = { cache: true, grips: { free: { rot: ID(), pos: [0, 0, 0] } }, build(B, lod) {
+  S(B, 'string');
+  for (const s of [-1, 1]) B.ribbon(Array.from({ length: lod ? 5 : 9 }, (_, i, n = lod ? 4 : 8) => V(s * Math.sin((i / n) * Math.PI), i / n, 0)), 0.25, { side: V(1, 0, 0), weights: 0 });
+} };
+Object.assign(PROPS, OFFERING_PROPS, SERVICE_PROPS, PEOPLE4_PROPS, BULL_PROPS, contentProps(S, sg), markProps(S));
+for (const [poses, names] of [
+  [{ stand: 'cup_hands' }, ['handful']],
+  [BOWL_POSES, ['mizrak_gold', 'mizrak_silver', 'bowl', 'cup_gold', 'teni', 'bazach', 'bazach_open']],
+  [JUG_POSES, ['kuz', 'wine_jug', 'flask', 'oil_flask']],
+  [PAN_POSES, ['machtah_silver', 'machtah_gold', 'machtah_gold_yk']],
+]) for (const k of names) PROPS[k].poses = { ...poses, ...PROPS[k].poses };
+
+// what can stand in them (contents.js): the pans' floors, whose sizes follow the amah; the kaf
+for (const [k, p] of [['machtah_silver', PAN.silver], ['machtah_gold', PAN.daily], ['machtah_gold_yk', PAN.yk]]) {
+  INSIDE[k] = { inside: [[0.8, p.wall * 1.1], [0.9, p.h]], sx: (p.w / 2) * 1.04, sz: (p.d / 2) * 1.04, spill: 0.5 };
+}
+INSIDE.kaf = { inside: KAF.prof.slice(1).map(([r, y]) => [Math.max(0.002, r - 0.003), y + 0.002]) };
 
 // ---------------------------------------------------------------------------------------------- placement
 const M_R = basis([0, -1, 0], [0, 0, -1], [1, 0, 0]);   // fist frame → right hand-local
@@ -2808,7 +2874,7 @@ function gripOf(name, cls) {
   if (cls === 'free') return { grip: [0, 0, 0], rot: ID(), pos: [0, 0, 0] };
   // vessels carried in both hands sit upright on the palms (natural frame, base on the hands)
   if (cls === 'tray') return VESSELS.has(name) ? { grip: [0, 0, 0], rot: ID(), pos: [0, 0, 0] } : null;
-  if (cls === 'shoulder' || cls === 'palm' || cls === 'pour' || cls === 'rims' || cls.startsWith('pillow')) return null;
+  if (cls === 'shoulder' || cls === 'palm' || cls === 'pour' || cls === 'rims' || cls === 'lyre' || cls.startsWith('pillow')) return null;
   return { grip: [0, 0, 0], rot: ID(), pos: [0, 0, 0] };
 }
 
@@ -2844,6 +2910,10 @@ function placementMatrix(name, cls, side) {
   else if (side === 'l' && !cls.startsWith('pillow')) m.premultiply(new Matrix4().makeScale(-1, 1, 1));
   return m;
 }
+
+/** the same matrix, kept: the prop's own frame → the attach bone's (contents.js places what a vessel holds with it) */
+export function propPlacement(name, cls, side) { return cached3(_placements, name, cls, side, () => placementMatrix(name, cls, side)); }
+const _placements = new Map();
 
 /** geometry of a prop placed for (grip class, side) in the attach bone's frame */
 export function buildPropGeometry(name, cls, side, lod) {
@@ -2916,9 +2986,9 @@ const _attach = new Map();
 export function propAttach(name, cls, side, rig) {
   const real = gripClass(name, cls);
   // perf-cpu: nested Maps, not a key string per call (asked for every drawn prop every frame)
-  return cached3(_attach, rig.key, real, side, () => attachOf(real, side, rig));
+  return cached3(_attach, rig.key, real === 'lyre' ? name : real, side, () => attachOf(real, side, rig, name));
 }
-function attachOf(real, side, rig) {
+function attachOf(real, side, rig, name) {
   let out = null;
   if (rig.kind === 'human') {
     const d = rig.dims, k = d.H / 1.67, sgn = side === 'l' ? -1 : 1;
@@ -2929,6 +2999,9 @@ function attachOf(real, side, rig) {
       out = { bone: b, x: r.x + g.x, y: r.y + g.y, z: r.z + g.z };
     } else if (real === 'tray') {
       out = { bone: rig.index.chest, x: 0, y: d.H * 0.585 - 0.025 * k, z: -0.27 * k };
+    } else if (real === 'lyre') {   // hung before the left hip (lyres.js)
+      const L = LYRES[name];
+      out = { bone: rig.index.chest, x: L.at[0] * k, y: L.at[1] * k, z: L.at[2] * k };
     } else if (real === 'shoulder') {
       const b = rig.index[`clav_${side}`];
       out = { bone: b, x: sgn * d.shX * 0.86, y: rig.rest[rig.index.uarm_r].y + 0.072 * k, z: 0.03 * k };
@@ -2944,7 +3017,7 @@ function attachOf(real, side, rig) {
   return out;
 }
 
-export const PROP_NAMES = Object.keys(PROPS);
+export const PROP_NAMES = Object.keys(PROPS).filter((k) => k[0] !== '_');   // ('_…': what the vessels hold, contents.js)
 /** dev tools only (src/people/dev): the sleepers' bedding internals */
 export const _bedding = { sleeperField, coverHeights, sampleH, COVER };
 export { Color, Quaternion };

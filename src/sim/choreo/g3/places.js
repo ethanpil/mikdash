@@ -34,8 +34,12 @@ export function places(ctx) {
     goldC: [...C2(gold), gold.max[2]],
     // before the golden altar, on its east (the incense man faces west) ⚙
     goldEast: [gold.max[0] + 1.3, (gold.min[1] + gold.max[1]) / 2, HE],
-    // the Teni set down before him (Tamid 3:9 "set it before him") ⚙
-    teniAt: [gold.max[0] + 0.6, gold.min[1] - 0.15, HE],
+    // up to it: his hands reach over its middle (people's lay_incense, pour_pan, spread_coals) ⚙
+    goldNear: [gold.max[0] + 0.65, (gold.min[1] + gold.max[1]) / 2, HE],
+    // clearing its ashes: the Teni at his left foot ⚙
+    ashStand: [gold.max[0] + 0.8, (gold.min[1] + gold.max[1]) / 2 + 0.1, HE],
+    // the Teni set down before him, at his left (Tamid 3:9 "set it before him"): clips scoop_ash reaches it there ⚙
+    teniAt: [gold.max[0] + 0.8 - 0.68, (gold.min[1] + gold.max[1]) / 2 + 0.1 - 0.56, HE],
     // the lamps, east → west (index 0 the easternmost; site heichal.menorah lampOrder)
     lamp: (i) => [men.max[0] - (i * (men.max[0] - men.min[0])) / (nLamps - 1), (men.min[1] + men.max[1]) / 2, men.max[2]],
     // the stone of three steps (Tamid 3:9): its foot (north), its top step, and its second step where the Kuz rests
