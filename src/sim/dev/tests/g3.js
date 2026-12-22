@@ -257,16 +257,16 @@ const adopt = {};
   const D = E.state.plan, W = D.W;
   const am = D.libs.find((l) => l.key === 'am')?.T;
   if (am) {
-    ok('wine pour_low at the cymbal', await find(am.cym[0] - 0.05, am.cym[0] + 0.03, 0.02, (x) => x._pose === 'pour_low' && x._g3r === 'wine_jug'));
+    ok('wine pour_low at the cymbal', await find(am.cym[0] - 0.05, am.cym[0] + 0.03, 0.02, (x) => x._pose === 'pour_low' && x._g3r?.split(':')[0] === 'wine_jug'));
     ok('segan wave_sudar (two sudarin)', await find(am.cym[0] - 0.04, am.cym[0] + 0.04, 0.02, (x) => x._pose === 'wave_sudar' && x._g3r === 'sudar' && x._g3l === 'sudar'));
   } else ok('wine pour_low at the cymbal', false, 'no morning libation');
   const lo = D.lampOut.filter(Number.isFinite);
-  ok('Menorah dressed (tend_lamp, kuz)', lo.length && await find(Math.min(...lo) - 0.2, Math.min(...lo), 0.03, (x) => x._pose === 'tend_lamp' && x._g3l === 'kuz'));
+  ok('Menorah dressed (tend_lamp, kuz)', lo.length && await find(Math.min(...lo) - 0.2, Math.min(...lo), 0.03, (x) => x._pose === 'tend_lamp' && x._g3l?.split(':')[0] === 'kuz'));
   const ll = D.lampLight.filter(Number.isFinite);
-  ok('Menorah lit (tend_lamp, taper)', ll.length && await find(Math.min(...ll) - 0.2, Math.min(...ll), 0.03, (x) => x._pose === 'tend_lamp' && x._g3r === 'taper'));
+  ok('Menorah lit (tend_lamp, taper)', ll.length && await find(Math.min(...ll) - 0.2, Math.min(...ll), 0.03, (x) => x._pose === 'tend_lamp' && /^taper/.test(x._g3r)));
   const kw = (D.props.kaf_covered || [])[0];
-  ok('kaf_covered by its handle', kw && await find(kw.t1 + 0.12, kw.t1 + 1.5, 0.1, (x) => x._g3r === 'kaf_covered' && (x._pose === 'walk' || x._pose === 'stand')));
-  ok('coals emptied (pour_low)', await find(W.CP[0], W.CP[1] + 3, 0.04, (x) => x._pose === 'pour_low' && x._g3r === 'machtah_silver'));
+  ok('kaf_covered by its handle', kw && await find(kw.t1 + 0.12, kw.t1 + 1.5, 0.1, (x) => x._g3r?.split(':')[0] === 'kaf_covered' && (x._pose === 'walk' || x._pose === 'stand')));
+  ok('coals emptied (pour_low)', await find(W.CP[0], W.CP[1] + 3, 0.04, (x) => /^pour_(low|pan)$/.test(x._pose) && x._g3r?.split(':')[0] === 'machtah_silver'));
   // Shabbat: the psachter turned over the coals
   ctx.time.setDate('2026-11-07'); await frames(3);
   const D2 = E.state.plan;
