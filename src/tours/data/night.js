@@ -1,7 +1,7 @@
 // "Night in the Temple": from the officer's first round to his knock before dawn. The clock of a date begins at midnight,
 // so the small hours shown are those of the same date: the night of an ordinary weekday on both sides.
 export default [
-  { event: 'ish-har-habayit', t: 'tzeit+64.1', stay: 26, act: 'cue:shalom-call', at: [489, 325, 0], look: [495, 331, 2.5],
+  { event: 'ish-har-habayit', t: 'tzeit+30.38', stay: 38, act: 'cue:shalom-call', at: [167.5, 12, -27.1], look: [165, -1, -24.5],
     title: { en: '“Peace be upon you!”', he: '״שלום עליך!״' },
     text: { en: 'The officer of the Temple Mount goes round all the posts, all night long, with torches burning before him. The guard must stand and greet him: “Peace be upon you, officer of the Temple Mount!”', he: 'איש הר הבית מחזר על כל המשמרות כל הלילה, ואבוקות דולקות לפניו. השומר צריך לעמוד ולומר לו: ״איש הר הבית, שלום עליך!״' },
     sources: ['Middot 1:2', 'Rambam Beit HaBechirah 8:10'] },

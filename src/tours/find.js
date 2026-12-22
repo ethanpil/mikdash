@@ -12,6 +12,7 @@
 //   find: { in: 'chambers-daily', cue: 'naz-hair', lead?: 20, maybe?: true (on some dates there is none) }
 // or for a moment of a list in its plan (the buyers of the libations):
 //   find: { in: 'chambers-daily', moment: 'sealsDay.buyers.mark', lead: 80 }
+//   (of: 'woman' takes only the entries that have this)
 // The moon stands elsewhere every month:   find: { sky: 'moon' }     → `look` towards it at the stop's own hour;
 //   wait: 18, high: 8 lets the sky darken up to 18 minutes more while the moon keeps 8° of height
 // The stop's own `t` is right for the first of November (dev/tourcheck.mjs) and is used when nothing is found.
@@ -29,7 +30,7 @@ export function nextPose(ctx, f, t) {
     return q ? { t0: q.at, t1: q.at, at: q.pos || null } : null;
   }
   if (f.moment) {
-    const keys = f.moment.split('.'), k = keys.pop(), at = (keys.reduce((o, x) => o?.[x], P) || []).map((x) => x[k]).filter((x) => x >= t).sort((a, b) => a - b)[0];
+    const keys = f.moment.split('.'), k = keys.pop(), at = (keys.reduce((o, x) => o?.[x], P) || []).filter((x) => !f.of || x[f.of]).map((x) => x[k]).filter((x) => x >= t).sort((a, b) => a - b)[0];
     return Number.isFinite(at) ? { t0: at, t1: at, at: null } : null;
   }
   const tracks = P?.tracks || P?.sets?.flatMap((s) => s.tracks || []) || [];
