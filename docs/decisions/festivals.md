@@ -530,6 +530,9 @@ After the merge of the corrected actions (`actions-real.md`):
 - `HELD_VESSELS` has the trumpet, flute, knives, limbs and the omer's things too: on low, LOD 2 begins about 3 m away, and a
   trumpeter raised empty hands.
 
+- Tour stops that wait for a moment inside a seasonal event say `find: { event, min, lead: 0 }`: the scenes run in plain minutes
+  from their event's start, and "d8.814" was half a minute off a year later. The stop's `t` stays right for the first date.
+
 Not staged, and told as out of sight or not told: the reaping in the field, the market of new grain, the seder in the city,
 the craftsmen in the streets, the baking of the two loaves on the eve, the shabbat-only waiting of the three companies on
 the Mount and the Chel (Pesachim 5:10), the festival's own shalmei simchah as such (individuals' offerings run instead).
