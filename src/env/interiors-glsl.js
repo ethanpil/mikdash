@@ -258,11 +258,16 @@ float mkInside( vec3 p, vec3 n, vec3 bmin, vec3 bmax, float margin, float shell,
   vec3 dm = min( lo, hi );
   float d = min( dm.x, min( dm.y, dm.z ) );
   float s = smoothstep( - margin, 0.0, d );
-  vec3 o = dm.x <= dm.y && dm.x <= dm.z ? vec3( lo.x < hi.x ? - 1.0 : 1.0, 0.0, 0.0 )
-    : dm.y <= dm.z ? vec3( 0.0, lo.y < hi.y ? - 1.0 : 1.0, 0.0 ) : vec3( 0.0, 0.0, lo.z < hi.z ? - 1.0 : 1.0 );
-  int fb = abs( o.x ) > 0.5 ? ( o.x > 0.0 ? 1 : 0 ) : abs( o.y ) > 0.5 ? ( o.y > 0.0 ? 3 : 2 ) : ( o.z > 0.0 ? 5 : 4 );
-  bool joined = ( ( joins >> fb ) & 1 ) != 0;
-  return d < shell && o.y > - 0.5 && ! joined ? s * ( 1.0 - smoothstep( 0.3, 0.6, dot( n, o ) ) ) : s;
+  // the faces that count: the nearest one within the shell, and every one the point lies on or beyond (else a strip of a
+  // wall's outer face along the room's edges, nearer to another side, took the room's lamplight: gold frames beside Nikanor)
+  vec3 w = dm.x <= dm.y && dm.x <= dm.z ? vec3( 1.0, 0.0, 0.0 ) : dm.y <= dm.z ? vec3( 0.0, 1.0, 0.0 ) : vec3( 0.0, 0.0, 1.0 );
+  w = max( w * ( d < shell ? 1.0 : 0.0 ), step( dm, vec3( min( shell, 0.02 ) ) ) );
+  bvec3 far = lessThan( hi, lo );
+  ivec3 fb = ivec3( far.x ? 1 : 0, far.y ? 3 : 2, far.z ? 5 : 4 );
+  w *= 1.0 - vec3( ( ivec3( joins ) >> fb ) & 1 );
+  if ( ! far.y ) w.y = 0.0;
+  vec3 a = w * n * vec3( far.x ? 1.0 : - 1.0, 1.0, far.z ? 1.0 : - 1.0 );
+  return s * ( 1.0 - smoothstep( 0.3, 0.6, max( a.x, max( a.y, a.z ) ) ) );
 }
 
 // An aperture's frame, built once per aperture without branches: its outward normal and two in-plane axes (axis code
