@@ -40,7 +40,8 @@ export function createDrone(app) {
   // ---------------- planning, in slices
   function* work({ t0, from, opening, wasLead }) {
     const T = ctx.time, still = !!app.reducedMotion?.(), speed = T.paused ? 0 : clamp(T.speed || 1, 0, 60);
-    const story = yield* tellStory(ctx, probe, stop, { t0, speed, n: N, step: STEP, stand, heading: standHeading, wasLead });
+    sight.refresh(stand, 60);
+    const story = yield* tellStory(ctx, probe, stop, { t0, speed, n: N, step: STEP, stand, heading: standHeading, wasLead, inside: sight.inLeaf });
     const f = story.focus;
     sight.refresh(f, 60);
     // (what a place stop points at is often the middle of something solid: the side of it one sees from the stop)

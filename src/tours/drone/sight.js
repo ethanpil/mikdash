@@ -163,6 +163,15 @@ export function createSight(ctx) {
     out.x = X; out.y = Y; out.z = Z;
     return d;
   }
+  /** in a door's leaf or a curtain, or against it */
+  function inLeaf(x, y, z, m = 0.05) {
+    for (let i = 0; i < boxes.length; i++) {
+      const q = boxes[i], e = q.inv, lo = q.a, hi = q.b;
+      const X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14];
+      if (X > lo.x - m && X < hi.x + m && Y > lo.y - m && Y < hi.y + m && Z > lo.z - m && Z < hi.z + m) return true;
+    }
+    return false;
+  }
   /** within the reach of a door's leaf */
   function swept(x, y, z) {
     for (let i = 0; i < hinges.length; i++) { const h = hinges[i]; if (y > h.y - 0.3 && y < h.y + h.h + 0.3 && (x - h.x) ** 2 + (z - h.z) ** 2 < h.r * h.r) return true; }
@@ -190,5 +199,5 @@ export function createSight(ctx) {
   }
   const at = { V: 1, vol: null, s: 0 }, q = new Vector3();
   const roomAt = (x, y, z) => { const I = ctx.env?.interiors; if (!I?.at) return null; I.at(q.set(x, y, z), at); return at.vol && at.s > 0.5 ? at.vol : null; };
-  return { refresh, survey, clear, gap, away, free, swept, smoke, roomAt, get boxes() { return boxes; }, get fires() { return fires; }, open: (id) => ctx.movables?.get?.(id)?.userData?.openAmount };
+  return { refresh, survey, clear, gap, away, free, swept, inLeaf, smoke, roomAt, get boxes() { return boxes; }, get fires() { return fires; }, open: (id) => ctx.movables?.get?.(id)?.userData?.openAmount };
 }

@@ -34,7 +34,7 @@ function weightOf(pose, prop) {
   return prop ? w * 1.25 : w;
 }
 
-export function* tellStory(ctx, probe, stop, { t0, speed = 1, n = 45, step = 0.5, stand, heading = 0, wasLead = null }) {
+export function* tellStory(ctx, probe, stop, { t0, speed = 1, n = 45, step = 0.5, stand, heading = 0, wasLead = null, inside = null }) { // inside(x, y, z): is that point in a door or a wall?
   const R = ctx.schedule?.runtime, ev = stop.event ? ctx.schedule?.byId?.(stop.event) : null, hint = stop.drone || {};
   const near = (e, p, r) => { for (const q of e.pools) for (const s of q.slots) if (s.want && s.placed && hyp(s.pos.x - p.x, s.pos.z - p.z) < r && Math.abs(s.pos.y - p.y) < 7) return true; return false; };
   // ---- where to look
@@ -119,6 +119,7 @@ export function* tellStory(ctx, probe, stop, { t0, speed = 1, n = 45, step = 0.5
     const match = tr.match < 1 && known ? 0.15 : tr.match;
     let acts = false;
     if (actPose) for (let k = 0; k < n; k++) if (tr.on[k] && tr.pose[k] === actPose) { acts = true; break; }
+    let hidden = null;
     for (let k = 0; k < n; k++) {
       if (!tr.on[k]) continue;
       const o = k * PT, d = hyp(tr.at[o] - focus.x, tr.at[o + 2] - focus.z, (tr.at[o + 1] + 1.2 - focus.y) * 1.5);
@@ -127,10 +128,12 @@ export function* tellStory(ctx, probe, stop, { t0, speed = 1, n = 45, step = 0.5
       if (acts) w *= tr.pose[k] === actPose ? 3 : 1.7;
       if (want && (want[1] === 'pose' ? tr.pose[k] === want[2] : tr.pool === want[2])) w *= 5;
       if (wasLead === tr.key && k < 6) w *= 1.5;
+      // (whoever waits within a door leaf cannot be shown)
+      if (inside && w > 0.4) { if (!(k % 2) || hidden === null) hidden = inside(tr.at[o + 3], tr.at[o + 4], tr.at[o + 5]); if (hidden) w *= 0.1; }
       tr.I[k] = w;
     }
+    yield;
   }
-  yield;
   // (only somebody far off who has nothing to do with it: the place itself)
   if (!tracks.some((tr) => tr.I.some((x) => x > 0.2))) { story.tracks = []; crowdsOf(ctx, entries, story); return story; }
   choose(story);
