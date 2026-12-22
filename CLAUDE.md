@@ -151,6 +151,11 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   clashes with the material's own sampler types (GL error, geometry vanishes). Low's sun shadow is 'static' (no per-frame
   pass; figures keep contact shadows) with one hardware PCF tap: three's 5-tap lookup alone cost 4.3 ms of low's frame.
   `tools/goldens.mjs` guards every tier's image (6 views × 4 tiers, noise floor, closer-to-ultra verdicts).
+- Photo mode (`src/photo/`, on demand; `ctx.photo.open()`, `?photo=1`): our own path tracer, because a library reads
+  `material.map` and these materials get their look in `onBeforeCompile`. A twin of each live material keeps its shader up to
+  `#include <lights_physical_fragment>` and writes the surface down instead of lighting it; the same twins drawn as points
+  read back every vertex (skinned, instanced). A lit material whose shader loses that include or `mvPosition` breaks it.
+  Check the tracer with `node src/photo/dev/check.mjs` (known answers, minutes, no app boot; docs/decisions/photo-mode.md).
 - UI is the Luach console (docs/console-design.md): one always-on Menu beacon, Esc as the only key to remember,
   one card system for every subject, a module registry for new sections (narration mounts in Listen). Inspect is
   CPU picking (no GPU queries); its describer and content load after firstFrame so cold boot does not regress.

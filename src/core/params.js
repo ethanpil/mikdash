@@ -15,6 +15,8 @@
 //   shot=1                         screenshot mode: no UI chrome, no intro, clock paused, sets window.__mikdashReady
 //   ui=0                           hide UI
 //   audio=0                        disable audio
+//   photo=1                        open photo mode after the first frame, on any tier with the post chain (src/photo;
+//                                  photoPasses=N, photoTris=N: passes until it is finished, triangles kept)
 //   debug=boxes,zones,nav,anchors,stats   comma list of debug overlays
 //   seed=N                         deterministic seed for procedural variation
 //   fov=N                          camera vertical field of view in degrees, clamped to the settings range 40–95
