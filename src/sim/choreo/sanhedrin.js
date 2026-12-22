@@ -96,7 +96,11 @@ function plan(ctx, state, sim) {
   book.dropOwner(WHO);
   state.book = book;
   const seed = daySeed(ctx, SEED);
-  const wk = win(sim, 'sanhedrin'), sh = win(sim, 'court-in-chel');
+  const wk = win(sim, 'sanhedrin');
+  let sh = win(sim, 'court-in-chel');
+  // Rosh Hashana: the witnesses of the new moon come before them there first (Rosh Hashana 2:6–7; g9/rosh-hashana.js)
+  const nm = win(sim, 'rh-new-moon');
+  if (nm) sh = [nm[0], sh ? sh[1] : nm[1], nm[1]];
   const P = { W: wk || sh, mode: wk ? 'gazit' : sh ? 'chel' : 'none', cand: [], cues: [] };
   state.troupes = [];
   if (wk) gazit(state, P, seed, sim, wk);
@@ -268,7 +272,7 @@ function chelSeats() {
 }
 const zFlight = (X) => Math.max(0, Math.min(16, X - FLIGHT.x0 + 0.25));
 
-function chel(state, P, seed, sim, [w0, w1]) {
+function chel(state, P, seed, sim, [w0, w1, asks = w0]) {
   const seats = chelSeats();
   const nSeat = attendance(sim);
   const planFn = (i) => {
@@ -301,7 +305,7 @@ function chel(state, P, seed, sim, [w0, w1]) {
   // people come to the foot of the flight with their questions (Sanhedrin 88b "a question was asked before them") ⚙
   const askEps = [[], [], []];
   for (let k = 0; k < 3; k++) {
-    for (let t = w0 + 10 + k * 17 + rand(seed, 'q0', k) * 20; t < w1 - 25; t += 35 + rand(seed, 'qg', k, Math.round(t)) * 50) {
+    for (let t = asks + 10 + k * 17 + rand(seed, 'q0', k) * 20; t < w1 - 25; t += 35 + rand(seed, 'qg', k, Math.round(t)) * 50) {
       // at the flight's foot, east of the circuit's line (the stream's lanes are west of it, the mourner on it)
       const at = [26.35, 379.2 + k * 1.3, 0];
       const r = fitAt(state.book, WHO, t, (mp) => {

@@ -4,6 +4,7 @@
 // court, the waiting and the reading, yk/eve.js the day before and the night.
 import { Z, M, WALK, loopOf, reach } from './yk/stage.js';
 import { windows } from '../g3/plan.js';
+import { chuldahLine } from '../g4/mount.js';
 import { mayimImmersion, parvahImmersion } from './yk/roof.js';
 import { buildYkTamid } from './yk/tamid.js';
 import { buildHeichal } from './yk/heichal.js';
@@ -132,9 +133,9 @@ export function buildDay(C, sim) {
 /** in white, for the last time into the Holy of Holies: the pan and the ladle that stood there since the morning */
 function panOut(C, K, t0, res) { return res.fetch(K, t0); }
 
-/** in his own clothes, the people round him, out by the east of the women's court and over the Mount (Yoma 7:4) */
+/** in his own clothes, the people round him, out by the women's court, over the Mount and down through the Chuldah gate (Yoma 7:4) ⚙ way */
 function goingHome(C, t0) {
-  const way = (dy, dx) => [[392, 330.5 + dy, 6], [400, 330.5 + dy, 6], [407, 330.5 + dy, 0], [424 + dx, 329 + dy * 1.1, 0], [434 + dx, 312 + dy, 0], [438 + dx, 230, 0], [438 + dx, 150, 0]];
+  const way = (dy, dx) => [[392, 330.5 + dy, 6], [400, 330.5 + dy, 6], [407, 330.5 + dy, 0], [424 + dx, 329 + dy * 1.1, 0], [432 + dx, 306, 0], [424 + dx, 262 + dx, 0], [372, 246 + dx, 0], [337 + dx, 240 + dx, 0], [333 + dx, 224, 0], ...chuldahLine(333 + dx, false)];
   const E = C.start('elders', 0, t0 + 1.2, [386, 330.5, 6], 90, ['staff', null]);
   E.walk(way(0, 0), { speed: 0.85, pose: 'staff_walk' });
   for (let i = 0; i < 24; i++) {
