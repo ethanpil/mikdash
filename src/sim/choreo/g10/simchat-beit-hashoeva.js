@@ -151,7 +151,7 @@ function eightTorches(S, on, T, h) {
   const at = m2w(MID[0], MID[1], Z0, _w), yaw = -MathUtils.degToRad(h);
   _q2.setFromAxisAngle(_v.set(0, 1, 0), yaw);
   for (let i = 0; i < N; i++) {
-    const a = (S.eight[i] ||= S.ctx.people.spawnProp('torch', { seed: 0x9500 + i }));
+    const a = (S.eight[i] ||= S.ctx.people.spawnProp('torch_thrown', { seed: 0x9500 + i }));
     if (!a) continue;
     if (a._on !== on) { a._on = on; a.setVisible(on); }
     if (!on) continue;

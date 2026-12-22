@@ -10,7 +10,7 @@ export default [
     title: { en: 'Trumpets for a flask of water', he: 'תקעו והריעו ותקעו' },
     text: { en: 'A priest comes up with a golden flask. He filled it at the Shiloach, the spring below the city, and it holds three log, about a litre. All year only wine is poured with the offerings. On these seven days water is poured too. At this gate the trumpets greet it, and so it is called the Water Gate.', he: 'כהן עולה ובידו צלוחית של זהב. מן השילוח שמתחת לעיר מילא אותה, והיא מחזיקה שלושה לוגים, כליטר. כל השנה מנסכים רק יין. בשבעת הימים האלה מנסכים גם מים. בשער הזה תוקעים לכבודם, ולכן שמו שער המים.' },
     sources: ['Sukkah 4:9', 'Shekalim 6:3', 'Middot 2:6', 'Rambam Temidin uMusafin 10:6–7'] },
-  { event: 'sukkot-water-pouring', t: 'sunrise+90.42', stay: 30, act: 'pose:pour_high', at: [208.4, 304.8, 24.8], look: [203.9, 308.3, 26.9],
+  { event: 'sukkot-water-pouring', t: 'sunrise+90.42', stay: 30, act: 'pose:pour_high', at: [208.6, 306.4, 25], look: [203.7, 308.3, 27],
     title: { en: '“Raise your hand!”', he: '״הגבה ידך!״' },
     text: { en: 'Two silver bowls stand on this corner of the altar, one for water and one for wine. Each has a hole like a nostril. The wine hole is wider, because wine runs out more slowly, and so both finish together. The people call, “Raise your hand!” They want to see the water go in.', he: 'שני ספלים של כסף בקרן הזאת, אחד למים ואחד ליין. בכל אחד נקב כמין חוטם דק. הנקב של היין רחב יותר, כי היין יוצא לאט, וכך כלים שניהם בבת אחת. העם קורא למנסך: ״הגבה ידך!״ הם רוצים לראות את המים.' },
     sources: ['Sukkah 4:9', 'Sukkah 48b'] },

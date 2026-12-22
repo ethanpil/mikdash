@@ -452,6 +452,7 @@ export const PROPS_INFO = {
   willow_tall: { title: { en: 'Willow branch from Motza', he: 'מורבית של ערבה' }, what: { en: 'Eleven amot long, stood on the base of the altar so that its head bends an amah over the top.', sources: ['Sukkah 4:5', 'Sukkah 45a'] } },
   willow_tall_b: { title: { en: 'Willow branch from Motza', he: 'מורבית של ערבה' }, what: { en: 'Eleven amot long, stood on the base of the altar so that its head bends an amah over the top.', sources: ['Sukkah 4:5', 'Sukkah 45a'] } },
   torch_unlit: { title: { en: 'Torch, not yet lit', he: 'אבוקה שטרם הודלקה' }, what: { en: 'To light the bowls at the head of the ladder.', sources: ['Sukkah 5:3'] } },
+  torch_thrown: { title: { en: 'Thrown torch', he: 'אבוקה באוויר' }, what: { en: 'One of the eight. None touches another.', sources: ['Sukkah 53a'] } },
   torches_4: { title: { en: 'Four torches in one hand', he: 'ארבע אבוקות ביד אחת' }, what: { en: 'Eight in all. Rabban Shimon ben Gamliel would throw one and catch one, and none touched another.', sources: ['Sukkah 53a'] } },
   oil_jar: { title: { en: 'Jar of oil', he: 'כד שמן' }, what: { en: 'Thirty log of oil for the lamps of the women\'s court. Four jars make a hundred and twenty.', sources: ['Sukkah 5:2', 'Sukkah 52b'] } },
   wick_strip: { title: { en: 'A wick', he: 'פתילה' }, what: { en: 'Rolled from a strip of a kohen\'s worn trousers or belt.', sources: ['Sukkah 5:3'] } },

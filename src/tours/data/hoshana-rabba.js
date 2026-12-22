@@ -9,7 +9,7 @@ export default [
     title: { en: 'Water for the seventh time', he: 'ניסוך המים שבעה' },
     text: { en: 'For the last time this year the golden flask comes through the Water Gate. And if it had spilled on the way? Then they would fill it from the basin in the court. Water that was left uncovered could not be used, for a snake might have drunk from it.', he: 'בפעם האחרונה השנה נכנסת צלוחית הזהב בשער המים. ואם נשפכה בדרך? ממלאים מן הכיור. וכן אם נתגלתה, כי מים מגולים פסולים לגבי המזבח.' },
     sources: ['Sukkah 4:1', 'Sukkah 4:9–10', 'Terumot 8:4'] },
-  { event: 'sukkot-water-pouring', t: 'sunrise+90.42', stay: 30, act: 'pose:pour_high', at: [207.6, 304.2, 24.6], look: [203.9, 308.3, 26.9],
+  { event: 'sukkot-water-pouring', t: 'sunrise+90.42', stay: 30, act: 'pose:pour_high', at: [209.4, 307.2, 25], look: [203.6, 308.3, 27],
     title: { en: 'A prayer without words', he: 'נסכו לפניי מים בחג' },
     text: { en: 'Summer in the Land of Israel is dry, and the rains should start now. “Pour water before Me on the festival,” says God, “so that the rains of the year may be blessed for you.”', he: 'הקיץ בארץ ישראל יבש, ועכשיו מגיעה עונת הגשמים. ״אמר הקדוש ברוך הוא: נסכו לפניי מים בחג, כדי שיתברכו לכם גשמי שנה.״' },
     sources: ['Rosh HaShanah 16a', 'Sukkah 4:9'] },

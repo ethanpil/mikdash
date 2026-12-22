@@ -112,6 +112,7 @@ export function sukkotProps({ S, vessel, rod, rodY, curve, sg, eul, ID, PROPS })
     etrog_eaten: { build: (B, lod) => etrog(B, lod, true), grips: { fist: { grip: [0, -0.004, 0.006], rot: ID() }, free: { rot: eul(0, 0, 80), pos: [0, 0.033, 0] } } },
     willow_tall: willow(1), willow_tall_b: willow(2),
     torch_unlit: { big: true, build: PROPS.torch.build, grips: { free: { rot: eul(90, 0, 0), pos: [0, 0.03, 0] } } },   // until it is lit
+    torch_thrown: { ...PROPS.torch, flame: { ...PROPS.torch.flame, size: 0.62, intensity: 1.35 } },   // fanned by its own flight
     torches_4: { // four in one fist
       big: true, tip: [0, 0.49, 0], flame: { size: 0.42, intensity: 1.2, kind: 'torch' }, cache: true,
       build(B, lod) {
