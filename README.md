@@ -10,9 +10,9 @@ and on ordinary nights the day's limbs and fats burn on the altar while the watc
 
 Live site: <https://mikdash.net/>
 
-It needs a browser with WebGL 2. Most of it (stone, gold, cloth, people, animals, sky and sound) is generated in the
-browser from code. The bounced light, the clouds and some stone and skin surfaces are prepared ahead and load as they are
-needed. It runs on phones and integrated graphics and adds detail on stronger GPUs.
+It needs a browser with WebGL 2. Most of it (stone, gold, cloth, people, animals, sky and the service's sounds) is generated
+in the browser from code. The bounced light, the clouds, some stone and skin surfaces and the background sounds are
+prepared ahead and load as they are needed. It runs on phones and integrated graphics and adds detail on stronger GPUs.
 
 ## Running it locally
 
@@ -147,7 +147,8 @@ The Hebrew of the psalms and songs is from the Westminster Leningrad Codex (publ
 
 Prepared files were made by the scripts in `tools/bake/`, some of them from public-domain (CC0) scans by ambientCG and
 Poly Haven; [docs/ASSETS.md](docs/ASSETS.md) lists each with its source and licence. The faces, hands
-and feet are shaped from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s base mesh (CC0 1.0). No recordings are used.
+and feet are shaped from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s base mesh (CC0 1.0).
+The background sounds are public-domain field recordings, among them birds of Jerusalem (Radio Aporee, the USC archive and others; same list).
 
 This repository has no licence for its own code and content yet, so all rights are reserved by the author until one is
 added.

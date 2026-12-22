@@ -83,8 +83,13 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   out the factor (reconstruction; docs/decisions/lifelike-atmosphere.md).
 - Nav is built in a Worker by rasterising collider triangles into a 0.5 m multi-level grid; a coarse block graph
   steers A*. Half-amah stairs need sub-step probes (|Δh| up to 0.8 m per cell when each rise ≤ 0.35 m).
-- Audio is synthesised in module Workers (`src/audio/worker.js`); `?debug=audio` opens an audition panel.
-- Psalm melodies, choir size on low/medium, insect season: reconstruction (see docs/decisions/audio.md).
+- The background (crowd, birds, sheep, insects, wind, water, fires) is public-domain recordings (`tools/bake/sounds.py` →
+  `public/assets/audio/`, `src/audio/recordings.js`), because the synthesised one was heard as moaning; the service's own
+  sounds are synthesised in module Workers (`src/audio/worker.js`). Never bring back a bed that holds a tone at
+  100–900 Hz: `node src/audio/dev/recordings-test.mjs`; `mixdown.mjs --out DIR` writes a minute of each hour to listen to.
+  Weakest synthesised sound: the Levites' voices, kept under the lyres (docs/decisions/sound-recordings.md).
+- `?debug=audio` opens an audition panel. Psalm melodies, choir size on low/medium, which birds and when, insect season:
+  reconstruction (docs/decisions/audio.md).
 - Wind bed gain = daylight × `windShape` (ambience.js): sim-time value-noise gusts (flat at ≥ 30× clock), an afternoon
   breeze (reconstruction) and env's per-date cumulus cover read from `ctx.env.clouds.uniforms.uCuUV.value.w` (no second
   weather model). The visitor's own barefoot steps (Berakhot 9:5) are one `footsteps` cue with `steps: 1` per stride from
