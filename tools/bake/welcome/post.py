@@ -11,7 +11,7 @@ sky=Z>25000;Z=np.where(sky,0,Z)
 hz=1-np.exp(-np.maximum(Z-250,0)/float(W.get('air',5200)));hz=hz*.80;air=np.array([.62,.72,.86],np.float32)*float(W.get('airl',.9));I=I*(1-hz[...,None])+air*hz[...,None]
 g=sky.astype(np.float32)
 if W.get('smoke'): # the smoke in front of the sky keeps its own light: x of the column's sides, as fractions
-    a0,a1=[float(v) for v in W['smoke'].split(',')];x=np.arange(I.shape[1])/I.shape[1];g=g*(1-np.clip(np.minimum(x-a0,a1-x)/.006+1,0,1))[None,:]
+    a0,a1=[float(v) for v in W['smoke'].split(',')];x=np.arange(I.shape[1])/I.shape[1];g=g*(1-np.clip(np.minimum(x-a0,a1-x)/.02+1,0,1))[None,:]
 I=I*(1+g[...,None]*(np.array([.93,1.0,1.10],np.float32)*float(W.get('sky',1.35))-1));ev=float(W.get('ev',0));I=I*2**ev*np.array([1.03,1.0,.95],np.float32)
 def curve(x): # filmic: a little toe, long shoulder
     A,B,C,D,E,F=.22,.30,.10,.20,.01,.30;g=lambda v:(v*(A*v+C*B)+D*E)/(v*(A*v+B)+D*F)-E/F;return g(x*1.9)/g(9.0)

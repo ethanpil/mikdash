@@ -32,7 +32,7 @@ great": lush hills, a detailed city with shops, washing and people, and the Temp
     tmp/bpy/bin/python tools/bake/welcome/scene.py low=1 save=f3 hf=37 env=.85
     tmp/bpy/bin/python tools/bake/welcome/rend.py scene=f3 out=W1 w=2560 h=1440 spp=32 thr=.035
     tmp/bpy/bin/python tools/bake/welcome/rend.py scene=f3 out=ZW w=2560 h=1440 spp=1 depth=1
-    tmp/bpy/bin/python tools/bake/welcome/post.py tmp/welcome/W1.exr wide.png ev=-.6 z=tmp/welcome/ZW.exr sky=1.14 sat=1.24 con=.2 smoke=.379,.421
+    tmp/bpy/bin/python tools/bake/welcome/post.py tmp/welcome/W1.exr wide.png ev=-.6 z=tmp/welcome/ZW.exr sky=1.14 sat=1.24 con=.2 smoke=.383,.415
 
 The tall one: `w=1080 h=1920 cam=196.8,220.8,44.16,241,-17,66`. About 6 GB of memory; no GPU needed.
 
