@@ -745,9 +745,9 @@ function scriptAnimal(P, job, lane) {
     K2.holdFor(0.035, { pose: 'reach_table', ph: part(0.55, 1), h: 180, prop: 'knife' });
   };
   K2.holdFor(0.14, { pose: 'raise_hands', h: 0 });          // made fast on the hook
-  K2.walk(G, L.tableStand, { speed: SPEED.kohen });
+  K2.step(L.tableStand, { pose: 'walk', speed: 0.9 });
   takeKnife();
-  K2.walk(G, L.flayer, { speed: SPEED.kohen, prop: 'knife' });
+  K2.step(L.flayer, { pose: 'walk', speed: 0.9, prop: 'knife' });
   const tFlay0 = K2.t;
   const dF = minutes(type, 'hefshet', r, sp === 'bull' ? [25, 45] : [10, 20]);
   K2.hold(tFlay0 + dF, { pose: 'flay', h: 0, prop: 'knife' });
@@ -767,11 +767,11 @@ function scriptAnimal(P, job, lane) {
   // ---- hadachah: the intestines rinsed on the marble table, the stomach in Lishkat HaMedichin (Tamid 4:2)
   const tR0 = K2.t;
   const dR = minutes(type, 'hadachah', r, [5, 12]);
-  K2.walk(G, L.tableStand, { speed: SPEED.kohen, prop: 'knife' });
+  K2.step(L.tableStand, { pose: 'walk', speed: 0.9, prop: 'knife' });
   K2.holdFor(0.045, { pose: 'reach_table', ph: part(0, 0.55), h: 180, prop: 'knife' });
   knife = knifeItem(K2.t);
   K2.holdFor(0.035, { pose: 'reach_table', ph: part(0.55, 1), h: 180 });
-  K2.walk(G, L.flayer, { speed: SPEED.kohen });
+  K2.step(L.flayer, { pose: 'walk', speed: 0.9 });
   K2.holdFor(0.045, { pose: 'reach_table', ph: part(0, 0.55), h: 0 });
   K2.holdFor(0.035, { pose: 'reach_table', ph: part(0.55, 1), h: 0, prop: 'entrails_bazach' });
   K2.step(L.tableStand, { pose: 'carry_walk', speed: 0.8, prop: 'entrails_bazach' });
