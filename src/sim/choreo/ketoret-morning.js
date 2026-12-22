@@ -28,7 +28,7 @@ import { ketoret as inspectHooks } from './describe/sanctuary.js';
 
 const SEED = 0x6730;
 const CURTAIN = 'curtain:heichal.gate-curtain';
-const PROPS = ['coals_scattered', 'coal_bed', 'incense_bed', 'teni', 'kuz', 'machtah_gold', 'kaf', 'kaf_covered', 'kaf_cover', 'bazach_open', 'magrefah', 'psachter', 'psachter_inverted'];
+const PROPS = ['keys', 'trumpet', 'trumpet#1', 'coals_scattered', 'coal_bed', 'incense_bed', 'teni', 'kuz', 'machtah_gold', 'kaf', 'kaf_covered', 'kaf_cover', 'bazach_open', 'magrefah', 'psachter', 'psachter_inverted'];
 const CROWD_AREA = [{ min: [260, 263, 6], max: [395, 398, 7.5] }, { min: [244, 263, 13.5], max: [255, 398, 15] }];
 const TEXT = {
   maamad: { en: 'The men of this week\'s ma\'amad stand in Ezrat Yisrael over the offering of all Israel — "how can a man\'s offering be brought and he not stand by it?" (Taanit 4:2)', he: 'אַנְשֵׁי מַעֲמָד' },

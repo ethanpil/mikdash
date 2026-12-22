@@ -15,7 +15,7 @@ function wash(K, J, h) {
   J.until(Math.max(J.now(), K.now()), { pose: 'stand', face: at });
   K.until(J.now(), { pose: 'stand', heading: h });
   J.act(0.24, { pose: 'pour_out', phase: [0, 0.5], face: at, props: [landing('kuz:water/0.9>0', at[0], at[1], at[2] + 0.4), null] });
-  J.act(0.1, { pose: 'pour_out', phase: [0.5, 1], face: at, props: ['kuz', null] });
+  J.act(0.1, { pose: 'pour_out', phase: [0.5, 1], face: at, props: ['kuz:none', null] });
   K.until(J.now(), { pose: 'kiddush', phase: { cycle: 2.9 }, heading: h });
   K.act(0.05, { pose: 'stand', heading: h });
 }

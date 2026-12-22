@@ -17,6 +17,7 @@
 // libation-song claims the musaf song (its default export's `claims` includes 'shabbat-musaf-song'), this module stages
 // the two trumpeters (on the table of the fats, then beside Ben Arza) and plays the concert through ctx.audio.libation,
 // with the Psalm 92 melody standing in for Ha'azinu (requested from audio) and its own caption naming the section.
+import { layThrown } from '../lib/throw.js';
 import { runScripts, FreeProps, setLead, phaseFn, evalScript, within, wrap } from './g2/lib.js';
 import { SEEDS } from './g2/tamid.js';
 import { musafPlan, MC_N, UP_N, POURER_SEED } from './g6/musaf.js';
@@ -132,6 +133,7 @@ function plan(ctx, sim, state) {
   const M = musafPlan(ctx, sim, claimed);
   state.plan = M;
   state.props.setPlan(M ? M.items : []);
+  layThrown(ctx, 'musaf', M ? M.up : []);
   ctx.__g6musaf = M ? M.concert : null;      // also on ctx for debugging; libation-song should call musafConcert(ctx, sim)
   if (!M) return null;
   const T = M.t;

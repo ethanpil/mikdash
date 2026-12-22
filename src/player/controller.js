@@ -178,7 +178,7 @@ export function createController(ctx, physics) {
 
   /**
    * Per-frame update.
-   *  manual: input state { fwd, strafe, up, run } (camera-relative)   — or —
+   *  manual: input state { fwd, strafe, up, run, side (sideways: at a walk, though Shift is held) } (camera-relative)   — or —
    *  cmd: { dirX, dirZ, speed, fly } world-space command from the auto-walker (fly: a feet position to
    *       glide to; a walking command while flying hovers)
    *  noCam: leave the camera alone (the caller sub-steps and applies it once per frame)
@@ -204,7 +204,7 @@ export function createController(ctx, physics) {
       let dz = -cy * manual.fwd - sy * manual.strafe;
       const l = Math.hypot(dx, dz);
       if (l > 1) { dx /= l; dz /= l; }
-      walk(dt, dx, dz, manual.run ? MOVE.run : MOVE.walk);
+      walk(dt, dx, dz, manual.run && !manual.side ? MOVE.run : MOVE.walk);
     }
     if (!noCam) applyCamera(dt);
   }

@@ -420,30 +420,30 @@ ctx.audio = {
   state,                                // 'locked' | 'running' | 'suspended' | 'disabled' | 'unsupported'
   unlock() -> Promise<bool>,            // create/resume the AudioContext; call from a user gesture. Also self-unlocks on the first pointerdown/keydown/touchend and on bus 'audio:unlock'.
   cue(id, worldPos?, opts?) -> { id, stop(fade=0.15), setPosition(p), setGain(g, t), ended: Promise<bool>, duration },
-      // id: trumpet-tekiah trumpet-teruah trumpet-set gate-boom great-gate-open magrefah muchni knock barkai gevini shalom-call cymbal choir-psalm kinnor nevel chalil bells grinder-chant sheep doves crowd-prostrate footsteps keys
+      // id: trumpet-tekiah trumpet-teruah trumpet-set gate-boom great-gate-open magrefah muchni knock barkai gevini shalom-call cymbal choir-psalm kinnor nevel chalil bells grinder-chant sheep doves songbird swifts crowd-prostrate footsteps keys
       //   aliases accepted: tekiah, teruah, trumpet, trumpets, trumpets-3, tekiah-teruah-tekiah, great-gate, gate, gate-open, gate-close, shalom, choir, psalm, song, levites-song, prostration, cymbal-crash, muchni-creak, kg-bells
       // worldPos: THREE.Vector3 (world m) | [X,Y,Z] (site amot) | Object3D | omitted (non-spatial)
       // opts: { gain, levelDb, delay (s), rate, variant (number, or 'hebron' for barkai, 'all-well' for shalom-call),
       //         area: {min:[X,Y,Z], max:[X,Y,Z]} (site amot), follow: Object3D, people (crowd-prostrate),
       //         caption: false, psalm, section (0-2), style: 'mishnah'|'sg1612', fluteDay, steps, pace, kind ('lamb'|'ewe'|'ram'), maxLatency }
   loop(id, worldPos?, opts?) -> { setGain(g, t=0.5), setPeople(n), setPosition(p), stop(fade=1), active },
-      // id: fire torch water-channel crowd-murmur wind doves sheep night-insects choir bells
+      // id: fire torch water-channel crowd-murmur wind sparrows night-insects choir bells
       // opts as cue plus { size (fire: 1 pyre, ~0.35 hearth), people (crowd-murmur) }
   setMaster(v 0..1),
   tekiahSet(pos?, opts?) -> cue handle,      // teki'ah-teru'ah-teki'ah by two trumpeters; default pos: on the table of the fats (altar.table.marble)
   libation(opts?) -> { stop(), done: Promise<bool> },   // 3 × (TaRaT + crowd prostration) each before a psalm section; cymbal at the pour; opts { people, trumpets, duchan, crowd, style, psalm }
-  ambience: { hush(seconds), release(), setPopulation(n | null = auto), setLayer('wind'|'insects'|'doves'|'sheep'|'crowd'|'water'|'fire'|'torch', gain), enabled },
+  ambience: { hush(seconds), release(), setPopulation(n | null = auto), setLayer('wind'|'insects'|'birds'|'sheep'|'crowd'|'water'|'fire'|'torch', gain), enabled },
   prefetch([id | [id, opts]]), stopAll(fade), cues: string[], loops: string[], captions: bool, engine
 }
 Bus emitted: 'caption' { id, text: { en, he }, duration, pos }, 'audio:state' { state }, 'audio:space' { space, zone }.
-Bus consumed: 'audio:unlock', 'settings:change' { key: 'volume' (0..1 or 0..100) | 'captions' (bool) }, 'time:jump', 'quality:change', 'ready'.
+Bus consumed: 'audio:unlock', 'settings:change' { key: 'volume' (0..1 or 0..100) | 'ambienceVolume' (0..1, the background against the service; 0.6 = as mixed) | 'captions' (bool) }, 'time:jump', 'quality:change', 'ready'.
 Settings read: ctx.settings.get('volume'), ctx.settings.get('musicStyle') ('mishnah' default | 'sg1612').
 URL: ?audio=0 disables (no-op API); ?debug=audio shows the audition panel plus window.__mikdashAudio { analyze(id, {kind, opts}), renderAll(), throughSpace(id, space, {kind, send, opts, wav}) }.
 
 Unchanged from the audio task's API, plus:
 - cue/loop opts.area: { min:[X,Y,Z], max:[X,Y,Z] } OR an array of such boxes (site amot); the nearest box to the listener is the source point.
 - libation(opts) adds { benArza: [X,Y,Z] (default: centre of azarah.duchan +3), walk: seconds (default: table→Ben Arza distance at 1.4 m/s, clamped 4–25; ≈20 s) }. Set 0 sounds from opts.trumpets (default altar.table.marble +3); sets 1–2 from benArza. Total ≈112 s.
-- loop('crowd-murmur', pos, { women: 0..1 (default 0.35), sparse: bool, people, area }); loop('night-insects', null, { temp: °C }). The ambience director creates these itself.
+- loop('crowd-murmur', pos, { far: bool, people, area }). The ambience director creates it and the other background sounds itself, with opts.background: true (they follow 'ambienceVolume').
 - cue()/prefetch() accept every alias in CUE_ALIAS (psalm, song, levites-song, choir → the psalm of the day + musicStyle + caption; trumpets → trumpet-set, …).
 - Internal: engine.inflight (Set), engine.pickVariant(id, def, opts), engine.transmission(space), renderer.retier(tier, synthRate, irMaxLen). The cache key includes the tier for choir-psalm, choir and crowd-murmur.
 - Bus consumed: 'time:jump' now also cancels in-flight renders and running libations, and releases the ambience hush. 'quality:change' (reads ctx.quality.key) re-tiers the cache and the reverb and re-warms.

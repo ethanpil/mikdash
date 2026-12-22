@@ -4,6 +4,7 @@
 import { CourtCrowd } from '../festival/kit.js';
 import { say } from '../g6/common.js';
 import { prostPhase } from '../g3/plan.js';
+import { layThrown } from '../../lib/throw.js';
 import { smooth, within, wrap, since } from '../../lib/core.js';
 import { AMAH } from '../../../core/units.js';
 import { Cast, PROST } from './yk/stage.js';
@@ -43,6 +44,7 @@ export default {
         else if (occ.includes('erev-yom-kippur') && buildEve) S.plan = buildEve(S.C, sim, ctx);
       } catch (e) { console.error('[sim:yom-kippur] plan failed', e); S.C.begin(); S.plan = null; }
       S.C.finish();
+      layThrown(ctx, 'yom-kippur', S.C.lines());
       const he = S.plan?.heichal;
       ctx.__ykHeichal = he ? (D) => he.merge(D) : null;           // its incense and lamps are shown by ketoret-morning, whose they are
       const km = ctx.schedule?.runtime?.choreo?.('ketoret-morning')?.state;

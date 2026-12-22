@@ -33,6 +33,10 @@ const MT_FIFTH = Math.pow(5, 1 / 4);
 const mt = (k) => { let r = Math.pow(MT_FIFTH, k); while (r >= 2) r /= 2; while (r < 1) r *= 2; return r; };
 const MEANTONE = { D: 1, A: mt(1), E: mt(2), B: mt(3), 'F#': mt(4), 'C#': mt(5), G: mt(-1), C: mt(-2), F: mt(-3), Bb: mt(-4) };
 export const D3 = 146.83;
+/** the strings' peak against the voices': the lyres lead what is heard. The synthesised voices are the weakest sound of
+ *  the whole place — held, they moan (docs/decisions/sound-recordings.md) — so each syllable dies away (`ebb`) under
+ *  the plucked melody */
+const STRINGS = 1.4;
 /** frequency of note name with octave offset relative to D3 (octave 3) e.g. ('A', 3) */
 export function freq(name, oct = 3, tuning = 'pyth') {
   const t = tuning === 'meantone' ? MEANTONE : PYTH;
@@ -62,7 +66,7 @@ const FB = {
  * o: { sr, seed, psalm | song (src/audio/songs.js ids), section, style, men, boys, kinnorot, nevalim, fluteDay, tempo, text,
  *      cr, hiGain (per-voice cost: control rate, parallel high-formant branch — weak tiers),
  *      chunk (one verse only: chant.js melodyChunks — its buffer starts at that chunk's t0 on the section's clock),
- *      stringsGain (the strings' level against the voices; default: their peaks matched, 0.32 — choirCalibration) }
+ *      stringsGain (the strings' level against the voices; default: their peaks at STRINGS of the voices' — choirCalibration) }
  * → { buffer, length (the whole section's), events, chunk, voicePeak, stringsPeak }
  */
 export function renderPsalm(o) {
@@ -107,7 +111,7 @@ export function renderPsalm(o) {
         opt: {
           type, tract: r.uni(0.94, 1.06), seed: r.int(1, 1e9), detune: r.gauss() * 7, drift: r.uni(4, 9), jitter: 0.004, shimmer: 0.05,
           vib: { rate: r.uni(4.7, 6.0), depth: r.uni(10, 28), delay: r.uni(0.18, 0.35) }, effort: r.uni(0.55, 0.78), singer: r.uni(3, 6),
-          breath: r.uni(0.05, 0.11), glide: r.uni(0.05, 0.09), gain: r.uni(0.8, 1.15), cr: o.cr, hiGain: o.hiGain,
+          breath: r.uni(0.05, 0.11), glide: r.uni(0.04, 0.07), ebb: r.uni(0.5, 0.7), gain: r.uni(0.8, 1.15), cr: o.cr, hiGain: o.hiGain,
         },
       });
     }
@@ -120,7 +124,7 @@ export function renderPsalm(o) {
         opt: {
           type: 'boy', tract: r.uni(1.02, 1.1), seed: r.int(1, 1e9), detune: r.gauss() * 9, drift: r.uni(5, 10), jitter: 0.005, shimmer: 0.05,
           vib: { rate: r.uni(5.2, 6.3), depth: r.uni(6, 14), delay: 0.3 }, effort: r.uni(0.45, 0.6), singer: 0, breath: r.uni(0.1, 0.16),
-          glide: 0.06, gain: r.uni(0.5, 0.65), f1Track: true, hiGain: o.hiGain ?? 0.7, cr: o.cr,
+          glide: 0.05, ebb: 0.6, gain: r.uni(0.35, 0.5), f1Track: true, hiGain: o.hiGain ?? 0.7, cr: o.cr,
         },
       });
     }
@@ -143,7 +147,7 @@ export function renderPsalm(o) {
         opt: {
           type: pt[p], tract: tr[p] * r.uni(0.97, 1.03), seed: r.int(1, 1e9), detune: r.gauss() * 5, drift: r.uni(3, 6), jitter: 0.004, shimmer: 0.04,
           vib: { rate: r.uni(4.8, 5.8), depth: r.uni(8, 18), delay: 0.3 }, effort: r.uni(0.5, 0.7), singer: r.uni(3, 5), breath: 0.07,
-          glide: 0.05, gain: p === 0 ? 1.1 : 0.95, f1Track: p === 3, cr: o.cr, hiGain: o.hiGain,
+          glide: 0.05, ebb: 0.5, gain: p === 0 ? 1.1 : 0.95, f1Track: p === 3, cr: o.cr, hiGain: o.hiGain,
         },
       });
     }
@@ -198,7 +202,7 @@ export function renderPsalm(o) {
   // flute days only (Arachin 2:3): the chalil doubles the melody; never on an ordinary weekday
   if (o.fluteDay) chalilLine(str, sr, rng.fork(55 + (chunk ? chunk.k : 0)), events.slice(e0, e1).map((e) => ({ ...e, t: e.t - t0 })), tuning);
   const sp = peakOf(str);
-  if (sp > 0) { const g = Number.isFinite(o.stringsGain) ? o.stringsGain : (voicePeak * 0.32) / sp; for (let i = 0; i < out.length; i++) out[i] += str[i] * g; }
+  if (sp > 0) { const g = Number.isFinite(o.stringsGain) ? o.stringsGain : (voicePeak * STRINGS) / sp; for (let i = 0; i < out.length; i++) out[i] += str[i] * g; }
   return { buffer: out, length: total, events, chunk, voicePeak, stringsPeak: sp };
 }
 
@@ -228,7 +232,7 @@ export function choirCalibration(o, fresh = false) {
   let c = fresh ? null : CHOIR_CAL[key] || CAL.get(key);
   if (c) return c;
   const r = renderPsalm({ ...p, text: REF_TEXT });
-  c = { stringsGain: r.stringsPeak > 0 ? (r.voicePeak * 0.32) / r.stringsPeak : 0, loudDb: gatedLoudness(r.buffer, o.sr) };
+  c = { stringsGain: r.stringsPeak > 0 ? (r.voicePeak * STRINGS) / r.stringsPeak : 0, loudDb: gatedLoudness(r.buffer, o.sr) };
   if (!fresh) CAL.set(key, c);
   return c;
 }

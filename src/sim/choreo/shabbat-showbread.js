@@ -107,6 +107,7 @@ function plan(ctx, sim, state) {
   const B = breadPlan(ctx, sim);
   state.plan = B;
   state.props.setPlan(B ? B.items.swap : []);
+  ctx.altarFire?.lay('bazichin', B ? B.frank : []);
   if (B) {
     const T = B.t;
     const span = T.oldOnGoldEnd - B.T;

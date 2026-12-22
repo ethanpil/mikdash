@@ -36,7 +36,7 @@ for (const id of only.length ? only : ids) {
     if (kind === 'tour') {
       const { TOURS } = await import('/src/tours/index.js');
       const def = TOURS.find((r) => r.id === name), stops = (await def.load()).default;
-      await ui.console.tours.placeAt(stops[def.cover ?? 0]);
+      await ui.console.tours.placeAt(stops[def.cover ?? 0], def);
     } else if (kind === 'moment') await ui.moment(name);
     else { ctx.time.set(ctx.time.resolve(hour)); await ui.console.arrive(name); }
     // the turn on arriving, the adaptation of the eye, the figures of the new hour: some drawn frames

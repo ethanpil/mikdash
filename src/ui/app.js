@@ -179,6 +179,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
     theme = v;
     html.dataset.theme = v;
     app.mapPanelIfMade?.()?.retheme?.();
+    app.tours?.retheme();
   }
   const applyLooks = () => {
     applyTheme();
@@ -187,6 +188,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
     html.classList.toggle('mk-reduce', !!ctx.settings.get('reducedMotion'));
     root.classList.toggle('mk-coarse', app.touch);
     app.mapPanelIfMade?.()?.retheme?.();
+    app.tours?.retheme();
     requestAnimationFrame(() => { shell?.relayout(); app.updateCaptionGap?.(); });
   };
 
@@ -438,7 +440,8 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
       const onBtn = e.target.closest?.('button, a');
       if (e.key === ' ' && !onBtn) { e.preventDefault(); e.stopImmediatePropagation(); tours.toggle(); return; }
       if (e.key === 'n' || e.key === 'N' || e.key === 'PageDown') { e.preventDefault(); tours.step(1); return; }
-      if (e.key === 'b' || e.key === 'B' || e.key === 'PageUp') { e.preventDefault(); tours.step(-1); }
+      if (e.key === 'b' || e.key === 'B' || e.key === 'PageUp') { e.preventDefault(); tours.step(-1); return; }
+      if (e.code === 'KeyM') { e.preventDefault(); tours.toggleMap(); }
       return;
     }
     // speed during a walk (the map keeps + and − for its zoom)
@@ -624,7 +627,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
     dispose() {
       gone = true;
       welcome.dispose();
-      tours.running && tours.end();
+      tours.running && tours.end({ quiet: true });
       ctx.player?.setVertical?.(0);
       shell.dispose();
       ro?.disconnect();

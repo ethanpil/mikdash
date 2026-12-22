@@ -32,3 +32,23 @@ export async function decodeSmoke(base, makeCanvas) {
   }
   return { info, wood };
 }
+
+/** The simulated flames (tools/bake/flame.py): flame.webp, two planes stacked, 8 × 6 frames each → RG8 layers (√ cover,
+ *  temperature), row 0 the foot. Resolves { w, h, frames, flame }. */
+export async function decodeFlame(base, makeCanvas) {
+  const res = await fetch(new URL('flame.webp', base).href);
+  if (!res.ok) throw new Error(`${res.status} flame.webp`);
+  const bitmap = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const g = makeCanvas(bitmap.width, bitmap.height).getContext('2d', { willReadFrequently: true });
+  assertReadable(g);
+  g.drawImage(bitmap, 0, 0);
+  const cols = 8, rows = 6, width = bitmap.width, w = width / cols, h = bitmap.height / rows / 2, frames = cols * rows;
+  const px = g.getImageData(0, 0, width, bitmap.height).data;
+  bitmap.close();
+  const flame = new Uint8Array(w * h * frames * 2);
+  for (let c = 0; c < 2; c++) for (let f = 0; f < frames; f++) {
+    const from = ((c * rows + Math.floor(f / cols)) * h * width + (f % cols) * w) * 4;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) flame[((f * h + y) * w + x) * 2 + c] = px[from + (y * width + x) * 4];
+  }
+  return { w, h, frames, flame };
+}

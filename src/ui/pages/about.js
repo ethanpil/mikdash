@@ -32,6 +32,7 @@ export function aboutSection(app) {
           block(t('Credits'),
             h('ul.mk-list', enProps(), CREDITS.map(([name, href, lic]) => h('li', ext(href, name), ` (${lic})`)),
               h('li', 'Typeface: ', ext('https://github.com/hafontia/Assistant', 'Assistant'), ', ', h('a', { href: FONT_LICENSE_URL, target: '_blank', rel: 'noopener' }, 'SIL Open Font License 1.1')),
+              h('li', 'Background sounds: public-domain field recordings from ', ext('https://archive.org/details/radio-aporee-maps', 'Radio Aporee'), ' and others (listed in docs/ASSETS.md)'),
               h('li', 'Scans of stone and soil: ', ext('https://ambientcg.com/', 'ambientCG'), ', ', ext('https://polyhaven.com/', 'Poly Haven'), ' (CC0 1.0)'),
               h('li', 'Source texts open on ', ext('https://www.sefaria.org/', 'Sefaria')),
               h('li', h('a', { href: LICENSES_URL, target: '_blank', rel: 'noopener' }, 'The full licence texts')))));
