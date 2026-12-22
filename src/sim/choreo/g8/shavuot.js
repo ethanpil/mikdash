@@ -221,7 +221,7 @@ export default festivalModule({
       lead: 1, lag: 2,
       init: ({ ctx, sim }) => ({
         kohanim: sim.pool({ name: 'loaves-kohanim', role: 'kohen', count: 7, seed: 0x9501, importance: 3, scale: 1 }),
-        lambs: sim.pool({ name: 'loaves-lambs', animal: 'lamb', count: 2, seed: 0x9511, importance: 3, scale: 0.94 }),
+        lambs: sim.pool({ name: 'loaves-lambs', animal: 'lamb', count: 2, seed: 0x9511, importance: 3, scale: 0.82 }),
         held: new Held(ctx, ['shtei_halechem', 'shtei_halechem', 'limb_chazeh', 'limb']),
         people: [new CourtCrowd(sim, 'israelNorth', { count: 40, seed: 81 }), new CourtCrowd(sim, 'israelSouth', { count: 30, seed: 82 })], out: {}, o2: {}, fk: [], fl: [],
       }),
@@ -244,7 +244,7 @@ export default festivalModule({
         for (let i = 0; i < 2; i++) {
           const laid = first ? t > T.up + 0.18 + i * 0.12 && t < T.w1 + 0.25 + i * 0.12 : t > T.w2 - 0.4 + i * 0.12 && t < ev.t0 + 13.25 + i * 0.12;
           if (!laid) continue;
-          H.put(i, ...(first ? at(LAMB[i].z, ARMS_LOAD.y + 0.235) : at(LAMB[i].z - 0.03, ARMS_LOAD.y - 0.005)), WAVE_H);
+          H.put(i, ...(first ? at(LAMB[i].z, ARMS_LOAD.y + 0.205) : at(LAMB[i].z - 0.03, ARMS_LOAD.y - 0.005)), WAVE_H);
         }
         if (!first) for (let i = 0; i < 2; i++) if (t > T.w2 - 0.16 + i * 0.08 && t < T.w3 + 0.2) H.put(2 + i, ...at(LAMB[i].z - 0.02, ARMS_LOAD.y + 0.075, i ? 0.02 : 0), WAVE_H + 90);
         H.end();

@@ -19,10 +19,14 @@ const circle = (R, y, n = 25) => Array.from({ length: n }, (_, i) => V(Math.cos(
 export function festivalProps({ S, vessel, rod, rodY, curve, sg, eul, PALM, ID, PROPS }) {
   // what else a vessel may hold here, and what its poses let go of
   CONTENTS.barley = { h: 0.32, color: '#c9a55c', rough: 0.9, drop: 0.0042, n: 46 };
+  CONTENTS.ears = { h: 0.55, color: '#cba95c', rough: 0.9, drop: 0.0085, n: 60 };
+  CONTENTS.meal = { h: 0.3, color: '#e0cfa2', rough: 0.97, drop: 0.0032, n: 46 };      // barley ground and sifted
+  CONTENTS.levonah = { h: 0.4, color: '#e9dcb4', rough: 0.6, drop: 0.0052, n: 26 };    // frankincense
   RELEASE.tip_basket = { at: [0.42, 0.72], kind: 'pour', fall: [0.12, 0.9] };
   RELEASE.sift = { at: [0, 1], kind: 'sift', fall: [0, 0.34] };
   Object.assign(INSIDE, {
     kuppah: { inside: [[0.12, 0.012], [0.17, 0.05], [0.19, 0.16], [0.196, 0.17]] },
+    sieve: { inside: [[0.1, 0.012], [0.19, 0.03], [0.228, 0.072]] },
     omer_vessel: { inside: [[0.07, 0.006], [0.115, 0.04], [0.13, 0.085], [0.134, 0.095]] },
   });
   const all = contentProps(S, sg), FREE = { rot: ID(), pos: [0, 0, 0] };
@@ -70,12 +74,12 @@ export function festivalProps({ S, vessel, rod, rodY, curve, sg, eul, PALM, ID, 
       vessel(B, [[0.001, 0], [0.13, 0], [0.17, 0.04], [0.19, 0.15], [0.196, 0.16]], sg(lod, 26, 12), mat === 'reed' ? 0.008 : 0.003);
       if (!lod) for (const y of mat === 'reed' ? [0.03, 0.065, 0.1, 0.155] : [0.045, 0.155]) { S(B, mat); curve(B, circle(y < 0.04 ? 0.13 + y : 0.168 + 0.024 * Math.min(1, (y - 0.03) / 0.12), y), Array(25).fill(0.0055), 5); }
       fruit(B, lod, 0.185, 0.14, seed);
-      if (doves) for (const a of [2.3, 4.0]) dove(B, lod, a);   // beside it, not on the fruit (Bikkurim 3:5)
+      if (doves) for (const a of [-0.55, 0.75]) dove(B, lod, a);   // beside it, not on the fruit (Bikkurim 3:5)
     },
   });
 
   return {
-    _s_barley: all._s_barley, _d_barley: all._d_barley,
+    ...Object.fromEntries(['barley', 'ears', 'meal', 'levonah'].flatMap((k) => [[`_s_${k}`, all[`_s_${k}`]], [`_d_${k}`, all[`_d_${k}`]]])),
     // ---- the eve of Pesach
     staff_smooth: { // "thin smooth staffs": on his shoulder and on his fellow's (Pesachim 5:9); lies along its own x
       big: true, grips: { free: FREE },

@@ -11,6 +11,7 @@
 //               over the left), the palms where 'wave' has them at rest
 //   wave_pair   tenufah with one thing on both palms: out and back, up and down (Menachot 61a), at an unhurried pace
 //   carry_arms / carry_arms_walk / wave_arms   a load lying across both forearms (the two living lambs: Menachot 5:6)
+//   bear_r / bear_l (+ _walk)  a pole along his way on the right / left shoulder, that hand on it (the golden table's poles)
 //   tip_basket  a basket held by its rims, emptied forward (contents.js RELEASE.tip_basket)
 //   sift, beat, grind, turn_pipe, spread_grain   kneeling at work on the omer's barley (Menachot 10:4)
 //   reap        stooped, a handful of stalks in the left hand, the sickle in the right drawn through it
@@ -24,9 +25,9 @@ const UP = V(0, 1, 0);
 
 /** the row: metres between two men; the phase when both vessels change hands, and when he passes his own over */
 export const ROW = { apart: 0.96, at: 0.5, over: 0.84, sec: 2.2 };
-export const STAFF_PAIR = { apart: 1.22, side: 0.165, y: 1.435 };
+export const STAFF_PAIR = { apart: 1.22, side: 0.17, y: 1.405 };
 /** where a load lies on the forearms (m, figure frame, scale 1) and how far the waving carries it (scenes place it) */
-export const ARMS_LOAD = { y: 1.02, z: -0.4, fwd: 0.1, up: 0.11 };
+export const ARMS_LOAD = { y: 0.9, z: -0.4, fwd: 0.1, up: 0.11 };
 /** the hand mill and the pierced pipe before a kneeling man (m) */
 export const MILL = { z: -0.52, r: 0.12, y: 0.36 };
 export const PIPE = { x: 0.1, y: 0.42, z: -0.5, r: 0.055 };
@@ -113,6 +114,10 @@ export function festivalClips({ stance, armHang, fist, openHand, walkBody, breat
         breathe(P, ph);
       },
     },
+    ...Object.fromEntries(['r', 'l'].flatMap((s) => { const o = s === 'r' ? 'l' : 'r'; return [
+      [`bear_${s}`, { frames: 16, loop: true, rate: 0.2, fn(P, r, ph) { stance(P, r, { head: -3 }); armHang(P, o); bearArms(P, r, s); breathe(P, ph, 0.7); } }],
+      [`bear_${s}_walk`, { frames: 32, loop: true, stride: 'stride', fn(P, r, ph) { walkBody(P, r, ph); bearArms(P, r, s); } }],
+    ]; })),
     carry_two: {
       frames: 32, loop: true, rate: 0.12, grip: 'palm', hand: 'r',
       fn(P, r, ph) { stance(P, r, { lean: 1, head: -6, hy: glance(ph, 0.5, 6) }); twoPalms(P, r, 0, 0.003 * sin(ph * TAU * 2)); breathe(P, ph * 2); },

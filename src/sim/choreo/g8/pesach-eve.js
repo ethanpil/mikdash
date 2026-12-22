@@ -8,12 +8,12 @@
 // lamb is wrapped in its hide and slung behind. Four places of slaughter, one lamb every 12 seconds. The same figures come
 // again as another family once they have gone back among the people.
 import { CylinderGeometry } from 'three';
-import { festivalModule, datedSet, CourtCrowd, AREAS } from '../festival/kit.js';
+import { festivalModule, datedSet, CourtCrowd } from '../festival/kit.js';
 import { m2w, AMAH } from '../../../core/units.js';
 import { since } from '../../lib/core.js';
 import { places, rampUp, rampDown } from '../g2/places.js';
 import { places as songPlaces } from '../g3/places.js';
-import { Script, SPEED, runScripts, evalScript, applyFigure, phaseFn, setLead, FreeProps, ahead, clipMin } from '../g2/lib.js';
+import { Script, runScripts, evalScript, applyFigure, phaseFn, setLead, FreeProps, ahead, clipMin } from '../g2/lib.js';
 import { landing } from '../../../people/contents.js';
 import { addFestivalPeople } from '../../../people/festival.js';
 import { STAFF_PAIR } from '../../../people/festival-clips.js';
@@ -78,11 +78,11 @@ function visit(P, s, k, T, t0, tEnd) {
   O.act(0.2, { pose: 'slaughter', heading: 270, props: ['knife', null] });
   O.until(T + 0.42, { pose: 'stand', heading: 270, props: ['knife', null] });
   // ---- his companion holds it
-  const H = S16(start, [W[0] + 1.2, W[1] + 1.3, EY], 270, 'companion');
+  const H = S16(start, [W[0] + 1.5, W[1] + 0.85, EY], 270, 'companion');
   H.walkAt(T - 0.12, [[EAST + 5.6, 362 + (slot % 5) * 0.7, Z], [EAST + 1, LANE, Z], ...(rx < 220 ? [[rx + 7, LANE, Z]] : []), [hAt[0] + 1, hAt[1] + 0.6, Z], hAt], { speed: 1.1, zExact: false, wait: { pose: 'stand', heading: 270, sway: 8, seed: slot, zExact: false } });
   H.until(T + 0.42, { pose: 'hold_legs', heading: 200 });
   // ---- the lamb: led behind him, laid down with its head to the south
-  const L = S16(start, [W[0] + 1.0, W[1] - 1.2, EY], 270, 'lamb');
+  const L = S16(start, [W[0] + 0.9, W[1] - 0.95, EY], 270, 'lamb');
   L.until(tGo + 0.03, { pose: 'stand_led', heading: 262, sway: 12, seed: slot, zExact: false });
   L.walk([[EAST + 6, 361 + (slot % 5) * 0.7, Z], [EAST + 1.4, LANE - 0.4, Z], ...(rx < 220 ? [[rx + 7.4, LANE - 0.2, Z]] : []), [near[0] + 0.6, near[1] + 0.6, Z], [lamb[0] + 0.5, lamb[1] + 1.2, Z]], { until: T - 0.13, pose: 'walk_led', zExact: false });
   L.walk([lamb], { until: T - 0.09, pose: 'walk_led' });
@@ -128,7 +128,7 @@ function visit(P, s, k, T, t0, tEnd) {
   H.act(c * (1 - ph), { pose: 'reach_table', phase: [0.7, 1], heading: 180 });
   items.push({ name: 'eimurim', show: [tLaid, null], keys: [{ t: tLaid, X: rest.at[0], Y: rest.at[1], Z: tz, h: 90 }] });
   // ---- wrapped in its hide and slung behind him (Pesachim 65b), and back among the people
-  O.until(tDown, { pose: third ? 'stand' : 'flay', heading: third ? 0 : 0, props: third ? null : null });
+  O.until(tDown, { pose: 'stand', heading: 0 });
   const PK = { props: ['pesach_pack', null] };
   O.act(0.06, { pose: 'carry_shoulder', heading: O.h, ...PK });
   const home = [[EAST + 0.8, Math.min(O.cur[1], HANG), Z], [EAST + 4.6, 364.5 + (slot % 4) * 0.8, Z], [252.5, 366 + (slot % 8) * 2, EY]];
@@ -403,4 +403,4 @@ export default festivalModule({
   },
 });
 const clampX = (x) => Math.min(242, Math.max(203, x));
-void SPEED; void AREAS;
+
