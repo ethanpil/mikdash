@@ -29,16 +29,16 @@ great": lush hills, a detailed city with shops, washing and people, and the Temp
     python3 -m venv tmp/bpy && tmp/bpy/bin/pip install bpy numpy pillow OpenEXR
     # the sky: https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky (4K EXR) → tmp/welcome/ph/<name>/<name>.exr
     export WELCOME=tmp/welcome
-    tmp/bpy/bin/python tools/bake/welcome/scene.py low=1 save=f1 hf=37 env=.85
-    tmp/bpy/bin/python tools/bake/welcome/rend.py scene=f1 out=W1 w=2560 h=1440 spp=32 thr=.035
-    tmp/bpy/bin/python tools/bake/welcome/rend.py scene=f1 out=ZW w=2560 h=1440 spp=1 depth=1
-    tmp/bpy/bin/python tools/bake/welcome/post.py tmp/welcome/W1.exr wide.png ev=-.6 z=tmp/welcome/ZW.exr
+    tmp/bpy/bin/python tools/bake/welcome/scene.py low=1 save=f3 hf=37 env=.85
+    tmp/bpy/bin/python tools/bake/welcome/rend.py scene=f3 out=W1 w=2560 h=1440 spp=32 thr=.035
+    tmp/bpy/bin/python tools/bake/welcome/rend.py scene=f3 out=ZW w=2560 h=1440 spp=1 depth=1
+    tmp/bpy/bin/python tools/bake/welcome/post.py tmp/welcome/W1.exr wide.png ev=-.6 z=tmp/welcome/ZW.exr sky=1.14 sat=1.24 con=.2 smoke=.379,.421
 
 The tall one: `w=1080 h=1920 cam=196.8,220.8,44.16,241,-17,66`. About 6 GB of memory; no GPU needed.
 
 ## Lessons
 
-- Faces of two materials in one plane shade each other black in Cycles: marble is lifted and plain ashlar lowered by 12 mm.
+- Faces that share a plane (crossing copings above all) render black in Cycles: every face is set out by up to a centimetre.
 - The depth pass is noise inside a volume: haze and sky mask use a second render without smoke and fire.
 - Sunlight is two suns, one of which the smoke does not hinder: otherwise its shadow is a black bar on the Sanctuary's front.
 - Smoke: eddies in units of the column's radius, hard-edged noise, and 14 volume bounces, or it renders as grey mist.

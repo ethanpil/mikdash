@@ -22,4 +22,10 @@ if W.get('depth'):
     for n in('smoke','fire','sun','sun_b','fl'):
         if n in bpy.data.objects: bpy.data.objects[n].hide_render=True
 im.media_type='MULTI_LAYER_IMAGE';im.file_format='OPEN_EXR_MULTILAYER';im.color_depth='16';im.exr_codec='ZIP'
-sc.render.filepath=D+'/'+W.get('out','p')+'.exr';sc.cycles.use_denoising=not W.get('depth');sc.cycles.denoising_input_passes='RGB_ALBEDO_NORMAL';sc.cycles.denoising_prefilter='ACCURATE';sc.render.use_persistent_data=False;print('open',time.time()-t0,flush=True);bpy.ops.render.render(write_still=True);print('done',time.time()-t0,flush=True)
+Bs=W['borders'].split(';') if W.get('borders') else [W.get('border')]
+sc.render.use_persistent_data=len(Bs)>1
+for n,b in enumerate(Bs):
+    r=sc.render;r.use_border=r.use_crop_to_border=bool(b)
+    if b: r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=[float(v) for v in b.split(',')]
+    r.filepath=D+'/'+W.get('out','p')+('_%d'%n if len(Bs)>1 else '')+'.exr';print('open',time.time()-t0,flush=True);bpy.ops.render.render(write_still=True);print('part',n,time.time()-t0,flush=True)
+print('done',time.time()-t0,flush=True)

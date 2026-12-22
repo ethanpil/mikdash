@@ -10,7 +10,11 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 parts=json.load(open(O+'parts.json'));V=np.fromfile(O+'world.f32',np.float32).reshape(-1,5);WM=world_mats(parts)
 KEEPOUT=('water',)
 for k,(a,n) in parts.items():
-    v=V[a:a+n].copy();v[:,2]+=.012*('marble' in k)-.012*(k=='ashlar_plain');me=mesh('w_'+k,v[:,:3],np.arange(n).reshape(-1,3),mats=[WM[k]]);link(bpy.data.objects.new('w_'+k,me))
+    v=V[a:a+n].copy();
+    if k[:2]!='t_' and not k.startswith('gold'): # faces that share a plane shade each other black: each is set out by up to a centimetre
+        q=v[:,:3].reshape(-1,3,3);nz=np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0]);ln=np.linalg.norm(nz,axis=1,keepdims=True);big=ln[:,0]>.004
+        v[:,:3]+=np.repeat(nz/np.maximum(ln,1e-9)*(np.random.default_rng(len(q)).random((len(q),1))*.010*big[:,None]),3,axis=0);v[:,2]+=.012*('marble' in k)-.012*(k=='ashlar_plain')
+    me=mesh('w_'+k,v[:,:3],np.arange(n).reshape(-1,3),mats=[WM[k]]);link(bpy.data.objects.new('w_'+k,me))
 altar=V[parts['timber_burn_fig'][0]:][:parts['timber_burn_fig'][1],:3];AL=altar.mean(0);ALtop=altar[:,2].max();log('temple',AL,ALtop)
 gc=V[parts['gold_plate'][0]:][:parts['gold_plate'][1],:3]
 # ---- people as they are at that hour in the site
