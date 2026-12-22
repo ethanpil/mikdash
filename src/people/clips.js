@@ -1561,11 +1561,11 @@ SERVICE_CLIPS.sprinkle_palm = {
     openHand(P, 'r', V(0.17 * k, r.dims.H * 0.76, -0.3 * k).lerp(V(0.13 * k, r.dims.H * 0.7, -0.5 * k), flick).lerp(overPalm(r, d), dip), V(-0.6, 0.4, -0.7).lerp(DIP[0], dip).normalize(), V(-0.1, 0.3 - 0.75 * flick, -1).lerp(DIP[1], dip).normalize(), POINT);
   },
 };
-for (const [name, x, y, z, low, fx, fy] of [['ear', -0.2, 0.9, -0.44, 0, 0.12, 0.2], ['hand', -0.26, 0.84, -0.44, 0.05, -0.1, -0.15], ['foot', -0.02, 0.105, -0.55, 1, -0.05, -0.8], ['head', -0.02, 1.03, -0.53, 0, 0, -0.05]]) SERVICE_CLIPS[`anoint_${name}`] = {
+for (const [name, x, y, z, low, fx, fy] of [['ear', -0.055, 0.893, -0.5, 0, 0.12, 0.2], ['hand', -0.26, 0.84, -0.44, 0.05, -0.1, -0.15], ['foot', -0.02, 0.105, -0.55, 1, -0.05, -0.8], ['head', -0.02, 1.03, -0.53, 0, 0, -0.05]]) SERVICE_CLIPS[`anoint_${name}`] = {
   frames: 40, loop: false, rate: 1 / 9, grip: 'palm', hand: 'l',
   fn(P, r, ph) {
     const k = r.dims.H / 1.67, dip = smooth(0.02, 0.14, ph) * (1 - smooth(0.24, 0.36, ph)), d = smooth(0.12, 0.18, ph) * (1 - smooth(0.2, 0.26, ph)), e = smooth(0.26, 0.5, ph) * (1 - smooth(0.76, 0.98, ph)), rub = e * sin(clamp((ph - 0.5) / 0.26) * TAU) * 0.012 * k, b = low * e;
-    stance(P, r, { noLegs: low > 0.5, dy: -0.53 * k * (low > 0.5 ? b : 0), pz: 0.2 * k * (low > 0.5 ? b : 0), pp: -36 * (low > 0.5 ? b : 0), lean: -3 - 4 * e - 28 * (low > 0.5 ? b : 0), chest: -2 * e - 18 * (low > 0.5 ? b : 0), neck: -3, head: -4 - 9 * dip - (low ? 4 * e : 0) });
+    stance(P, r, { noLegs: low > 0.5, dy: -0.53 * k * (low > 0.5 ? b : 0), pz: 0.2 * k * (low > 0.5 ? b : 0), pp: -36 * (low > 0.5 ? b : 0), lean: -3 - (name === 'ear' ? 9 : 4) * e - 28 * (low > 0.5 ? b : 0), chest: -2 * e - 18 * (low > 0.5 ? b : 0), neck: -3, head: -4 - 9 * dip - (low ? 4 * e : 0) });
     if (low > 0.5) for (const [s, sg] of [['r', 1], ['l', -1]]) P.leg(s, V(sg * (r.dims.hipX * 1.02 + 0.012 + 0.05 * b * k), r.dims.ankleY, -0.03 * b * k), { yaw: 7, knee: [sg * 0.35 * b, 0.3 * b, -1] });
     if (low > 0.5) openHand(P, 'l', V(-0.1 * k, r.dims.H * 0.62, -0.31 * k).lerp(V(-0.2 * k, 0.5 * k, -0.42 * k), b), palmUp('l').thumb, V(0.25, 0.1, -1), { curl: 34, icurl: 26, thumb: 18, elbow: [0.5, -0.8, 0.5] }); else inPalm(P, r);
     openHand(P, 'r', V(0.2 * k, r.dims.H * 0.53, -0.13 * k).lerp(overPalm(r, d), dip).lerp(V(x * k + rub, y * r.dims.H, z * k), e), V(-0.3, 0, -1).lerp(DIP[0], dip).lerp(V(-1, 0.3, 0.1), e).normalize(), V(-0.05, -1, -0.15).lerp(DIP[1], dip).lerp(V(fx, fy, -0.9), e).normalize(), name === 'head' ? { curl: 14 + 50 * dip, icurl: 8, thumb: 20, elbow: [0.6, -0.9, 0.3] } : { ...POINT, curl: 30 + 48 * Math.max(dip, e) });

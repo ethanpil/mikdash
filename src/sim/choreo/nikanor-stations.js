@@ -79,8 +79,9 @@ export default {
       head: P('head-of-maamad', 'elder', 1, 2, 2),
       // the healed metzora on his eighth day: he shaved all his hair on the seventh — head, beard and brows (Vayikra 14:9)
       // — and is no longer bound by 13:45 (people-4: an Israelite with setShaven('all'), not the declared 'metzora' role)
-      metzora: sim.pool({ name: 'metzora', role: 'israelite', count: 1, seed: SEED + 3, importance: 2, shaven: 'all' }),
-      mk: P('metzora-kohanim', 'kohen', 3, 4, 2),
+      metzora: sim.pool({ name: 'metzora', role: 'israelite', count: 1, seed: SEED + 3, importance: 2, shaven: 'all', scale: 1 }),
+      // (one size: the finger comes to his ear, thumb and toe)
+      mk: sim.pool({ name: 'metzora-kohanim', role: 'kohen', count: 3, seed: SEED + 4, importance: 2, prop: null, scale: 1 }),
       lamb: sim.pool({ name: 'asham', animal: 'lamb', count: 1, seed: SEED + 5, importance: 2 }),
       women: P('mothers', 'woman', 6, 6),
       zavim: P('zavim', 'israelite', 2, 7),
@@ -292,9 +293,9 @@ function metzora(state, P, seed, sim, ctx) {
       // … the kohen touching each in its turn, with the blood and again with the oil; the rest of the oil on his head
       const held = (t0, d) => {
         it.stand(Math.max(0.01, w0 + t0 - c()), 270, { at: gs });
-        it.stand(d, 270, { at: [255.4, 330.5, 13.5], pose: 'bow', phase: (q) => 0.03 + 0.03 * Math.min(1, q * 4, (1 - q) * 4), ease: 0.08 });
+        it.stand(d, 270, { at: [255.4, 330.5, 13.5], pose: 'bow', phase: (q) => 0.03 + 0.05 * Math.min(1, q * 4, (1 - q) * 4), ease: 0.08 });
         it.stand(d, 270, { at: [256.25, 330.5, 13.5], pose: 'point', ease: 0.08 });
-        it.stand(d, 270, { at: [255.3, 330.5, 13.5], ease: 0.08 });
+        it.stand(d, 270, { at: [255.7, 330.5, 13.5], ease: 0.08 });
       };
       held(T.bohen[0], TOUCH.blood);
       held(T.oil[0] + TOUCH.oil, TOUCH.each);
