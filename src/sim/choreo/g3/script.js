@@ -243,14 +243,14 @@ export function runScripts(ctx, pool, lists, t, out, fns, floorAt) {
  */
 export class FreeProps {
   constructor(ctx) { this.ctx = ctx; this.items = []; }
-  /** names → items spawned now (hidden) */
+  /** names → items spawned now (hidden); a second of the same: 'trumpet#1' */
   ensure(names) {
     for (const name of names) {
       if (this.items.some((it) => it.name === name)) continue;
       let a = null;
-      try { a = this.ctx.people?.spawnProp?.(name) || null; } catch { a = null; }
+      try { a = this.ctx.people?.spawnProp?.(name.split('#')[0]) || null; } catch { a = null; }
       a?.setVisible?.(false);
-      this.items.push({ name, a, wins: [], vis: false, key: '', c: '' });
+      this.items.push({ name, bare: `${name.split('#')[0]}:none`, a, wins: [], vis: false, key: '', c: '' });
     }
   }
   item(name) { return this.items.find((it) => it.name === name); }
@@ -265,7 +265,7 @@ export class FreeProps {
         if (key !== it.key) { it.key = key; it.a?.setSite?.(at[0], at[1], at[2]); it.a?.setHeading?.(w.h ?? 0); }
       }
       if (vis) {
-        const c = typeof w.c === 'function' ? w.c(since(t, w.t0)) : w.c || `${it.name}:none`;
+        const c = typeof w.c === 'function' ? w.c(since(t, w.t0)) : w.c || it.bare;
         if (c !== it.c) { it.c = c; it.a?.setContents?.(c); }
       }
       if (vis !== it.vis) { it.vis = vis; it.a?.setVisible?.(vis); }

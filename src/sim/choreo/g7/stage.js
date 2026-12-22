@@ -1,6 +1,7 @@
 // Group G7 — the figures and props of one round of a musaf (g7/plan.js buildMusaf), for Rosh Chodesh and the festivals.
 // Pools are made with the first plan that needs them (the crews of Yoma 2:5–7: up to 123 kohanim), so nothing of it is on
 // an ordinary day; their actors are spawned as each first shows.
+import { layThrown } from '../../lib/throw.js';
 import { runScripts, phaseFn, evalScript, setLead, within, applyFigure } from '../g2/lib.js';
 
 const KIND = { bulls: 'bull', ram: 'ram', lambs: 'lamb', goat: 'goat' };
@@ -17,6 +18,7 @@ export function createMusafStage(ctx, sim, opts) {
     S.plan = P;
     S.ffns = [];
     S.props.setPlan(P ? P.items : []);
+    layThrown(ctx, `musaf:${opts.prefix}`, P ? P.throwers : []);      // what they throw is the fire's from their hands on
     if (!P) return;
     // (bull-props: the bulls at scale 1 — their flayed carcass, a free prop, takes the figure's place exactly)
     for (const [k, list] of Object.entries(P.animals)) grow(S.animals, k, list.length, () => ({ name: `${opts.prefix}-${k}`, animal: KIND[k], seed: opts.seed + 0x10 + SEED_A[k], importance: 3, ...(KIND[k] === 'bull' ? { scale: 1 } : {}) }));

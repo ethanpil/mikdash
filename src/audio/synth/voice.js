@@ -200,10 +200,10 @@ export function buildSegments(notes, opt) {
       // diphthong: glide to /i/ over the last 40 % of the vowel
       if (p.vowel.length === 2 && k === f0s.length - 1) {
         const mid = a + (b - a) * 0.6;
-        segs.push({ kind: 'v', t0: a, t1: mid, f0: f0s[k][1], voice: 1, asp: 0, fric: null, burst: null, ...fb, amp: e.amp ?? 1, note: k === 0 });
+        segs.push({ kind: 'v', t0: a, t1: mid, f0: f0s[k][1], voice: 1, asp: 0, fric: null, burst: null, ...fb, amp: e.amp ?? 1, note: k === 0, syl: k === 0 });
         segs.push({ kind: 'v', t0: mid, t1: b, f0: f0s[k][1], voice: 1, asp: 0, fric: null, burst: null, ...vowelFB(table, 'i', tract), amp: e.amp ?? 1 });
       } else {
-        segs.push({ kind: 'v', t0: a, t1: b, f0: f0s[k][1], voice: 1, asp: 0, fric: null, burst: null, ...fb, amp: e.amp ?? 1, note: true });
+        segs.push({ kind: 'v', t0: a, t1: b, f0: f0s[k][1], voice: 1, asp: 0, fric: null, burst: null, ...fb, amp: e.amp ?? 1, note: true, syl: k === 0 });
       }
     }
     t = vowelEnd;
@@ -229,6 +229,7 @@ const lastF0 = (e) => (e.f0s ? e.f0s[e.f0s.length - 1][1] : e.f0);
 /**
  * Render one voice into `out` (mono Float32Array) at time offset 0 = out[0].
  * opt: { type, tract, sr, seed, gain, vib: {rate, depth (cents), delay}, drift (cents), jitter, shimmer,
+ *        ebb (0..1: how far each syllable dies away while it is held; without it a held vowel is a drone),
  *        breath (0..1), effort (0..1), glide (s), singer (dB boost ~2.8 kHz), f1Track (bool), detune (cents) }
  */
 export function renderVoice(out, segs, opt) {
@@ -260,6 +261,8 @@ export function renderVoice(out, segs, opt) {
   let phase = rng.next(), per = 1, perAmp = 1, noteStart = segs[0].t0, driftV = 0, driftT = 0, driftA = 0, driftB = rng.bi();
   let tapPh = -1, noteF0 = 0, seen = -1, inc = 0, fricOn = false, vibPh = rng.next();
   const vibWander = new Drift(rng.fork(3), 0.7, sr / CR, 1), depthWander = new Drift(rng.fork(4), 0.45, sr / CR, 1);
+  const ebb = clamp(opt.ebb ?? 0, 0, 0.95);
+  let sylStart = segs[0].t0, ebbG = 1;
   let level = levelFor(150, sr), tm = modal[level], tp = pressed[level];
 
   for (let i = i0; i < i1; i++) {
@@ -271,6 +274,7 @@ export function renderVoice(out, segs, opt) {
       if (si !== seen) { // entering a new segment
         seen = si;
         if (s.kind === 'v' && s.note && Math.abs(Math.log(s.f0 / (noteF0 || 1))) > 0.01) { noteStart = s.t0; noteF0 = s.f0; }
+        if (s.kind === 'v' && s.syl) sylStart = s.t0;
         if (s.fric) { fricF.set(s.fric.f * (opt.tract || 1), s.fric.q); fricF2.set(s.fric.f * (opt.tract || 1), s.fric.q); }
         if (s.burst) burstF.set(s.burst.f * (opt.tract || 1), s.burst.q);
       }
@@ -282,6 +286,7 @@ export function renderVoice(out, segs, opt) {
       if (active && s.burst && t >= s.t1 - 0.018) burstA = s.burst.amp * s.amp; else burstA *= 0.55;
       for (let k = 0; k < 5; k++) { F[k] += (s.F[k] - F[k]) * kF; B[k] += (s.B[k] - B[k]) * kF; }
       if (s.f0) lf0 += (Math.log(s.f0) - lf0) * kGl;
+      if (ebb) ebbG = 1 - ebb * smooth01((t - sylStart - 0.06) / 0.5);
       // tap: brief voicing dip in the middle of an r
       tapPh = active && s.tap ? (t - s.t0) / Math.max(0.01, s.t1 - s.t0) : -1;
       // slow intonation drift
@@ -307,7 +312,7 @@ export function renderVoice(out, segs, opt) {
     const gm = tm[xi] + (tm[xi + 1] - tm[xi]) * fr, gp = tp[xi] + (tp[xi + 1] - tp[xi]) * fr;
     let src = (gm + (gp - gm) * effort);
     src = src * 0.55 + tilt.process(src) * 0.45 * (2 - effort);
-    let a = amp * perAmp;
+    let a = amp * perAmp * ebbG;
     if (tapPh >= 0.35 && tapPh <= 0.65) a *= 0.25;
     const noise = rng.bi();
     const open = phase < 0.5 ? 1 : 0.35;

@@ -15,6 +15,7 @@ import { halterPoint } from './animals.js';
 import { gripOffset } from './clips.js';
 import { PROPS, HELD_VESSELS, buildPropGeometry, propAttach, propTip, propPlacement } from './props.js';
 import { LYRES, sounding, stringAt } from './lyres.js';
+import * as GW from './giveway.js';
 import { isRun, stridePhase, watchFeet, poseFor, placeFeet } from './footwork.js';
 import { parseProp, baseProp, CONTENTS, INSIDE, surface, fillAt, flow, flowing, releasePhase } from './contents.js';
 import { createPeopleMaterial, createPeopleDepthMaterials, HUMAN_RIG_ID, EMBER } from './material.js';
@@ -356,6 +357,14 @@ class PropVariant {
     sys.batches.push(b);
     return b;
   }
+  rebuild() {
+    this.geos.forEach((old, l) => {
+      if (!old) return;
+      this.geos[l] = buildPropGeometry(this.name, this.grip, this.side, l);
+      this.batches[l]?.setGeometry(this.geos[l]);
+      old.dispose();
+    });
+  }
   dispose() {
     for (const b of this.batches) b?.dispose();
     for (const g of this.geos) g?.dispose();
@@ -446,6 +455,7 @@ export class Actor {
     this.fade = 0;
     this.scratch = -1;
     this.scratchEpoch = -1;
+    this.gx = 0; this.gz = 0; this._gi = -1;      // how far he has given way (giveway.js), m
     this.prop = null;
     this.prop2 = null;
     this.leader = null;
@@ -637,12 +647,26 @@ export class Actor {
     this.scale = Number.isFinite(s) && s > 0 ? clamp(s, 0.8, 1.2) : this._scale0;
     return this;
   }
-  setVisible(b) { this._flush(); this.visible = !!b; this.object3D.visible = this.visible; this.sys._syncFlames(this); return this; }
+  setVisible(b) { this._flush(); this.visible = !!b; this.object3D.visible = this.visible; this.sys._syncFlames(this); if (this._laid) this._laid.setVisible(this.visible && !!this._laidKey); return this; }
+  /** what he has set down beside him while his hands are at something else: { name, at: [X, Y, Z] (site amot), h } | null */
+  setLaid(l) {
+    if (!l) { if (this._laidKey) { this._laidKey = null; this._laid?.setVisible(false); } return this; }
+    if (this._laidKey === l) return this;
+    this._laidKey = l;
+    const n = baseProp(l.name);
+    if (this._laid?.prop?.name !== n) { this._laid?.dispose(); this._laid = this.sys.spawnProp(n); }
+    this._laid?.setSite(l.at[0], l.at[1], l.at[2]).setHeading(l.h);
+    this._laid?.setContents?.(l.name);
+    this._laid?.setVisible(this.visible);
+    return this;
+  }
   /** auto-advanced walking speed (m/s) for locomotion poses without an explicit phase */
   setSpeed(mps) { this._flush(); this.speed = mps; return this; }
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this._laid?.dispose();
+    this._laid = null;
     if (this.scratch >= 0) { this.sys.atlas.freeScratch(this.scratch); this.scratch = -1; }
     this.prop = null;
     this.prop2 = null;
@@ -1172,6 +1196,11 @@ export class PeopleSystem {
     return a;
   }
 
+  /** build the drawn props of a kind again (their parts have been loaded: limbs.js) */
+  rebuildProps(which) {
+    for (const v of this.props.values()) if (which(PROPS[v.name])) v.rebuild();
+  }
+
   propVariant(name, grip, side) {
     // perf-cpu: found through nested Maps (asked for every drawn prop every frame); this.props keeps the flat list
     const pv = this._pv || (this._pv = new Map());
@@ -1368,6 +1397,7 @@ export class PeopleSystem {
     const me = a.object3D.matrixWorld.elements;
     for (let q = 0; q < 16; q++) e16[q] = me[q];
     if (a.scale !== 1) for (let q = 0; q < 12; q++) if ((q & 3) !== 3) e16[q] *= a.scale;
+    if (a.gx || a.gz) { e16[12] += a.gx; e16[14] += a.gz; }     // he has given way (giveway.js)
     return e16;
   }
 
@@ -1457,6 +1487,26 @@ export class PeopleSystem {
         C.d[n] = Math.sqrt(dx * dx + dy * dy + dz * dz);
         C.owner[n] = c; C.idx[n] = i; n++;
       }
+    }
+    // ---- those near the eye give way to each other (giveway.js)
+    GW.begin();
+    for (let q = 0; q < n; q++) {
+      const a = C.owner[q];
+      if (C.idx[q] !== -1 || !a.arch || a.arch.isAnimal) continue;
+      a._gi = -1;
+      if (C.d[q] + 1e5 > GW.GIVE_M) continue;
+      const p = a.object3D.position;
+      a._gi = GW.add(p.x, p.y, p.z, a.object3D.rotation.y, GW.yields(a.clip));
+    }
+    GW.giveWay();
+    const ease = snap || dt <= 0 ? 1 : Math.min(1, dt * 7);
+    for (let q = 0; q < n; q++) {
+      const a = C.owner[q];
+      if (C.idx[q] !== -1 || !a.arch || a.arch.isAnimal) continue;
+      const tx = a._gi >= 0 ? GW.OX[a._gi] : 0, tz = a._gi >= 0 ? GW.OZ[a._gi] : 0;
+      if (tx === 0 && tz === 0 && a.gx === 0 && a.gz === 0) continue;
+      a.gx += (tx - a.gx) * ease; a.gz += (tz - a.gz) * ease;
+      if (tx === 0 && tz === 0 && Math.abs(a.gx) + Math.abs(a.gz) < 1e-3) a.gx = a.gz = 0;
     }
     // ---- budget: nearest first (actors first); LOD0–2 up to maxFigures, then LOD3 up to the far cap
     let order = null;
@@ -1702,7 +1752,7 @@ export class PeopleSystem {
     if (a.scratch < 0) return false;
     const P = poseFor(rig);
     if (blended) P.lp.copy(this._lp[2]); else at.localAt(rig, clip, phase, P.lp);
-    if (!placeFeet(a, P, rig, clip.stride > 0, dt)) return false;
+    if (!placeFeet(a, P, rig, clip.stride > 0, dt, phase)) return false;
     at.writeScratch(a.scratch, rig, P.lp);
     return true;
   }

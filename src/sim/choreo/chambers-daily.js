@@ -35,6 +35,7 @@
 // city", Yechezkel 44:19). Fires and the wheel are pure functions of t; the module is `always` so that they are
 // right after any jump (the nazirites' hearth burns only while a nazir's pot is on).
 import { smooth, rand, within, since, wrap } from '../lib/core.js';
+import { landing } from '../../people/contents.js';
 import { crossed } from '../lib/cue.js';
 import { Itin, Troupe, Follower, daySeed, dayQuantile, tierCount, win, hm, observerNear, norm } from './g4/lib.js';
 import { visit, arrive, leave, fitAt, mpOf, release, bestEntry, SPURS } from './g4/mount.js';
@@ -339,7 +340,13 @@ function workAt(it, min, at, face, poses, seed, key) {
     for (const q of poses) { x -= q[2]; if (x <= 0) { p = q; break; } }
     const d = Math.min(left, 0.7 + 2.6 * rand(seed, key, n, 'd'));
     const ph = p[3] && p[3].cycle ? ((c) => (q, u) => { const x = (u * 60) / c; return x - Math.floor(x); })(p[3].cycle) : p[3] ?? null;
-    it.stand(d, face + (rand(seed, key, n, 'h') - 0.5) * 16, { at, pose: p[0], prop: p[1], phase: ph, turn: n === 0 });
+    const h = face + (rand(seed, key, n, 'h') - 0.5) * 16;
+    if (p[0] === 'pour' && d > 0.3) {
+      // one pouring at a man's pace, then he stands with it
+      const [name, what] = p[1].split(':');
+      it.stand(0.1, h, { at, pose: 'pour', prop: p[4] ? landing(`${name}:${what}/0.8>0.65`, ...p[4]) : `${name}:${what}/0.8>0.65`, phase: (q) => q, turn: n === 0 });
+      it.stand(d - 0.1, h, { at, pose: 'stand', prop: `${name}:${what}/0.65`, turn: false });
+    } else it.stand(d, h, { at, pose: p[0], prop: p[1], phase: ph, turn: n === 0 });
     left -= d; n++;
   }
 }
@@ -369,16 +376,16 @@ function chavitin(state, P, seed, sim) {
     // the dough worked at the kneading table (people's knead, the dough KNEAD.reach before him on the table — Menachot
     // 5:1–2: the chavitin of the Kohen Gadol, a matzah kneaded with warm water and oil)
     if (k === 0) workAt(it, min, S.at, S.face, [['knead', null, 4, { cycle: 2.6 }], ['stand', null, 1]], seed, 'kn');
-    else if (k === 1) workAt(it, min, S.at, S.face, [['pour', 'oil_flask', 2], ['kemitzah', null, 2], ['stand', null, 1]], seed, 'gr');
+    else if (k === 1) workAt(it, min, S.at, S.face, [['pour', 'oil_flask:oil', 2, null, [S.at[0] + Math.sin(S.face / 57.2958) * 0.9, S.at[1] + Math.cos(S.face / 57.2958) * 0.9, CHAV.tableTop]], ['kemitzah', 'chavitin', 2], ['stand', null, 1]], seed, 'gr');
     else {
       // the whole isaron measured and halved (Menachot 4:5: people's measure, the heaped isaron) — then the cakes from the
       // griddle to the table; the morning six laid ready on the table for the tamid's bearer
       const upto = Math.max(1, tLay - (tIn + it.T));
-      workAt(it, Math.min(upto, 14), S.at, S.face, [['carry', 'measure', 2], ['kemitzah', null, 1], ['stand', 'measure', 1]], seed, 'me');
+      workAt(it, Math.min(upto, 14), S.at, S.face, [['carry', 'measure', 2], ['kemitzah', 'measure', 1], ['stand', 'measure', 1]], seed, 'me');
       let n = 0;
       while (tIn + it.T < tLay - 2 && n < 200) {
         it.walkTo([S.at, [254.3, 318.0, 13.5]], 0.8, { prop: null });
-        it.stand(0.35, 200, { pose: 'kemitzah' });
+        it.stand(0.35, 200, { pose: 'stand' });
         it.walkTo([[254.3, 318.0, 13.5], S.at], 0.8, { pose: 'carry_walk', prop: 'chavitin' });
         it.stand(0.4 + rand(seed, 'cw', n), S.face, { pose: 'carry', prop: 'chavitin' });
         it.stand(1.4 + 2 * rand(seed, 'cs', n), S.face, { pose: 'stand' });
@@ -386,7 +393,7 @@ function chavitin(state, P, seed, sim) {
       }
       it.stand(Math.max(0.2, tLay - (tIn + it.T)), S.face, { pose: 'carry', prop: 'chavitin' });
       it.stand(0.3, S.face, { pose: 'bow', phase: (q) => q * 0.6 });       // laid on the table
-      workAt(it, Math.max(0.5, w1 - 0.6 - 0.6 - (tIn + it.T)), S.at, S.face, [['stand', null, 2], ['kemitzah', null, 1]], seed, 'm2');
+      workAt(it, Math.max(0.5, w1 - 0.6 - 0.6 - (tIn + it.T)), S.at, S.face, [['stand', null, 2], ['kemitzah', 'chavitin', 1]], seed, 'm2');
     }
     it.walkTo([S.at, ...out], 1.05);
     it.done();
@@ -573,7 +580,7 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
   nz.stand(0.12, 0, {});
   const tSit = tA + sy.tNazirFoot + nz.T;
   const shave = 18 + 8 * r(2);                           // offerings.js giluach: 15–30 min
-  nz.stand(shave, 0, { pose: 'sit', at: sitAt, ease: 0.012 });
+  nz.stand(shave, 0, { pose: 'sit', at: sitAt, ease: 0.045 });
   nz.done();
   const tShaved = tSit + shave;
   ep.nazir[k3].push({ t0: tA + sy.tNazirFoot, T: nz.T, it: nz });
@@ -594,7 +601,7 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
   sh.stand(Math.max(0.1, tHair - (tShaved + sh.T) - 0.6), 0, { pose: 'stand' });
   sh.walkTo([benchAt, [NAZ.tend - 2.2, pit[1] + 0.6, 6], atPotN], 0.9, { pose: 'carry_walk', prop: 'bowl' });
   const tToss0 = tShaved + sh.T;
-  sh.stand(0.4, 90, { pose: 'pour', phase: (q) => q, prop: 'bowl' });
+  sh.stand(0.4, 90, { pose: 'pour', phase: (q) => q, prop: landing('bowl:water/0.4>0', potAt[0] - 1, potAt[1], 6.4) });
   sh.stand(0.3, 90, { pose: 'toss', phase: (q) => q, prop: 'bowl' });
   P.cues.push({ key: `naz-hair:${Math.round(tA)}`, at: tToss0 + 0.55, pos: potAt,
     text: { en: 'The nazir takes some of the broth, puts it on his hair, and casts the hair into the fire under the pot of his peace-offering (Nazir 6:8; Rambam Nezirut 8:2)', he: 'וְנוֹטֵל מִן הָרֹטֶב וְנוֹתֵן עַל הַשֵּׂעָר וּמְשַׁלֵּחַ תַּחַת הַדּוּד' } });
@@ -732,12 +739,14 @@ function golah(state, P, seed, sim, book) {
           it.stand(at(c + 1, 0) - it.T, S.face, { pose: 'stand' });
         } else {
           it.stand(at(c, RAISE[1]) - it.T, S.face, { pose: 'stand' });
-          it.stand(0.35, S.face, { pose: 'carry', prop: 'bowl' });                // the bucket at the curb
-          it.stand(0.55, S.face, { pose: 'pour', prop: 'wine_jug' });             // into the jar ⚙ prop
+          it.stand(0.3, S.face, { pose: 'carry', prop: 'bowl:water/0.85' });      // the bucket at the curb ⚙ prop
+          it.stand(0.1, S.face, { pose: 'pour', phase: (q) => q, prop: landing('bowl:water/0.85>0', S.at[0] + 0.25, S.at[1] + 0.75, 17), turn: false });   // into the jar
+          it.stand(0.2, S.face, { pose: 'stand', prop: 'bowl', turn: false });
+          it.stand(0.3, S.face, { pose: 'stand', prop: 'wine_jug:water/0.8', turn: false });
           // out of the door with the jar to the court and back (the water for the court's needs) ⚙
-          it.walkTo([S.at, [93.0, 379.6, 16], GOLAH.outside], 0.9, { pose: 'carry_walk', prop: 'wine_jug' });
-          it.stand(0.2, 140, { pose: 'kneel', phase: (q) => q, prop: 'wine_jug' });
-          it.walkTo([GOLAH.outside, [93.0, 379.6, 16], S.at], 1.0);
+          it.walkTo([S.at, [93.0, 379.6, 16], GOLAH.outside], 0.9, { pose: 'carry_walk', prop: 'wine_jug:water/0.8' });
+          it.stand(0.12, 140, { pose: 'pour_low', phase: (q) => q, prop: landing('wine_jug:water/0.8>0', GOLAH.outside[0] + 0.6, GOLAH.outside[1] - 0.8, 16) });      // over the pavement, to rinse it
+          it.walkTo([GOLAH.outside, [93.0, 379.6, 16], S.at], 1.0, { prop: 'wine_jug:none' });
           it.stand(Math.max(0.05, at(c + 1, 0) - it.T), S.face, { pose: 'stand' });
         }
       }
@@ -768,7 +777,7 @@ function parvah(state, P, seed, sim, ctx) {
       const S = PARVAH.salters[k];
       it.walkTo([...inWay, ...PARVAH.door.slice(1), S.at], 1.15);
       it.mark = it.T;
-      workAt(it, w1 - w0 - 0.4 * k, S.at, S.face, [['salt', 'salt', 4], ['stand', 'salt', 1], ['raise_hands_low', null, 1]], seed, `pv${k}`);
+      workAt(it, w1 - w0 - 0.4 * k, S.at, S.face, [['salt', 'salt', 4], ['stand', 'salt', 2]], seed, `pv${k}`);
       it.walkTo([S.at, ...[...PARVAH.door].reverse(), ...outWay.slice(1)], 1.15);
     } else {
       // to and fro: salt from Lishkat HaMelach next door; a fresh hide thrown over a rack ⚙
@@ -809,10 +818,10 @@ function garmu(state, P, seed, sim) {
     it.walkTo([...TO_MOKED, ...via, S.at], 1.15);
     it.mark = it.T;
     const min = w1 - w0 - 0.5 * k;
-    if (k === 0) workAt(it, min, S.at, S.face, [['stoke', null, 2], ['pour', null, 1], ['stand', null, 1]], seed, 'ov');
+    if (k === 0) workAt(it, min, S.at, S.face, [['stoke', 'fork', 2], ['stand', 'fork', 1]], seed, 'ov');
     else if (k < 3) {
       it.stand(0.25, S.face, { pose: 'kneel', phase: (q) => q * 0.5 });
-      it.stand(Math.max(0.5, min - 0.5), S.face, { pose: 'kneel', phase: 0.5, prop: 'bowl' });
+      it.stand(Math.max(0.5, min - 0.5), S.face, { pose: 'kneel', phase: (q, u) => 0.5 + 0.02 * Math.sin(u * 380) * Math.max(0, Math.sin(u * 19)) ** 0.5, prop: 'bowl:flour/0.6' });
       it.stand(0.25, S.face, { pose: 'kneel', phase: (q) => 0.5 + q * 0.5 });
     } else {
       // the shaper (north of the kodesh line: shaping is outside, Menachot 11:2) takes each dough from the kneaders into
@@ -821,14 +830,14 @@ function garmu(state, P, seed, sim) {
       while (left > 1.5 && n < 300) {
         const t0 = it.T;
         const kn = GARMU.kneaders[n % 2].at;
-        it.walkTo([S.at, [kn[0] + (n % 2 ? -0.9 : 0.9), kn[1] - 0.6, 16]], 0.9);
+        it.walkTo([S.at, [kn[0] + (n % 2 ? -0.9 : 0.9), kn[1] - 0.6, 16]], 0.9, { prop: 'bowl' });
         it.stand(0.4, n % 2 ? 80 : 280, { pose: 'carry', prop: 'bowl' });
-        it.walkTo([[kn[0] + (n % 2 ? -0.9 : 0.9), kn[1] - 0.6, 16], S.at], 0.85, { pose: 'carry_walk', prop: 'bowl' });
-        it.stand(0.5, S.face, { pose: 'kemitzah', prop: 'bowl' });
-        it.walkTo([S.at, [217.4, 400.4, 16]], 0.8, { pose: 'carry_walk', prop: 'bowl' });
-        it.stand(0.3, 180, { pose: 'carry', prop: 'bowl' });
-        it.walkTo([[217.4, 400.4, 16], S.at], 0.85);
-        it.stand(1.0 + 2.2 * rand(seed, 'sh', n), S.face, { pose: 'stand' });
+        it.walkTo([[kn[0] + (n % 2 ? -0.9 : 0.9), kn[1] - 0.6, 16], S.at], 0.85, { pose: 'carry_walk', prop: 'bowl:flour/0.5' });
+        it.stand(0.5, S.face, { pose: 'kemitzah', prop: 'bowl:flour/0.5' });
+        it.walkTo([S.at, [217.4, 400.4, 16]], 0.8, { pose: 'carry_walk', prop: 'bowl:flour/0.5' });
+        it.stand(0.3, 180, { pose: 'carry', prop: 'bowl:flour/0.5' });
+        it.walkTo([[217.4, 400.4, 16], S.at], 0.85, { prop: 'bowl' });
+        it.stand(1.0 + 2.2 * rand(seed, 'sh', n), S.face, { pose: 'stand', prop: 'bowl' });
         left -= it.T - t0; n++;
       }
       if (left > 0.1) it.stand(left, S.face);
@@ -874,12 +883,14 @@ function seals(state, P, seed, sim, book, ctx) {
             it.stand(0.4, S.face);
             it.walkTo([S.at, SEALS.door, SEALS.inside], 0.8);
             it.stand(0.7, 20, { pose: 'stand' });
-            it.walkTo([SEALS.inside, SEALS.door, S.at], 0.8, { prop: 'bowl', pose: 'carry_walk' });
-            workAt(it, Math.max(1, min - 2.6), S.at, S.face, [['carry', 'bowl', 3], ['point', 'bowl', 1], ['stand', 'bowl', 1]], seed, 'ac');
+            it.walkTo([SEALS.inside, SEALS.door, S.at], 0.8, { prop: 'bowl:coins/0.5', pose: 'carry_walk' });
+            workAt(it, Math.max(1, min - 2.6), S.at, S.face, [['carry', 'bowl:coins/0.5', 4], ['stand', 'bowl:coins/0.5', 1]], seed, 'ac');
           } else {
             // Yochanan counts out coin for each seal; a surplus to the Temple, a shortfall from his own (Shekalim 5:4) —
             // people's coins, on his open palm and in his fist
-            workAt(it, min, S.at, S.face, [['carry_limbs', 'coins', 3], ['kemitzah', null, 2], ['stand', 'coins', 1]], seed, 'yo');
+            it.stand(0.3, S.face, { at: S.at });
+            workAt(it, min - 0.6, S.at, S.face, [['carry_limbs', 'coins', 3], ['kemitzah', 'coins', 2], ['stand', 'coins', 1]], seed, 'yo');
+            it.stand(0.3, S.face, { at: S.at });
           }
           passOut = it.T;
           it.walkTo([S.at, [S.at[0] - 1.2, S.at[1] + 2.2, 16], [207.5, 409, 16]], 1.0);

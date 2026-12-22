@@ -19,11 +19,19 @@
 .mk-here__he { color: var(--mk-ink2); font-size: 1.12rem; }
 .mk-here .mk-btn { margin-top: .45rem; }
 .mk-cards { display: grid; gap: .85rem; }
-.mk-tile, .mk-placerow { border-radius: var(--mk-r); overflow: hidden; background: var(--mk-bg2); }
-.mk-tile__b { display: grid; gap: .3rem; justify-items: start; padding: .9rem 1rem 1rem; }
-.mk-tile__t { font-size: 1.24rem; font-weight: 700; line-height: 1.2; }
-.mk-tile__m { color: var(--mk-ink2); }
-.mk-tile .mk-btn { margin-top: .4rem; }
+.mk-placerow { border-radius: var(--mk-r); overflow: hidden; background: var(--mk-bg2); }
+/* a tour: picture, name, what it shows, how long; the whole row is the button */
+.mk-tourrows { display: grid; gap: .7rem; }
+#ui-root button.mk-tourrow { display: flex; align-items: stretch; width: 100%; min-height: 6.4rem; border-radius: var(--mk-r); overflow: hidden; background: var(--mk-bg2); }
+#ui-root button.mk-tourrow:hover { background: var(--mk-weak); }
+.mk-tourrow__pic { flex: none; width: 7.6rem; height: auto; aspect-ratio: auto; object-fit: cover; }
+.mk-tourrow__none { display: grid; place-items: center; background: var(--mk-weak); color: var(--mk-accent); }
+.mk-tourrow__none .ico { width: 2.2rem; height: 2.2rem; }
+.mk-tourrow__b { flex: 1 1 auto; min-width: 0; display: grid; align-content: center; gap: .15rem; padding: .65rem .9rem .7rem; }
+.mk-tourrow__t { font-size: 1.12rem; font-weight: 700; line-height: 1.25; }
+.mk-tourrow__l { font-size: .98rem; line-height: 1.4; color: var(--mk-ink2); }
+.mk-tourrow__m { display: flex; align-items: center; gap: .3rem; margin-top: .1rem; font-size: .94rem; font-weight: 600; line-height: 1.3; color: var(--mk-accent); }
+.mk-tourrow__m .ico { width: 1.1rem; height: 1.1rem; }
 .mk-placerow { display: flex; align-items: stretch; }
 .mk-placerow__pic { flex: none; width: 8.4rem; height: auto; aspect-ratio: auto; }
 .mk-placerow__b { flex: 1 1 auto; min-width: 0; padding: .45rem .9rem .85rem; display: grid; gap: .2rem; align-content: center; }
@@ -33,6 +41,8 @@
 @container panel (max-width: 19rem) {
   .mk-placerow { flex-direction: column; }
   .mk-placerow__pic { width: 100%; height: 6.5rem; }
+  #ui-root button.mk-tourrow { flex-direction: column; }
+  .mk-tourrow__pic { width: 100%; height: 6.5rem; }
 }
 .mk-placerow__he { color: var(--mk-ink2); font-size: 1rem; }
 .mk-near, .mk-near__g { display: grid; gap: .45rem; }

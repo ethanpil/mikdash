@@ -128,16 +128,16 @@ function build(ctx, sim) {
     runs.forEach((run, k) => {
       const s = Script.from(ww[0] - 1.8 + 0.25 * k, gz.inside, 90, `wiper${k}`);
       const approach = k === 2 ? [...fromGazit, [G.apronX, 321, Z], [199.6, 312, Z]] : k === 1 ? [...fromGazit, [G.apronX + 1.2, 343.6, Z], [run[0][0], 343.6, Z]] : [...fromGazit, [G.apronX + 1.2, 343.6, Z], [y.max[0] + 3, 343.6, Z], [y.max[0] + 3, y.max[1] - 6, Z]];
-      s.walk([...approach, [run[0][0], run[0][1], Z]], { speed: SPEED.walk, props: ['sudar', null] });
+      s.walk([...approach, [run[0][0], run[0][1], Z]], { speed: SPEED.walk, props: ['wipe_cloth', null] });
       const per = (ww[1] - 0.6 - s.now()) / run.length;
       if (per < 1) warn.push(`wiper ${k}: ${per.toFixed(1)} min a stretch`);
       run.forEach(([X, Y, h], j) => {
-        if (j) s.walk([[X, Y, Z]], { speed: SPEED.slow, props: ['sudar', null] });
+        if (j) s.walk([[X, Y, Z]], { speed: SPEED.slow, props: ['wipe_cloth', null] });
         // the cloth folded into a pad under the palm, wiped in broad rounds (people clip 'wipe', prop wipe_cloth)
         s.until(s.now() + per - (j ? 0.1 : 0), { pose: 'wipe', heading: h, props: ['wipe_cloth', null], sway: 4, seed: 0x7d10 + 3 * k + j });
       });
       const back = k === 2 ? [[199.6, 312, Z], [G.apronX, 321, Z], [G.apronX, 340.2, Z]] : [[s.cur[0], 343.6, Z], [G.apronX + 1.2, 343.6, Z]];
-      s.walk([...back, ...toGazit], { speed: SPEED.walk, props: ['sudar', null] });
+      s.walk([...back, ...toGazit], { speed: SPEED.walk, props: ['wipe_cloth', null] });
       scripts.wipers[k] = s;
     });
     cues.push({ key: `wipe:${Math.round(ww[0])}`, t: wrap(ww[0] + 1.0), text: TEXT.wipe, at: [y.max[0], y.max[1], 16], id: 'altar-wiping', range: 50 });

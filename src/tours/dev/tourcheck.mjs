@@ -290,13 +290,15 @@ async function live(list) {
       if (s.event && r.event.of && !r.event.n) notes.push(`${at}: none of the event's ${r.event.of} figures in view (${r.event.why})`);
       if (i && r.walk == null) notes.push(`${at}: no way on foot from the stop before`);
       console.log(`${String(i + 1).padStart(3)}  ${kind.padEnd(9)} ${r.clock}  at ${r.at.join(',').padEnd(18)} h ${String(Math.round(r.heading)).padStart(3)} p ${String(Math.round(r.pitch)).padStart(3)}  ahead ${r.ahead ?? '∞'} m  event ${r.event.n}/${r.event.of} (${r.event.frac}%)  people ${r.people.n}/${r.people.of}  walk ${r.walk ?? '–'} m  ${s.title.en}`);
-      if (r.waits === false) errors.push(`${at}: find ${JSON.stringify(s.find)} finds nothing on ${r.date}`);
+      const none = r.waits === false && s.find.maybe; // (nobody comes for it on this date, and the text allows for that)
+      if (none) notes.push(`${at}: nobody for it on ${r.date}`);
+      else if (r.waits === false) errors.push(`${at}: find ${JSON.stringify(s.find)} finds nothing on ${r.date}`);
       const shoot = async (cap) => {
         if (!dir) return;
         for (let n = 0; ; n++) try { shots.push({ png: (await app.page.screenshot({ timeout: 45000 })).toString('base64'), cap }); return; } catch (e) { if (n > 3) throw e; } // (a busy machine)
       };
       await shoot(`${i + 1}  ${r.clock}  ${s.title[opt.lang === 'he' ? 'he' : 'en']}`);
-      if (s.act && !opt.quick) {
+      if (s.act && !none && !opt.quick) {
         const a = await app.page.evaluate(action, { stop: s, t: r.t });
         if (a.t == null) errors.push(`${at}: ${s.act} does not begin within ${s.stay} s${a.why ? ` (${a.why})` : ''}${a.heard?.length ? `; heard ${a.heard.join(', ')}` : ''}`);
         else if (a.after > s.stay) errors.push(`${at}: ${s.act} begins ${a.after.toFixed(1)} s after arrival, the stay is ${s.stay} s`);

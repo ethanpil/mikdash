@@ -26,20 +26,23 @@ export const CUE_LIB = {
   magrefah: C(116, 1, { cat: 'fx', variants: 2, priority: 3, send: 0.8 }),
   muchni: C(90, 2, { cat: 'fx', priority: 2, send: 0.65 }),
   knock: C(84, 1, { cat: 'fx', variants: 2, send: 0.6, synth: ['count'] }),
-  barkai: C(104, 1, { cat: 'voice', priority: 3, send: 0.55, synth: ['variant'], caption: (o) => (o.variant === 'hebron' ? 'barkai-hebron' : 'barkai') }),
-  gevini: C(106, 1, { cat: 'voice', priority: 3, send: 0.55, caption: () => 'gevini' }),
-  'shalom-call': C(90, 1, { cat: 'voice', priority: 2, send: 0.55, synth: ['variant'], caption: (o) => (o.variant === 'all-well' ? 'shalom-all-well' : 'shalom-call') }),
+  barkai: C(100, 1, { cat: 'voice', priority: 3, send: 0.55, synth: ['variant'], caption: (o) => (o.variant === 'hebron' ? 'barkai-hebron' : 'barkai') }),
+  gevini: C(101, 1, { cat: 'voice', priority: 3, send: 0.55, caption: () => 'gevini' }),
+  'shalom-call': C(84, 1, { cat: 'voice', priority: 2, send: 0.55, synth: ['variant'], caption: (o) => (o.variant === 'all-well' ? 'shalom-all-well' : 'shalom-call') }),
   cymbal: C(110, 1, { cat: 'music', variants: 2, priority: 3, send: 0.7 }),
   // lyrics: the section's verses are captioned as they are sung (timeline.js sectionLyrics), after a heading. The engine
   // renders and plays a sung section verse by verse ('chunk', chant.js melodyChunks); without 'chunk' it is one buffer
-  'choir-psalm': C(89, 3, { cat: 'music', priority: 3, send: 0.75, synth: ['psalm', 'song', 'section', 'style', 'fluteDay', 'weekday', 'men', 'tempo', 'chunk'], lyrics: true, caption: (o) => songHeading(songId(o), o.section, o.style) }),
+  'choir-psalm': C(85, 3, { cat: 'music', priority: 3, send: 0.75, synth: ['psalm', 'song', 'section', 'style', 'fluteDay', 'weekday', 'men', 'tempo', 'chunk'], lyrics: true, caption: (o) => songHeading(songId(o), o.section, o.style) }),
   kinnor: C(78, 1, { cat: 'music', variants: 3, send: 0.6 }),
   nevel: C(80, 1, { cat: 'music', variants: 2, send: 0.6 }),
   chalil: C(94, 1, { cat: 'music', variants: 2, priority: 2, send: 0.65 }),
   bells: C(72, 1, { cat: 'fx', variants: 3, priority: 2, send: 0.5, synth: ['steps', 'pace'] }),
-  'grinder-chant': C(88, 1, { cat: 'voice', variants: 2, send: 0.55, synth: ['cycles'], caption: () => 'grinder-chant' }),
-  sheep: C(88, 1, { cat: 'animal', variants: 6, send: 0.45, synth: ['kind'] }),
-  doves: C(70, 1, { cat: 'animal', variants: 4, send: 0.4 }),
+  'grinder-chant': C(80, 1, { cat: 'voice', variants: 2, send: 0.55, synth: ['cycles'], caption: () => 'grinder-chant' }),
+  // recorded (recordings.js): the takes are the variants
+  sheep: C(86, 1, { cat: 'animal', variants: 6, send: 0.45, synth: ['kind'] }),
+  doves: C(68, 1, { cat: 'animal', variants: 5, send: 0.4 }),
+  songbird: C(80, 1, { cat: 'animal', variants: 6, send: 0.35 }),
+  swifts: C(84, 1, { cat: 'animal', variants: 4, send: 0.3 }),
   'crowd-prostrate': C(74, 12, { cat: 'crowd', variants: 2, priority: 3, send: 0.7, people: 600 }),
   footsteps: C(56, 1, { cat: 'foley', variants: 4, send: 0.4, synth: ['steps', 'pace', 'surface'] }),
   keys: C(72, 1, { cat: 'foley', variants: 2, send: 0.5 }),
@@ -60,18 +63,19 @@ export const CUE_ALIAS = {
 
 // Loops. bed: non-spatial stereo bed through the outdoor bus (muffled indoors); spl of a bed = level heard.
 export const LOOP_LIB = {
-  fire: C(76, 4, { send: 0.4, cat: 'fire', synth: ['size'], priority: 2 }),
+  fire: C(68, 4, { send: 0.4, cat: 'fire', synth: ['size'], priority: 2 }),
   torch: C(56, 0.5, { send: 0.3, cat: 'fire' }),
   'water-channel': C(56, 1, { send: 0.35, cat: 'water' }),
-  'crowd-murmur': C(62, 10, { send: 0.55, cat: 'crowd', priority: 2, people: 300, synth: ['women', 'sparse'] }),
-  wind: C(43, 1, { bed: true, cat: 'wind', send: 0 }),
-  doves: C(47, 4, { bed: true, cat: 'animal', send: 0.3 }),
-  sheep: C(70, 2, { send: 0.4, cat: 'animal' }),
-  'night-insects': C(48, 1, { bed: true, cat: 'insects', send: 0, synth: ['temp'] }),
+  // recorded (recordings.js) from here to the insects, with the fire, the torches and the water above; far: the more
+  // distant of the two crowds
+  'crowd-murmur': C(62, 10, { send: 0.4, cat: 'crowd', priority: 2, people: 300, synth: ['far'] }),
+  wind: C(45, 1, { bed: true, cat: 'wind', send: 0 }),
+  sparrows: C(50, 1, { bed: true, cat: 'animal', send: 0 }),
+  'night-insects': C(48, 1, { bed: true, cat: 'insects', send: 0 }),
   // the section sung through, again and again: plays the choir-psalm cue's own verse buffers (shareCue), from its start
   // or straight after a choir-psalm cue of the same section that is still sounding; its verses captioned as sung when
   // the caller asks (opts.caption: true)
-  choir: C(89, 3, { send: 0.75, cat: 'music', synth: ['psalm', 'song', 'section', 'style', 'fluteDay', 'weekday', 'men', 'tempo'], priority: 3, shareCue: 'choir-psalm', lyrics: true }),
+  choir: C(85, 3, { send: 0.75, cat: 'music', synth: ['psalm', 'song', 'section', 'style', 'fluteDay', 'weekday', 'men', 'tempo'], priority: 3, shareCue: 'choir-psalm', lyrics: true }),
   bells: C(72, 1, { send: 0.5, cat: 'fx', priority: 2 }),
 };
 

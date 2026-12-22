@@ -3,7 +3,7 @@
 //   node src/people/dev/feet-check.mjs [--date 2026-12-22] [--from 0 --to 1440 --every 0.5] [--raw] (raw: without footwork.js)
 import { Object3D } from 'three';
 import { openSim } from './node-sim.mjs';
-const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; }, RAW = process.argv.includes('--raw');
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; }, RAW = process.argv.includes('--raw'), WHO = arg('who', '');
 const S = await openSim({ date: arg('date', '2026-12-22') });
 const FW = await S.load('/src/people/footwork.js'), { PoseBuilder, LocalPose, blendPose } = await S.load('/src/people/pose.js'), { ARCHETYPES } = await S.load('/src/people/roles.js'), { getRig } = await S.load('/src/people/rig.js');
 const FPS = 30, N = 14, SKIP = 4, SLIDE = 0.12, t0 = Date.now();
@@ -36,7 +36,7 @@ for (let t = +arg('from', 0); t < +arg('to', 1440); t += +arg('every', 0.5)) {
       // the change from one pose to the next is blended (system.js _crossfade), his feet as the blend has them
       P.reset(); f.C.fn(P, rig, ph);
       if (m.a.fade > 0) { const n = rig.n, [cur, was, bl] = (rig._LP ||= [0, 0, 0].map(() => new LocalPose(n))); cur.copy(P.lp); P.reset(); m.pc.fn(P, rig, m.pp); was.copy(P.lp); const x = m.a.fade; blendPose(bl, cur, was, x * x * (3 - 2 * x)); P.reset(); P.lp.copy(bl); P.touch?.(); }
-      if (step) FW.placeFeet(m.a, P, rig, loco, 1 / FPS);
+      if (step) FW.placeFeet(m.a, P, rig, loco, 1 / FPS, ph);
       const c = Math.cos(o.rotation.y), s = Math.sin(o.rotation.y), sc = m.a.scale, F = [];
       for (const b of ['foot_l', 'foot_r', 'toe_l', 'toe_r']) { const w = P.world(rig.index[b]), v = w.p || P._wp[rig.index[b]]; F.push([o.position.x + (c * v.x + s * v.z) * sc, v.y * sc, o.position.z + (-s * v.x + c * v.z) * sc]); }
       if (m.F && k >= SKIP) {
@@ -44,6 +44,7 @@ for (let t = +arg('from', 0); t < +arg('to', 1440); t += +arg('every', 0.5)) {
         const both = [0, 1, 2, 3].map((q) => Math.hypot(F[q][0] - m.F[q][0], F[q][2] - m.F[q][2]) * FPS), low = Math.min(F[0][1], F[1][1]), lowT = Math.min(F[2][1], F[3][1]);
         // the foot he stands on: the one that keeps its place, of those on the floor (his heel, or the ball once the heel is up)
         const v = Math.min(...[0, 1, 2, 3].filter((q) => F[q][1] < (q < 2 ? low : lowT) + (step ? 0.1 : 0.03)).map((q) => both[q]));
+        if (WHO && `${f.pool}|${f.i}` === WHO) console.log(k, f.clip, ph.toFixed(2), 'drift', both.map((x) => x.toFixed(2)).join(' '), 'high', F.map((x) => x[1].toFixed(3)).join(' '), 'fade', m.a.fade?.toFixed(2), m.a._fw && ['on', 'held', 'sk', 'r'].map((n) => `${n} ${typeof m.a._fw[n] === 'number' ? m.a._fw[n].toFixed(2) : m.a._fw[n]}`).join(' '));
         const kn = /kneel|prostrate|bathe|sit|lie|sleep/.test(f.clip);
         if (!run && !kn && v > SLIDE) { slid++; if (v > 0.3) hard++; worst = Math.max(worst, v); const K = `${f.owner}|${f.pool}|${f.clip}`, o2 = (out[K] ||= { n: 0, max: 0 }); o2.n++; if (v > o2.max) { o2.max = +v.toFixed(2); o2.t = +(t + k / FPS / 60).toFixed(4); o2.i = f.i; o2.at = [f.X, f.Y, f.Z].map((x) => +x.toFixed(1)).join(','); } }
       }

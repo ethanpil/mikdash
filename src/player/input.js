@@ -1,4 +1,4 @@
-// Player input: keyboard (WASD/arrows, Shift, F, Space/Q/C, E inspects), mouse (dragging the scene looks round; with
+// Player input: keyboard (WASD/arrows; Shift with the side keys steps sideways, with the others runs; F, Space/Q/C, E inspects), mouse (dragging the scene looks round; with
 // `lookMode: 'lock'` a click captures the mouse instead), touch (dragging looks round, a short tap is a tap; with the
 // `joystick` setting a thumb stick on the left walks and a two-finger tap toggles running), gamepad (sticks, run, fly,
 // X inspects, B stops a walking trip).
@@ -29,6 +29,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
   const state = {
     fwd: 0, strafe: 0, up: 0, turn: 0, // -1..1
     run: false, // Shift / gamepad / touch latch
+    side: false, // Shift with a side key alone: sideways at a walk (on foot)
     touchRun: false,
     /** any input enabled (the boolean form of setEnabled) */
     get enabled() { return FIELDS.some((k) => en[k]); },
@@ -64,8 +65,10 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
   // ---------- keyboard ----------
   const typing = (t) => !!t?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
   /** focus is on a control (inside the UI, or anything focusable that is not the page or the canvas) */
-  const uiFocus = () => {
+  const uiFocus = (code) => {
     const a = doc.activeElement;
+    // (a tour's card leaves the arrows to the walk: nothing on it uses them)
+    if (code.startsWith('Arrow') && a?.closest?.('[data-arrows="walk"]')) return false;
     return !!a && a !== doc.body && a !== canvas && a !== doc.documentElement;
   };
   const recompute = () => {
@@ -76,10 +79,13 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
       if (m[0] === 'fwd') fwd += m[1]; else if (m[0] === 'strafe') strafe += m[1];
       else if (m[0] === 'up') up += m[1]; else turn += m[1];
     }
-    kb.fwd = Math.sign(fwd); kb.strafe = Math.sign(strafe); kb.up = Math.sign(up); kb.turn = Math.sign(turn);
     kb.run = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    // Shift makes the turning arrows step sideways, as A and D always do
+    if (kb.run) { strafe += turn; turn = 0; }
+    kb.fwd = Math.sign(fwd); kb.strafe = Math.sign(strafe); kb.up = Math.sign(up); kb.turn = Math.sign(turn);
+    kb.side = kb.run && !kb.fwd && !!kb.strafe;
   };
-  const kb = { fwd: 0, strafe: 0, up: 0, turn: 0, run: false };
+  const kb = { fwd: 0, strafe: 0, up: 0, turn: 0, run: false, side: false };
   // the last pointer position over the page (E inspects there while the mouse is free)
   // (only over the world: over the Menu, E inspects at the centre)
   let mouseX = null, mouseY = null;
@@ -97,7 +103,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
     if (e.code === 'KeyF') { if (!e.repeat && en.move) { onToggleFly(); onIntent('fly'); } return; }
     if (MOVE_KEYS[e.code] || e.code.startsWith('Shift')) {
       // arrows, Space, Enter… belong to the Menu while focus is inside it (and Space would click a focused button)
-      if (UI_KEYS.has(e.code) && uiFocus()) return;
+      if (UI_KEYS.has(e.code) && uiFocus(e.code)) return;
       if (!en.move) return;
       keys.add(e.code);
       recompute();
@@ -281,7 +287,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
 
   /** Poll per frame. dt seconds. */
   function update(dt) {
-    let fwd = kb.fwd, strafe = kb.strafe, up = kb.up, turn = kb.turn, run = kb.run;
+    let fwd = kb.fwd, strafe = kb.strafe, up = kb.up, turn = kb.turn, run = kb.run, side = kb.side;
     const now = performance.now();
     const step = Math.min(HOLD_STEP, Math.max(0, now - (lastUpdate || now)));
     lastUpdate = now;
@@ -297,7 +303,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
     }
     if (joyId !== null && en.move) {
       const m = Math.hypot(joyX, joyY);
-      if (m > 0.12) { fwd = -joyY; strafe = joyX; onIntent('move'); const t = touches.get(joyId); if (t) t.moved = true; }
+      if (m > 0.12) { fwd = -joyY; strafe = joyX; side = false; onIntent('move'); const t = touches.get(joyId); if (t) t.moved = true; }
       run = run || state.touchRun;
     }
     if (vertical) up = vertical;
@@ -308,7 +314,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
       for (const k of padHeld) if (!(k === 'ls' ? leftStick(gp) : gp.buttons[k]?.pressed)) padHeld.delete(k);
       const lx = padHeld.has('ls') ? 0 : dz(gp.axes[0] || 0), ly = padHeld.has('ls') ? 0 : dz(gp.axes[1] || 0);
       const rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
-      if ((lx || ly) && en.move) { strafe = lx; fwd = -ly; onIntent('move'); }
+      if ((lx || ly) && en.move) { strafe = lx; fwd = -ly; side = false; onIntent('move'); }
       if ((rx || ry) && en.look) { look(rx * 900 * dt, ry * 700 * dt, 0.0022); onIntent('look'); }
       const b = (i) => !!gp.buttons[i]?.pressed && !padHeld.has(i);
       if (b(10) || b(6)) run = true;
@@ -322,7 +328,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
     if (!en.move) { fwd = strafe = up = turn = 0; run = false; }
     state.fwd = Math.max(-1, Math.min(1, fwd));
     state.strafe = Math.max(-1, Math.min(1, strafe));
-    state.up = up; state.turn = turn; state.run = run;
+    state.up = up; state.turn = turn; state.run = run; state.side = side && run;
     if (turn) onLook(-turn * 1.6 * dt, 0);
   }
 

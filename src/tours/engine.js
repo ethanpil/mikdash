@@ -1,19 +1,32 @@
-// Runs the guided tours (index.js) and the moments (moments.js): goes to a stop's place and hour, turns to its view, and
-// shows its card (title, text, sources, Back / Pause / Next / End). A stop moves on by itself after a time to read it and
-// to look; looking round or walking holds the tour, "Go on" returns to the stop's view. Between stops: a short fade, or a
-// walk (walk: true).
+// Runs the guided tours (index.js) and the moments (moments.js): goes to a stop's day, place and hour, turns to its view,
+// and shows its card (the map, title, hour, text, sources, Back / Pause / Walk there / Next / End). A stop moves on by
+// itself after a time to read it and to look; looking round or walking holds the tour, "Go on" returns to the stop's view.
+// Between stops: a short fade, or on foot, when there is a way and the visitor asks for it (or the stop says walk: true).
+// The clock on a walk: it starts a walk's time before the stop's hour and keeps step with what is left of the way, so that
+// the stop's clock stands at stop.t when the visitor arrives (docs/decisions/tours-2.md).
 import { h, fill, setText } from '../ui/dom.js';
 import { ico } from '../ui/console/icons.js';
 import { t, L } from '../ui/i18n/index.js';
 import { refName } from '../ui/refs.js';
 import { parseCitation } from '../ui/sources.js';
-import { addDays } from '../ui/format.js';
-import { m2w, w2m } from '../core/units.js';
+import { placeName } from '../ui/plain.js';
+import { createInset } from '../ui/map/inset.js';
+import { m2w, w2m, AMAH } from '../core/units.js';
+import { zoneAtSite } from '../data/site.js';
+import { hourLine } from './hours.js';
+import { daysFor } from './days.js';
+import { settle } from './find.js';
+import { createDrone } from './drone.js';
 import { TOURS } from './index.js';
 import { MOMENTS } from './moments.js';
 
 const WORDS_S = 2.3, LOOK_S = 4, MIN_S = 9; // reading speed (words a second), time to look, the shortest stop
 const STRAY_M = 2; // farther than this from the stop, going on takes a fade
+const WALK_MIN = 3, WALK_MAX = 1600; // metres: nearer there is nothing to walk, farther no one would
+const MPS = 1.4; // the player's walk
+/** a long way is walked more briskly from the start: metres up to → pace */
+const PACE = [[50, 1.1], [130, 1.6], [300, 2.4], [Infinity, 3.5]], FASTER = 1.8, PACE_MAX = 8;
+const SEE_ALL = 1.4, SEE_ALL_SAME = 0.4; // seconds with the whole Mount on the map once the stop is reached
 
 export function createTours(app) {
   const { ctx } = app;
@@ -49,26 +62,24 @@ export function createTours(app) {
     if (!q) return;
     if (ms) app.travel.turnTo(q.heading, q.pitch, ms); else ctx.player.setLook(q.heading, q.pitch);
   }
-  /** the next date (today included) of the kind asked for: 'weekday' (Sunday to Thursday), 'shabbat', 'rosh-chodesh' */
-  function toDay(kind) {
-    const T = ctx.time;
-    if (!T || !kind) return;
-    if (kind === 'rosh-chodesh') { if (!T.occasions?.includes('rosh-chodesh')) { const d = T.nextOccasion?.('rosh-chodesh'); if (d) T.setDate(d); } return; }
-    const ok = () => (kind === 'shabbat' ? T.dayType === 'shabbat' : T.dayType === 'weekday');
-    for (let i = 0; i < 8 && !ok(); i++) T.setDate(addDays(T.dateString, 1));
-  }
+  /** the kind of day a stop is shown on */
+  let settled = null; // the stop with the minute and view of its action (find.js)
+  const kindOf = (s) => s.day || tour?.def.day || 'weekday';
+  function toDate(date) { if (date && date !== ctx.time.dateString) ctx.time.setDate(date); }
+
   /** be at a stop: under the veil, set the hour, stand, look */
-  async function placeAt(s, { my }) {
+  async function placeAt(s, { my, date = null }) {
     const P = ctx.player;
-    const pose = poseOf(s);
-    if (!pose.target) return null;
+    if (!poseOf(s).target) return null;
     veil = my;
     await app.fade(1, 260);
     if (my !== token) { lift(my); return null; }
     try { ctx.inspect?.show?.cancel?.(); } catch { /* none running */ }
     P.cancel?.();
     if (P.mode === 'fly') P.setMode('walk');
-    const m = ctx.time.resolve(s.t);
+    toDate(date); // (first: the hour is counted from that day's sunrise, and the action is that day's)
+    const now = settle(ctx, s), pose = poseOf(now), m = ctx.time.resolve(now.t);
+    settled = now;
     if (Number.isFinite(m)) ctx.time.set(m);
     P.teleport(pose.target);
     turn(pose);
@@ -76,27 +87,99 @@ export function createTours(app) {
     await new Promise((r) => { setTimeout(r, 350); });
     if (my !== token) { lift(my); return null; }
     turn(pose);
+    if (tour) findWay();
     await app.fade(0, 420);
     return pose;
+  }
+
+  // ---------------- the map ----------------
+  const S = ctx.settings;
+  const map = createInset(app, { onTap: () => sizeMap(S.get('tourMap') === 'large' ? 'small' : 'large') });
+  const mapIco = h('span.mk-ib');
+  const bSize = h('button.mk-tmap__size', { type: 'button', on: { click: () => sizeMap(S.get('tourMap') === 'large' ? 'small' : 'large') } }, mapIco);
+  const bMap = h('button.mk-panel__btn.mk-tour__map', { type: 'button', 'aria-label': t('Map'), on: { click: () => sizeMap(S.get('tourMap') === 'off' ? 'small' : 'off') } }, ico('map'), h('span', t('Map')));
+  const drone = createDrone(app);
+  const bDrone = h('button.mk-panel__btn.mk-tour__drone', { type: 'button', hidden: !drone, on: { click: () => { S.set('tourDrone', !S.get('tourDrone')); fly(S.get('tourDrone')); } } }, ico('look'), h('span', t('Follow')));
+  bDrone.title = t('The view follows what is happening from the air');
+  let flying = false;
+  /** hand the view to the drone, or take it back: the visitor stands at the stop again */
+  function fly(on) {
+    bDrone.setAttribute('aria-pressed', S.get('tourDrone') ? 'true' : 'false');
+    if (!drone || on === flying || (on && (!tour?.pose || !['on', 'paused', 'held'].includes(tour.state)))) return;
+    flying = on;
+    if (on) { if (tour.state === 'held') { tour.state = 'on'; paintState(); } drone.start(tour.stops[tour.i], settled); return; }
+    drone.stop();
+    if (ctx.player.mode === 'fly') ctx.player.setMode('walk');
+    if (tour?.pose?.target) { ctx.player.teleport(tour.pose.target); turn(tour.pose); }
+  }
+  const mapBox = h('div.mk-tour__mapbox', { role: 'group', 'aria-label': t('Map: where you are') }, map.el, bSize);
+  /** 'small' | 'large' | 'off'; remembered */
+  function sizeMap(v) { S.set('tourMap', v); paintMap(); }
+  function paintMap() {
+    const v = S.get('tourMap'), on = v !== 'off';
+    el.dataset.map = v;
+    mapBox.hidden = !on;
+    bMap.setAttribute('aria-pressed', on ? 'true' : 'false');
+    mapIco.replaceChildren(ico(v === 'large' ? 'shrink' : 'grow'));
+    bSize.setAttribute('aria-label', v === 'large' ? t('Smaller map') : t('Larger map'));
+    bSize.title = bSize.getAttribute('aria-label');
+    if (on && tour) map.show(); else map.hide();
+    app.shell?.updateFree();
+  }
+  /** a stop's place for the map: { X, Y, look, zone, name } */
+  function placeOf(pose) {
+    const at = pose?.target?.at;
+    if (!at) return null;
+    const y = Number.isFinite(at[2]) ? at[2] : (ctx.player.floorAtSite?.(at[0], at[1]) ?? 0) / AMAH;
+    let zone = null;
+    try { zone = zoneAtSite(at[0], at[1], y + 0.4); } catch { /* a place without a name */ }
+    const q = pose.look ? w2m(pose.look) : null;
+    return { X: at[0], Y: at[1], look: q && [q.X, q.Y], zone, name: zone ? placeName(app, zone) : '' };
+  }
+  let goal = null;
+  /** the whole Mount with the coming stop marked. Returns how long it stays once the stop is reached */
+  function showPlace(s, first) {
+    const g = placeOf(poseOf(s)), was = first ? null : goal;
+    goal = g;
+    if (!g) return 0;
+    map.overview(g, { first: !was });
+    return was && was.zone === g.zone && Math.hypot(was.X - g.X, was.Y - g.Y) < 40 ? SEE_ALL_SAME : SEE_ALL;
   }
 
   // ---------------- the card ----------------
   const count = h('p.mk-tour__n');
   const title = h('h2.mk-tour__t', { tabindex: '-1' });
+  const hour = h('p.mk-tour__h', { title: t('The hours of the day are counted from sunrise to sunset. In brackets: when that is today in Jerusalem.') });
   const text = h('p.mk-tour__p');
   const src = h('p.mk-tour__src');
   const bar = h('i');
   const prog = h('div.mk-tour__prog', { 'aria-hidden': 'true' }, bar);
-  const bBack = h('button.mk-btn', { type: 'button', on: { click: () => step(-1) } }, ico('prev'), h('span', t('Back')));
+  const btn = (icon, label, run, cls = '') => h(`button.mk-btn${cls}`, { type: 'button', on: { click: run } }, icon ? ico(icon) : null, h('span', label));
+  const bBack = btn('prev', t('Back'), () => step(-1));
   const pIco = h('span.mk-ib'), pTxt = h('span');
   const bPause = h('button.mk-btn', { type: 'button', on: { click: () => toggle() } }, pIco, pTxt);
+  const bWalk = btn('walk', t('Walk there'), () => { S.set('tourWay', 'walk'); step(1, true); }, '.mk-tour__walk');
   const nTxt = h('span', t('Next'));
-  const bNext = h('button.mk-btn.mk-btn--primary', { type: 'button', on: { click: () => step(1) } }, nTxt, ico('next'));
+  const bNext = h('button.mk-btn.mk-tour__next', { type: 'button', on: { click: () => { S.set('tourWay', 'auto'); step(1, false); } } }, nTxt, ico('next'));
+  const bStop = btn('stop', t('Stop here'), () => halt());
+  const bFast = btn('fwd', t('Faster'), () => faster());
+  const bOn = btn('walk', t('Walk on'), () => go(tour.i, { walk: true }), '.mk-btn--primary');
+  const bThere = btn('skip', t('Go straight there'), () => go(tour.i, { walk: false }), '.mk-tour__there');
   const bEnd = h('button.mk-panel__btn.mk-tour__end', { type: 'button', on: { click: () => end() } }, h('span', t('End tour')), ico('close'));
-  const acts = h('div.mk-tour__acts', bBack, bPause, bNext);
-  const el = h('section.mk-tour.mk-live', { hidden: true, 'aria-label': t('Guided tour') },
-    h('div.mk-tour__head', count, bEnd), h('div.mk-tour__body', title, text, src), prog, acts);
+  const acts = h('div.mk-tour__acts');
+  // (nothing on the card uses the arrow keys: they go on walking)
+  const el = h('section.mk-tour.mk-live', { hidden: true, 'aria-label': t('Guided tour'), 'data-arrows': 'walk' },
+    mapBox, h('div.mk-tour__head', count, h('span.mk-tour__headb', bDrone, bMap, bEnd)), h('div.mk-tour__body', title, hour, text, src), prog, acts);
 
+  /** the buttons of the moment; a keyboard's place is kept on the card when its button goes */
+  function setActs(...b) {
+    const had = acts.contains(document.activeElement);
+    acts.replaceChildren(...b);
+    acts.dataset.n = String(b.filter((x) => !x.hidden).length);
+    if (had && !acts.contains(document.activeElement)) title.focus({ preventScroll: true });
+  }
+  /** does the tour go to this stop on foot when no one chooses? the visitor's last choice, or the stop's own */
+  const onFoot = (s) => !!s && !app.reducedMotion() && (S.get('tourWay') === 'walk' || !!s.walk);
   function paintState() {
     const st = tour?.state;
     const held = st === 'held' || st === 'paused';
@@ -104,36 +187,69 @@ export function createTours(app) {
     setText(pTxt, held ? t('Go on') : t('Pause'));
     el.dataset.state = st || '';
     bPause.disabled = st === 'moving';
+    if (tour && !['walking', 'stray', 'end'].includes(st)) {
+      const next = tour.stops[tour.i + 1], foot = !!tour.way && onFoot(next);
+      bWalk.hidden = !next || tour.way === null;
+      bWalk.disabled = !tour.way;
+      bWalk.classList.toggle('mk-btn--primary', foot);
+      bNext.classList.toggle('mk-btn--primary', !foot);
+      acts.dataset.n = String([bBack, bPause, bWalk, bNext].filter((b) => !b.hidden).length);
+    }
   }
   const srcLine = (list) => [t('From: '), ...(list || []).flatMap((r, i) => {
     const n = refName(r), c = parseCitation(r);
     const at = n.foreign ? { lang: 'en', dir: 'ltr' } : {};
     return [i ? ' · ' : null, c.url ? h('a', { href: c.url, target: '_blank', rel: 'noopener noreferrer', ...at }, n.text) : h('span', at, n.text)];
   })];
+  const paintCount = () => setText(count, `${L(tour.def.title)}\u00a0· ${t('Stop {i} of {n}', { i: tour.i + 1, n: tour.stops.length }).replace(/ /g, '\u00a0')}`);
   function paintStop() {
     const s = tour.stops[tour.i], n = tour.stops.length;
-    setText(count, `${L(tour.def.title)} · ${t('Stop {i} of {n}', { i: tour.i + 1, n }).replace(/ /g, '\u00a0')}`);
+    paintCount();
     setText(title, L(s.title));
+    const T = ctx.time;
+    // (the name of the hour belongs to the stop's own day, which may not have come yet)
+    setText(hour, hourLine(s, T));
+    hour.hidden = !hour.textContent;
     setText(text, L(s.text));
     fill(src, srcLine(s.sources));
     src.hidden = !s.sources?.length;
     bBack.hidden = tour.i === 0;
     setText(nTxt, tour.i === n - 1 ? t('Finish') : t('Next'));
     bar.style.transform = 'scaleX(0)';
-    acts.replaceChildren(bBack, bPause, bNext);
+    setActs(bBack, bPause, bWalk, bNext);
     paintState();
     el.querySelector('.mk-tour__body').scrollTop = 0;
     app.shell?.updateFree();
   }
+  /** on the way to a stop, or stopped on it */
+  function paintWalk() {
+    const s = tour.stops[tour.i], stray = tour.state === 'stray', to = goal?.name || L(s.title);
+    paintCount();
+    setText(title, stray ? t('You stopped on the way') : t('Walking to: {name}', { name: to }));
+    hour.hidden = src.hidden = true;
+    setText(text, stray ? t('Look round as long as you like. The next place is {name}.', { name: to }) : '');
+    if (!stray) paintLeft();
+    bar.style.transform = 'scaleX(0)';
+    if (stray) setActs(bOn, bThere); else setActs(bStop, bFast, bThere);
+    bFast.disabled = tour.pace >= PACE_MAX;
+    paintState();
+    app.shell?.updateFree();
+  }
+  function paintLeft() {
+    const m = tour.leftM;
+    setText(text, `${Number.isFinite(m) ? `${t('{n} m to go', { n: Math.max(1, Math.round(m)) })} · ` : ''}${t('Next: {name}', { name: L(tour.stops[tour.i].title) })}`);
+  }
   function paintEnd() {
+    const moved = saved && saved.date !== ctx.time.dateString;
     setText(count, L(tour.def.title));
     setText(title, t('That was the tour'));
-    setText(text, t('You are still in the Temple. Walk on from here, or take another tour.'));
+    hour.hidden = true;
+    setText(text, moved ? t('You are still in the Temple, on the day of the tour. Walk on from here, or take another tour.') : t('You are still in the Temple. Walk on from here, or take another tour.'));
     src.hidden = true;
     bar.style.transform = 'scaleX(1)';
-    acts.replaceChildren(
-      h('button.mk-btn', { type: 'button', on: { click: () => { end(); app.open('tours', { from: 'nav' }); } } }, h('span', t('Another tour'))),
-      h('button.mk-btn.mk-btn--primary', { type: 'button', on: { click: () => end() } }, ico('walk'), h('span', t('Walk freely'))));
+    setActs(...[btn('show', t('Another tour'), () => { end(); app.open('tours', { from: 'nav' }); }),
+      moved ? btn('cal', t('Back to the day you came from'), () => backToDay()) : null,
+      btn('walk', t('Walk freely'), () => end({ quiet: true }), '.mk-btn--primary')].filter(Boolean));
     paintState();
     app.shell?.updateFree();
     app.announce(`${title.textContent}. ${text.textContent}`);
@@ -141,97 +257,223 @@ export function createTours(app) {
   }
   const secondsFor = (s) => Math.max(MIN_S, s.stay || 0, L(s.text).split(/\s+/).length / WORDS_S + LOOK_S);
 
+  // ---------------- on foot ----------------
+  /** is there a way on foot from this stop to the next? tour.way: undefined (not known yet) | null (none) | { distance } */
+  function findWay() {
+    const s = tour.stops[tour.i], n = tour.stops[tour.i + 1];
+    tour.way = null;
+    if (n) {
+      const a = poseOf(s).target, b = poseOf(n).target;
+      if (a && b && !b.pos) {
+        if (ctx.nav && !ctx.nav.isReady) tour.way = undefined; // (asked again from tick)
+        else { let w = null; try { w = ctx.player.wayTo?.(b, a); } catch (e) { console.error('[tours] way', e); } if (w && w.distance > WALK_MIN && w.distance < WALK_MAX) tour.way = { distance: w.distance }; }
+      }
+    }
+    paintState();
+  }
+  const site = (pts) => pts?.map((p) => { const s = w2m(p); return [s.X, s.Y]; }) || null;
+  /** the stop's hour less the clock, in minutes: positive while it has not come */
+  const toHour = (m) => ((m - ctx.time.t + 2160) % 1440) - 720;
+  /** walk to stop s: 'there' | 'stopped' (a hand on the controls, or Stop here) | 'none' (no way) | null (superseded) */
+  async function walkTo(s, my) {
+    const T = ctx.time, date = tour.days.of.get(kindOf(s));
+    const target = poseOf(s).target, w = target ? ctx.player.wayTo?.(target) : null;
+    if (!w) return 'none';
+    tour.pace = PACE.find(([m]) => w.distance < m)[1];
+    tour.leftM = w.distance;
+    tour.state = 'walking';
+    tour.halt = false;
+    paintWalk();
+    app.announce(`${title.textContent}. ${text.textContent}`);
+    map.walk(site(w.path), SEE_ALL_SAME + 0.8);
+    // the clock sets out so as to be at the stop's hour with the visitor; a change that can be seen is made behind the veil
+    const secs = w.distance / (MPS * tour.pace) + 1;
+    const same = !date || date === T.dateString, r = same ? (toHour(T.resolve(settle(ctx, s).t)) * 60) / secs : NaN;
+    if (!(r >= 0.3 && r <= 2.5)) { // (else it is nearly that hour: the clock only goes a little slower or faster)
+      veil = my;
+      await app.fade(1, 240);
+      if (my !== token) { lift(my); return null; }
+      toDate(date);
+      const m = T.resolve(settle(ctx, s).t);
+      if (Number.isFinite(m)) T.set(Math.max(0, m - secs / 60));
+      await new Promise((r2) => { setTimeout(r2, 350); });
+      if (my !== token) { lift(my); return null; }
+      await app.fade(0, 360);
+    }
+    if (my !== token) return null;
+    const now = settle(ctx, s), pose = poseOf(now);
+    settled = now;
+    tour.hour = T.resolve(now.t);
+    if (tour.halt) return 'stopped';
+    let ok = false;
+    try { ok = await ctx.player.goTo(target, { way: 'walk', pace: tour.pace, label: { en: s.title.en } }); } catch (e) { console.error('[tours] walk', e); }
+    if (my !== token || !tour) return null;
+    T.setSpeed(1);
+    if (!ok) return 'stopped';
+    // (hurried, or held up: the hour is put right behind a blink)
+    const off = Number.isFinite(tour.hour) ? toHour(tour.hour) : 0;
+    if (off > 0.4 || off < -0.3) {
+      veil = my;
+      await app.fade(1, 160);
+      if (my !== token) { lift(my); return null; }
+      T.set(tour.hour);
+      await new Promise((r) => { setTimeout(r, 250); });
+      if (my !== token) { lift(my); return null; }
+      turn(pose);
+      await app.fade(0, 260);
+    } else turn(pose, 900);
+    return 'there';
+  }
+  /** each frame of a walk: how far, and the clock in step with it */
+  function tickWalk() {
+    const tr = ctx.player.trip;
+    if (!tr || !Number.isFinite(tr.remaining)) return;
+    const secs = Math.max(0.5, tr.remaining / (MPS * (tr.effectivePace || tour.pace || 1)) + 0.5);
+    if (Number.isFinite(tour.hour)) {
+      const d = toHour(tour.hour) * 60;
+      ctx.time.setSpeed(d <= 0 ? 0.05 : Math.max(0.2, Math.min(3, d / secs)));
+    }
+    tour.leftM = tr.remaining;
+    if (!(tour.beat = ((tour.beat || 0) + 1) % 12)) {
+      paintLeft();
+      const p = site(ctx.player.path);
+      if (p) { const me = w2m(ctx.player.position); let bi = 0, bd = Infinity; p.forEach(([X, Y], i) => { const d = (X - me.X) ** 2 + (Y - me.Y) ** 2; if (d < bd) { bd = d; bi = i; } }); map.route([[me.X, me.Y], ...p.slice(bi + 1)]); }
+    }
+  }
+  /** stop on the way (also before the first step is taken) */
+  function halt() { tour.halt = true; ctx.player.cancel?.(); }
+  function faster() {
+    if (tour?.state !== 'walking') return;
+    tour.pace = Math.min(PACE_MAX, tour.pace * FASTER);
+    ctx.player.setPace?.(tour.pace);
+    bFast.disabled = tour.pace >= PACE_MAX;
+  }
+
   // ---------------- running ----------------
-  async function go(i, { walk = true } = {}) {
+  async function go(i, { walk = false, first = false } = {}) {
     const my = ++token;
     const s = tour.stops[i];
+    fly(false);
     tour.i = i;
+    if (tour.state === 'walking') { ctx.player.cancel?.(); }
+    ctx.time.setSpeed(1);
+    const hold = showPlace(s, first);
+    if (walk) {
+      const r = await walkTo(s, my);
+      if (r === null || my !== token || !tour) return;
+      if (r === 'stopped') { tour.state = 'stray'; paintWalk(); app.announce(`${title.textContent}. ${text.textContent}`); return; }
+      if (r === 'there') { map.arrive(0.2); findWay(); at(s, poseOf(settled)); return; }
+    }
     tour.state = 'moving';
-    tour.walking = tour.touched = false;
+    tour.way = undefined;
     paintStop();
-    app.announce(`${t('Stop {i} of {n}', { i: i + 1, n: tour.stops.length })}. ${L(s.title)}. ${L(s.text)}`);
-    let pose = null;
-    if (walk && s.walk && !app.reducedMotion()) {
-      pose = poseOf(s);
-      const m = ctx.time.resolve(s.t);
-      if (Number.isFinite(m)) ctx.time.set(m);
-      let ok = false;
-      tour.walking = true;
-      try { ok = await ctx.player.goTo(pose.target, { way: 'walk', pace: 1.6, label: { en: s.title.en } }); } catch { ok = false; }
-      if (my !== token || !tour) return;
-      tour.walking = false;
-      if (ok) turn(pose, 900);
-      else {
-        // a hand on the controls stopped the walk: the tour waits where the visitor stands
-        const p = ctx.player.position, q = m2w(...pose.target.at);
-        if (Math.hypot(p.x - q.x, p.z - q.z) > STRAY_M && tour.touched) { tour.touched = false; tour.pose = pose; tour.total = tour.left = secondsFor(s); tour.state = 'held'; paintState(); return; }
-        pose = await placeAt(s, { my });
-      }
-    } else pose = await placeAt(s, { my });
+    say(s, i);
+    const pose = await placeAt(s, { my, date: tour.days.of.get(kindOf(s)) });
     if (my !== token || !tour) return;
+    map.arrive(hold);
+    at(s, pose, true);
+  }
+  const say = (s, i) => app.announce(`${t('Stop {i} of {n}', { i: i + 1, n: tour.stops.length })}. ${L(s.title)}. ${hour.hidden ? '' : `${hour.textContent}. `}${L(s.text)}`);
+  /** the visitor stands at the stop. said: its card is up already */
+  function at(s, pose, said = false) {
     tour.pose = pose;
     tour.total = tour.left = secondsFor(s);
     tour.state = 'on';
-    paintState();
+    fly(!!S.get('tourDrone'));
+    if (said) { setText(hour, hourLine(s, ctx.time)); paintState(); } else { paintStop(); say(s, tour.i); }
   }
-  function step(d) {
-    if (!tour) return;
-    if (tour.state === 'end') return;
+  /** a stop on (1) or back (-1). walk: on foot or not; left out: as the visitor did last */
+  function step(d, walk = null) {
+    if (!tour || tour.state === 'end') return;
+    // on the way: straight to where it leads
+    if (d > 0 && (tour.state === 'walking' || tour.state === 'stray')) { go(tour.i); return; }
     const i = tour.i + d;
     if (i >= tour.stops.length) { token++; tour.state = 'end'; paintEnd(); return; }
     if (i < 0) return;
-    go(i, { walk: d > 0 });
+    go(i, { walk: d > 0 && !!tour.way && (walk ?? onFoot(tour.stops[i])) });
   }
   /** pause, or go on: back to the stop's view if the visitor looked away or walked off */
   function toggle() {
     if (!tour) return;
+    if (tour.state === 'walking') { halt(); return; }
+    if (tour.state === 'stray') { go(tour.i, { walk: true }); return; }
     if (tour.state === 'on') { tour.state = 'paused'; paintState(); app.announce(t('Paused')); return; }
     if (tour.state !== 'held' && tour.state !== 'paused') return;
-    const pose = tour.pose, at = pose?.target?.at;
-    if (at) {
+    const pose = tour.pose, p = pose?.target?.at;
+    if (p) {
       const s = w2m(ctx.player.position);
-      if (Math.hypot(s.X - at[0], s.Y - at[1]) * 0.48 > STRAY_M || ctx.player.mode === 'fly') { go(tour.i, { walk: false }); return; }
-      turn(pose, 700);
+      if ((!flying && Math.hypot(s.X - p[0], s.Y - p[1]) * AMAH > STRAY_M) || (ctx.player.mode === 'fly' && !flying)) { go(tour.i); return; }
+      if (!flying) turn(pose, 700);
     }
     tour.state = 'on';
     paintState();
   }
-  async function start(id) {
+  /** from: the date to look for the tour's day from (after a change of language: its own) */
+  async function start(id, { from = null, keep = null, i = 0 } = {}) {
     const def = TOURS.find((x) => x.id === id);
     if (!def) return false;
     app.close();
     app.welcomeOpen() && app.welcome.enter(null);
     let stops = null;
     try { stops = (await def.load()).default; } catch (e) { console.error('[tours] load', e); app.toast(t('The tour could not be loaded. Check the connection and try again.')); return false; }
-    if (!tour) saved = { speed: ctx.time.speed, paused: ctx.time.paused };
-    tour = { def, stops, i: 0, state: 'moving', left: 0, total: 1, pose: null };
+    // a day the calendar does not know is never shown as another
+    const days = daysFor(from || ctx.time.dateString, def.day || 'weekday', stops.map((s) => s.day));
+    if (!days) { console.warn(`[tours] ${id}: no such day as "${def.day}"`); app.toast(t('This day cannot be shown yet.')); return false; }
+    if (days.missing.length) { console.warn(`[tours] ${id}: no such day as ${days.missing.join(', ')}; its stops are left out`); stops = stops.filter((s) => !days.missing.includes(s.day)); }
+    if (!stops.length) return false;
+    token++;
+    if (!tour) saved = keep || { speed: ctx.time.speed, paused: ctx.time.paused, date: ctx.time.dateString, t: ctx.time.t };
+    tour = { def, stops, days, i: 0, state: 'moving', left: 0, total: 1, pose: null, way: undefined };
     ctx.time.pause(false);
     ctx.time.setSpeed(1);
-    toDay('weekday');
     el.hidden = false;
     app.root.classList.add('mk-touring');
+    paintMap();
+    fly(false);
     app.onTour?.(true);
     title.focus({ preventScroll: true });
-    go(0, { walk: false });
+    go(Math.min(i, stops.length - 1), { first: true });
     return true;
   }
-  let saved = null;
-  function end() {
+  let saved = null; // the clock as it was before the tour: { speed, paused, date, t }
+  /**
+   * The tour is over: the clock has its speed again. The day and the hour stay the tour's: the visitor stands in them, and a
+   * jump back would take the scene from under their feet. The end card offers the way back to the day they came from.
+   */
+  function end({ quiet = false } = {}) {
     if (!tour) return;
+    const moved = saved && saved.date !== ctx.time.dateString && tour.state !== 'end' && !quiet;
     token++;
+    fly(false);
     tour = null;
+    goal = null;
     if (saved) { ctx.time.setSpeed(saved.speed); ctx.time.pause(saved.paused); saved = null; }
     ctx.player.cancel?.();
     app.fade(0, 200);
+    map.hide();
     el.hidden = true;
     app.root.classList.remove('mk-touring');
     app.onTour?.(false);
     app.announce(t('The tour has ended. You can walk freely.'));
+    if (moved) app.toast(t('It is still the day of the tour. To change it: Now, then Choose exact time.'), 5000);
+  }
+  async function backToDay() {
+    const was = saved;
+    end({ quiet: true });
+    if (!was) return;
+    const my = ++token;
+    veil = my;
+    await app.fade(1, 220);
+    if (my !== token) { lift(my); return; }
+    toDate(was.date);
+    ctx.time.set(was.t);
+    await new Promise((r) => { setTimeout(r, 350); });
+    lift(my);
   }
   // looking round or walking holds the tour (a tap alone does not)
   ctx.bus.on('player:intent', (e) => {
     if (!tour || !['look', 'move', 'fly'].includes(e?.kind)) return;
-    if (tour.walking && e.kind !== 'look') { tour.touched = true; return; }
+    if (flying) { if (e.kind === 'fly') return; flying = false; drone.stop(); } // (a hand on the view: it is the visitor's, from where it is, until "Go on")
     if (tour.state === 'on') { tour.state = 'held'; paintState(); }
   });
 
@@ -245,23 +487,31 @@ export function createTours(app) {
     veil = my;
     await app.fade(1, 200);
     if (my !== token) { lift(my); return false; }
-    toDay(m.day);
     ctx.time.pause(false);
     ctx.time.setSpeed(1);
-    const pose = await placeAt(m, { my });
+    const pose = await placeAt(m, { my, date: m.day ? daysFor(ctx.time.dateString, m.day)?.date : null });
     if (pose) { app.announce(`${L(m.title)}. ${L(m.text)}`); app.toast(`${L(m.title)} · ${L(m.text)}`, 5000); }
     return !!pose;
   }
 
   let acc = 0;
   return {
-    el, start, end, moment, step, toggle, placeAt: (s) => placeAt(s, { my: ++token }),
+    el, start, end, moment, step, toggle, /** stand at a stop without its tour (the pictures' bake); def: the tour it belongs to, for its day */
+    placeAt: (s, def = null) => { const k = s.day || def?.day; return placeAt(s, { my: ++token, date: k ? daysFor(ctx.time.dateString, k)?.date : null }); },
     get running() { return !!tour; },
-    get state() { return tour ? { id: tour.def.id, i: tour.i, n: tour.stops.length, state: tour.state, left: tour.left } : null; },
+    get state() { return tour ? { id: tour.def.id, i: tour.i, n: tour.stops.length, state: tour.state, left: tour.left, way: tour.way?.distance ?? null, date: tour.days.date, keep: saved, map: map.stats } : null; },
     /** after a change of language: the same stop, said anew */
-    resume(st) { if (st) start(st.id).then((ok) => { if (ok && st.i) go(st.i, { walk: false }); }); },
+    resume(st) { if (st) start(st.id, { from: st.date, keep: st.keep, i: st.i }); },
+    /** show or hide the map (the M key) */
+    toggleMap() { if (tour) sizeMap(S.get('tourMap') === 'off' ? 'small' : 'off'); },
+    retheme() { map.retheme(); },
     tick(dt) {
-      if (tour?.state !== 'on') return;
+      if (!tour) return;
+      map.tick(dt);
+      if (flying) drone.tick?.(dt);
+      if (tour.state === 'walking') { tickWalk(); return; }
+      if (tour.way === undefined && tour.state !== 'moving' && tour.state !== 'end' && ctx.nav?.isReady) findWay();
+      if (tour.state !== 'on') return;
       tour.left -= dt;
       acc += dt;
       if (acc >= 0.1) { acc = 0; bar.style.transform = `scaleX(${Math.max(0, Math.min(1, 1 - tour.left / tour.total)).toFixed(3)})`; }

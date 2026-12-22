@@ -279,11 +279,12 @@ Levites: no Mishnaic uniform — keep plain and flag).
 
 ## 11. Audio — `src/audio/` (audio task)
 
-Procedural WebAudio only. `ctx.audio = { unlock(), cue(id, worldPos?, opts), loop(id, worldPos?, opts) ->
+The background is recordings (`public/assets/audio/`, docs/decisions/sound-recordings.md), the rest procedural Web Audio.
+`ctx.audio = { unlock(), cue(id, worldPos?, opts), loop(id, worldPos?, opts) ->
 { setGain, stop, setPosition }, setMaster(v) }`. Cue ids: `trumpet-tekiah trumpet-teruah gate-boom
 great-gate-open magrefah muchni knock barkai gevini shalom-call cymbal choir-psalm kinnor nevel chalil bells
-grinder-chant sheep doves crowd-prostrate footsteps keys`. Loops: `fire torch water-channel crowd-murmur
-wind doves sheep night-insects choir`. Spatialized (HRTF on high, equalpower otherwise), distance-attenuated.
+grinder-chant sheep doves songbird swifts crowd-prostrate footsteps keys`. Loops: `fire torch water-channel
+crowd-murmur wind sparrows night-insects choir`. Spatialized (HRTF on high, equalpower otherwise), distance-attenuated.
 
 ## 12. Player — `src/player/` (player task)
 
@@ -309,7 +310,7 @@ free walk or a moment of the day. No interface in `shot=1`.
 | `shell/` | bar and panel, place strip, first screen, target ring, bird's-eye, sound switch |
 | `pages/` | Explore, Now, Map, More, and the pages under them, registered through the module registry |
 | `console/` | cards, search, travel, Show me, captions, marks, picking, gamepad, layout, icons |
-| `map/`, `mappanel.js` | the map: five steps of detail, names, badges, people (`docs/interface-core.md` 4.5) |
+| `map/`, `mappanel.js` | the map: five steps of detail, names, badges, people (`docs/interface-core.md` 4.5); `inset.js`: a tour's small one |
 | `timepanel.js` | the dial |
 | `plain.js`, `../data/plain.js` | names and texts at the Simple level; Scholar shows the full data |
 | `i18n/` | English is the key, `he.js` the Hebrew, loaded when chosen |
