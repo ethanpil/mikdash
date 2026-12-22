@@ -523,11 +523,11 @@ nights, `four-kinds.js` the lulav in the crowds' hands), `src/people/sukkot.js` 
 | Water Gate | one kohen with the golden flask, two trumpeters, the people behind him with their lulavim | Sukkah 4:9; Shekalim 6:3 | where each stands; the people's lulavim here (Sukkah 41b: carried all day) |
 | Shabbat | nothing comes through the gate: the water waits in a chamber and is brought up from there | Sukkah 4:10 | which chamber |
 | Pouring | up the ramp, left, the flask emptied into the western bowl while the wine of the morning tamid runs into the eastern | Sukkah 4:9; Rambam TuM 10:6–8 | the minutes |
-| Lulav | the people in the court hold it on the right and the etrog on the left, and wave at three places of the Hallel; none on Shabbat | Sukkah 3:9; Rambam Lulav 7:9–13 | the moments in the Hallel, whose words are not in the sound |
+| Lulav | the people in the court hold it on the right and the etrog on the left, and wave at three places of the Hallel; the men of the ma'amad in the northern strip take theirs up from the ground just before it; none on Shabbat | Sukkah 3:9; 41b; Rambam Lulav 7:9–13 | the moments in the Hallel, whose words are not in the sound |
 | Willows | branches of eleven amot stand on the yesod, bent over the top, until sunset | Sukkah 4:5; Sukkah 45a | only on the north and the west: the yesod is a full amah wide only there (Middot 3:1) |
 | Circuits | kohanim with lulavim, once; on Hoshana Rabba seven times | Rambam Lulav 7:23 (Sukkah 43b: disputed, with the willow or the lulav) | that they are kohanim; about two minutes a round |
 | Children | put down their lulavim and eat their etrogim | Sukkah 4:7 | — |
-| Lamps | sixteen young kohanim, one to a ladder, with jars of 30 log; then the wicks lit with torches | Sukkah 5:2–3; 52b | four lampstands and their places; the form of the stand; four men with burning torches from whom the others light |
+| Lamps | sixteen young kohanim, one to a ladder, with jars of 30 log; then the wicks lit with torches | Sukkah 5:2–3; 52b | four lampstands and their places; the form of the stand; four men with burning torches from whom the others light; a fifth by the wick makers |
 | Dance | elders with torches; eight torches thrown by one of them for a minute, one minute in and then every three | Sukkah 5:4; 53a; Rambam Lulav 8:14 | the figures of the dance; how often |
 | Cockcrow | three blasts at the gate, on the tenth step and in the court, on to the east, the turn to the west | Sukkah 5:4 | "tenth step" counted from the top (undecided, 53b); two more stops on the way |
 
@@ -539,7 +539,8 @@ strings, the cymbal and the trumpets are.
 
 Lessons: a set stands only where people's paths leave it clear, for it is no collider. `Script` steps do not inherit props:
 give them on every step. A torch in the air is a free prop whose `object3D` is posed by hand (`userData.posed`). On low the
-crowds and the band are thinner (`lean`), never the men who act.
+crowds and the band are thinner (`lean`), never the men who act. The ma'amad's men belong to ketoret-morning: g10 hands their
+state a `hold(t)` on the festival (`maamadLulav`), so no second crowd stands in their place and other days pay one test.
 
 ## Rosh Hashana and Yom Kippur: what is built (g9)
 
