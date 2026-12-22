@@ -16,7 +16,8 @@ export default [
     title: { en: 'The lamb', he: 'הכבש' },
     text: { en: 'A lamb is chosen. It drinks from a cup of gold, and by torchlight they check once more that it has no blemish.', he: 'כבש נבחר. משקים אותו בכוס של זהב, ולאור האבוקות בודקים שוב שאין בו מום.' },
     sources: ['Tamid 3:3–4'] },
-  { event: 'great-gate', t: 'sunrise-3', at: [184, 331, 22], look: [160, 330.5, 29],
+  { event: 'great-gate', t: 'sunrise-4.6', stay: 34,   // (the inner pair moves at sunrise-4.5, the outer after it)
+    at: [184, 331, 22], look: [160, 330.5, 29],
     title: { en: 'The great doors open', he: 'השער הגדול נפתח' },
     text: { en: 'A priest draws the bolts and opens the tall doors of the Sanctuary. Until that sound is heard, the offering does not begin. The Mishnah says it was heard in Jericho.', he: 'כהן מסיר את הנגר ופותח את דלתות ההיכל הגבוהות. עד שלא נשמע הקול הזה לא מתחילים בקרבן. במשנה נאמר שקולו נשמע ביריחו.' },
     sources: ['Tamid 3:7–8'] },

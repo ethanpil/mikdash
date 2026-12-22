@@ -27,7 +27,7 @@ const MOUNT = ['mount.gate.shushan', 'mount.gate.chuldah-e', 'mount.gate.chuldah
 // the seven gates of the Azarah (Middot 1:4)
 const COURT = ['azarah.gate.nikanor', 'azarah.gate.mayim', 'azarah.gate.bechorot', 'azarah.gate.delek', 'azarah.gate.korban', 'azarah.gate.nitzotz', 'azarah.gate.moked'];
 const GREAT = 'heichal.gate.great', WICKET = 'heichal.gate.wicket-n';
-const SWING = { mount: 0.6, court: 0.45, great: 0.5, wicket: 0.25 };  // minutes per swing ⚙
+const SWING = { mount: 0.6, court: 0.45, great: 0.2, wicket: 0.25 };  // minutes per swing ⚙ (great: each pair, the inner first)
 const STAGGER = { mount: 0.15, court: 0.12 };                          // minutes between gates ⚙
 // fractions of the locking window ⚙: the Levites of the night watch shut the Azarah's and the Mount's gates when they are
 // at their posts (from tzeit, the watch's start: Rambam KhM 3:2 "שׁוֹעֲרִין לִפְתֹּחַ שַׁעֲרֵי הַמִּקְדָּשׁ וּלְהָגִיף דַּלְתוֹתָיו";

@@ -139,7 +139,7 @@ export function createTours(app) {
     app.announce(`${title.textContent}. ${text.textContent}`);
     title.focus({ preventScroll: true });
   }
-  const secondsFor = (s) => Math.max(MIN_S, L(s.text).split(/\s+/).length / WORDS_S + LOOK_S);
+  const secondsFor = (s) => Math.max(MIN_S, s.stay || 0, L(s.text).split(/\s+/).length / WORDS_S + LOOK_S);
 
   // ---------------- running ----------------
   async function go(i, { walk = true } = {}) {

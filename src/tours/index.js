@@ -3,6 +3,7 @@
 //   stop = { title, text: { en, he }, sources: [ref…], t: a time spec (ctx.time.resolve), event?: a schedule id (its
 //            own viewpoint, and "More about this"), at?: [X, Y, Z] site amot, heading?, pitch?, look?: [X, Y, Z],
 //            walk?: true (walk here from the last stop; otherwise a short fade) }
+//            stay?: the least seconds to stand here (what happens takes that long: arrive just before it starts)
 //   cover: the stop that is the tour's picture (tools/bake/ui-pictures.mjs; the first when missing)
 export const TOURS = [
   { id: 'morning', minutes: 6, stops: 10, load: () => import('./data/morning.js'),
