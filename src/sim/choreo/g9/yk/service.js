@@ -278,7 +278,10 @@ export function buildService(C, T, K) {
   const strew = (vessel, f, n, h, at, o = {}) => {        // n flicks of the finger, the bowl in his left hand
     K.act(0.03, { pose: 'stand', heading: h, props: [null, `${vessel}:blood/${f}`] });
     const s0 = K.now();
-    K.act(n * TAKE * S1, { pose: 'sprinkle', phase: { cycle: TAKE }, heading: h, props: [null, `${vessel}:blood/${f}`] });
+// one up, seven down (Yoma 5:3–4): the first drop lands farther from him than the seven; two marks are those two places
+    const up = o.marks.length > 1 ? 1 : 0, one = (k, m) => K.act(k * TAKE * S1, { pose: 'sprinkle', phase: { cycle: TAKE }, heading: h, props: [null, landing(`${vessel}:blood/${f}>${(f - 0.02).toFixed(2)}`, m.X, m.Y, m.Z)] });
+    if (up) one(1, o.marks[0]);
+    one(n - up, o.marks[up]);
     if (o.cue) C.cue(o.cue, s0, at, TEXT.count, { dur: 12, range: 40 });
     if (o.marks) C.marks(markItems(o.marks, o.floor !== false, s0 + 0.03, s0 + 600));
     return s0;
@@ -300,7 +303,7 @@ export function buildService(C, T, K) {
   enter(1.05);
   K.walk([...W.inside, [103.4, 332.4, ZH], kSp], { speed: 0.9 });
   const mk = (x, y, z, h = 0) => ({ X: x, Y: y, Z: z + 0.012, h });
-  strew('mizrak_gold', 0.8, 8, 270, kSp, { cue: 'count-1', marks: [mk(99.5, 330.5, ZH, 20)] });
+  strew('mizrak_gold', 0.8, 8, 270, kSp, { cue: 'count-1', marks: [mk(98.6, 330.6, ZH, 20), mk(99.3, 330.4, ZH, 60)] });
   K.act(0.05, { pose: 'stand', heading: 270, props: ['mizrak_gold:blood/0.75', null] });
   leave();
   const d1 = put('mizrak_gold', stands.bull, 0.75);
@@ -330,23 +333,22 @@ export function buildService(C, T, K) {
   K.walk([...go('N1', 'AN'), [201.4, 334, Z], ...W.steps, W.top], { speed: 1.25 });
   enter(1.1);
   K.walk([...W.inside, [103.4, 332.4, ZH], kSp], { speed: 0.95 });
-  strew('mizrak_silver', 0.75, 8, 270, kSp, { cue: 'count-2', marks: [mk(99.4, 330.1, ZH, 80)] });
+  strew('mizrak_silver', 0.75, 8, 270, kSp, { cue: 'count-2', marks: [mk(98.5, 330.2, ZH, 80), mk(99.2, 330.1, ZH, 110)] });
   K.act(0.05, { pose: 'stand', heading: 270, props: ['mizrak_silver:blood/0.7', null] });
   leave();
   // ---- toward the curtain, first the bull's and then the goat's; then the two are mixed (Yoma 5:4)
   const d2 = put('mizrak_silver', stands.goat, 0.7);
   const u1 = take('mizrak_gold', stands.bull, 0.75);
   rest('mizrak_gold', 0.75, d1, u1, stands.bull);
-  const cur = [119.4, 330.5, ZH], cz = [117.06, 330.5];
-  const vm = (dy, z) => ({ X: cz[0], Y: cz[1] + dy, Z: ZH + z, h: 270 });
+  const cur = [119.4, 330.5, ZH];      // (before the curtain, at x 117: the drops fall to the floor short of it and do not touch it)
   K.walk([cur], { speed: 0.8 });
   K.until(Math.max(K.now(), t7 + 3), { pose: 'stand', heading: 270 });
-  strew('mizrak_gold', 0.7, 8, 270, cur, { cue: 'count-3', marks: [vm(-0.5, 1.9), vm(0.2, 1.3)], floor: false });
+  strew('mizrak_gold', 0.7, 8, 270, cur, { cue: 'count-3', marks: [mk(117.6, 330.3, ZH, 20), mk(118.1, 330.6, ZH, 70)] });
   const d3 = put('mizrak_gold', stands.bull, 0.65);
   const u2 = take('mizrak_silver', stands.goat, 0.7);
   rest('mizrak_silver', 0.7, d2, u2, stands.goat);
   K.walk([cur], { speed: 0.8 });
-  strew('mizrak_silver', 0.65, 8, 270, cur, { marks: [vm(0.7, 1.7), vm(-0.1, 1.0)], floor: false });
+  strew('mizrak_silver', 0.65, 8, 270, cur, { marks: [mk(117.65, 330.8, ZH, 130), mk(118.15, 330.4, ZH, 100)] });
   const d4 = put('mizrak_silver', stands.goat, 0.6);
   const u3 = take('mizrak_gold', stands.bull, 0.65);
   rest('mizrak_gold', 0.65, d3, u3, stands.bull);
@@ -370,7 +372,7 @@ export function buildService(C, T, K) {
   ways.forEach((q, i) => {
     if (i) { const a = ways[i - 1].stand; K.walk([[(a[0] + q.stand[0]) / 2 + (i === 2 ? -0.25 : i === 1 || i === 3 ? 0 : 0.25), (a[1] + q.stand[1]) / 2 + (i === 1 ? 0.25 : i === 3 ? -0.25 : 0), ZH], q.stand], { speed: 0.6 }); }
     const s0 = K.now();
-    K.act(0.2, { pose: 'sprinkle', phase: (m) => 0.02 + 0.5 * Math.min(1, m / 0.06), heading: q.h, props: [null, 'mizrak_silver:blood/0.8'] });
+    K.act(0.2, { pose: 'daub_horn_low', phase: [0, 1], heading: q.h, props: [null, 'mizrak_silver:blood/0.8'] });
     C.marks(markItems([{ X: q.at[0] + 0.1 * Math.sin((q.h * Math.PI) / 180 + Math.PI), Y: q.at[1] + 0.1 * Math.cos((q.h * Math.PI) / 180 + Math.PI), Z: q.at[2] - 0.25, h: (q.h + 180) % 360 }], false, s0 + 0.08, s0 + 480));
   });
   strew('mizrak_silver', 0.75, 7, 315, [hc[0], hc[1], ZH], { marks: [{ X: hc[0], Y: hc[1], Z: gA.max[2] + 0.012, h: 0 }] });
