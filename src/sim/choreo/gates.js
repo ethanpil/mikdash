@@ -19,6 +19,7 @@ import { cueAt, crossed, CUE_LEAD } from '../lib/cue.js';
 import { m2w } from '../../core/units.js';
 import { stagedRetime } from '../lib/watch.js';
 import { gates as inspectHooks } from './describe/dawn.js';
+import { OPEN_ALL_NIGHT, COURT_SHUT } from '../../data/schedule-festivals.js';
 
 const SEED = 0x6761;
 // the gates of the Mount that open each day — not Tadi: "טָדִי מִן הַצָּפוֹן, לֹא הָיָה מְשַׁמֵּשׁ כְּלוּם" (Middot 1:3; source-gaps #8),
@@ -139,7 +140,7 @@ export default {
         const sw = SWING.great;
         d.h.setGroup('inner', doorAmount(t, d.tOpen, wrap(d.tClose + sw), sw));
         d.h.setGroup('outer', doorAmount(t, wrap(d.tOpen + sw), d.tClose, sw));
-      } else d.h.set(doorAmount(t, d.tOpen, d.tClose, SWING[d.kind]));
+      } else d.h.set(festivalAmount(d, P, t, doorAmount(t, d.tOpen, d.tClose, SWING[d.kind])));
       doorCues(ctx, state, sim, d);
     }
     trumpeters(ctx, state, sim, t, P);
@@ -147,7 +148,7 @@ export default {
     // the great gate opened from within: its opener in the doorway until the next service takes over
     if (state.openerAt && within(t, wrap(P.great - 0.6), P.greatEnd)) {
       const [X, Y, Z] = state.openerAt;
-      state.opener.slot(0).placeNear(X, Y, Z).heading(90).pose('stand').prop('keys', 'right').show();
+      state.opener.slot(0).placeNear(X, Y, Z).heading(90).pose('stand').props('teni', 'keys').show();
     }
     nivreshet(ctx, state, sim, t, P);
   },
@@ -220,11 +221,14 @@ function plan(ctx, sim, state) {
   const P = {
     blast, blastEnd: blastsEv ? blastsEv.t1 : wrap(blast + 2), great, greatEnd, dishun, tReady, tStart, tArrive, tGone, walkMin, inMin,
     wicket: wrap(tArrive + 0.25), niv, close,
+    // on the eve of Pesach the court's gates are shut on each group (Pesachim 5:5)
+    shuts: Object.entries(COURT_SHUT).map(([id, [a, b]]) => { const e = ev(id); return e && [wrap(e.t0 + a), wrap(e.t0 + b)]; }).filter(Boolean),
     keyBlasts: `blasts:${Math.round(blast * 10)}`, keyNiv: niv ? `nivreshet:${Math.round(niv[0])}` : '',
   };
   // per door: its times and cue keys, computed once here (no per-frame strings)
   const [c0, cLen] = close;
   for (const d of state.doors) {
+    d.openEve = staysOpen(ctx, d.id, 'evening'); d.openNight = staysOpen(ctx, d.id, 'night');
     if (d.kind === 'mount' || d.kind === 'court') { const T = doorTimes(B, d.kind, d.k); d.tOpen = T[0]; d.tClose = T[1]; d.tShutCue = wrap(d.tClose + SWING[d.kind]); d.keyOpen = `open:${d.id}:${Math.round(d.tOpen * 10)}`; d.keyShut = `shut:${d.id}:${Math.round(d.tClose * 10)}`; continue; }
     if (d.kind === 'great') { d.tOpen = great; d.tClose = wrap(c0 + CLOSE_AT.great * cLen); d.tShutCue = wrap(d.tClose + 2 * SWING.great); }
     else if (d.kind === 'wicket') { d.tOpen = P.wicket; d.tClose = wrap(c0 + CLOSE_AT.great * cLen + 2 * SWING.great + 0.2); d.tKeysCue = wrap(d.tOpen - 0.15); }
@@ -278,20 +282,33 @@ function doorTimes(B, kind, k) {
 }
 /**
  * For night-watch (its Levites at the gates open them at dawn and shut them at the locking — Rambam KhM 3:2; Middot
- * 1:1): element id → { tOpen, tClose, swing (min) } of every Mount and Azarah gate this module swings. {} without a plan.
+ * 1:1): element id → { tOpen, tClose, swing (min), openEve, openNight (a
+ * festival night: not shut, not opened) } of every Mount and Azarah gate this module swings. {} without a plan.
  */
 export function gateTimes(ctx, sim) {
   const B = baseTimes(ctx, sim);
   const out = {};
   if (!B) return out;
-  MOUNT.forEach((id, k) => { const T = doorTimes(B, 'mount', k); out[id] = { tOpen: T[0], tClose: T[1], swing: SWING.mount }; });
-  COURT.forEach((id, k) => { const T = doorTimes(B, 'court', k); out[id] = { tOpen: T[0], tClose: T[1], swing: SWING.court }; });
+  MOUNT.forEach((id, k) => { const T = doorTimes(B, 'mount', k); out[id] = { tOpen: T[0], tClose: T[1], swing: SWING.mount, openEve: staysOpen(ctx, id, 'evening'), openNight: staysOpen(ctx, id, 'night') }; });
+  COURT.forEach((id, k) => { const T = doorTimes(B, 'court', k); out[id] = { tOpen: T[0], tClose: T[1], swing: SWING.court, openEve: staysOpen(ctx, id, 'evening'), openNight: staysOpen(ctx, id, 'night') }; });
   return out;
+}
+
+/** is the gate open through the night that begins ('evening') or ends ('night') on this date (the water-drawing rejoicing)? */
+const staysOpen = (ctx, id, half) => OPEN_ALL_NIGHT.includes(id) && !!ctx.time?.occasions?.includes(`sbh-${half}`);
+/** a gate's amount on a festival: open all night, or the court's gates shut on a group of the Pesach (data: the festivals') */
+function festivalAmount(d, P, t, v) {
+  if (t >= 720 ? d.openEve : d.openNight) return 1;
+  if (d.kind === 'court') for (let i = 0; i < P.shuts.length; i++) v = Math.min(v, 1 - doorAmount(t, P.shuts[i][0], P.shuts[i][1], SWING.court));
+  return v;
 }
 
 function doorCues(ctx, state, sim, d) {
   const pos = d.pos;
   if (!pos) return;
+  if (d.kind === 'court' && state.plan.shuts.length) {
+    for (const [a, b] of state.plan.shuts) for (const x of [wrap(a + SWING.court), b]) if (crossed(state, x)) cueAt(state, `group:${d.id}:${Math.round(x * 10)}`, x, () => sim.sound('gate-boom', pos));
+  }
   if (d.kind === 'great') {
     if (crossed(state, d.tOpen)) {
       cueAt(state, d.keyOpen, d.tOpen, () => {
@@ -306,8 +323,8 @@ function doorCues(ctx, state, sim, d) {
     if (crossed(state, d.tKeysCue)) cueAt(state, d.keyOpen, d.tKeysCue, () => sim.sound('keys', pos));
     return;
   }
-  if (crossed(state, d.tOpen)) cueAt(state, d.keyOpen, d.tOpen, () => sim.sound('gate-boom', pos));
-  if (crossed(state, d.tShutCue)) cueAt(state, d.keyShut, d.tShutCue, () => sim.sound('gate-boom', pos));
+  if (!d.openNight && crossed(state, d.tOpen)) cueAt(state, d.keyOpen, d.tOpen, () => sim.sound('gate-boom', pos));
+  if (!d.openEve && crossed(state, d.tShutCue)) cueAt(state, d.keyShut, d.tShutCue, () => sim.sound('gate-boom', pos));
 }
 
 /** two kohanim with the silver trumpets around the blasts (Sukkah 5:5; Bamidbar 10:8) */
@@ -347,11 +364,10 @@ function clearingMen(ctx, state, sim, t, P) {
   for (let k = 0; k < 2; k++) {
     const a = state.clearing.slot(k);
     const q = W.path.offset(clamp(d - k * 1.3, 0, W.path.length), k ? -0.45 : 0.45, 0, k ? state.tmp2 : state.tmp);
-    const atDoor = pose === 'stand' && d >= dFront - 0.01;
     const phase = pose === 'walk' ? walkPhase(ctx, a, d - k * 1.3) : undefined;
     a.placeNear(q.X, q.Y, Number.isFinite(q.Z) ? q.Z : 22).heading(q.heading)
-      // four vessels in their hands: the Teni, the Kuz and two keys (Tamid 3:6); one hand shown each
-      .prop(k === 0 ? (atDoor ? 'keys' : 'teni') : 'kuz', 'right')
+      // four vessels in their hands: the Teni, the Kuz and two keys (Tamid 3:6); the second key not shown
+      .props(k === 0 ? 'teni' : 'kuz', k === 0 ? 'keys' : null)
       .pose(pose, phase).show();
   }
 }

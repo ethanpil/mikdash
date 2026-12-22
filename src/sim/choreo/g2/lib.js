@@ -9,9 +9,13 @@
 //
 // FreeProps are vessels, limbs, logs and carcass states standing free in the world (people.spawnProp), each with a
 // visibility window and keyframed positions. The altar fires this group drives are shared wants (sim.fireWant).
+import { LET_GO, burns, emptied } from '../../lib/throw.js';
 import { SitePath } from '../../lib/path.js';
 import { clamp, since, within, wrap, rand, smooth } from '../../lib/core.js';
 import { m2w, AMAH } from '../../../core/units.js';
+import { HUMAN_CLIPS } from '../../../people/clips.js';
+import { RELEASE, landsAfter, baseProp } from '../../../people/contents.js';
+import { dressSteps, handPose, partPhase } from '../../lib/hands.js';
 
 export const SPEED = { walk: 1.2, slow: 0.9, carry: 1.0, ramp: 0.85, run: 3.0, lamb: 0.8 };   // m/s ⚙
 const DEG = 180 / Math.PI;
@@ -106,12 +110,27 @@ export class Script {
     let h = this.h;
     if (opts.face) h = headingOf(this.cur[0], this.cur[1], opts.face[0], opts.face[1]);
     else if (Number.isFinite(opts.heading)) h = opts.heading;
-    const st = { kind: 'act', d: min, pos: this.cur.slice(), pose: opts.pose || 'stand', phase: opts.phase ?? null, h, props: opts.props || null,
+    // thrown on the fire: his hands are empty from the moment it leaves them (lib/throw.js)
+    if (opts.pose === 'toss' && opts.phase?.[0] === 0 && opts.phase[1] === 1 && opts.props?.some(burns)) {
+      const { face, ...o } = opts, half = (a, b, props) => this.act(min * (b - a), { ...o, heading: h, phase: [a, b], props });
+      half(0, LET_GO, opts.props);
+      (this.thrown ||= []).push({ t: this.now(), at: this.cur.slice(), h, pose: 'toss', props: opts.props });
+      return half(LET_GO, 1, opts.props.map(emptied));
+    }
+    const st = { kind: 'act', d: min, pos: this.cur.slice(), pose: handPose(opts.pose || 'stand', opts.phase, opts.table ? 2 : (opts.face?.[2] ?? NaN) - this.cur[2]), phase: opts.phase ?? null, h, props: opts.props || null,
       sway: opts.sway ?? 0, seed: opts.seed ?? 0, turn: opts.turn ?? TURN, zx: !!(opts.zExact ?? this.exactZ) };
     this._push(st);
     this.h = h;
     st.hOut = h;
     return this;
+  }
+  /**
+   * One gesture at the pace a man makes it: the clip's own seconds (never a throw stretched over half a minute).
+   * opts as act; phase [a, b] = a part of it; tempo 0.8 = a little slower.
+   */
+  once(pose, opts = {}) {
+    const ph = opts.phase || [0, 1];
+    return this.act(clipMin(pose) * Math.abs(ph[1] - ph[0]) / (opts.tempo || 1), { ...opts, pose, phase: ph });
   }
   /** an action held until an absolute minute (absorbs the slack in a timeline) */
   until(tAbs, opts = {}) {
@@ -145,6 +164,37 @@ export class Script {
   }
 }
 
+/** a one-shot clip's own length (min) */
+export const clipMin = (pose) => 1 / (HUMAN_CLIPS[pose].rate * 60);
+/** minutes from the start of a gesture until what it casts or pours leaves the vessel, and until it lands D m away */
+export const releaseMin = (pose) => RELEASE[pose].at[0] * clipMin(pose);
+export const landMin = (pose, D) => landsAfter(pose, HUMAN_CLIPS[pose].rate, D) / 60;
+/** the site point `fwd` and `right` metres from [X, Y] for a man facing `h`, at height Z (amot) */
+export const ahead = (p, h, fwd, right, Z) => {
+  const a = h / DEG, f = fwd / AMAH, q = right / AMAH;
+  return [p[0] + Math.sin(a) * f + Math.cos(a) * q, p[1] + Math.cos(a) * f - Math.sin(a) * q, Z ?? p[2]];
+};
+
+/** the whole script dressed for what the hands do (lib/hands.js dressSteps), once it is written */
+function fitScript(S) {
+  const steps = [];
+  dressSteps(S.steps.map((st) => ({ d: st.d, still: st.kind === 'act', pose: st.pose, h: st.kind === 'act' ? st.h : null, pos: st.kind === 'act' ? st.pos : null, r: st.props?.[0], l: st.props?.[1], table: st.table,
+    phase: Array.isArray(st.phase) && st.kind === 'act' ? st.phase : null, hide: st.kind === 'hide' }))).forEach((parts, i) => {
+    const st = S.steps[i];
+    let u0 = st.u0;
+    parts.forEach((u, q) => {
+      const n = parts.length === 1 ? st : { ...st, d: u.d, u0, u1: u0 + u.d, ...(q ? { hIn: st.h } : {}) };
+      u0 += u.d;
+      n.pose = u.pose;
+      if (partPhase(u, 0) !== null) n.play = u;
+      if ((u.r || null) !== (st.props?.[0] || null) || (u.l || null) !== (st.props?.[1] || null)) n.props = [u.r, u.l];
+      steps.push(n);
+    });
+  });
+  S.steps = steps;
+  S._fit = steps.length;
+}
+
 const _q = {}, _q2 = {};
 /**
  * The figure at time t → out { vis, X, Y, Z, h, pose, ph (number | undefined), pr, pl, k (step index) }.
@@ -153,6 +203,7 @@ const _q = {}, _q2 = {};
 export function evalScript(S, t, out, phaseFor) {
   out.vis = false;
   if (!S || !S.steps.length) return out;
+  if (S._fit !== S.steps.length) fitScript(S);
   let u = since(t, S.t0);
   const total = S.u;
   if (u > total + 1e-9) return out;              // gone (or a time before the start)
@@ -195,7 +246,7 @@ export function evalScript(S, t, out, phaseFor) {
   const el = u - st.u0;
   out.h = st.turn > 0 && el < st.turn ? lerpH(st.hIn, h, smooth(0, st.turn, el)) : ((h % 360) + 360) % 360;
   out.pose = st.pose;
-  out.ph = phaseOf(st.phase, k, el, t);
+  out.ph = st.play ? partPhase(st.play, el) : phaseOf(st.phase, k, el, t);
   return out;
 }
 
@@ -231,11 +282,12 @@ export function phaseFn(ctx, slot) {
 /** right / left props through Actor.setProps (change-cached on the slot) */
 export function setProps(slot, r, l) {
   r = r || null; l = l || null;
-  if (slot._g2r === r && slot._g2l === l && slot.actor) return slot;
-  slot._g2r = r; slot._g2l = l;
+  if (slot._sr === r && slot._sl === l && slot.actor) return slot;
+  slot._sr = r; slot._sl = l;                              // as named, with what the vessels hold (people/contents.js)
+  slot._g2r = baseProp(r); slot._g2l = baseProp(l);
   const a = slot.ensure();
   if (a.setProps) a.setProps(r, l); else a.setProp(r, 'right');
-  slot._prop = r; slot._hand = 'right';
+  slot._prop = slot._g2r; slot._hand = 'right';
   return slot;
 }
 
@@ -293,7 +345,7 @@ export class FreeProps {
     }
     return list[i];
   }
-  /** replace the plan: items [{ name, show, keys }] */
+  /** replace the plan: items [{ name, show, keys, unless? (t) → true while it is not there }] */
   setPlan(items) {
     const count = new Map();
     this.items = items.map((it) => {
@@ -309,7 +361,7 @@ export class FreeProps {
     for (let i = 0; i < this.items.length; i++) {
       const it = this.items[i], s = it.slot;
       if (!s.a) continue;
-      const on = it.show ? within(t, it.show[0], it.show[1]) : true;
+      const on = (it.show ? within(t, it.show[0], it.show[1]) : true) && !it.unless?.(t);
       if (on) {
         const k = keyAt(it.keys, t, it.show ? it.show[0] : it.keys[0].t);
         if (k) this._place(s, k);

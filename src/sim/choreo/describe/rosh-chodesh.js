@@ -101,3 +101,42 @@ export const roshChodesh = describeWith({
     },
   },
 });
+
+// ------------------------------------------------------------------------------------------------ a festival's musaf
+const FEV = ['fest-musaf-slaughter', 'fest-musaf-goat', 'fest-musaf-flaying', 'fest-musaf-limbs'];
+const festDoing = (kind, what) => {
+  const d = carrierDoing(kind, what);
+  return {
+    'fest-musaf-slaughter': d['rc-musaf-slaughter'], 'fest-musaf-flaying': d['rc-musaf-flaying'],
+    'fest-musaf-limbs': (ctx, state, who) => {
+      const c = partOf(kind, kind === 'lamb' ? who.index % 8 : who.index);
+      if (c?.role === 'flour' || c?.role === 'wine') return d['rc-musaf-limbs'](ctx, state, who);
+      return `In the file with ${what}'s ${c?.part || 'parts'}: laid on the lower half of the ramp, on its east side, then taken up to the fire`;
+    },
+  };
+};
+const beast = (en, why, sources) => ({ custom: (ctx, state, who) => ({ doing: { en }, phrase: { en }, eventId: 'fest-musaf-slaughter', why: { en: why, sources }, subjectKey: `festival-musaf:${who.pool || en}:${who.index}` }) });
+const ORDS = [...ORD, 'eighth'];
+function festPools(p) {
+  return {
+    [`${p}-slaughterers`]: {
+      sub: (who) => (who.index % 2 ? 'R' : 'S'), events: FEV,
+      phrase: { S: 'one of the kohanim slaughtering the musaf of the festival', R: 'a kohen receiving the blood of the musaf in a vessel of service' },
+      doing: {
+        'fest-musaf-slaughter': { S: 'Slaughtering the musaf\'s animals at the rings: the bulls, the ram, the lambs', R: 'Receiving the blood at the neck and throwing it at the north-east and south-west corners' },
+        'fest-musaf-goat': { S: 'Slaughtering the goat, a chatat', R: 'Putting the goat\'s blood with his finger on the four horns, from the south-east' },
+        _: { S: 'At the musaf of the festival', R: 'At the musaf of the festival' },
+      },
+    },
+    [`${p}-bull-a`]: { phrase: (ctx, state, who) => `one of the twenty-four kohanim who offer a bull (Yoma 2:7): ${task('bull', who.index)}`, doing: festDoing('bull', 'the bull') },
+    [`${p}-bull-b`]: { phrase: (ctx, state, who) => `one of the twenty-four kohanim who offer a bull (Yoma 2:7): ${task('bull', who.index)}`, doing: festDoing('bull', 'the bull') },
+    [`${p}-ram-crew`]: { phrase: (ctx, state, who) => `one of the eleven kohanim who offer the ram (Yoma 2:6): ${task('ram', who.index)}`, doing: festDoing('ram', 'the ram') },
+    [`${p}-lamb-crews`]: { phrase: (ctx, state, who) => `one of the eight kohanim of the ${ORDS[lambOf(who)]} lamb: ${task('lamb', who.index % 8)}`, doing: festDoing('lamb', 'his lamb') },
+    [`${p}-goat-crew`]: { sub: (who) => (who.index ? 'H' : 'F'), events: FEV, phrase: { F: 'the kohen who leads in the festival\'s goat, flays it and takes its fats to the fire', H: 'a kohen holding the goat for the slaughter' }, doing: { _: { F: 'With the goat of the festival', H: 'Holding the goat' } } },
+    [`${p}-bulls`]: beast('a young bull of the festival\'s musaf, a burnt offering', 'Each bull comes with three tenths of fine flour and half a hin of wine.', ['Bamidbar 28:12–14']),
+    [`${p}-ram`]: beast('a ram of the festival\'s musaf, a burnt offering', 'A ram comes with two tenths of fine flour and a third of a hin of wine.', ['Bamidbar 28:12–14']),
+    [`${p}-lambs`]: beast('a yearling lamb without blemish, a burnt offering of the musaf', 'A lamb comes with a tenth of fine flour and a quarter of a hin of wine.', ['Bamidbar 28:13–14']),
+    [`${p}-goat`]: beast('the goat of the festival, a chatat of the public', 'Its blood goes on the four horns and its fats on the altar. Male kohanim eat its meat in the court.', ['Zevachim 5:3']),
+  };
+}
+export const festivalMusaf = describeWith({ id: 'festival-musaf', pools: Object.assign({}, festPools('fm0'), festPools('fm1'), festPools('fm2')) });

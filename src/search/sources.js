@@ -103,6 +103,17 @@ function eventAt(SITE, ev) {
   return null;
 }
 
+// the occasions an event belongs to, as a visitor would type them (the first is shown: "On Yom Kippur")
+const OCC = {
+  'rosh-chodesh': ['Rosh Chodesh', 'new moon'], 'erev-pesach': ['the eve of Pesach', 'Passover', 'Pesach'], pesach: ['Pesach', 'Passover'],
+  omer: ['the day of the omer', 'Pesach', 'Passover'], 'chol-hamoed-pesach': ['Pesach', 'Passover'], 'pesach-last': ['Pesach', 'Passover'],
+  shavuot: ['Shavuot', 'Pentecost', 'first fruits'], 'rosh-hashana': ['Rosh Hashana', 'new year', 'shofar'],
+  'erev-yom-kippur': ['the eve of Yom Kippur'], 'yom-kippur': ['Yom Kippur', 'day of atonement'], sukkot: ['Sukkot', 'Tabernacles', 'Feast of Booths'],
+  'chol-hamoed-sukkot': ['Sukkot'], 'hoshana-rabba': ['Hoshana Rabba', 'Sukkot'], 'shemini-atzeret': ['Shemini Atzeret'],
+  'sbh-evening': ['the nights of Sukkot', 'Sukkot', 'water drawing'], 'sbh-night': ['the nights of Sukkot', 'Sukkot', 'water drawing'],
+};
+const occ = (ev) => (Array.isArray(ev.occasion) ? ev.occasion : ev.occasion ? [ev.occasion] : []);
+
 /**
  * The day's rites (ctx.schedule.events; their windows are resolved by the schedule) plus the occasional ones (EVENTS
  * with dayTypes 'occasional' that the day does not stage), flagged. `when` is live: the clock decides `active`.
@@ -113,8 +124,8 @@ export function riteDocs({ events = [], EVENTS = [], SITE = null, ZONE_CONTENT =
   const make = (ev, occasional) => {
     const d = {
       id: `event:${ev.id}`, kind: 'rite', title: { en: ev.title?.en || ev.id, he: ev.title?.he },
-      keywords: [zoneName(ZONE_CONTENT, ev.zone), ev.zone, ev.choreo, occasional ? 'occasional' : null, ev.occasion === 'rosh-chodesh' ? 'rosh chodesh' : null, ev.occasion === 'rosh-chodesh' ? 'new moon' : null].filter(Boolean),
-      subtitle: { en: occasional ? (ev.occasion === 'rosh-chodesh' ? 'On Rosh Chodesh' : 'Occasional') : zoneName(ZONE_CONTENT, ev.zone) },
+      keywords: [zoneName(ZONE_CONTENT, ev.zone), ev.zone, ev.choreo, occasional ? 'occasional' : null, ...occ(ev).flatMap((k) => OCC[k] || [])].filter(Boolean),
+      subtitle: { en: occasional ? (occ(ev).length ? `On ${OCC[occ(ev)[0]]?.[0] || 'a festival'}` : 'Occasional') : zoneName(ZONE_CONTENT, ev.zone) },
       at: eventAt(SITE, ev), zone: ev.zone, weight: occasional ? 0.9 : 1,
     };
     if (occasional) d.occasional = true;

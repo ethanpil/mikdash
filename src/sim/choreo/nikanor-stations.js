@@ -26,7 +26,8 @@ import { Itin, Troupe, Route, daySeed, dayQuantile, randInt, tierCount, win, hm,
 import { visit, fitAt, release } from './g4/mount.js';
 import { g4Book, planBefore } from './g4/book.js';
 import { geoOf, scriptMetzora, placeSet, bookSet, SetCast, g5PlanOf, setsSource } from './g4/sets.js';
-import { METZORA_T, VESSEL_START, PINCHAS, TO_RING, vesselKohen, vesselAt } from './g4/metzora.js';
+import { restOf } from '../lib/hands.js';
+import { METZORA_T, VESSEL_START, PINCHAS, TO_RING, vesselKohen, vesselAt, FLASK, TOUCH } from './g4/metzora.js';
 import { OFFERING_TYPES } from '../../data/offerings.js';
 import { followView, bearingTo } from '../lib/watch.js';
 import { AMAH } from '../../core/units.js';
@@ -78,8 +79,9 @@ export default {
       head: P('head-of-maamad', 'elder', 1, 2, 2),
       // the healed metzora on his eighth day: he shaved all his hair on the seventh — head, beard and brows (Vayikra 14:9)
       // — and is no longer bound by 13:45 (people-4: an Israelite with setShaven('all'), not the declared 'metzora' role)
-      metzora: sim.pool({ name: 'metzora', role: 'israelite', count: 1, seed: SEED + 3, importance: 2, shaven: 'all' }),
-      mk: P('metzora-kohanim', 'kohen', 3, 4, 2),
+      metzora: sim.pool({ name: 'metzora', role: 'israelite', count: 1, seed: SEED + 3, importance: 2, shaven: 'all', scale: 1 }),
+      // (one size: the finger comes to his ear, thumb and toe)
+      mk: sim.pool({ name: 'metzora-kohanim', role: 'kohen', count: 3, seed: SEED + 4, importance: 2, prop: null, scale: 1 }),
       lamb: sim.pool({ name: 'asham', animal: 'lamb', count: 1, seed: SEED + 5, importance: 2 }),
       women: P('mothers', 'woman', 6, 6),
       zavim: P('zavim', 'israelite', 2, 7),
@@ -96,6 +98,7 @@ export default {
       s: {}, s2: {},
     };
     try { state.hung = ctx.people?.spawnProp?.('lamb_hung', { seed: SEED }) || null; state.hung?.setVisible(false); } catch { state.hung = null; }
+    try { state.flask = ctx.people?.spawnProp?.('oil_flask', { seed: SEED }) || null; state.flask?.setVisible(false); } catch { state.flask = null; }
     state.cast = new SetCast(ctx, { kohen: state.setK, lamb: state.setLamb, ewe: state.setEwe, israelite: state.agent });
     try { state.offSource = ctx.schedule?.addSource?.(setsSource(ctx, 'g4-metzora', () => plan(ctx, state, sim)?.sets)); } catch (e) { console.warn('[sim:g4] source failed', e); }
     // "Go" follows the metzora while he is in Ezrat Nashim (the metzora'im chamber, the way up); in Nikanor's gateway
@@ -120,9 +123,9 @@ export default {
     cues(ctx, state, sim, t, P);
   },
 
-  release(ctx, state) { state.hung?.setVisible(false); state.cast?.hide(); },
+  release(ctx, state) { state.hung?.setVisible(false); state.flask?.setVisible(false); state.cast?.hide(); },
 
-  dispose(ctx, state) { state.hung?.dispose?.(); state.cast?.dispose(); },
+  dispose(ctx, state) { state.hung?.dispose?.(); state.flask?.dispose?.(); state.cast?.dispose(); },
 
   debug(s) {
     const P = s.plan;
@@ -282,19 +285,23 @@ function metzora(state, P, seed, sim, ctx) {
       it.mark = it.T;
       const c = () => w0 + T.atGate + (it.T - it.mark);    // the clock while he stands (his mark falls on the gate)
       it.stand(T.wave[0] - T.atGate, 270, { at: gs });
-      it.stand(T.wave[1] - T.wave[0], 270, { at: gs, pose: 'wave' });
+      it.stand(T.wave[1] - T.wave[0], 270, { at: gs });
       it.stand(T.lean[0] - T.wave[1], 270, { at: gs });
       it.stand(T.lean[1] - T.lean[0], 270, { at: [255.6, 330.5, 13.5], pose: 'semichah' });
       it.stand(T.bohen[0] - T.lean[1], 270, { at: gs });
       // head, then hand, then foot into the gate (Negaim 14:9): a bow forward, the hand held out, a step in
-      const b = T.bohen, third = (b[1] - b[0]) / 3;
-      it.stand(third, 270, { at: [255.4, 330.5, 13.5], pose: 'bow', phase: (q) => 0.12 + q * 0.35 });
-      it.stand(third, 270, { at: gs, pose: 'point' });
-      it.stand(third, 270, { at: [255.3, 330.5, 13.5] });
-      it.stand(T.oil[0] - b[1], 270, { at: gs });
-      const o = T.oil;
-      it.stand((o[1] - o[0]) * 0.8, 270, { at: gs });
-      it.stand((o[1] - o[0]) * 0.2, 270, { at: [255.5, 330.5, 13.5], pose: 'bow', phase: (q) => 0.2 + q * 0.3 });
+      // … the kohen touching each in its turn, with the blood and again with the oil; the rest of the oil on his head
+      const held = (t0, d) => {
+        it.stand(Math.max(0.01, w0 + t0 - c()), 270, { at: gs });
+        it.stand(d, 270, { at: [255.4, 330.5, 13.5], pose: 'bow', phase: (q) => 0.03 + 0.05 * Math.min(1, q * 4, (1 - q) * 4), ease: 0.08 });
+        it.stand(d, 270, { at: [256.25, 330.5, 13.5], pose: 'point', ease: 0.08 });
+        it.stand(d, 270, { at: [255.7, 330.5, 13.5], ease: 0.08 });
+      };
+      held(T.bohen[0], TOUCH.blood);
+      held(T.oil[0] + TOUCH.oil, TOUCH.each);
+      it.stand(Math.max(0.01, w0 + T.oil[0] + TOUCH.head - c()), 270, { at: gs, ease: 0.08 });
+      it.stand(TOUCH.each, 270, { at: [255.4, 330.5, 13.5], pose: 'bow', phase: (q) => 0.03 + 0.05 * Math.min(1, q * 4, (1 - q) * 4), ease: 0.08 });
+      it.stand(Math.max(0.01, w0 + T.oil[1] - c()), 270, { at: gs, ease: 0.08 });
       // he leans on his chatat and on his olah from the gateway as each is brought before him
       for (const [l0, l1] of leans) {
         it.stand(Math.max(0.05, l0 - c()), 270, { at: gs });
@@ -320,11 +327,15 @@ function metzora(state, P, seed, sim, ctx) {
   const at = (m) => w0 + m;
   const KA = new Itin(), KC = new Itin();
   // A: from the Korban gate's passage, across the court, to the inside of Nikanor with the lamb (lead)
-  const korban = [[161.5, 401.0, 16], [161.5, 388.5, 16], [236.0, 388.5, 16], [238.6, 380, 16], [238.6, 346, 16], [241.6, 337.6, 16], [244.4, 337.0, 13.5], [246.2, 334.0, 13.5], [252.6, 330.6, 13.5]];
+  const korban = [[161.5, 401.0, 16], [161.5, 388.5, 16], [236.0, 388.5, 16], [238.6, 380, 16], [238.6, 346, 16], [241.6, 337.6, 16], [244.4, 337.0, 13.5], [246.2, 334.0, 13.5], [253.3, 330.35, 13.5]];
   KA.walkTo(korban, 1.0, { pose: 'lead_walk' });
   const aArr = KA.T;
   KA.stand(T.wave[0] - (T.atGate - 0.5), 270, { pose: 'lead' });
-  KA.stand(T.wave[1] - T.wave[0], 90, { pose: 'wave' });
+  // the live lamb taken up on both palms, moved out and back, up and down (Menachot 5:6), and stood on its feet again
+  const WV = { t0: KA.T, up: 0.1, d: T.wave[1] - T.wave[0], n: 8 };
+  KA.stand(WV.up, 90, { pose: 'reach_down_limb', phase: (q) => q });
+  KA.stand(WV.d - 2 * WV.up, 90, { pose: 'wave', phase: (q) => (q * WV.n) % 1 });
+  KA.stand(WV.up, 90, { pose: 'reach_down_limb', phase: (q) => q });
   KA.stand(T.lead - T.wave[1], 0, { pose: 'lead' });
   const aLead0 = KA.T;
   KA.walkTo(TO_RING, 0.9, { pose: 'lead_walk' });
@@ -341,6 +352,11 @@ function metzora(state, P, seed, sim, ctx) {
   KA.walkTo([...TO_HOOK.slice(0, -1), [L6.flayer[0] + 1.2, L6.flayer[1] - 0.6, 16], L6.flayer], 0.85, { pose: 'carry_lamb_walk', prop: 'lamb_slain' });
   const aHang = KA.T;
   KA.stand(0.4, 0, { pose: 'raise_hands' });
+  // the flaying knife from the marble table of his lane, and back below the hook
+  KA.walkTo([L6.flayer, L6.tableStand], 0.8);
+  KA.stand(0.25, 0, { pose: 'reach_table_tool', phase: (q) => 0.5 * q });
+  KA.stand(0.1, 0, { pose: 'stand', prop: 'knife_flay' });
+  KA.walkTo([L6.tableStand, L6.flayer], 0.8, { prop: 'knife_flay' });
   const aFlay = KA.T;
   const tTake = w1 - w0 - 3.2;                     // the carcass dressed: off the hook and away
   KA.stand(Math.max(1, tTake - (T.atGate - 0.5) - aFlay + aArr), 0, { pose: 'flay', prop: 'knife_flay' });
@@ -348,27 +364,43 @@ function metzora(state, P, seed, sim, ctx) {
   KA.walkTo([L6.flayer, [L6.flayer[0] + 1.2, L6.flayer[1] - 1.4, 16], ...TO_MEDICHIN.slice(1)], 1.0, { pose: 'carry_shoulder_walk', prop: 'lamb_carcass' });
   KA.done();
   const aT0 = at(T.atGate - 0.5) - aArr;
-  M.lambT = { t0: aT0, arrive: aArr, lead0: aLead0, ring: aRing, lift: aLift, hang: aHang, take: aTake, A: KA };
+  M.lambT = { t0: aT0, arrive: aArr, lead0: aLead0, ring: aRing, lift: aLift, hang: aHang, take: aTake, A: KA, wave: WV };
   // B: out of Pinchas' door with the mizrak; waits; follows to the ring; receives; the NE and SW corners; back for the
   // oil — the shared itinerary (g4/metzora.js), so private-offerings books the corners for exactly his minutes there
-  const KB = vesselKohen(T).it;
+  const VK = vesselKohen(T), KB = VK.it;
   // C: the palm and the log
   // (out of the door a few paces behind B; every stand runs to its moment on the rite's clock)
   const C0 = VESSEL_START, C_LAG = 0.25, kc0 = C0 + C_LAG;
   const until = (m) => Math.max(0.05, m - kc0 - KC.T);
-  KC.walkTo([...PINCHAS, [250.6, 327.6, 13.5]], 1.1, { prop: null, left: 'oil_flask' });
-  KC.stand(until(T.lead + 0.25), 300, { prop: null, left: 'oil_flask' });
-  KC.walkTo([[250.6, 327.6, 13.5], ...TO_RING.slice(1, -1), [229.0, 357.2, 16]], 1.0, { prop: null, left: 'oil_flask' });
-  KC.stand(until(T.slaughter), 0, { at: [229.0, 357.2, 16], prop: null, left: 'oil_flask' });
-  KC.stand(until(T.blood + 0.1), 0, { at: [229.0, 357.2, 16], pose: 'receive', prop: null, left: 'oil_flask' });
-  KC.walkTo([[229.0, 357.2, 16], ...[...TO_RING].reverse().slice(1, -1), [253.9, 330.5, 13.5]], 1.15, { prop: null, left: 'oil_flask' });
-  KC.stand(until(T.bohen[0]), 90, { prop: null, left: 'oil_flask' });
-  KC.stand(until(T.bohen[1]), 90, { pose: 'point', prop: null, left: 'oil_flask' });
-  KC.stand(until(T.oil[0]), 90, { prop: null, left: 'oil_flask' });
-  KC.stand(0.8, 240, { pose: 'receive' });
-  // seven sprinklings toward the Kodesh HaKodashim (west), then on the same places, the rest on his head
-  KC.stand(2.2, 270, { pose: 'sprinkle', phase: (q) => (q * 7) % 1 });
-  KC.stand(until(T.oil[1]), 90, { pose: 'point' });
+  // the log stands on the pavement while the blood is brought: "one receives in his right hand and pours into his left"
+  // (Rambam Mechusrei Kapparah 4:2) — he needs both
+  KC.walkTo([...PINCHAS, [250.6, 330.0, 13.5], FLASK.at], 1.1, { prop: 'oil_flask' });
+  KC.stand(until(T.lead + 0.1), FLASK.h, { prop: 'oil_flask' });
+  const cDown = KC.T;
+  KC.stand(0.15, FLASK.h, { pose: 'reach_down', phase: (q) => q, prop: null });
+  KC.walkTo([FLASK.at, ...TO_RING.slice(1, -1), [229.0, 357.2, 16]], 1.0, { prop: null });
+  KC.stand(until(T.slaughter), 0, { at: [229.0, 357.2, 16], prop: null });
+  KC.stand(until(T.blood + 0.1), 0, { at: [229.0, 357.2, 16], pose: 'receive', prop: null });
+  KC.stand(0.08, 0, { at: [229.0, 357.2, 16], prop: null, left: 'palm_blood' });
+  KC.walkTo([[229.0, 357.2, 16], ...[...TO_RING].reverse().slice(1, -1), [253.9, 330.5, 13.5]], 1.15, { prop: null, left: 'palm_blood' });
+  // on the right ear, the right thumb and the right great toe
+  const touch = (t0, d, left) => ['ear', 'hand', 'foot'].forEach((what, i) => {
+    KC.stand(until(t0 + i * d + (d - 0.15) * 0.6), 90, { prop: null, left });
+    KC.stand(0.15, 90, { pose: `anoint_${what}`, phase: (q) => q, prop: null, left });
+  });
+  touch(T.bohen[0], TOUCH.blood, 'palm_blood');
+  KC.stand(until(T.oil[0]), 90, { prop: null });
+  // the oil poured into the palm of his left hand; seven sprinklings toward the Kodesh HaKodashim (west), the finger
+  // dipped for each (Negaim 14:10); on the same places, "upon the blood of the asham"; the rest on his head
+  KC.stand(0.15, 215, { pose: 'palm_out', phase: (q) => q * 0.5, prop: null });
+  KC.stand(0.15, 215, { pose: 'palm_out', phase: (q) => 0.5 + q * 0.5, prop: null, left: 'palm_oil' });
+  KC.stand(0.08, 270, { prop: null, left: 'palm_oil' });
+  KC.stand(TOUCH.oil - 0.5, 270, { pose: 'sprinkle_palm', phase: (q) => (q * 7) % 1, prop: null, left: 'palm_oil' });
+  touch(T.oil[0] + TOUCH.oil, TOUCH.each, 'palm_oil');
+  KC.stand(until(T.oil[0] + TOUCH.head + 0.1), 90, { prop: null, left: 'palm_oil' });
+  KC.stand(0.08, 90, { pose: 'anoint_head', phase: (q) => q * 0.55, prop: null, left: 'palm_oil' });
+  KC.stand(0.07, 90, { pose: 'anoint_head', phase: (q) => 0.55 + q * 0.45, prop: null });
+  KC.stand(until(T.oil[1]), 90);
   KC.walkTo([[253.9, 330.5, 13.5], [250.8, 334.6, 13.5], ...[...PINCHAS].reverse()], 1.1);
   KC.done();
   // the lamb: driven a metre ahead of A into the court, broadside before the gate for the waving and the leaning
@@ -384,6 +416,7 @@ function metzora(state, P, seed, sim, ctx) {
   LI.stand(Math.max(0.1, aLift - LI.T), 180, { pose: 'bound', turn: false });
   LI.done();
   M.lambT.L = LI;
+  M.flask = { ...restOf('oil_flask', FLASK.at, FLASK.h), t0: at(C0) + C_LAG + cDown + 0.08, t1: at(C0) + VK.flask };
   const kEps = [[{ t0: aT0, T: KA.T, it: KA }], [{ t0: at(C0), T: KB.T, it: KB }], [{ t0: at(C0) + C_LAG, T: KC.T, it: KC }]];
   state.troupes.push(new Troupe(state.mk, { plan: (k) => kEps[k], legs: (e) => e.it }));
   // captions at the sourced moments (only when the observer is near)
@@ -403,7 +436,13 @@ function metzora(state, P, seed, sim, ctx) {
 /** the live asham (its own itinerary, kept in step with kohen A); then the carcass is on A's shoulder and on the hook
  * (a free prop) until he takes it away dressed */
 function asham(ctx, state, sim, t, P) {
-  const M = P.M;
+  const M = P.M, F = M?.flask;
+  // the log of oil standing by the gate
+  if (state.flask) {
+    const on = !!F && t >= F.t0 && t < F.t1;
+    if (on && !state.flaskShown) { state.flask.setSite?.(...F.at); state.flask.setHeading?.(F.h); }
+    if (on !== !!state.flaskShown) { state.flask.setVisible(on); state.flaskShown = on; }
+  }
   const L = M?.lambT;
   if (!L || !within(t, L.t0 - 0.1, L.t0 + L.A.T + 0.1)) { if (state.hungShown) { state.hung?.setVisible(false); state.hungShown = false; } return; }
   const u = t - L.t0;
@@ -423,6 +462,17 @@ function asham(ctx, state, sim, t, P) {
   const lamb = state.lamb.slot(0), kA = state.mk.slot(0);
   const s = state.s2;
   L.L.sample(u, s);
+  const W = L.wave, w = u - W.t0;
+  if (w >= W.up * 0.55 && w < W.d - W.up * 0.45) {
+    // on his palms (clips.js reach_down_limb and wave): where they are now, the lamb's legs folded under it
+    L.A.sample(u, s);
+    const q = w < W.up ? w / W.up : w > W.d - W.up ? (w - W.d + W.up) / W.up : -1, H = 1.67;
+    const e = q < 0 ? 0 : smooth(0, 0.38, q) * (1 - smooth(0.68, 0.98, q));
+    const ph = q < 0 ? (((w - W.up) / (W.d - 2 * W.up)) * W.n) % 1 : 0, fwd = ph < 0.5 ? Math.sin(ph * 4 * Math.PI) : 0, lift = ph >= 0.5 ? Math.sin((ph - 0.5) * 4 * Math.PI) : 0;
+    const y = (H * (0.62 + 0.05 * lift) + 0.03) * (1 - e), f = 0.36 + 0.09 * fwd + 0.06 * e, a = (s.heading * Math.PI) / 180;
+    lamb.place(s.X + Math.sin(a) * f / AMAH, s.Y + Math.cos(a) * f / AMAH, s.Z + y / AMAH).heading(s.heading + 90).pose('lie').show();
+    return;
+  }
   lamb.place(s.X, s.Y, s.Z).heading(s.heading);
   if (s.walking) lamb.pose('walk_led', stride(ctx, lamb, 'walk_led', s.m));
   else lamb.pose(s.pose, s.phase == null ? undefined : s.phase);

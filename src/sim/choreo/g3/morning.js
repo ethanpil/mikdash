@@ -18,7 +18,10 @@ import { Script, headingOf } from './script.js';
 import { upSteps, intoKodesh, outOfKodesh } from './places.js';
 import { add, win, cue, SRV } from './day.js';
 import { CUE_LEAD, PROSTRATE_S, BLESS_DOWN } from './plan.js';
-import { rand } from '../../lib/core.js';
+import { rand, clamp } from '../../lib/core.js';
+import { restOf, standFor } from '../../lib/hands.js';
+import { HUMAN_CLIPS, GIVE } from '../../../people/clips.js';
+import { RELEASE, landing } from '../../../people/contents.js';
 
 const PR = PROSTRATE_S / 60;            // minutes of one prostration
 const WALK = 1.15, STROLL = 0.95, CARRY = 0.95, STAIR = 0.8, RAMP = 0.85, RUN = 3.0;   // m/s ⚙
@@ -53,34 +56,149 @@ export function stoopPour(S, A) {
   // 0.13 m right of him and 0.5 m ahead, so he turns ≈ 15° left of the gold pan; the silver pan tipped over its lip
   const h = (headingOf(A.ledge[0], A.ledge[1], A.goldOnLedge[0], A.goldOnLedge[1]) + 345) % 360;
   const down = S.now();
-  S.act(0.04, { pose: 'pour_low', phase: [0, 0.3], heading: h });
-  S.act(0.05, { pose: 'pour_low', phase: [0.3, 0.55], heading: h });
-  const pour = S.now() - 0.03;
-  S.act(0.03, { pose: 'pour_low', phase: [0.55, 0.62], heading: h });
-  S.act(0.05, { pose: 'pour_low', phase: [0.62, 1], heading: h });
-  return { down, pour };
+  const G = A.goldOnLedge;
+  once(S, 'pour_low', { heading: h, props: [landing('machtah_silver:coals/0.85>0', G[0], G[1], G[2] + 0.12), null] });
+  S.act(0.01, { pose: 'stand', heading: h, props: ['machtah_silver', null] });
+  return { down, pour: down + RELEASE.pour_low.at[0] * min('pour_low'), full: down + RELEASE.pour_low.at[1] * min('pour_low') };
+}
+
+const min = (pose) => 1 / (HUMAN_CLIPS[pose].rate * 60);      // a one-shot clip's own length, minutes
+/** a one-shot at its own pace (or part of it: from, to), which is what gives it weight */
+const once = (S, pose, o = {}) => S.act((o.to ?? 1) * min(pose) - (o.from ?? 0) * min(pose), { ...o, pose, phase: [o.from ?? 0, o.to ?? 1] });
+/** a thing set down (props after it: what stays in his hands) or taken up; returns the moment it changes hands */
+export function setDown(S, o = {}) {
+  once(S, o.pose || 'reach_down', { ...o, props: undefined, from: 0, to: 0.5 });
+  const t = S.now();
+  once(S, o.pose || 'reach_down', { ...o, turn: 0, from: 0.5, to: 1, props: o.props === undefined ? null : o.props });
+  return t;
+}
+/** a thing from his right hand into his left before him (back: into the right again) */
+export function toOtherHand(S, prop, back = false, face) {
+  const m = min('change_hands') / 2, f = back ? [1, 0.5, 0.5, 0] : [0, 0.5, 0.5, 1], R = [prop, null], L = [null, prop];
+  S.act(m, { pose: 'change_hands', phase: [f[0], f[1]], face, props: back ? L : R });
+  S.act(m, { pose: 'change_hands', phase: [f[2], f[3]], face, props: back ? R : L });
+}
+export const takeUp = (S, props, o = {}) => setDown(S, { ...o, props });
+
+/** "he cleared the coals this way and that, and scooped" (Tamid 5:5): twice through the heap, then the pan full; the time */
+export function scoopCoals(S, heading) {
+  once(S, 'scoop_pan', { heading, from: 0, to: 0.48 });
+  once(S, 'scoop_pan', { heading, from: 0.16, to: 1, props: ['machtah_silver:coals/0>0.85', null] });
+  const t = S.now() - 0.4 * min('scoop_pan');
+  S.act(0.02, { pose: 'stand', heading, props: ['machtah_silver:coals/0.85', null] });
+  return t;
+}
+
+/** the gold pan on the ledge as the coals fall into it (its window from t0; minutes) */
+export const filling = (t0, a, b) => (m) => `machtah_gold:coals/${(Math.round(16 * clamp((t0 + m - a) / (b - a))) / 20).toFixed(2)}`;
+/** "about a kav of coals was scattered from it, and he swept them into the channel" (Tamid 5:5): bent, before the pan's rim */
+export function sweepCoals(S, D, A, AZ, tPour) {
+  const y = S.cur[1], x0 = S.cur[0] - 1.35, x1 = A.amahX - 0.1;
+  S.act(0.02, { pose: 'stand', heading: 270 });
+  const a = S.now();
+  S.act(0.05, { pose: 'sweep_pan', phase: { cycle: 2.2 }, heading: 270 });
+  const go = S.now();
+  S.shift([A.amahX + 1.3, y, AZ], 0.13, { pose: 'sweep_pan', phase: { cycle: 2.2, off: 0.36 }, heading: 270 });
+  const end = S.now();
+  S.act(0.03, { pose: 'sweep_pan', phase: { cycle: 2.2 }, heading: 270 });
+  S.act(0.03, { pose: 'stand', heading: 270 });
+  void a;
+  win(D, 'coals_scattered', tPour + 0.02, end + 0.015, (m) => [x0 + (x1 - x0) * clamp((tPour + 0.02 + m - go) / (end - go)), y, AZ], 0);
 }
 
 /**
- * The incense man from the moment he has given the bazach to his friend (Tamid 6:3): the empty kaf set down beside the
- * golden altar, "he gives it to him in his hands" — both palms cupped while the friend pours, held so through the warning,
- * "Hakter!" and the withdrawal; then a step to the altar and the incense laid on the coals from his cupped hands, moving
- * them to and fro over the altar ('wave' to-and-fro half; a stand-in for a spreading gesture) ⚙. t = { pour, burn }.
- * Returns when the kaf was set down (it stays there until he takes it up after his prostration).
+ * The coals onto the golden altar (Tamid 6:2: "he heaped up the coals on the altar and levelled them with the rim of the
+ * pan"): he steps up to it, turns them out of the pan over its front, spreads them with the pan, steps back.
+ * D.coals gets { on, spread, burn } (absolute minutes; burn: when the incense is laid on them).
  */
-export function layIncense(S, t, at, friend, H) {
-  S.act(0.05, { pose: 'bow', phase: [0, 0.4], heading: 220 });
-  const tKafDown = S.now();
-  S.act(0.05, { pose: 'bow', phase: [0.7, 1], props: null });
-  S.until(t.pour, { pose: 'stand', face: friend });
-  S.act(0.16, { pose: 'wave', phase: 0, face: friend });
-  S.until(t.burn - 0.06, { pose: 'wave', phase: 0, heading: 270 });
-  const near = [H.gold.max[0] + 0.6, (H.gold.min[1] + H.gold.max[1]) / 2, at[2]];
-  S.shift(near, 0.04, { pose: 'wave', phase: 0, heading: 270 });
-  for (let k = 0; k < 4; k++) S.act(2.6 / 60, { pose: 'wave', phase: [0, 0.5], heading: 270 });
-  S.act(0.04, { pose: 'stand', heading: 270 });
-  S.shift(at, 0.05, { heading: 270 });
-  return tKafDown;
+export function heapCoals(S, H, D) {
+  const at = S.cur.slice(), C = H.goldC;
+  S.shift(H.goldNear, 0.035, { pose: 'stand', heading: 270 });
+  const t = S.now();
+  once(S, 'pour_pan', { heading: 270, props: [`${landing('machtah_gold:coals/0.8>0', C[0], C[1], C[2])}`, null] });
+  const on = t + RELEASE.pour_pan.at[0] * min('pour_pan');
+  S.act(0.3, { pose: 'spread_coals', phase: { cycle: 2.5 }, heading: 270, props: ['machtah_gold', null] });
+  D.coals.push({ on, spread: S.now(), burn: NaN });
+  S.shift(at, 0.045, { pose: 'stand', heading: 270 });
+  return on;
+}
+
+/**
+ * The incense from the moment both men stand before the golden altar (Tamid 6:3; Rambam Temidin uMusafin 3:5–9). I takes
+ * the dish out of the ladle, which he has set on the floor and uncovered, and gives it to his friend F; sets himself
+ * before him with both palms cupped; F pours the incense into them, warns him, sets the dish by, prostrates and goes out.
+ * After "Hakter!" and when all have withdrawn he steps up to the altar and casts it on the coals gently, from the far
+ * side toward himself, "as one sifts fine flour", until it lies over all of them; then steps back and prostrates.
+ * t = { give, pour, burn } (minutes: from when each may begin). Returns { fOut: F starts out, burn: the first of it
+ * lands, up: the ladle is taken up again }.
+ */
+export function incenseService(I, F, t, H, D, at) {
+  const { iAt, fAt, HE } = at, C = H.goldC, kH = 135, kaf = restOf('kaf', iAt, kH), K = kaf.at, lid = [K[0] + 0.1, K[1] - 0.72, HE];
+  const toF = headingOf(iAt[0], iAt[1], fAt[0], fAt[1]);
+  const G = min('give');
+  // the ladle set down behind him, away from the altar; its cover off; the dish taken out of it
+  const kDown = setDown(I, { heading: kH });
+  I.act(0.02, { pose: 'reach_down', phase: [0, 0.4], heading: kH, turn: 0 });
+  const lidOff = I.now() + 0.012;
+  I.act(0.035, { pose: 'reach_down', phase: 0.55, heading: kH, turn: 0 });
+  const dish = I.now();
+  once(I, 'reach_down', { heading: kH, turn: 0, from: 0.6, to: 1, props: ['bazach_open:incense/0.95', null] });
+  // given to his friend, hand to hand
+  const tGive = Math.max(I.now() + 0.05, F.now() + 0.02);
+  I.until(tGive, { pose: 'stand', heading: toF });
+  once(I, 'give', { heading: toF, from: 0, to: GIVE.at });
+  const tHand = I.now();
+  once(I, 'give', { heading: toF, from: GIVE.at, to: 1, props: null });
+  F.until(tGive, { pose: 'stand', face: iAt });
+  once(F, 'give', { face: iAt, from: 0, to: GIVE.at });
+  once(F, 'give', { face: iAt, from: GIVE.at, to: 1, props: ['bazach_open:incense/0.95', null] });
+  // F a step nearer; the incense poured into the cupped palms
+  const u = [(iAt[0] - fAt[0]) * 0.48, (iAt[1] - fAt[1]) * 0.48];                   // the way between them, to one metre = 1
+  const D0 = Math.hypot(iAt[0] - fAt[0], iAt[1] - fAt[1]) * 0.48, fNear = [fAt[0] + (u[0] / D0) * (D0 - 0.74) / 0.48, fAt[1] + (u[1] / D0) * (D0 - 0.74) / 0.48, HE];
+  const cupZ = HE + 1.03 / 0.48, cup = [iAt[0] - (u[0] / D0) * 0.37 / 0.48, iAt[1] - (u[1] / D0) * 0.37 / 0.48];
+  F.shift(fNear, 0.03, { heading: headingOf(fAt[0], fAt[1], iAt[0], iAt[1]) });
+  const tPour = Math.max(t.pour, F.now() + 0.02);
+  F.until(tPour, { pose: 'stand', face: iAt });
+  once(F, 'pour', { face: iAt, props: [landing('bazach_open:incense/0.95>0', cup[0], cup[1], cupZ), null] });
+  F.act(0.01, { pose: 'stand', props: ['bazach_open', null] });
+  const p0 = tPour + RELEASE.pour.at[0] * min('pour'), p1 = tPour + RELEASE.pour.at[1] * min('pour');
+  I.until(p0 - 0.05, { pose: 'cup_hands', phase: null, heading: toF });
+  I.until(p0, { pose: 'cup_hands', heading: toF });
+  for (let k = 1; k <= 5; k++) I.until(p0 + ((p1 - p0) * k) / 5, { pose: 'cup_hands', heading: toF, props: [`handful:incense/${(k * 0.19).toFixed(2)}`, null] });
+  // "take care not to begin in front of you, lest you be burned": F says it to him, face to face
+  F.until(t.warn + 0.1, { pose: 'stand', face: iAt });
+  const back = [fAt[0] + 1.6, fAt[1] + 0.3, HE];
+  F.walk([back], { speed: 0.7 });
+  const side = restOf('bazach_open', back, 0).at;
+  const bDown = setDown(F, { heading: 0 });
+  F.act(0.03, { pose: 'stand', heading: 270 });
+  F.act(PR, { pose: 'prostrate', phase: [0, 1], heading: 270 });
+  const bUp = takeUp(F, ['bazach_open', null], { heading: 0 });
+  win(D, 'bazach_open', bDown, bUp, side, 0);
+  const fOut = F.now();
+  // he waits with it, his face to the altar, until he is told and all have gone
+  I.until(t.burn - 0.05, { pose: 'cup_hands', heading: 270 });
+  I.shift(H.goldNear, 0.04, { pose: 'cup_hands', heading: 270 });
+  const tl = I.now(), L = min('lay_incense');
+  once(I, 'lay_incense', { heading: 270, props: [landing('handful:incense/0.95>0', C[0], C[1], C[2] + 0.12), null] });
+  I.act(0.02, { pose: 'stand', heading: 270, props: null });
+  const burn = tl + RELEASE.lay_incense.at[0] * L, laid = tl + RELEASE.lay_incense.at[1] * L;
+  D.incense.push({ t0: burn, t1: burn + 9 });
+  D.coals[D.coals.length - 1].burn = burn;
+  // on the coals: it spreads from the far side over all of them, and is slowly consumed
+  const f = (m) => { const a = (t0, t1) => clamp((m - t0) / (t1 - t0)); return Math.round(20 * (m < laid - burn ? 0.75 * a(0, laid - burn) : 0.75 * (1 - a(laid - burn + 0.5, 7)))) / 20; };
+  win(D, 'incense_bed', burn, burn + 7.2, [C[0], C[1], C[2] + 0.075], 0, (m) => `incense_bed:incense/${f(m).toFixed(2)}`);
+  // a few steps back, and he prostrates (Tamid 6:3 "and he prostrated and went out"); the ladle taken up, covered
+  const kI = [iAt[0] + 3.6, iAt[1] + 0.2, HE];
+  I.shift(kI, 0.09, { pose: 'stand', heading: 270 });
+  I.act(PR, { pose: 'prostrate', phase: [0, 1], heading: 270 });
+  I.walk([[iAt[0] + 0.9, iAt[1] + 0.3, HE], iAt], { speed: 0.7 });
+  const kUp = takeUp(I, ['kaf_covered', null], { heading: kH });
+  win(D, 'kaf_covered', kDown, lidOff, K, kH);
+  win(D, 'kaf:incense/0.95', lidOff, dish, K, kH);
+  win(D, 'kaf', dish, kUp, K, kH);
+  win(D, 'kaf_cover', lidOff, kUp, lid, 90);
+  return { hand: tHand, fOut, burn, up: I.now() };
 }
 
 /**
@@ -114,31 +232,44 @@ export function buildMorning(ctx, P, W, D) {
   B1.shift(H.stoneTop, 0.07, { heading: 180 });
   // each lamp dressed (Tamid 3:9): the old wick and oil out, a new wick — people's tend_lamp, his right hand at the lamp's
   // mouth, the kuz in his left; the lamps are dark by morning (lit in the afternoon — world-3), so no flame in his hand
+  toOtherHand(B1, 'kuz', false, lampAt(6));
   for (const i of [6, 5, 4, 3, 2]) {
     const L = lampAt(i);
-    B1.act(0.06, { pose: 'stand', face: L, props: [null, 'kuz'] });
+    B1.act(0.06, { pose: 'stand', face: L, props: [null, i === 6 ? 'kuz' : 'kuz:ash/0.3'] });      // (the wicks and ash of each lamp into it, Tamid 3:9)
     B1.act(0.3, { pose: 'tend_lamp', phase: { cycle: 1 / 0.3, off: rand(SEED, 'lp', i) }, face: L });
     D.lampOut[i] = B1.now() - 0.12;
   }
-  B1.act(0.06, { pose: 'stand', heading: 0 });
-  B1.act(0.1, { pose: 'bow', phase: [0, 0.4] });
+  B1.act(0.04, { pose: 'stand', heading: 0 });
+  toOtherHand(B1, 'kuz:ash/0.3', true);
+  B1.act(0.1, { pose: 'reach_down', phase: [0, 0.4] });
   const tKuzDown = B1.now();
-  B1.act(0.08, { pose: 'bow', phase: [0.7, 1], props: null });
+  B1.act(0.08, { pose: 'reach_down', phase: [0.7, 1], props: null });
   B1.shift(H.stoneFoot, 0.07, { heading: 0 });
   B1.walk([[146, 334.8, HE], ...outOfKodesh(P, 337.6), ...downAt(337.6).slice(1), ...toGazit], { speed: WALK });
   B1.hide(B1.now() + 0.01);
   add(D, 'clearing', 1, B1);
 
-  const A1 = Script.from(ic0, H.opener, 90, 'A-clear', ['keys', null]);
-  A1.act(0.07, { pose: 'stand', heading: 270, props: ['teni', null] });
-  A1.walk([H.goldEast], { speed: 1.0 });
-  A1.act(0.1, { pose: 'bow', phase: [0, 0.4], heading: 270 });
-  const tTeniDown = A1.now();
-  A1.act(0.07, { pose: 'bow', phase: [0.7, 1], props: null });
-  A1.act(1.4, { pose: 'kemitzah', phase: { cycle: 3.1 }, heading: 270 });
-  A1.act(0.06, { pose: 'bow', phase: [0, 0.45] });
-  A1.act(0.26, { pose: 'bow', phase: 0.45 });       // the last of it swept into the Teni ⚙
-  A1.act(0.08, { pose: 'bow', phase: [0.7, 1] });
+  const A1 = Script.from(ic0, H.opener, 90, 'A-clear', ['teni', 'keys']);
+  A1.act(0.07, { pose: 'stand', heading: 270 });
+  // "he set the Teni before him, and scooped with his hands, and put into it; at the last he swept the rest into it"
+  // (Tamid 3:9; Rambam Temidin uMusafin 3:4)
+  A1.walk([H.ashStand], { speed: 1.0 });
+  const tTeniDown = setDown(A1, { heading: 215 });
+  A1.act(0.03, { pose: 'stand', heading: 270 });
+  const SC = 11, ash0 = A1.now(), one = min('scoop_ash');
+  for (let q = 0; q < SC; q++) {
+    once(A1, 'scoop_ash', { heading: 270, from: 0, to: 0.3, turn: 0 });
+    once(A1, 'scoop_ash', { heading: 270, from: 0.3, to: 1, turn: 0, props: ['handful:ash/0.85>0', null] });
+    A1.act(0.004, { pose: 'stand', heading: 270, props: null });
+  }
+  const ash1 = A1.now();
+  // the keys, laid by the Teni, in his hand again
+  const keysAt = restOf('limb', H.ashStand, 215, HE, false, -1).at;
+  const tKeysUp = takeUp(A1, [null, 'keys'], { heading: 215 });
+  win(D, 'keys', tTeniDown, tKeysUp, [keysAt[0], keysAt[1], HE], 120);
+  const kth = (t) => clamp(Math.floor((t - ash0) / (one + 0.004) + 0.36) / SC);
+  D.ash = [ash0, ash1, (t) => 0.5 * (1 - kth(t))];
+  const teniFull = (t0) => (m) => { const f = 0.7 * kth(t0 + m); return `teni:ash/${f.toFixed(2)}`; };
   A1.walk([[150, 329.2, HE], ...outOfKodesh(P, 336.2), ...downAt(336.2).slice(1), ...toGazit], { speed: WALK });
   A1.hide(A1.now() + 0.01);
   add(D, 'clearing', 0, A1);
@@ -146,43 +277,38 @@ export function buildMorning(ctx, P, W, D) {
 
   // ------------------------------------------------------------------------------------------------ 2. coal-pan
   // the lottery's winners come out of the Gazit's east door (lotteries.js: incense 3, pan 4 of its circle) ⚙
-  const tableE = [A.silver.max[0] + 1.0, A.silver.min[1] + 1.3, AZ];
+  const tableE = [A.silver.max[0] + 0.7, A.silver.min[1] + 1.3, AZ];
   const toTable = [...fromGazit, way.apronS, way.sw, [200.4, 302.0, AZ], [203.4, 296.0, AZ], [203.4, 284.0, AZ], [207.0, 283.6, AZ]];
   const P1 = Script.from(tl1 - 0.42, P.doors.gazit, 90, 'P-pan');
   P1.walk(toTable, { speed: 1.25 });
   P1.walk([[tableE[0], A.onSilver(2)[1], AZ]], { speed: 0.8 });
-  P1.act(0.07, { pose: 'bow', phase: [0, 0.4], heading: 270 });
+  P1.act(0.07, { pose: 'reach_table', phase: [0, 0.4], heading: 270 });
   const tGoldUp = P1.now();
-  P1.act(0.06, { pose: 'bow', phase: [0.7, 1], props: [null, 'machtah_gold'] });
+  P1.act(0.06, { pose: 'reach_table', phase: [0.7, 1], props: ['machtah_gold', null] });
   P1.walk([[207.0, 283.6, AZ], [203.4, 284.5, AZ], [203.4, 296.0, AZ], A.belowLedge], { speed: WALK });
   P1.shift(A.ledge, 0.05, { heading: 0 });
-  P1.act(0.07, { pose: 'bow', phase: [0, 0.4], heading: hG });
+  P1.act(0.07, { pose: 'reach_down', phase: [0, 0.4], heading: hG });
   const tGoldLedge = P1.now();
-  P1.act(0.05, { pose: 'bow', phase: [0.4, 0.42], props: null });
-  P1.act(0.07, { pose: 'bow', phase: [0.42, 0.45], heading: 0 });
+  P1.act(0.05, { pose: 'reach_down', phase: [0.4, 0.42], props: null });
+  P1.act(0.07, { pose: 'reach_down', phase: [0.42, 0.45], heading: 0 });
   const tSilverOut = P1.now();
-  P1.act(0.07, { pose: 'bow', phase: [0.7, 1], props: ['machtah_silver', null] });
+  P1.act(0.07, { pose: 'reach_down', phase: [0.7, 1], props: ['machtah_silver', null] });
   P1.shift(A.belowLedge, 0.05);
   P1.walk([[203.4, 296.0, AZ], [203.4, 279.5, AZ], [207.5, 275.6, AZ], [R.east, R.foot - 1.5, AZ]], { speed: 1.2 });
   // up on the east of the ramp and round the altar to the right — SE, NE, NW — to the incense pile at the SW (Zevachim 6:3)
   P1.walk([[R.east, R.foot + 0.6, AZ], [R.east, R.head - 0.8, A.ZT], [R.east, R.head + 0.8, A.ZT]], { speed: RAMP });
   P1.walk([[A.wk.E, A.wk.S + 0.1, A.ZT], [A.wk.E, A.wk.N, A.ZT], [A.wk.W + 0.1, A.wk.N, A.ZT], A.scoopAt], { speed: 1.1 });
   P1.act(0.05, { pose: 'stand', heading: 90 });
-  P1.act(0.3, { pose: 'sweep', phase: { cycle: 2.0 }, heading: 90 });
-  P1.act(0.13, { pose: 'bow', phase: [0, 0.45], heading: 90 });
-  const tScoop = P1.now();
-  P1.act(0.08, { pose: 'bow', phase: [0.7, 1] });
+  const tScoop = scoopCoals(P1, 90);
   P1.walk([[A.wk.W + 0.1, A.wk.S, A.ZT], [R.west, R.head + 0.8, A.ZT], [R.west, R.head - 0.8, A.ZT], [R.west, R.foot + 0.6, AZ], [R.west, R.foot - 1.4, AZ],
     [207.5, 275.6, AZ], [203.4, 279.5, AZ], [203.4, 296.0, AZ], A.belowLedge], { speed: RAMP });
   P1.shift(A.ledge, 0.05, { heading: 270 });
-  const { down: tStoop, pour: tPour } = stoopPour(P1, A);
+  const { pour: tPour, full: tFull } = stoopPour(P1, A);
   if (!sab) {
     // the scattered coals swept west into the amah's open channel (Tamid 5:5) ⚙
     P1.shift(A.belowLedge, 0.05);
     P1.walk([[203.6, 302.6, AZ]], { speed: 0.8 });
-    P1.act(0.05, { pose: 'bow', phase: [0, 0.42], heading: 270 });
-    P1.shift([A.amahX + 0.7, 302.6, AZ], 0.22, { pose: 'bow', phase: 0.42, heading: 270 });
-    P1.act(0.06, { pose: 'bow', phase: [0.7, 1] });
+    sweepCoals(P1, D, A, AZ, tPour);
     P1.walk([A.belowLedge], { speed: 0.9 });
     P1.shift(A.ledge, 0.05, { heading: 0 });
   } else {
@@ -191,43 +317,43 @@ export function buildMorning(ctx, P, W, D) {
     const ps = A.psachter;
     P1.shift(A.belowLedge, 0.05);
     P1.walk([[ps[0] + 0.9, ps[1] + 0.35, AZ]], { speed: 0.8 });
-    P1.act(0.05, { pose: 'bow', phase: [0, 0.45], face: ps });
+    P1.act(0.05, { pose: 'reach_down', phase: [0, 0.45], face: ps });
     const tTurn = P1.now() + 0.05;
-    P1.act(0.14, { pose: 'bow', phase: 0.48, face: ps });
-    P1.act(0.07, { pose: 'bow', phase: [0.7, 1], face: ps });
+    P1.act(0.14, { pose: 'reach_down', phase: 0.48, face: ps });
+    P1.act(0.07, { pose: 'reach_down', phase: [0.7, 1], face: ps });
     P1.walk([A.belowLedge], { speed: 0.9 });
     P1.shift(A.ledge, 0.05, { heading: 0 });
+    win(D, 'coals_scattered', tPour + 0.02, tTurn, ps, 0);
     win(D, 'psachter', cp0 - 1, tTurn, ps, 75);
     win(D, 'psachter_inverted', tTurn, LK0, ps, 75);
   }
-  P1.act(0.07, { pose: 'bow', phase: [0, 0.42], heading: 0 });
+  P1.act(0.07, { pose: 'reach_down', phase: [0, 0.42], heading: 0 });
   const tSilverBack = P1.now();
-  P1.act(0.05, { pose: 'bow', phase: [0.7, 1], props: null });
-  P1.act(0.07, { pose: 'bow', phase: [0, 0.42], heading: hG });
+  P1.act(0.05, { pose: 'reach_down', phase: [0.7, 1], props: null });
+  P1.act(0.07, { pose: 'reach_down', phase: [0, 0.42], heading: hG });
   const tGoldTaken = P1.now();
-  P1.act(0.05, { pose: 'bow', phase: [0.7, 1], props: ['machtah_gold', null] });
-  P1.shift(A.belowLedge, 0.05, { pose: 'carry' });
+  P1.act(0.05, { pose: 'reach_down', phase: [0.7, 1], props: ['machtah_gold:coals/0.8', null] });
+  P1.shift(A.belowLedge, 0.05, { pose: 'stand' });
   const gP = [199.4, 321.6, AZ];
-  P1.walkBy(Math.max(P1.now() + 0.12, mg - 0.12), [[200.4, 302.0, AZ], way.sw, [197.8, 318.6, AZ], gP], { pose: 'carry_walk' });
+  P1.walkBy(Math.max(P1.now() + 0.12, mg - 0.12), [[200.4, 302.0, AZ], way.sw, [197.8, 318.6, AZ], gP], { pose: 'walk' });
   add(D, 'gazit', 4, P1);
-  win(D, 'machtah_gold', W.VS[1], tGoldUp, A.onSilver(2), 90);
-  win(D, 'machtah_gold', tGoldLedge, tGoldTaken, A.goldOnLedge, 90);
+  win(D, 'machtah_gold', W.VS[1], tGoldUp, A.onSilver(2), 270);
+  win(D, 'machtah_gold', tGoldLedge, tGoldTaken, A.goldOnLedge, hG, filling(tGoldLedge, tPour, tFull));
   D.silverOut.push([tSilverOut, tSilverBack]);
-  D.glow.push({ t0: tScoop, t1: tStoop, slot: ['gazit', 4], hand: true });
-  D.glow.push({ t0: tPour, t1: tGoldTaken, at: [A.goldOnLedge[0], A.goldOnLedge[1], A.goldOnLedge[2] + 0.12] });
   cue(D, 'pan', Math.max(cp0 + CUE_LEAD, tScoop - 0.35), { caption: TEXT.pan, at: [A.scoopAt[0], A.scoopAt[1], A.ZT], range: 34, id: 'coal-pan' });
   cue(D, 'spill', tPour + 0.05, { caption: sab ? TEXT.spillShabbat : TEXT.spill, at: nearSW, range: 30, id: 'coal-pan-spill' });
 
   // the incense man and his friend: the kaf, with the bazach in it, from the silver table (Tamid 5:4) ⚙
   const I1 = Script.from(tl1 - 0.46, P.doors.gazit, 90, 'I');
   const F1 = Script.from(tl1 - 0.36, P.doors.gazit, 90, 'F');
-  I1.walk(toTable, { speed: 1.25 });
+  I1.walk([...toTable.slice(0, -1), [206.4, 283.7, AZ], [208.6, 284.2, AZ]], { speed: 1.25 });
+  if (I1.now() < tGoldUp + 0.1) I1.until(tGoldUp + 0.1, { pose: 'stand', heading: 215 });      // (the man of the pan first)
   I1.walk([[tableE[0], A.onSilver(3)[1], AZ]], { speed: 0.8 });
-  I1.act(0.07, { pose: 'bow', phase: [0, 0.4], heading: 270 });
+  I1.act(0.07, { pose: 'reach_table', phase: [0, 0.4], heading: 270 });
   const tKafUp = I1.now();
   // the kaf with the bazach full of incense in it, its cover and the cloth over it (Tamid 5:4 — people's kaf_covered),
   // carried by its handle in one hand
-  I1.act(0.06, { pose: 'bow', phase: [0.7, 1], props: ['kaf_covered', null] });
+  I1.act(0.06, { pose: 'reach_table', phase: [0.7, 1], props: ['kaf_covered', null] });
   I1.walk([[207.0, 283.6, AZ], [203.4, 284.5, AZ], [203.4, 296.0, AZ], [202.4, 299.2, AZ]], { speed: STROLL, pose: 'walk' });
   I1.until(tGoldTaken + 0.04, { pose: 'stand', face: A.ledge, sway: 8, seed: SEED + 3 });
   const gI = [199.4, 323.6, AZ];
@@ -239,7 +365,7 @@ export function buildMorning(ctx, P, W, D) {
   F1.walkBy(mg - 0.05, [[201.4, 303.0, AZ], [199.9, 309.6, AZ], [197.2, 318.8, AZ], gF]);
   add(D, 'gazit', 3, I1);
   add(D, 'servers', SRV.F, F1);
-  win(D, 'kaf_covered', W.VS[1], tKafUp, A.onSilver(3), 90);
+  win(D, 'kaf_covered', W.VS[1], tKafUp, A.onSilver(3), 270);
 
   // ------------------------------------------------------------------------------------------------ 3. the magrefah
   // A comes back from the Gazit; as the others arrive he takes up the magrefah and throws it down (Tamid 5:6) ⚙
@@ -247,9 +373,9 @@ export function buildMorning(ctx, P, W, D) {
   A2.walk([...fromGazit, way.apronS, [198.8, 318.6, AZ]], { speed: WALK });
   A2.until(mg - 0.32, { pose: 'stand', face: A.ledge, sway: 10, seed: SEED + 5 });
   A2.walk([[A.magrefahRest[0] + 0.35, A.magrefahRest[1] + 0.95, AZ]], { speed: 1.0 });
-  A2.act(0.07, { pose: 'bow', phase: [0, 0.42], heading: 190 });
+  A2.act(0.07, { pose: 'reach_down', phase: [0, 0.42], heading: 190 });
   const tMagUp = A2.now();
-  A2.act(0.06, { pose: 'bow', phase: [0.7, 1], props: ['magrefah', null] });
+  A2.act(0.06, { pose: 'reach_down', phase: [0.7, 1], props: ['magrefah', null] });
   A2.walkBy(mg - 0.06, [A.throwAt], { speed: 1.0 });
   A2.act(0.02, { pose: 'throw', phase: [0, 0.38], heading: 268 });
   A2.act(0.02, { pose: 'throw', phase: [0.38, 0.55] });
@@ -328,25 +454,25 @@ export function buildMorning(ctx, P, W, D) {
 
   // A: "took the Teni, prostrated and went out" (Tamid 6:1) — he sets it beside him while he lies full length ⚙
   const kA = [137.8, 331.6, HE], kB = [137.8, 328.4, HE], kP = [138.0, 330.6, HE];
-  const beside = (k) => [k[0] - 0.4, k[1] + (k[1] > ax ? 1.2 : -1.2), HE];
+  const besideA = restOf('teni', kA, 20), besideB = restOf('kuz', kB, 160), besideP = restOf('machtah_gold', kP, 200);
   A2.until(ih0 + 0.5, { pose: 'stand', heading: 270, sway: 6, seed: SEED + 8 });
-  A2.walk([...upSteps(P, 322.6, 327.6), ...intoKodesh(P, 331.0), [H.teniAt[0] + 0.85, H.teniAt[1] + 0.3, HE]], { speed: WALK });
-  A2.act(0.07, { pose: 'bow', phase: [0, 0.42], heading: 240 });
+  A2.walk([...upSteps(P, 322.6, 327.6), ...intoKodesh(P, 331.0), standFor('teni', H.teniAt, 240)], { speed: WALK });
+  A2.act(0.07, { pose: 'reach_down', phase: [0, 0.42], heading: 240 });
   const tTeniUp = A2.now();
-  A2.act(0.06, { pose: 'bow', phase: [0.7, 1], props: ['teni', null] });
-  A2.walk([kA], { speed: 0.8, pose: 'carry_walk' });
-  A2.act(0.06, { pose: 'bow', phase: [0, 0.4], heading: 20 });
+  A2.act(0.06, { pose: 'reach_down', phase: [0.7, 1], props: ['teni:ash/0.7', null] });
+  A2.walk([kA], { speed: 0.8, pose: 'walk' });
+  A2.act(0.06, { pose: 'reach_down', phase: [0, 0.4], heading: 20 });
   const tTeniBeside = A2.now();
-  A2.act(0.05, { pose: 'bow', phase: [0.7, 1], props: null });
+  A2.act(0.05, { pose: 'reach_down', phase: [0.7, 1], props: null });
   A2.act(0.04, { pose: 'stand', heading: 270 });
   A2.act(PR, { pose: 'prostrate', phase: [0, 1], heading: 270 });
-  A2.act(0.06, { pose: 'bow', phase: [0, 0.4], heading: 20 });
+  A2.act(0.06, { pose: 'reach_down', phase: [0, 0.4], heading: 20 });
   const tTeniBeside1 = A2.now();
-  A2.act(0.05, { pose: 'bow', phase: [0.7, 1], props: ['teni', null] });
+  A2.act(0.05, { pose: 'reach_down', phase: [0.7, 1], props: ['teni:ash/0.7', null] });
   const aTop = [topX, 322.0, HE];
-  A2.walk([[150, 329.0, HE], ...outOfKodesh(P, 324.6), aTop], { speed: WALK, pose: 'carry_walk' });
-  win(D, 'teni', tTeniDown, tTeniUp, H.teniAt, 80);
-  win(D, 'teni', tTeniBeside, tTeniBeside1, beside(kA), 80);
+  A2.walk([[150, 329.0, HE], ...outOfKodesh(P, 324.6), aTop], { speed: WALK, pose: 'walk' });
+  win(D, 'teni', tTeniDown, tTeniUp, H.teniAt, 80, teniFull(tTeniDown));
+  win(D, 'teni:ash/0.7', tTeniBeside, tTeniBeside1, besideA.at, 80);
 
   // B: the eastern lamp cleaned, the western left; the Kuz from the second step (Tamid 6:1)
   B2.until(ih0 + 1.2, { pose: 'stand', heading: 270, sway: 6, seed: SEED + 9 });
@@ -357,47 +483,43 @@ export function buildMorning(ctx, P, W, D) {
   D.lampOut[0] = B2.now() - 0.12;
   const tLamp0 = D.lampOut[0];
   B2.act(0.06, { pose: 'stand', heading: 0 });
-  B2.act(0.08, { pose: 'bow', phase: [0, 0.42] });
+  B2.act(0.08, { pose: 'reach_down', phase: [0, 0.42] });
   const tKuzUp = B2.now();
-  B2.act(0.07, { pose: 'bow', phase: [0.7, 1], props: ['kuz', null] });
+  B2.act(0.07, { pose: 'reach_down', phase: [0.7, 1], props: ['kuz:ash/0.3', null] });
   B2.shift(H.stoneFoot, 0.07, { heading: 0 });
   B2.walk([kB], { speed: 0.9 });
-  B2.act(0.06, { pose: 'bow', phase: [0, 0.4], heading: 160 });
+  B2.act(0.06, { pose: 'reach_down', phase: [0, 0.4], heading: 160 });
   const tKuzBeside = B2.now();
-  B2.act(0.05, { pose: 'bow', phase: [0.7, 1], props: null });
+  B2.act(0.05, { pose: 'reach_down', phase: [0.7, 1], props: null });
   B2.act(0.04, { pose: 'stand', heading: 270 });
   B2.act(PR, { pose: 'prostrate', phase: [0, 1], heading: 270 });
-  B2.act(0.06, { pose: 'bow', phase: [0, 0.4], heading: 160 });
+  B2.act(0.06, { pose: 'reach_down', phase: [0, 0.4], heading: 160 });
   const tKuzBeside1 = B2.now();
-  B2.act(0.05, { pose: 'bow', phase: [0.7, 1], props: ['kuz', null] });
+  B2.act(0.05, { pose: 'reach_down', phase: [0.7, 1], props: ['kuz:ash/0.3', null] });
   const bTop = [topX, 323.9, HE];
   B2.walk([[150, 329.0, HE], ...outOfKodesh(P, 324.6), bTop], { speed: WALK });
-  win(D, 'kuz', tKuzDown, tKuzUp, H.kuzAt, 90);
-  win(D, 'kuz', tKuzBeside, tKuzBeside1, beside(kB), 90);
+  win(D, 'kuz:ash/0.3', tKuzDown, tKuzUp, H.kuzAt, 90);
+  win(D, 'kuz:ash/0.3', tKuzBeside, tKuzBeside1, besideB.at, besideB.h);
   cue(D, 'lamp0', tLamp0, { caption: TEXT.lamp, at: [H.stoneTop[0], H.stoneTop[1] + 3, HE], range: 26, id: 'into-heichal-lamp' });
 
   // P: the coals heaped on the golden altar and spread with the rim of the pan (Tamid 6:2) ⚙ the pan set by him to prostrate
-  P1.until(ih0 + 2.2, { pose: 'carry', heading: 270, sway: 6, seed: SEED + 10 });
-  P1.walk([...upSteps(P, 322.2, 328.2), ...intoKodesh(P, 330.5), H.goldEast], { speed: CARRY, pose: 'carry_walk' });
-  P1.act(0.05, { pose: 'carry', heading: 270 });
-  P1.act(0.14, { pose: 'pour', phase: [0, 1], heading: 270 });
-  const tHeap = P1.now() - 0.06;
-  P1.act(0.26, { pose: 'sweep', phase: { cycle: 1.7 }, heading: 270 });
+  P1.until(ih0 + 2.2, { pose: 'stand', heading: 270, sway: 6, seed: SEED + 10 });
+  P1.walk([...upSteps(P, 322.2, 328.2), ...intoKodesh(P, 330.5), H.goldEast], { speed: CARRY, pose: 'walk' });
+  P1.act(0.05, { pose: 'stand', heading: 270 });
+  const tHeap = heapCoals(P1, H, D);
   P1.walk([kP], { speed: 0.7, pose: 'walk' });
-  P1.act(0.06, { pose: 'bow', phase: [0, 0.4], heading: 200 });
+  P1.act(0.06, { pose: 'reach_down', phase: [0, 0.4], heading: 200 });
   const tPanDown = P1.now();
-  P1.act(0.05, { pose: 'bow', phase: [0.7, 1], props: null });
+  P1.act(0.05, { pose: 'reach_down', phase: [0.7, 1], props: null });
   P1.act(0.04, { pose: 'stand', heading: 270 });
   P1.act(PR, { pose: 'prostrate', phase: [0, 1], heading: 270 });
-  P1.act(0.06, { pose: 'bow', phase: [0, 0.4], heading: 200 });
+  P1.act(0.06, { pose: 'reach_down', phase: [0, 0.4], heading: 200 });
   const tPanUp = P1.now();
-  P1.act(0.05, { pose: 'bow', phase: [0.7, 1], props: ['machtah_gold', null] });
+  P1.act(0.05, { pose: 'reach_down', phase: [0.7, 1], props: ['machtah_gold', null] });
   const pTop = [topX + 1.2, 323.0, HE];
-  P1.walk([[150, 329.0, HE], ...outOfKodesh(P, 324.6), pTop], { speed: WALK, pose: 'carry_walk' });
-  P1.act(0.05, { pose: 'carry', heading: 90 });
-  win(D, 'machtah_gold', tPanDown, tPanUp, [kP[0] - 0.4, kP[1] - 1.2, HE], 120);
-  D.glow.push({ t0: tGoldTaken, t1: tHeap, slot: ['gazit', 4], hand: false });
-  D.coals.push({ on: tHeap, burn: NaN });
+  P1.walk([[150, 329.0, HE], ...outOfKodesh(P, 324.6), pTop], { speed: WALK, pose: 'walk' });
+  P1.act(0.05, { pose: 'stand', heading: 90 });
+  win(D, 'machtah_gold', tPanDown, tPanUp, besideP.at, besideP.h);
   cue(D, 'heap', tHeap + 0.02, { caption: TEXT.heap, at: H.goldEast, range: 26, id: 'into-heichal-heap' });
 
   // I and F wait on the third rovad (the north part is the brothers')
@@ -409,42 +531,24 @@ export function buildMorning(ctx, P, W, D) {
 
   // ------------------------------------------------------------------------------------------------ 5. the incense
   const kt = { enter: k0 + 0.1, give: k0 + 0.6, pour: k0 + 0.84, warn: k0 + 1.0, out: k0 + 1.14, hakter: k0 + 1.45, withdraw: k0 + 1.62, burn: k0 + 2.3 };
-  const iAt = H.goldEast, fAt = [H.goldEast[0] + 0.5, H.goldEast[1] + 1.9, HE];
+  const iAt = H.goldEast, fAt = [H.goldEast[0] + 0.4, H.goldEast[1] + 2.26, HE];
   I1.until(kt.enter, { pose: 'stand', heading: 270 });
   I1.walk([[topX - 0.6, 322.6, HE], ...intoKodesh(P, 330.2), iAt], { speed: WALK, pose: 'walk' });
-  I1.until(kt.give, { pose: 'stand', heading: 270 });
-  I1.act(0.1, { pose: 'stand', face: fAt });
-  const tKafDown = layIncense(I1, kt, iAt, fAt, H);
-  const tBurn = kt.burn + 0.08;
-  const kI = [137.9, 330.2, HE];
-  I1.shift(kI, 0.07, { pose: 'stand', heading: 270 });
-  I1.act(PR, { pose: 'prostrate', phase: [0, 1], heading: 270 });
-  I1.shift([iAt[0] + 1.0, iAt[1] - 0.5, HE], 0.07, { heading: 220 });
-  I1.act(0.06, { pose: 'bow', phase: [0, 0.42] });
-  const tKafUp2 = I1.now();
-  I1.act(0.05, { pose: 'bow', phase: [0.7, 1], props: ['kaf_covered', null] });    // the cover put back on ⚙ (Tamid 7:2)
-  const tIOut = I1.now();
-  win(D, 'kaf', tKafDown, tKafUp2, [iAt[0] - 0.2, iAt[1] - 1.1, HE], 90);
   F1.until(kt.enter + 0.05, { pose: 'stand', heading: 270 });
   F1.walk([[topX - 0.6, 324.2, HE], ...intoKodesh(P, 331.4), fAt], { speed: WALK });
-  F1.until(kt.give + 0.08, { pose: 'stand', face: iAt });
-  F1.act(0.06, { pose: 'carry', face: iAt, props: ['bazach', null] });
-  F1.until(kt.pour, { pose: 'carry', face: iAt });
-  F1.act(0.14, { pose: 'pour', phase: [0, 1], face: iAt });
-  F1.until(kt.warn, { pose: 'carry', face: iAt });
-  F1.act(0.12, { pose: 'point', face: H.goldC });
-  F1.until(kt.out, { pose: 'carry', face: iAt });
-  F1.walk([[150, 331.8, HE], ...outOfKodesh(P, 325.6), [topX, 325.6, HE]], { speed: WALK, pose: 'carry_walk' });
-  F1.act(0.05, { pose: 'carry', heading: 90 });
-  cue(D, 'bazach', kt.give + 0.05, { caption: TEXT.bazach, at: iAt, range: 22, id: 'ketoret-bazach' });
+  const inc = incenseService(I1, F1, kt, H, D, { iAt, fAt, HE });
+  const tBurn = inc.burn;
+  kt.out = inc.fOut;
+  const tIOut = I1.now();
+  F1.walk([[150, 331.8, HE], ...outOfKodesh(P, 325.6), [topX, 325.6, HE]], { speed: WALK, pose: 'walk' });
+  F1.act(0.05, { pose: 'stand', heading: 90 });
+  cue(D, 'bazach', inc.hand, { caption: TEXT.bazach, at: iAt, range: 22, id: 'ketoret-bazach' });
   cue(D, 'warn', kt.warn + 0.02, { caption: TEXT.warn, at: iAt, range: 22, id: 'ketoret-warn' });
   // "Hakter!" from the head of the steps; then everyone withdraws (Tamid 6:3; Yoma 44a)
   M1.until(kt.hakter, { pose: 'stand', heading: 270, sway: 4, seed: SEED + 13 });
   M1.act(0.12, { pose: 'point', heading: 268 });
   cue(D, 'hakter', kt.hakter + 0.02, { caption: TEXT.hakter, at: uM, range: 60, id: 'ketoret-hakter' });
   cue(D, 'burn', tBurn + 0.05, { caption: TEXT.burn, at: iAt, range: 30, id: 'ketoret-burn' });
-  D.incense.push({ t0: tBurn, t1: tBurn + 9 });
-  D.coals[D.coals.length - 1].burn = tBurn;
 
   // the withdrawal: the brothers and the memuneh to the north of the altar; the servers south-west of it ⚙
   const north = P.north;
@@ -458,12 +562,12 @@ export function buildMorning(ctx, P, W, D) {
   M1.act(0.05, { pose: 'stand', heading: 250 });
   const south = P.south;
   const toSouth = (S, k, tGo, h = 20) => {
-    S.until(tGo, { pose: S.props[0] ? 'carry' : 'stand', heading: 90, sway: 4, seed: SEED + 80 + k });
-    S.walk([[steps.foot, 321.2, AZ], [P.apronX, 320.9, AZ], way.sw, [200.6, 302.4, AZ], south[k]], { speed: 1.0, pose: S.props[0] ? 'carry_walk' : 'walk' });
-    S.act(0.05, { pose: S.props[0] ? 'carry' : 'stand', heading: h });
+    S.until(tGo, { pose: 'stand', heading: 90, sway: 4, seed: SEED + 80 + k });
+    S.walk([[steps.foot, 321.2, AZ], [P.apronX, 320.9, AZ], way.sw, [200.6, 302.4, AZ], south[k]], { speed: 1.0, pose: 'walk' });
+    S.act(0.05, { pose: 'stand', heading: h });
   };
-  A2.act(0.05, { pose: 'carry', heading: 90 });
-  B2.act(0.05, { pose: 'carry', heading: 90 });
+  A2.act(0.05, { pose: 'stand', heading: 90 });
+  B2.act(0.05, { pose: 'stand', heading: 90 });
   toSouth(A2, 0, kt.withdraw + 0.02);
   toSouth(B2, 1, kt.withdraw + 0.05);
   toSouth(P1, 2, kt.withdraw + 0.08);
@@ -530,11 +634,13 @@ export function buildMorning(ctx, P, W, D) {
   // the brothers go in, prostrate together, come out (Tamid 7:1) ⚙
   const PB = kIn + 0.92;
   const kneel = P.kneel;
+  // six files through the gate, in the order of their places: those who kneel furthest in go in first and come out last
+  const lane = (k) => ax + ((k % 6) - 2.5) * 1.35, place = (k) => (2 - Math.floor(k / 6)) * 6 + (k % 6);
   BR.forEach((S, k) => {
-    S.until(kIn + 0.018 * k + (sab && k < 2 ? 0.3 : 0), { pose: 'stand', heading: 270, sway: 6, seed: SEED + 120 + k });
+    S.until(kIn + 0.018 * place(k) + (sab && k < 2 ? 0.3 : 0), { pose: 'stand', heading: 270, sway: 6, seed: SEED + 120 + k });
     const kn = kneel[k];
     const yS = 333.6 + (k % 4) * 1.2;
-    S.walk([[P.apronX + 0.4, 339.6, AZ], [steps.foot, yS, AZ], ...upSteps(P, yS, ax + (k % 2 ? 1.0 : -1.0)).slice(1), ...intoKodesh(P, kn[1] > ax ? ax + 1.2 : ax - 1.2), kn], { speed: 1.05 + 0.1 * rand(SEED, 'ks', k) });
+    S.walk([[P.apronX + 0.4, 339.6, AZ], [steps.foot, yS, AZ], ...upSteps(P, yS, lane(k)).slice(1), ...intoKodesh(P, lane(k), lane(k)), kn], { speed: 1.08 + 0.03 * rand(SEED, 'ks', k) });
     // together, but each a breath apart (not in lockstep) ⚙
     S.until(PB - 0.04 + 0.012 * rand(SEED, 'pb', k), { pose: 'stand', heading: 270 });
     S.act(PR, { pose: 'prostrate', phase: [0, 1], heading: 270 });
@@ -559,7 +665,8 @@ export function buildMorning(ctx, P, W, D) {
   const bRaise = bk0 + CUE_LEAD, bDown = bk0 + BLESS_DOWN;
   BR.forEach((S, k) => {
     const sp = bSpot(k);
-    S.walk([[150, S.cur[1] > ax ? ax + 1.0 : ax - 1.0, HE], ...outOfKodesh(P, sp[1]), sp], { speed: 0.95 + 0.1 * rand(SEED, 'bs', k) });
+    S.act(0.02 * Math.floor(k / 6) + 0.004 * (k % 6), { pose: 'stand', heading: 270 });
+    S.walk([...outOfKodesh(P, sp[1], lane(k)), sp], { speed: 0.98 + 0.02 * rand(SEED, 'bs', k) });
     S.act(0.06, { pose: 'stand', heading: 90 });
     S.until(bRaise + 0.01 * (k % 5), { pose: 'stand', heading: 90, sway: 3, seed: SEED + 140 + k });
     S.until(bDown, { pose: 'raise_hands', heading: 90 });
@@ -573,7 +680,7 @@ export function buildMorning(ctx, P, W, D) {
   const five = [[A2, [r0.X, 321.4, r0.Z]], [B2, [r0.X, 323.5, r0.Z]], [P1, [r1.X, 321.4, r1.Z]], [I1, [r1.X, 323.5, r1.Z]], [F1, [r2.X, 321.8, r2.Z]]];
   five.forEach(([S, sp], j) => {
     // (the kaf "and its cover in one hand", Tamid 7:2: by the handle — stand / walk)
-    const [hp, wp] = S === I1 ? ['stand', 'walk'] : ['carry', 'carry_walk'];
+    const [hp, wp] = S === I1 ? ['stand', 'walk'] : ['stand', 'walk'];
     S.until(bk0 - 1.6 + 0.08 * j, { pose: hp, heading: 20, sway: 5, seed: SEED + 160 + j });
     S.walk([way.sw, [P.apronX, 320.9, AZ], [steps.foot, sp[1], AZ], sp], { speed: 0.9, pose: wp });
     S.act(0.06, { pose: hp, heading: 90 });
@@ -615,13 +722,13 @@ export function buildMorning(ctx, P, W, D) {
       out.after[k] = S;
     } else if (k === 16) {
       S.walk([[steps.foot, 321.6, AZ], [A.magrefahLand[0] + 0.9, A.magrefahLand[1] + 0.5, AZ]], { speed: 1.0 });
-      S.act(0.07, { pose: 'bow', phase: [0, 0.42], heading: 250 });
+      S.act(0.07, { pose: 'reach_down', phase: [0, 0.42], heading: 250 });
       const tPick = S.now();
-      S.act(0.06, { pose: 'bow', phase: [0.7, 1], props: ['magrefah', null] });
+      S.act(0.06, { pose: 'reach_down', phase: [0.7, 1], props: ['magrefah', null] });
       S.walk([[A.magrefahRest[0] + 0.4, A.magrefahRest[1] + 1.0, AZ]], { speed: 1.0 });
-      S.act(0.07, { pose: 'bow', phase: [0, 0.42], heading: 190 });
+      S.act(0.07, { pose: 'reach_down', phase: [0, 0.42], heading: 190 });
       const tRest = S.now();
-      S.act(0.06, { pose: 'bow', phase: [0.7, 1], props: null });
+      S.act(0.06, { pose: 'reach_down', phase: [0.7, 1], props: null });
       S.walk([[200.4, 302.0, AZ], [203.4, 296.0, AZ], [203.4, 279.5, AZ], [196.0, 279.0, AZ], ...[...way.medichinOut].reverse(), P.doors.medichin], { speed: WALK });
       S.hide(S.now() + 0.01);
       win(D, 'magrefah', mg + 0.006, tPick, A.magrefahLand, 262);
@@ -641,19 +748,24 @@ export function buildMorning(ctx, P, W, D) {
   // the five: the inner altar's and the Menorah's ashes to Beit HaDeshen (site altar.beit-hadeshen), then the vessels
   // back on the silver table ⚙; out by the south chambers
   const dsh = A.deshenStand;
-  const vesselsBack = (S, k, name, ash) => {
+  const vesselsBack = (S, k, name, ash, after = 0) => {
     const path = [[steps.foot, 321.0, AZ], [P.apronX, 320.9, AZ], way.sw, [200.4, 302.0, AZ], [203.4, 296.0, AZ], [203.4, 279.5, AZ]];
     const cw = S === I1 ? 'walk' : 'carry_walk';
     if (ash) {
-      S.walk([...path, [207.5, 275.4, AZ], [224.6, 273.6, AZ], [dsh[0] + 0.4 * k, dsh[1] - 0.6 + 0.9 * k, AZ]], { speed: 1.0, pose: 'carry_walk' });
-      S.act(0.04, { pose: 'carry', heading: 270 });
-      S.act(0.14, { pose: 'pour', phase: [0, 1], heading: 270 });
-      S.walk([[224.6, 273.6, AZ], [207.5, 275.4, AZ], [tableE[0], A.onSilver(k)[1], AZ]], { speed: 1.0, pose: 'carry_walk' });
-    } else S.walk([...path, [207.0, 283.6, AZ], [tableE[0], A.onSilver(k)[1], AZ]], { speed: 1.0, pose: cw });
-    S.act(0.06, { pose: 'bow', phase: [0, 0.4], heading: 270 });
+      S.walk([...path, [207.5, 275.4, AZ], [224.6, 273.6, AZ], [dsh[0] + 0.4 * k, dsh[1] - 0.6 + 0.9 * k, AZ]], { speed: 1.0, pose: 'walk' });
+      S.act(0.04, { pose: 'stand', heading: 270 });
+      once(S, 'pour_low', { heading: 255, props: [landing(`${name}:ash/${k ? 0.3 : 0.7}>0`, dsh[0] + 0.4 * k - 1.05, dsh[1] - 0.6 + 0.9 * k, AZ + 0.1), null] });
+      S.act(0.02, { pose: 'stand', heading: 255, props: [name, null] });
+      S.walk([[224.6, 273.6, AZ], [207.5, 275.4, AZ], [tableE[0], A.onSilver(k)[1], AZ]], { speed: 1.0, pose: 'walk' });
+    } else { // round the table's north end, one after another
+      S.walk([...path.slice(0, -1), [203.4, 283.7, AZ], ...(after ? [[206.4, 283.7, AZ], [208.6, 284.2, AZ]] : [[207.0, 283.6, AZ]])], { speed: 1.0, pose: cw });
+      if (after && S.now() < after + 0.1) S.until(after + 0.1, { pose: 'stand', heading: 215 });
+      S.walk([[tableE[0], A.onSilver(k)[1], AZ]], { speed: 0.9, pose: cw });
+    }
+    S.act(0.06, { pose: 'reach_table', phase: [0, 0.4], heading: 270 });
     const tDown = S.now();
-    S.act(0.05, { pose: 'bow', phase: [0.7, 1], props: null });
-    S.walk([[203.4, 279.5, AZ], [196.0, 279.0, AZ], ...[...way.medichinOut].reverse(), P.doors.medichin], { speed: WALK });
+    S.act(0.05, { pose: 'reach_table', phase: [0.7, 1], props: null });
+    S.walk([[207.4, 279.2, AZ], [203.4, 278.9, AZ], [196.0, 279.0, AZ], ...[...way.medichinOut].reverse(), P.doors.medichin], { speed: WALK });
     S.hide(S.now() + 0.01);
     if (name) out.after[name] = tDown;
     return tDown;
@@ -661,11 +773,13 @@ export function buildMorning(ctx, P, W, D) {
   const tTeniBack = vesselsBack(A2, 0, 'teni', true);
   const tKuzBack = vesselsBack(B2, 1, 'kuz', true);
   const tGoldBack = vesselsBack(P1, 2, 'machtah_gold', false);
-  const tKafBack = vesselsBack(I1, 3, 'kaf', false);
-  F1.walk([[steps.foot, 321.6, AZ], [P.apronX, 320.9, AZ], way.sw, [200.4, 302.0, AZ], [203.4, 296.0, AZ], [203.4, 283.0, AZ], [207.0, 283.6, AZ], [tableE[0] + 0.6, A.onSilver(3)[1] + 0.6, AZ]], { speed: 1.0, pose: 'carry_walk' });
-  F1.act(0.06, { pose: 'bow', phase: [0, 0.4], heading: 260 });
-  F1.act(0.05, { pose: 'bow', phase: [0.7, 1], props: null });     // the bazach back into the kaf ⚙
-  F1.walk([[203.4, 279.5, AZ], [196.0, 279.0, AZ], ...[...way.medichinOut].reverse(), P.doors.medichin], { speed: WALK });
+  const tKafBack = vesselsBack(I1, 3, 'kaf', false, tGoldBack);
+  F1.walk([[steps.foot, 321.6, AZ], [P.apronX, 320.9, AZ], way.sw, [200.4, 302.0, AZ], [203.4, 296.0, AZ], [203.4, 283.7, AZ], [207.6, 285.0, AZ], [209.2, 286.4, AZ]], { speed: 1.0, pose: 'walk' });
+  if (F1.now() < tKafBack + 0.1) F1.until(tKafBack + 0.1, { pose: 'stand', heading: 225 });
+  F1.walk([[tableE[0], A.onSilver(3)[1], AZ]], { speed: 0.9, pose: 'walk' });
+  F1.act(0.06, { pose: 'reach_table', phase: [0, 0.4], heading: 260 });
+  F1.act(0.05, { pose: 'reach_table', phase: [0.7, 1], props: null });     // the bazach back into the kaf ⚙
+  F1.walk([[207.4, 279.2, AZ], [203.4, 278.9, AZ], [196.0, 279.0, AZ], ...[...way.medichinOut].reverse(), P.doors.medichin], { speed: WALK });
   F1.hide(F1.now() + 0.01);
   out.vessels = { teni: tTeniBack, kuz: tKuzBack, machtah_gold: tGoldBack, kaf: tKafBack, lockup: LK0 };
   // the Teni and the Kuz stay on the silver table until the vessels go back in at the locking ⚙

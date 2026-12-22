@@ -17,10 +17,11 @@
 // libation-song claims the musaf song (its default export's `claims` includes 'shabbat-musaf-song'), this module stages
 // the two trumpeters (on the table of the fats, then beside Ben Arza) and plays the concert through ctx.audio.libation,
 // with the Psalm 92 melody standing in for Ha'azinu (requested from audio) and its own caption naming the section.
+import { layThrown } from '../lib/throw.js';
 import { runScripts, FreeProps, setLead, phaseFn, evalScript, within, wrap } from './g2/lib.js';
 import { SEEDS } from './g2/tamid.js';
 import { musafPlan, MC_N, UP_N, POURER_SEED } from './g6/musaf.js';
-import { g6places, say, HAAZINU } from './g6/common.js';
+import { laterMusaf, g6places, say, HAAZINU } from './g6/common.js';
 import { crossed, cueAt } from '../lib/cue.js';
 import { shabbatMusaf as inspectHooks } from './describe/sanctuary.js';
 
@@ -125,13 +126,14 @@ function songClaimed(sim) {
 function plan(ctx, sim, state) {
   // rebuilt per date, and when libation-song's claim on the concert is first seen (the runtime is not yet on ctx at init);
   // on Shabbat Rosh Chodesh libation-song sings Rosh Chodesh's song only, so this module's own pourer pours (no concert)
-  const claimed = songClaimed(sim) && !ctx.time?.roshChodesh;
+  const claimed = songClaimed(sim) && !laterMusaf(ctx);
   if (state.planGen === sim.generation && state.claimed === claimed) return state.plan;
   state.claimed = claimed;
   state.planGen = sim.generation;
   const M = musafPlan(ctx, sim, claimed);
   state.plan = M;
   state.props.setPlan(M ? M.items : []);
+  layThrown(ctx, 'musaf', M ? M.up : []);
   ctx.__g6musaf = M ? M.concert : null;      // also on ctx for debugging; libation-song should call musafConcert(ctx, sim)
   if (!M) return null;
   const T = M.t;

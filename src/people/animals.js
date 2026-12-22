@@ -25,7 +25,9 @@ const sgL = (lod, a, b) => (lod === 0 ? a : b);
 const g2 = (x, y, sx, sy) => Math.exp(-((x / sx) ** 2) - ((y / sy) ** 2));
 
 // optional parts (mask groups; see system.js): bit 3 halter, bit 4 the hanging lead end, bit 5 the akedah cord
-export const AGRP = { HALTER: 4, LEAD: 5, CORD: 6 };
+// bits 6 and 7: the strand of crimson wool on the head of the goat sent away and at the neck of the goat to be slaughtered
+// (Yoma 4:2; Yom Kippur only: actor.setWool)
+export const AGRP = { HALTER: 4, LEAD: 5, CORD: 6, WOOL_HEAD: 7, WOOL_NECK: 8 };
 
 // deterministic value noise (2D and 3D) for geometry: fleece locks, coat tufts
 const hash3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -506,7 +508,7 @@ function head(B, rig, lod, kind, faceSet, bodySet, def = {}) {
   // polled: the ewe lamb (the breed's ewes carry no horns, reconstruction); a she-goat's horns are shorter and thinner
   const hs = def.hornScale ?? 1;
   if (!def.polled && (ram || lambHorn || goat || bull)) {
-    B.set({ cls: CLS.FIX, pat: PAT.HORN, rough: 0.5, metal: 0, color: goat ? '#2c2624' : bull ? '#cdbb9a' : '#c2ab86', grp: 0 });
+    B.set({ cls: CLS.FIX, pat: PAT.HORN, rough: 0.5, metal: 0, color: goat ? '#2c2624' : bull ? '#cdbb9a' : '#c2ab86', grp: 0, ...(def.crown ? { pat: PAT.METAL, rough: 0.2, metal: 1, color: '#e0b34c' } : {}) });
     for (const sg of [-1, 1]) {
       const pts = [], rad = [];
       const n = sgL(lod, 20, 12);
@@ -542,6 +544,20 @@ function head(B, rig, lod, kind, faceSet, bodySet, def = {}) {
   if (bull && lod === 0) { // the curly poll between the horns
     B.set({ ...faceSet, pat: PAT.COAT_LONG, color: [0.8, 0.8, 0.8] });
     B.ellipsoid(cran.clone().addScaledVector(up, hw * 0.65), [hw * 0.55, hw * 0.18, hw * 0.4], { nu: 10, nv: 5, bone: hb, lat: [0, 0.6] });
+  }
+  if (def.crown) { // the ox before the first fruits: its horns overlaid with gold, a wreath of olive on its head (Bikkurim 3:3)
+    const c = cran.clone().addScaledVector(up, hw * 0.5), n = lod ? 14 : 38, R0 = hw * 0.92;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, j = i % 3, lean = 0.5 + 0.35 * Math.sin(i * 2.7);
+      const at = c.clone().add(V(Math.cos(a) * R0, 0.012 * Math.sin(i * 5.1) + (j - 1) * 0.012, Math.sin(a) * R0 * 0.62));
+      const dir = V(-Math.sin(a) * 0.9, lean * (j === 1 ? 0.5 : j ? -0.45 : 0.9), Math.cos(a) * 0.9).add(V(Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45)).normalize();
+      const sd = new Vector3().crossVectors(dir, V(Math.cos(a), 0, Math.sin(a))).normalize(), nn = new Vector3().crossVectors(sd, dir);
+      B.set({ cls: CLS.FIX, pat: PAT.NONE, rough: 0.6, metal: 0, color: ['#5b6b3a', '#76845a', '#4c5c33'][j], grp: 0 });
+      B.ellipsoid(at.clone().addScaledVector(dir, 0.028), [0.0085, 0.0025, 0.036], { nu: 6, nv: 4, bone: hb, xf: new Matrix4().makeBasis(sd, nn, dir) });
+    }
+    B.set({ cls: CLS.FIX, pat: PAT.CORD, rough: 0.9, metal: 0, color: '#5a4a30', grp: 0 });
+    const ring = Array.from({ length: 21 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return c.clone().add(V(Math.cos(a) * R0, 0, Math.sin(a) * R0 * 0.62)); });
+    tubeAlong(B, ring, ring.map(() => 0.007), 5, { bone: hb });
   }
   if (goat) { // beard: a tuft growing from the underside of the chin (its root sunk in the jaw), hanging down and a
     // little back, flattened side to side, tapering to a few locks
@@ -579,6 +595,26 @@ function head(B, rig, lod, kind, faceSet, bodySet, def = {}) {
     const chin = nose.c.clone().addScaledVector(up, -nose.rz * 1.05);
     tubeAlong(B, [chin, chin.clone().add(V(0.01, -0.08, 0.02)), chin.clone().add(V(0.015, -0.16, 0.06)), chin.clone().add(V(0.012, -0.2, 0.12))],
       [0.006, 0.006, 0.006, 0.005].map((r) => r * (bull ? 1.5 : 1)), 5, { weights: () => normW([[hb, 0.7], [rig.index.neck2, 0.3]]), capB: 'flat' });
+    if (goat) {
+      const wool = { cls: CLS.FIX, pat: PAT.ROPE, rough: 0.95, metal: 0, color: '#a8202d' }, n = sgL(lod, 14, 8);
+      // wound between the horns, its ends hanging before the ears
+      B.set({ ...wool, grp: AGRP.WOOL_HEAD });
+      const pc = poll.c.clone().addScaledVector(fwd, 0.012);
+      for (const o of [0, 0.02]) {
+        const pts = [];
+        for (let i = 0; i <= n; i++) { const a = -0.55 + (i / n) * (Math.PI + 1.1); pts.push(pc.clone().addScaledVector(fwd, o).add(V(Math.cos(a) * poll.rx * 1.22, 0, 0)).addScaledVector(up, Math.sin(a) * poll.rz * 1.2)); }
+        for (const e of [0, n]) { const end = pts[e].clone(), t = [0.05, 0.1].map((d) => end.clone().add(V(Math.sign(end.x) * 0.006, -d, 0.004))); if (e) pts.push(...t); else pts.unshift(...t.reverse()); }
+        tubeAlong(B, pts, pts.map(() => 0.0095), 5, { bone: hb, capA: 'flat', capB: 'flat' });
+      }
+      // round the neck, "opposite the place of its slaughter"
+      B.set({ ...wool, grp: AGRP.WOOL_NECK });
+      const n1 = R(rig, 'neck2').clone(), h0 = R(rig, 'head').clone(), dir = h0.clone().sub(n1).normalize(), side = V(1, 0, 0), nrm = new Vector3().crossVectors(dir, side).normalize();
+      for (const o of [0.3, 0.42]) {
+        const c = n1.clone().lerp(h0, o), pts = [];
+        for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2; pts.push(c.clone().addScaledVector(side, Math.cos(a) * d.H * 0.105).addScaledVector(nrm, Math.sin(a) * d.H * 0.135)); }
+        tubeAlong(B, pts, pts.map(() => 0.0095), 5, { bone: rig.index.neck2 });
+      }
+    }
   }
 }
 
@@ -749,6 +785,7 @@ function bird(B, rig, lod, kind) {
 /** lib: the prepared parts of this LOD (prepared.js), or null — the carcasses and carried animals (props.js) pass none */
 export function buildAnimalGeometry(def, rig, lod, lib = null) {
   const B = new MeshBuilder(rig);
+  if (def.crown) lib = null;            // (its horns are drawn here, gilded)
   B.lib = lib;
   const kind = def.part;
   if (lib && kind && useBeast(B, kind)) {

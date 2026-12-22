@@ -48,10 +48,14 @@ function worldDir(altDeg, azDeg, target) {
   return target.set(Math.sin(z) * Math.cos(a), Math.sin(a), -Math.cos(z) * Math.cos(a));
 }
 
+const dayTypeOf = (d) => { const wd = new Date(utcDayMs(d.y, d.m, d.d)).getUTCDay(); return wd === 5 ? 'friday' : wd === 6 ? 'shabbat' : 'weekday'; };
+
 /** Build the clock (also usable headless, e.g. by tests or tools). */
 export function createTime(bus, opts = {}) {
   const warned = new Set();
   const warnOnce = (k, msg) => { if (!warned.has(k)) { warned.add(k); console.warn(msg); } };
+
+  const nextMemo = new Map();   // nextOccasion(): the panels ask for the same dates again
 
   const time = {
     t: 0,
@@ -62,7 +66,7 @@ export function createTime(bus, opts = {}) {
     date: null, dateString: '', weekday: 0, dayType: 'weekday',
     hebrew: null, hebrewEvening: null,
     // the occasions of the civil date's DAYTIME Hebrew date (zmanim.js occasionsOf), orthogonal to dayType:
-    // ['rosh-chodesh'] on the 30th / 1st (not 1 Tishrei). Like dayType they belong to the civil date — its small hours
+    // ['rosh-chodesh'] on the 1st (not 1 Tishrei), ['yom-kippur'], ['sukkot', 'yom-tov', 'regel', …]. Like dayType they belong to the civil date — its small hours
     // are the night before, its evening after sunset already the next Hebrew date (occasionsEvening; hebrewAt(t)). The
     // services that make a day Rosh Chodesh in the Mikdash (the musaf) are all by day (docs/decisions/rosh-chodesh.md).
     occasions: [], occasionsEvening: [], roshChodesh: false,
@@ -160,16 +164,25 @@ export function createTime(bus, opts = {}) {
     /** the occasions of the Hebrew date in force at t (from sunset, the next one's) */
     occasionsAt(t = time.t) { return wrap(t) >= time.zmanim.sunset ? time.occasionsEvening : time.occasions; },
     /**
-     * The next civil date after `from` (default: the current date) whose daytime has occasion `id` ('rosh-chodesh'),
-     * as 'YYYY-MM-DD' (within 400 days), or null.
+     * The next civil date after `from` (default: the current date) whose daytime has occasion `id` ('rosh-chodesh',
+     * 'yom-kippur', 'sukkot' … zmanim.js occasionsOf), as 'YYYY-MM-DD', or null. opts.notShabbat: only a date that is
+     * not Shabbat — the day in its own plain form (the fixed calendar may need several years for it, so the search
+     * runs on up to twelve). opts.dayTypes: only these day types.
      */
-    nextOccasion(id = 'rosh-chodesh', from = time.date) {
+    nextOccasion(id = 'rosh-chodesh', from = time.date, opts = {}) {
       if (!from) return null;
-      for (let i = 1; i <= 400; i++) {
+      const types = opts.dayTypes || (opts.notShabbat ? ['weekday', 'friday'] : null);
+      const key = `${id}|${formatDate(from)}|${types || ''}`;
+      if (nextMemo.has(key)) return nextMemo.get(key);
+      let found = null;
+      for (let i = 1; i <= (types ? 4400 : 400) && !found; i++) {
         const d = addDays(from, i);
-        if (occasionsOf(hebrewDate(d)).includes(id)) return formatDate(d);
+        if (types && !types.includes(dayTypeOf(d))) continue;
+        if (occasionsOf(hebrewDate(d)).includes(id)) found = formatDate(d);
       }
-      return null;
+      if (nextMemo.size > 200) nextMemo.clear();
+      nextMemo.set(key, found);
+      return found;
     },
     /** advance the clock by dt real seconds (called by the engine loop) */
     tick(dt) {
@@ -197,7 +210,7 @@ export function createTime(bus, opts = {}) {
     time.date = { ...d };
     time.dateString = formatDate(d);
     time.weekday = new Date(utcDayMs(d.y, d.m, d.d)).getUTCDay();
-    time.dayType = time.weekday === 5 ? 'friday' : time.weekday === 6 ? 'shabbat' : 'weekday';
+    time.dayType = dayTypeOf(d);
     time.zmanim = computeZmanim(d, time.geo);
     time.hebrew = hebrewDate(d);
     time.hebrewEvening = hebrewDate(addDays(d, 1));

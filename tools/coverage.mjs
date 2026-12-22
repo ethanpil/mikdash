@@ -8,9 +8,11 @@
 // ACTIVE coverage is longer than --max minutes (default 10), including gaps that run across civil midnight between
 // consecutive day types of a real week, and when the Azarah itself has no ACTIVE event for longer than that between
 // sunrise and sunset. Rosh Chodesh (the occasion 'rosh-chodesh', src/time/zmanim.js occasionsOf) is checked on the real
-// Rosh Chodesh dates of RC_DATES — one each of a weekday, a Friday and a Shabbat — with the seams to the days around them.
+// Rosh Chodesh dates of RC_DATES — one each of a weekday, a Friday and a Shabbat — with the seams to the days around them,
+// and so is every festival (docs/decisions/festivals.md) on one real date for each day type it can fall on.
 import { EVENTS, eventsFor, DAY_TYPES } from '../src/data/schedule.js';
 import { computeZmanim, hebrewDate, occasionsOf } from '../src/time/zmanim.js';
+import { festivalDays, dayOfDate } from './festival-days.mjs';
 
 const args = process.argv.slice(2);
 const MAX = Number(args[args.indexOf('--max') + 1]) || 10;
@@ -142,6 +144,26 @@ for (const ds of RC_DATES) {
   }
 }
 
+// ---------------------------------------------------------------- the festivals, on their own dates
+const FEST = festivalDays();
+for (const D of FEST) {
+  const cov = coverage(D.dt, zFor(D.date), D.occ);
+  for (const g of gaps(cov)) {
+    worst = Math.max(worst, g.len);
+    const bad = g.len > MAX; if (bad) fails++;
+    if (bad || VERBOSE) rows.push(`${bad ? 'GAP ' : 'gap '} ${D.date} ${D.dt} ${D.name} ${hm(g.from)}–${hm(g.to)} (${String(g.len).padStart(3)} min)  low: ${g.low.join(', ') || '—'}`);
+  }
+  for (const [da, db] of [[shiftDate(D.date, -1), D.date], [D.date, shiftDate(D.date, 1)]]) {
+    const A = dayOfDate(da), B = dayOfDate(db);
+    for (const g of gaps([...coverage(A.dt, zFor(da), A.occ), ...coverage(B.dt, zFor(db), B.occ)], false)) {
+      if (!(g.from < 1440 && g.to > 1440)) continue;
+      worst = Math.max(worst, g.len);
+      const bad = g.len > MAX; if (bad) fails++;
+      if (bad || VERBOSE) rows.push(`${bad ? 'GAP ' : 'gap '} ${da}→${db} ${hm(g.from)}–${hm(g.to)} (${String(g.len).padStart(3)} min) across midnight (${D.name})  low: ${g.low.join(', ') || '—'}`);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- the court by day
 // Activity on the Mount or in Ezrat Nashim fills the clock above, but the Azarah itself (its open court, the altar, the
 // Ulam and the Heichal — not its chambers) must not stand empty while the gates are open: from sunrise to sunset on
@@ -152,7 +174,7 @@ const COURT = new Set(['azarah', 'ezrat-yisrael', 'ezrat-kohanim', 'mizbeach', '
 const GAZIT_HOLY = new Set(['second-lottery', 'gazit-shema', 'outgoing-blessing', 'third-fourth-lottery', 'afternoon-lottery', 'afternoon-lottery-shabbat']);
 const inCourt = (e) => COURT.has(e.zone) || (e.zone === 'gazit' && GAZIT_HOLY.has(e.id));
 for (const id of GAZIT_HOLY) if (!EVENTS.some((e) => e.id === id)) { console.log(`GAZIT_HOLY names unknown event ${id}`); fails++; }
-for (const [ds, dts, occasions] of [...DATES.map((ds) => [ds, DAY_TYPES, []]), ...RC_DATES.map((ds) => [ds, [dayOf(ds).dt], ['rosh-chodesh']])]) {
+for (const [ds, dts, occasions] of [...DATES.map((ds) => [ds, DAY_TYPES, []]), ...RC_DATES.map((ds) => [ds, [dayOf(ds).dt], ['rosh-chodesh']]), ...FEST.map((D) => [D.date, [D.dt], D.occ])]) {
   const z = zFor(ds);
   const r = resolver(z);
   for (const dt of dts) {
@@ -164,7 +186,7 @@ for (const [ds, dts, occasions] of [...DATES.map((ds) => [ds, DAY_TYPES, []]), .
       worst = Math.max(worst, g.len);
       const bad = g.len > MAX; if (bad) fails++;
       const a = Math.ceil(z.sunrise) + g.from, b = Math.ceil(z.sunrise) + g.to;
-      if (bad || VERBOSE) rows.push(`${bad ? 'GAP ' : 'gap '} ${ds} ${dt.padEnd(8)}${occasions.length ? ' rosh-chodesh' : ''} ${hm(a)}–${hm(b)} (${String(g.len).padStart(3)} min) nobody at work in the Azarah by day`);
+      if (bad || VERBOSE) rows.push(`${bad ? 'GAP ' : 'gap '} ${ds} ${dt.padEnd(8)}${occasions.length ? ` ${occasions[0]}` : ''} ${hm(a)}–${hm(b)} (${String(g.len).padStart(3)} min) nobody at work in the Azarah by day`);
     }
   }
 }
@@ -182,7 +204,7 @@ if (VERBOSE) {
   }
 }
 const counts = Object.fromEntries(['active', 'low', 'none'].map((k) => [k, EVENTS.filter((e) => level(e) === k).length]));
-console.log(`\nevents: ${EVENTS.length} (active ${counts.active}, low ${counts.low}, none ${counts.none}); dates ${DATES.length} + Rosh Chodesh ${RC_DATES.join(', ')}; max allowed gap ${MAX} min`);
+console.log(`\nevents: ${EVENTS.length} (active ${counts.active}, low ${counts.low}, none ${counts.none}); dates ${DATES.length} + Rosh Chodesh ${RC_DATES.join(', ')} + ${FEST.length} festival dates; max allowed gap ${MAX} min`);
 console.log(rows.length ? rows.join('\n') : 'no gaps');
 console.log(`longest gap without watchable activity: ${worst} min; gaps over ${MAX} min: ${fails}`);
 process.exitCode = fails ? 1 : 0;

@@ -1,0 +1,340 @@
+// Shavuot (Vayikra 23:15–21; Menachot 5:6, 11; Rambam TuM 8) and the first fruits, which are brought from this day on
+// (Bikkurim 1:3, 3:2–8; Rambam Bikkurim 3–4). docs/decisions/festivals.md "Pesach, the omer, Shavuot".
+import { festivalModule, CourtCrowd } from '../festival/kit.js';
+import { places } from '../g2/places.js';
+import { places as songPlaces } from '../g3/places.js';
+import { Script, runScripts, evalScript, applyFigure, phaseFn, setLead, FreeProps, clipMin } from '../g2/lib.js';
+import { buildMusaf } from '../g7/plan.js';
+import { specOf } from '../g7/rounds.js';
+import { createMusafStage } from '../g7/stage.js';
+import { chuldahLine } from '../g4/mount.js';
+import { addFestivalPeople } from '../../../people/festival.js';
+import { ARMS_LOAD, wavePhase } from '../../../people/festival-clips.js';
+import { WAVE_UNDER } from '../../../people/clips.js';
+import { AMAH } from '../../../core/units.js';
+import { Held, from } from './held.js';
+
+const Z = 16, EY = 13.5;
+const TEXT = {
+  wave: { en: 'His hands beneath the two living lambs and the two loaves, he waves them: out and back, up and down (Menachot 5:6)', he: 'מֵבִיא שְׁנֵי כְבָשִׂים וּמַנִּיחַ שְׁתֵּי הַלֶּחֶם… וּמֵנִיף: מוֹלִיךְ וּמֵבִיא, מַעֲלֶה וּמוֹרִיד' },
+  again: { en: 'The breast and the thigh of the lambs are laid with the two loaves, and all are waved once more (Rambam TuM 8:11)', he: 'וּמַנִּיחָן בְּצַד שְׁתֵּי הַלֶּחֶם… וּמְנִיפָן' },
+  animals: { en: 'With the bread come a bull, two rams, seven lambs and a goat, besides the musaf of the day (Rambam TuM 8:1)', he: 'וְהִקְרַבְתֶּם עַל הַלֶּחֶם' },
+  kg: { en: 'The High Priest takes one of the two loaves (Rambam TuM 8:11)', he: 'כֹּהֵן גָּדוֹל נוֹטֵל אַחַת מֵהֶן' },
+  share: { en: 'The second loaf is shared among all the watches (Rambam TuM 8:11)', he: 'וְהַשְּׁנִיָּה מִתְחַלֶּקֶת לְכָל הַמִּשְׁמָרוֹת' },
+  ox: { en: 'The ox goes before them, its horns overlaid with gold and a wreath of olive on its head, and the flute plays (Bikkurim 3:3)', he: 'וְהַשּׁוֹר הוֹלֵךְ לִפְנֵיהֶם, וְקַרְנָיו מְצֻפּוֹת זָהָב, וַעֲטֶרֶת שֶׁל זַיִת בְּרֹאשׁוֹ. הֶחָלִיל מַכֶּה לִפְנֵיהֶם' },
+  peace: { en: 'The officers of the Temple come out to meet them (Bikkurim 3:3)', he: 'הַפַּחוֹת, הַסְּגָנִים וְהַגִּזְבָּרִים יוֹצְאִים לִקְרָאתָם' },
+  shoulder: { en: 'At the Temple Mount each takes his basket on his own shoulder, even King Agrippa (Bikkurim 3:4)', he: 'אֲפִלּוּ אַגְרִפַּס הַמֶּלֶךְ נוֹטֵל הַסַּל עַל כְּתֵפוֹ וְנִכְנָס' },
+  read: { en: '"I declare today to the Lord your God": he reads with the basket still on his shoulder (Bikkurim 3:6)', he: 'הִגַּדְתִּי הַיּוֹם לַה׳ אֱלֹהֶיךָ' },
+  under: { en: 'He holds the basket by its rim, and the kohen puts his hand beneath it and waves it (Bikkurim 3:6)', he: 'מוֹרִיד הַסַּל מֵעַל כְּתֵפוֹ וְאוֹחֲזוֹ בִשְׂפָתָיו, וְכֹהֵן מַנִּיחַ יָדוֹ תַּחְתָּיו וּמְנִיפוֹ' },
+  down: { en: 'They set the baskets beside the altar, bow down and go out (Bikkurim 3:6)', he: 'וּמַנִּיחוֹ בְּצַד הַמִּזְבֵּחַ, וְהִשְׁתַּחֲוָה וְיָצָא' },
+};
+const S16 = (t0, p, h, name) => Script.from(t0, p, h, name).exact();
+const phaseAt = (t, t0, rate) => { const p = (t - t0) * 60 * rate; return p - Math.floor(p); };
+/** evaluate and draw one script on one slot; the figure's state (X, Y, h, vis) */
+function play(ctx, slot, script, t, out, fns, i) { evalScript(script, t, out, fns[i] ||= phaseFn(ctx, slot)); applyFigure(slot, out); return out; }
+
+// ---------------------------------------------------------------------------------------------- the two loaves
+const WAVE_AT = [237.4, 333.4, Z], WAVE_H = 292;       // east of the altar, his face toward the Heichal ⚙
+const LAMB = [{ z: -0.27 }, { z: -0.56 }];              // the two side by side across his forearms (m before him)
+function planLoaves(e) {
+  const T = { up: e + 4.1, w0: e + 5, w1: e + 7, off: e + 7.7, w2: e + 11, w3: e + 13 };
+  // he who waves: his arms beneath, first the lambs and the bread, then the bread with the breast and the thigh
+  const W = S16(e - 1, [235.6, 318, Z], 0, 'waver').walkAt(e + 1.4, [[236.6, 326, Z], WAVE_AT]);
+  W.until(T.up - 0.35, { pose: 'stand', heading: 20, sway: 8, seed: 5 });
+  W.until(T.up, { pose: 'carry_arms', heading: WAVE_H });
+  W.until(T.w0, { pose: 'carry_arms', heading: WAVE_H });
+  W.until(T.w1, { pose: 'wave_arms', heading: WAVE_H, phase: (t) => phaseAt(t, T.w0, 0.14) });
+  W.until(T.off, { pose: 'carry_arms', heading: WAVE_H });
+  W.until(T.w2 - 0.7, { pose: 'stand', heading: 350, sway: 8, seed: 6 });
+  W.until(T.w2, { pose: 'carry_arms', heading: WAVE_H });
+  W.until(T.w3, { pose: 'wave_arms', heading: WAVE_H, phase: (t) => phaseAt(t, T.w2, 0.14) });
+  W.until(e + 13.6, { pose: 'carry_arms', heading: WAVE_H });
+  W.until(e + 16, { pose: 'stand', heading: 190, sway: 6, seed: 7 });
+  // the two who lead the lambs, and set them on his arms
+  const lead = [0, 1].map((i) => {
+    const at = [WAVE_AT[0] - 1.1 + i * 2.7, WAVE_AT[1] + 3.4 - i * 0.7, Z];
+    const L = S16(e + 0.2 + i * 0.12, [238.2, 372 + i * 2, Z], 180, 'lamb-lead').walk([[238.2 + i * 0.6, 345, Z], at], { speed: 0.72, pose: 'lead_walk' });
+    L.until(T.up - 0.5, { pose: 'lead', face: WAVE_AT }); L.act(0.14, { pose: 'kneel', phase: [0, 0.3], face: WAVE_AT }); L.until(T.up - 0.02, { pose: 'carry_lamb', face: WAVE_AT });
+    L.until(T.off - 0.06, { pose: 'stand', face: WAVE_AT, sway: 5, seed: 20 + i });
+    L.act(0.16, { pose: 'stand', face: WAVE_AT });
+    L.walk([[238.4 + i * 0.7, 345, Z], [238.2, 374 + i * 2, Z]], { speed: 0.78, pose: 'lead_walk' });
+    return L;
+  });
+  const lambs = [0, 1].map((i) => {
+    const a = lead[i].steps[0], end = [WAVE_AT[0] - 1.1 + i * 2.7, WAVE_AT[1] + 5.0 - i * 0.7, Z];
+    const L = S16(lead[i].t0, [238.2, 373.7 + i * 2, Z], 180, 'lamb').walk([[238.2 + i * 0.6, 346.6, Z], end], { until: lead[i].t0 + a.u1, pose: 'walk_led' });
+    L.until(T.up - 0.36, { pose: 'stand_led', heading: 190, sway: 10, seed: i });
+    L.hide(T.off + 0.1, [end[0], end[1], Z], 20);
+    L.act(0.02, { pose: 'stand_led', heading: 20 });
+    L.walk([[238.4 + i * 0.7, 343.4, Z], [238.2, 372.3 + i * 2, Z]], { until: lead[i].now(), pose: 'walk_led' });
+    return L;
+  });
+  // the bread, a loaf on each man's palms; laid on, taken off again, and laid on once more
+  const bread = [0, 1].map((i) => {
+    const at = [WAVE_AT[0] + 1.5 - i * 3.9, WAVE_AT[1] - 2.3 + i * 0.4, Z], LO = { props: ['shtei_halechem', null] };
+    const B = S16(e + 0.5 + i * 0.1, [235 + i * 0.9, 296 - i * 2, Z], 0, 'bread').walk([[236.4 + i * 0.4, 312, Z], at], { speed: 0.85, pose: 'carry_two_walk', ...LO });
+    B.until(T.up + 0.18 + i * 0.12, { pose: 'carry_two', face: WAVE_AT, ...LO });
+    B.until(T.w1 + 0.25 + i * 0.12, { pose: 'stand', face: WAVE_AT });
+    B.until(T.w2 - 0.4 + i * 0.12, { pose: 'carry_two', face: WAVE_AT, ...LO });
+    B.until(e + 13.25 + i * 0.12, { pose: 'stand', face: WAVE_AT });
+    B.until(e + 13.7 + i * 0.12, { pose: 'carry_two', face: WAVE_AT, ...LO });
+    B.walk([[236.8 + i, 316, Z], [236, 300 - i * 2, Z]], { speed: 0.9, pose: 'carry_two_walk', ...LO });
+    return B;
+  });
+  // the breast and the thigh, brought from the north
+  const parts = [0, 1].map((i) => {
+    const at = [WAVE_AT[0] - 1.5 + i * 3.4, WAVE_AT[1] + 2.6 - i * 0.6, Z], PR = { props: [i ? 'limb' : 'limb_chazeh', null] };
+    const B = S16(e + 8.6 + i * 0.1, [238.6, 372 + i * 2, Z], 180, 'parts').walk([[238.4 + i * 0.5, 346, Z], at], { speed: 0.95, pose: 'carry_walk', ...PR });
+    B.until(T.w2 - 0.16 + i * 0.08, { pose: 'carry', face: WAVE_AT, ...PR });
+    B.until(T.w3 + 0.2, { pose: 'stand', face: WAVE_AT });
+    B.until(e + 13.7, { pose: 'carry', face: WAVE_AT, ...PR });
+    B.walk([[238.8 + i * 0.5, 346, Z], [238.6, 372, Z]], { speed: 0.95, pose: 'carry_walk', ...PR });
+    return B;
+  });
+  return { T, W, lead, lambs, bread, parts, kohanim: [W, ...lead, ...bread, ...parts] };
+}
+
+// ---------------------------------------------------------------------------------------------- the sharing
+const SHARERS = 16;
+function planShare(e) {
+  const at = [240, 301, Z], T0 = e + 3.2, step = 0.6;
+  const ST = { props: ['shtei_halechem', null] };
+  const A = S16(e - 1, [236.8, 316, Z], 180, 'loaf-1').walk([[at[0] - 1.6, at[1] + 1, Z]], { speed: 0.85, pose: 'carry_two_walk', ...ST });
+  A.until(e + 1.9, { pose: 'carry_two', heading: 100, ...ST }).until(e + 14.5, { pose: 'stand', heading: 120, sway: 8, seed: 2 });
+  const B = S16(e - 1.05, [235.8, 318, Z], 180, 'loaf-2').walk([[at[0] - 0.5, at[1] - 1.6, Z]], { speed: 0.85, pose: 'carry_two_walk', ...ST });
+  B.until(T0 + SHARERS * step + 0.2, { pose: 'carry_two', heading: 60, ...ST }).until(e + 15, { pose: 'stand', heading: 60 });
+  const G = S16(e - 0.6, [240.6, 318, Z], 180, 'kohen-gadol').walkAt(e + 1.75, [[at[0] - 0.25, at[1] + 1.05, Z]], { speed: 0.8 });
+  G.until(e + 1.9, { pose: 'stand', heading: 270 });
+  G.until(e + 2.5, { pose: 'carry_two', heading: 270, ...ST });
+  G.walk([[240.8, 308, Z], [240.4, 330, Z]], { speed: 0.75, pose: 'carry_two_walk', ...ST });
+  // the one who breaks it, and the men of the watches, one from each in turn
+  const D = S16(e - 0.4, [238.4, 310, Z], 180, 'sharer').walk([[at[0] + 0.9, at[1] - 0.9, Z]], { speed: 0.9 });
+  const g = clipMin('give');
+  const men = Array.from({ length: SHARERS }, (_, i) => {
+    const a = (i / (SHARERS - 1) - 0.5) * 2.2, home = [at[0] + 1.6 - Math.cos(a) * 0 + (i % 2) * 1.0, at[1] - 9 + i * 0.95 - (i > 7 ? -4.4 : 0), Z], tk = T0 + i * step;
+    const spot = [at[0] + 0.9 + 0.0, at[1] - 0.9 + (i < 8 ? -1 : 1) * 1.1 / AMAH, Z], M = S16(e - 0.8, home, 300, 'watch');
+    M.walkAt(tk - 0.03, [spot], { speed: 0.9, wait: { pose: 'stand', face: at, sway: 8, seed: i } });
+    const face = [at[0] + 0.9, at[1] - 0.9];
+    M.act(g * 0.6, { pose: 'give', phase: [0, 0.6], face }); M.act(g * 0.4, { pose: 'give', phase: [0.6, 1], face, props: ['bread_piece', null] });
+    M.walk([home], { speed: 0.9, props: ['bread_piece', null], pose: 'walk' });
+    M.until(M.now() + 1.6, { pose: 'eat', face: at, props: ['bread_piece', null] });
+    M.until(e + 15.5, { pose: 'stand', face: at, sway: 8, seed: i + 40 });
+    const f = [spot[0], spot[1]];
+    D.until(tk - 0.13, { pose: 'stand', face: [at[0] - 0.4, at[1] - 1.5] });
+    D.until(tk - 0.03, { pose: 'stand', face: f, props: ['bread_piece', null] });
+    D.act(g * 0.6, { pose: 'give', phase: [0, 0.6], face: f, props: ['bread_piece', null] }); D.act(g * 0.4, { pose: 'give', phase: [0.6, 1], face: f });
+    return M;
+  });
+  D.until(e + 15, { pose: 'stand', heading: 60 });
+  return { kg: [G], men: [A, B, D, ...men], e };
+}
+
+// ---------------------------------------------------------------------------------------------- the first fruits on the Mount
+const COMPANY = 6, COMPANIES = 3, BRINGERS = COMPANY * COMPANIES;
+const BASKETS = ['bikkurim_willow', 'bikkurim_willow', 'bikkurim_silver', 'bikkurim_willow', 'bikkurim_gold', 'bikkurim_willow', 'bikkurim_willow', 'bikkurim_willow'];
+const MOUTH = 335;                                      // the eastern of the two southern passages: in by the right
+const STAND = (n) => { const r = n % 6, c = Math.floor(n / 6); return [429.5 + c * 2.7, 318.5 + r * 2.3, 0]; };
+function planMount(e) {
+  const way = [[MOUTH, 82, 0], [352, 112, 0], [432, 236, 0], [434, 300, 0]], men = [];
+  const out = { men, e };
+  for (let n = 0; n < BRINGERS; n++) {
+    const c = Math.floor(n / COMPANY), r = n % COMPANY, side = (r % 2 ? 1 : -1) * 1.15, t0 = e + 0.7 + c * 3.4 + (r >> 1) * 0.055 + (r % 2) * 0.012, b = BASKETS[n % BASKETS.length];
+    const S = Script.from(t0, [MOUTH + side * 0.7, 60, -4], 0, 'bringer');
+    const q = STAND(n), bare = [null, null], H = { props: [b, null] };
+    void bare;
+    // before the Mount another may carry it for him: he comes with it in his two arms (Bikkurim 3:4)
+    S.walk([[MOUTH + side * 0.7, 72, 0], ...way.map(([x, y]) => [x + side * 0.8, y - side * 0.6, 0]), [q[0] + 1.5, q[1] - 2, 0], q], { speed: 0.78, pose: 'carry_walk', zExact: false, ...H });
+    S.until(e + 17 + n * 0.16, { pose: 'carry', heading: 270, sway: 6, seed: n, ...H });
+    S.act(0.5, { pose: 'carry_shoulder', heading: 270, ...H });
+    // and in, by the twelve steps, with it on his shoulder
+    S.walkAt(e + 19.4 + n * 0.3, [[420, 328 + (n % 2) * 4, 0], [408.5, 328.4 + (n % 2) * 4, 0]], { speed: 0.95, pose: 'carry_shoulder_walk', wait: { pose: 'carry_shoulder', heading: 270, ...H }, ...H });
+    S.walk([[399.6, 328.4 + (n % 2) * 4, 6], [340, 328.6 + (n % 2) * 3.8, 6]], { speed: 0.95, pose: 'carry_shoulder_walk', zExact: false, ...H });
+    men.push(S);
+  }
+  // the ox before them, a man at its halter, the flute at its side
+  const Lp = [[MOUTH, 82, 0], [352, 112, 0], [432, 236, 0], [434, 303, 0], [426.6, 316.4, 0]], t0 = e + 0.45;
+  out.driver = Script.from(t0, [MOUTH, 64, -4], 0, 'driver').walk([[MOUTH, 72, 0], ...Lp], { speed: 0.78, pose: 'lead_walk', zExact: false });
+  const tA = out.driver.now();
+  out.driver.until(e + 27.5, { pose: 'lead', heading: 300, sway: 8, seed: 3 });
+  out.ox = Script.from(t0 + 0.055, [MOUTH, 63, -4], 0, 'ox').walk([[MOUTH, 72, 0], ...Lp.slice(0, -1), [428.9, 312.6, 0]], { until: tA + 0.03, pose: 'walk_led', zExact: false });
+  out.ox.until(e + 27.5, { pose: 'stand_led', heading: 318, sway: 4, seed: 9 });
+  out.flute = Script.from(t0 - 0.03, [MOUTH + 1.4, 66, -4], 0, 'flute').walk([[MOUTH + 1.4, 72, 0], ...Lp.map(([x, y]) => [x + 2.4, y + 0.6, 0]).slice(0, -1), [423.4, 319.5, 0]], { until: tA - 0.05, pose: 'walk', zExact: false, props: ['chalil', null] });
+  out.flute.until(e + 27.5, { pose: 'play_chalil', heading: 200, props: ['chalil', null] });
+  out.playing = [tA - 0.05, e + 27];
+  // the officers come out to meet them: the rank of the one who comes is as the rank of those who enter (Bikkurim 3:3)
+  out.officers = [0, 1, 2].map((i) => {
+    const O = Script.from(e + 13 + i * 0.05, [380, 329 + i * 1.5, 6], 90, 'officer').walk([[399.6, 329 + i * 1.5, 6], [408.5, 329 + i * 1.5, 0], [420.8, 324.4 + i * 2.6, 0]], { speed: 1.05, zExact: false });
+    O.until(e + 17.4, { pose: i ? 'stand' : 'raise_hands_low', heading: 95, sway: 4, seed: i });
+    O.until(e + 19 + i * 0.1, { pose: 'stand', heading: 95, sway: 8, seed: i + 7 });
+    O.walk([[408.5, 326.4 + i * 1.3, 0], [399.6, 326.4 + i * 1.3, 6], [370, 326 + i * 1.3, 6]], { speed: 1.0, zExact: false });
+    return O;
+  });
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------- the first fruits in the court
+const READERS = 8;
+/** the line west of the ramp where they stand, and where each basket is set down beside the altar (south of the SW corner) ⚙ */
+const LINE = (i) => [203.4 - (i % 4) * 0.0 - (i >> 2) * 5.6 + (i % 4) * 1.0, 291.6 + (i % 4) * 2.7, Z];
+const DOWN = (i) => [201.2 + i * 1.05, 302.5, Z];
+function planCourt(e) {
+  const men = [], koh = [[], [], []].map((_, j) => S16(e + 3.5, [212 + j, 272.2, Z], 270, 'waver')), items = [];
+  const D = WAVE_UNDER.partner / AMAH;
+  for (let i = 0; i < READERS; i++) {
+    const b = BASKETS[i % BASKETS.length], H = { props: [b, null] }, q = LINE(i), T = e + 5 + i * 1.9, S = Script.from(e + 0.2 + i * 0.16, [262, 329 + (i % 2) * 3, EY], 270, 'reader');
+    S.walk([[250, 329.5 + (i % 2) * 2, EY], [239.5, 327, Z], [237.6, 303, Z], [234.6, 296, Z], [231, 273.6 - (i % 2) * 1.2, Z], [207.2, 272.4 - (i % 2), Z]], { speed: 1.1, pose: 'carry_shoulder_walk', zExact: false, ...H });
+    S.walk([[i > 3 ? 196.4 : 203.2, 276.4, Z], [q[0], q[1] - 0.6, Z], q], { speed: 0.9, pose: 'carry_shoulder_walk', zExact: true, ...H });
+    S.until(T + 0.75, { pose: 'carry_shoulder', heading: 340, sway: 3, seed: i, ...H });
+    S.until(T + 0.9, { pose: 'carry', heading: 270, ...H });
+    S.until(T + 1.5, { pose: 'wave', heading: 270, phase: (t) => phaseAt(t, T + 0.9, 0.4), ...H });
+    S.until(e + 22 + i * 0.12, { pose: 'carry', heading: 335, sway: 3, seed: i, ...H });
+    const d = DOWN(i), st = [d[0], d[1] - 0.95, Z];
+    S.walk([[(q[0] + st[0]) / 2, 300 - (i % 2) * 0.4, Z], st], { speed: 0.8, pose: 'carry_walk', zExact: true, ...H });
+    S.act(0.09, { pose: 'reach_down', phase: [0, 0.4], heading: 0, ...H });
+    items.push({ name: b, show: [S.now(), e + 31], keys: [{ t: S.now(), X: d[0], Y: d[1], Z: Z + 0.01, h: i * 50 }] });
+    S.act(0.08, { pose: 'reach_down', phase: [0.7, 1], heading: 0 });
+    const row = [q[0] + (i > 3 ? -1.5 : 0.4), 285 + (i % 4) * 4.2, Z];
+    S.walk([row], { speed: 0.9, zExact: true });
+    S.until(Math.max(S.now() + 0.05, e + 24.4), { pose: 'stand', heading: 300 });
+    S.once('prostrate', { heading: 300 });
+    S.act(0.1, { pose: 'stand', heading: 180 });
+    S.walk([[207, 273, Z], [231, 270.6, Z], [237, 298, Z], [239.5, 324, Z], [250, 330, EY], [264, 330.5, EY]], { speed: 1.15, zExact: false });
+    men.push(S);
+    // the kohen: his palms beneath the basket, face to face, in one movement with him
+    const K = koh[i % 3], kp = [q[0] - D, q[1], Z];
+    K.walkAt(T + 0.8, [[kp[0] - 1.4, kp[1] - 1.2, Z], kp], { speed: 0.8, wait: { pose: 'stand', heading: 60, sway: 6, seed: i } });
+    K.until(T + 0.9, { pose: 'stand', heading: 90 });
+    K.until(T + 1.5, { pose: 'wave_under', heading: 90, phase: (t) => phaseAt(t, T + 0.9, 0.4) });
+    K.walk([[kp[0] - 1.6, kp[1] - 0.8, Z]], { speed: 0.6 });
+  }
+  for (const K of koh) K.until(e + 30, { pose: 'stand', heading: 60, sway: 6, seed: 3 });
+  return { men, koh, items, e };
+}
+const SONG = [34.6, 39.6, 49.8];                          // Psalm 30 as the audio sings it, its three parts (s)
+
+export default festivalModule({
+  importance: 3,
+  bounds: [[150, 60, 0], [445, 426, 30]],
+  init: ({ ctx }) => { addFestivalPeople(ctx); return {}; },
+  parts: {
+    'shavuot-loaves': {
+      lead: 1, lag: 2,
+      init: ({ ctx, sim }) => ({
+        kohanim: sim.pool({ name: 'loaves-kohanim', role: 'kohen', count: 7, seed: 0x9501, importance: 3, scale: 1 }),
+        lambs: sim.pool({ name: 'loaves-lambs', animal: 'lamb', count: 2, seed: 0x9511, importance: 3, scale: 0.82 }),
+        held: new Held(ctx, ['shtei_halechem', 'shtei_halechem', 'limb_chazeh', 'limb']),
+        people: [new CourtCrowd(sim, 'israelNorth', { count: 40, seed: 81 }), new CourtCrowd(sim, 'israelSouth', { count: 30, seed: 82 })], out: {}, o2: {}, fk: [], fl: [],
+      }),
+      plan: (k, ev) => planLoaves(ev.t0),
+      update({ ctx, t, say }, m, S, ev) {
+        const P = S.plan, T = P.T, o = S.out;
+        for (const c of S.people) c.show('stand');
+        runScripts(ctx, S.kohanim, P.kohanim, t, o, S.fk);
+        // where a load on his forearms is now
+        const first = t < T.off, on = t >= T.up && t < T.off + 0.1, w = t >= T.w0 && t < T.w1 ? T.w0 : t >= T.w2 && t < T.w3 ? T.w2 : null;
+        const { fwd, up } = w == null ? { fwd: 0, up: 0 } : wavePhase(phaseAt(t, w, 0.14));
+        const at = (z, y, x = 0) => from(WAVE_AT, WAVE_H, -z + ARMS_LOAD.fwd * fwd, x, y + ARMS_LOAD.up * up);
+        P.lambs.forEach((s, i) => {
+          const sl = S.lambs.slot(i);
+          if (on) { const p = at(LAMB[i].z, ARMS_LOAD.y); sl.show().place(...p).heading(WAVE_H + 90).pose('bound', 0.3 * i); setLead(sl, null); return; }
+          const q = play(ctx, sl, s, t, S.o2, S.fl, i);
+          setLead(sl, q.vis ? S.kohanim.slot(1 + i) : null);
+        });
+        const H = S.held.begin();
+        for (let i = 0; i < 2; i++) {
+          const laid = first ? t > T.up + 0.18 + i * 0.12 && t < T.w1 + 0.25 + i * 0.12 : t > T.w2 - 0.4 + i * 0.12 && t < ev.t0 + 13.25 + i * 0.12;
+          if (!laid) continue;
+          H.put(i, ...(first ? at(LAMB[i].z, ARMS_LOAD.y + 0.205) : at(LAMB[i].z - 0.03, ARMS_LOAD.y - 0.005)), WAVE_H);
+        }
+        if (!first) for (let i = 0; i < 2; i++) if (t > T.w2 - 0.16 + i * 0.08 && t < T.w3 + 0.2) H.put(2 + i, ...at(LAMB[i].z - 0.02, ARMS_LOAD.y + 0.075, i ? 0.02 : 0), WAVE_H + 90);
+        H.end();
+        say('shv-wave', T.w0 + 0.02, WAVE_AT, TEXT.wave, { id: 'shv-loaves', dur: 11, range: 60, sound: ['sheep', null, { kind: 'lamb' }] });
+        say('shv-again', T.w2 + 0.02, WAVE_AT, TEXT.again, { id: 'shv-loaves', dur: 10, range: 60 });
+      },
+      hide: (k, S) => S.held.hide(),
+    },
+    'shavuot-bread-animals': {
+      lead: 9, lag: 6,
+      init: ({ ctx, sim }) => ({ stage: createMusafStage(ctx, sim, { prefix: 'shb', names: { teams: 'slaughterers', bullA: 'bull-a', bullB: 'bull-b', ram: 'ram-crew', lambs: 'lamb-crews', goat: 'goat-crew' }, seed: 0x7e80 }) }),
+      plan: ({ ctx, sim }, ev, S) => {
+        const spec = specOf({ bulls: 1, rams: 1, lambs: 7, goats: 1 });
+        let P = null;
+        try { P = buildMusaf(ctx, sim, { ...spec, ev: { slaughter: 'shavuot-bread-animals' }, wine: false, until: ev.t0 + 46 }); } catch (e) { console.warn('[sim] g8 bread animals', e); }
+        S.stage.setPlan(P);
+        return P;
+      },
+      update({ t, say }, m, S, ev) { S.stage.update(t); say('shv-animals', ev.t0 + 1, [219, 359, Z], TEXT.animals, { id: 'shv-animals', dur: 9, range: 70, sound: ['sheep', null, { kind: 'ram' }] }); },
+      hide: (k, S) => S.stage.hideAll(),
+    },
+    'shavuot-loaves-divided': {
+      lead: 1, lag: 0,
+      init: ({ sim }) => ({
+        men: sim.pool({ name: 'loaves-shared', role: 'kohen', count: SHARERS + 3, seed: 0x9521, importance: 2, avnet: false, scale: 1 }),
+        kg: sim.pool({ name: 'loaves-kg', role: 'kohen_gadol', count: 1, seed: 0x6b67, importance: 3, scale: 1 }), out: {}, fm: [], fg: [],
+      }),
+      plan: (k, ev) => planShare(ev.t0),
+      update({ ctx, t, say }, m, S, ev) {
+        runScripts(ctx, S.men, S.plan.men, t, S.out, S.fm); runScripts(ctx, S.kg, S.plan.kg, t, S.out, S.fg);
+        say('shv-kg', ev.t0 + 1.8, [240, 301, Z], TEXT.kg, { id: 'shv-share', dur: 8, range: 50 });
+        say('shv-share', ev.t0 + 3.2, [240, 301, Z], TEXT.share, { id: 'shv-share', dur: 8, range: 50 });
+      },
+    },
+    'shavuot-bikkurim': {
+      lead: 0, lag: 6,
+      init: ({ sim }) => ({
+        men: sim.pool({ name: 'bikkurim-men', role: 'israelite', count: BRINGERS, seed: 0x9541, importance: 3 }),
+        ox: sim.pool({ name: 'bikkurim-ox', animal: 'bull_crowned', count: 1, seed: 0x9561, importance: 3, scale: 0.94 }),
+        lead: sim.pool({ name: 'bikkurim-driver', role: 'israelite', count: 1, seed: 0x9571, importance: 3 }),
+        flute: sim.pool({ name: 'bikkurim-flute', role: 'israelite', count: 1, seed: 0x9581, importance: 3 }),
+        officers: sim.pool({ name: 'bikkurim-officers', role: 'kohen', count: 3, seed: 0x9591, importance: 2, avnet: false }),
+        kin: new CourtCrowd(sim, { min: [437.5, 316], max: [447, 336], z: 0, heading: 268 }, { count: 22, roles: { woman: 3, child: 1.4, israelite: 1.6 }, seed: 83, room: false }),
+        out: {}, fm: [], fo: [], fd: [], ff: [], fof: [],
+      }),
+      plan: (k, ev) => planMount(ev.t0),
+      update({ ctx, t, say }, m, S, ev) {
+        const P = S.plan, e = ev.t0;
+        runScripts(ctx, S.men, P.men, t, S.out, S.fm);
+        play(ctx, S.lead.slot(0), P.driver, t, S.out, S.fd, 0);
+        const fl = play(ctx, S.flute.slot(0), P.flute, t, S.out, S.ff, 0);
+        const wf = fl.vis && t < P.playing[0];
+        const ox = play(ctx, S.ox.slot(0), P.ox, t, S.out, S.fo, 0);
+        setLead(S.ox.slot(0), ox.vis ? S.lead.slot(0) : null);
+        runScripts(ctx, S.officers, P.officers, t, S.out, S.fof);
+        if (m > 12.4 && m < 30) S.kin.show('stand');       // the women and children who came with them ⚙
+        say('bik-ox', e + 2, [434, 280, 0], TEXT.ox, { id: 'bik', dur: 11, range: 130 });
+        say('bik-peace', e + 14.2, [424, 326, 0], TEXT.peace, { id: 'bik', dur: 8, range: 60 });
+        say('bik-shoulder', e + 17.2, [430, 326, 0], TEXT.shoulder, { id: 'bik', dur: 9, range: 60 });
+        for (let i = 0; i < 118; i++) { const tc = e + 0.9 + i * 0.22, at = fluteAt(P, tc); say(`bik-flute-${i}`, tc, at, null, { sound: ['chalil', at] }); }
+        void wf;
+      },
+    },
+    'shavuot-bikkurim-court': {
+      lead: 0, lag: 3,
+      init: ({ ctx, sim }) => ({
+        D: songPlaces(ctx), P: places(ctx), free: new FreeProps(ctx),
+        men: sim.pool({ name: 'bikkurim-readers', role: 'israelite', count: READERS, seed: 0x9541, importance: 3, scale: 1 }),
+        koh: sim.pool({ name: 'bikkurim-wavers', role: 'kohen', count: 3, seed: 0x95a1, importance: 3, scale: 1 }),
+        levites: sim.pool({ name: 'bikkurim-levites', role: 'levi', count: 12, seed: 0x95b1, importance: 2 }),
+        people: new CourtCrowd(sim, 'israelSouth', { count: 24, seed: 84 }), out: {}, fm: [], fk: [],
+      }),
+      plan: (k, ev, S) => { const P = planCourt(ev.t0); S.free.setPlan(P.items); return P; },
+      update({ ctx, t, say }, m, S, ev) {
+        const P = S.plan, e = ev.t0, D = S.D.duchan, song = m > 0.95 && m < 1 + SONG.reduce((a, b) => a + b, 0) / 60;
+        runScripts(ctx, S.men, P.men, t, S.out, S.fm);
+        runScripts(ctx, S.koh, P.koh, t, S.out, S.fk);
+        S.free.update(t);
+        S.people.show('stand');
+        if (m < 6) for (let i = 0; i < 12; i++) S.levites.slot(i).show().place(D.X, 330.5 + (i - 5.5) * 2.1 + (i < 6 ? -1.2 : 1.2), S.D.duchanZ(D.X)).heading(270).pose(song ? 'sing' : 'stand');
+        let ts = e + 1;
+        SONG.forEach((d, i) => { say(`bikc-song-${i}`, ts, [243, 330, 16], null, { sound: ['choir-psalm', [243, 330, 17], { song: 'bikkurim', section: i }] }); ts += d / 60; });
+        say('bikc-read', e + 5.05, [203, 293, Z], TEXT.read, { id: 'bikc', dur: 9, range: 60 });
+        say('bikc-under', e + 7.7, [203, 296, Z], TEXT.under, { id: 'bikc', dur: 10, range: 60 });
+        say('bikc-down', e + 22.1, [204, 302, Z], TEXT.down, { id: 'bikc', dur: 9, range: 60 });
+      },
+      hide: (k, S) => S.free.hideAll(),
+    },
+  },
+});
+/** where the flute is heard from at minute t */
+const _f = {};
+function fluteAt(P, t) { evalScript(P.flute, t, _f); return _f.vis ? [_f.X, _f.Y, (_f.Z || 0) + 3] : [424, 320, 3]; }

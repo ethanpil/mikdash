@@ -192,5 +192,5 @@ out.errors = errs;
 if (errs.length) fails.push(`console errors: ${errs.length}`);
 out.fails = fails;
 console.error = oe;
-if (fails.length) throw new Error(`rosh-chodesh: ${fails.length} failure(s)\n${JSON.stringify(out, null, 1).slice(0, 6000)}`);
+if (fails.length) throw new Error(`rosh-chodesh: ${fails.length} failure(s): ${fails.join("; ")}\n${JSON.stringify(out, null, 1).slice(0, 6000)}`);
 return out;

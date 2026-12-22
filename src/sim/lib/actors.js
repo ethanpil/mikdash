@@ -84,6 +84,21 @@ export class Slot {
     this.ensure().setProp(n, hand);
     return this;
   }
+  /** a thing he has set down beside him (people's setLaid); null: none */
+  laid(l) {
+    if ((l || null) === (this._laid || null)) return this;
+    this._laid = l || null;
+    this.ensure().setLaid?.(this._laid);
+    return this;
+  }
+  /** both hands at once */
+  props(r, l) {
+    const n = r || null, m = l || null, hand = m ? `+${m}` : 'right';
+    if (n === this._prop && hand === this._hand) return this;
+    this._prop = n; this._hand = hand;
+    this.ensure().setProps(n, m);
+    return this;
+  }
   show(b = true) { this.want = !!b; return this; }
   /** the priestly headgear on / off (Actor.setHeadgear — the officer lifts one man's mitre, Yoma 25a) */
   headgear(on = true) {
@@ -167,7 +182,7 @@ export class ActorPool {
     const seed = ((s.seed ?? 1) * 7919 + i * 104729) >>> 0;
     let a = null;
     if (people) {
-      a = s.animal ? people.spawnAnimal(s.animal, { seed, ...(Number.isFinite(s.scale) ? { scale: s.scale } : {}) })
+      a = s.animal ? people.spawnAnimal(s.animal, { seed, ...(Number.isFinite(s.scale) ? { scale: s.scale } : {}), ...(s.coat != null ? { coat: s.coat } : {}) })
         : people.spawn({ role: s.role || 'israelite', seed, ...(Number.isFinite(s.scale) ? { scale: s.scale } : {}), ...(s.shaven ? { shaven: s.shaven } : {}), ...(s.garb ? { garb: s.garb } : {}) });
       if (a && s.prop !== undefined) a.setProp(s.prop, s.hand || 'right');
       if (a && s.pose) a.setPose(s.pose);

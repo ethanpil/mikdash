@@ -58,7 +58,8 @@ function clockOf(kind, from = FROM) {
   if (BASIC.includes(kind)) {
     for (let i = 0; i < 40 && !ok; i++) { time.setDate(plus(from, i)); ok = time.dayType === kind && !time.occasions.length; }
   } else {
-    const d = time.occasions.includes(kind) ? from : time.nextOccasion?.(kind);
+    // (as the tours do, src/tours/days.js: a festival in a year when it does not fall on Shabbat)
+    const d = time.occasions.includes(kind) && time.dayType !== 'shabbat' ? from : time.nextOccasion?.(kind, undefined, { notShabbat: true });
     if (d) ok = time.setDate(d);
   }
   times.set(kind, ok ? time : null);
@@ -177,10 +178,10 @@ async function visit({ stop: raw, kind, prev, frames, from }) {
   const { addDays, formatDate } = await import('/src/time/zmanim.js');
   const { settle } = await import(`/src/tours/find.js?t=${Date.now()}`);
   const basic = ['weekday', 'friday', 'shabbat'].includes(kind);
-  const is = () => (basic ? T.dayType === kind && !T.occasions.length : T.occasions.includes(kind));
+  const is = () => (basic ? T.dayType === kind && !T.occasions.length : T.occasions.includes(kind) && T.dayType !== 'shabbat');
   if (from) T.setDate(from);
   if (!is()) {
-    if (basic) { let d = T.date; for (let i = 0; i < 40 && !is(); i++) { d = addDays(d, 1); T.setDate(formatDate(d)); } } else { const d = T.nextOccasion(kind); if (d) T.setDate(d); }
+    if (basic) { let d = T.date; for (let i = 0; i < 40 && !is(); i++) { d = addDays(d, 1); T.setDate(formatDate(d)); } } else { const d = T.nextOccasion(kind, undefined, { notShabbat: true }); if (d) T.setDate(d); }
   }
   T.pause(false); T.setSpeed(1);
   const stop = { ...settle(ctx, raw), find: null };

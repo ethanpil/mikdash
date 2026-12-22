@@ -2,10 +2,11 @@
 // its blood in a vessel to the altar (the NE corner, then the SW, below the red line, the rest on the southern yesod —
 // Zevachim 5:5). nikanor-stations stages it; private-offerings (G5) books the altar's corners for exactly the minutes this
 // kohen holds them, before it lays the day's offerings — so both read the same pure itinerary from here.
+import { landing } from '../../../people/contents.js';
 import { Itin } from './lib.js';
 
 /** the rite's clock, minutes from the metzora event's start — the sources give the order, the minutes are ⚙ */
-export const METZORA_T = { atGate: 15, wave: [16, 17.5], lean: [17.6, 19.0], lead: 19.1, slaughter: 19.6, blood: 20.4, bohen: [21.6, 23.6], oil: [24.0, 28.4] };
+export const METZORA_T = { atGate: 15, wave: [16, 17.5], lean: [17.6, 19.0], lead: 19.1, slaughter: 19.6, blood: 20.4, bohen: [22.7, 24.7], oil: [25.1, 29.5] };
 
 // Pinchas' chamber door to Ezrat Yisrael (the kohanim's way in and out) ⚙
 export const PINCHAS = [[251.5, 341.5, 13.5], [246.6, 341.5, 13.5], [246.2, 337.0, 13.5]];
@@ -16,6 +17,12 @@ export const NE = [233.9, 338.6, 16], SW = [200.2, 304.6, 16];
 export const BLOOD_WAY = [[230.2, 356.6, 16], [235.6, 345, 16], NE];
 export const NE_TO_SW = [NE, [236.2, 318, 16], [236.2, 273.0, 16], [206.5, 273.0, 16], [203.6, 279, 16], [199.4, 300.6, 16], SW];
 export const SW_BACK = [SW, [199.4, 300.6, 16], [203.6, 279, 16], [206.5, 273.0, 16], [236.2, 273.0, 16], [236.2, 318, 16], [241.6, 326.6, 16], [244.4, 327.0, 13.5], [252.2, 328.4, 13.5]];
+
+/** where the log of oil stands while the blood is brought: the man who set it down stood here, facing so ⚙ */
+export const FLASK = { at: [252.2, 328.4, 13.5], h: 250 };
+const UP_AT = 0.09;
+/** the touching of the ear, the thumb and the toe (minutes for each) with the blood, and after the oil (from its beginning) ⚙ */
+export const TOUCH = { blood: 0.66, oil: 1.55, each: 0.55, head: 3.4 };
 
 /** minutes from the event's start at which the vessel kohen's itinerary begins (out of Pinchas' door) */
 export const VESSEL_START = METZORA_T.atGate - 1.5;
@@ -40,15 +47,20 @@ export function vesselKohen(T = METZORA_T) {
   KB.walkTo(NE_TO_SW, 1.15, { prop: 'mizrak_silver' });
   KB.stand(0.3, 45, { pose: 'throw', phase: (q) => q, prop: 'mizrak_silver' });
   KB.stand(0.3, 20, { at: [200.6, 304.9, 16], pose: 'pour', phase: (q) => q, prop: 'mizrak_silver' });
-  KB.walkTo(SW_BACK, 1.15, { prop: null });
+  // the emptied vessel in his left hand; at the gate he takes up the log of oil from where his colleague stood it
+  KB.walkTo(SW_BACK, 1.15, { prop: 'mizrak_silver:none' });
   const bBack = KB.T;
-  KB.stand(Math.max(0.3, T.oil[0] - C0 - bBack), 90);
-  KB.stand(0.8, 60, { at: [253.0, 329.2, 13.5], pose: 'pour', prop: 'oil_flask' });
-  KB.stand(T.oil[1] - T.oil[0] - 0.8, 90, { at: [253.0, 329.2, 13.5], prop: 'oil_flask' });
-  KB.stand(1.5, 90, { at: [253.0, 329.2, 13.5] });
-  KB.walkTo([[253.0, 329.2, 13.5], [250.0, 336.0, 13.5], ...[...PINCHAS].reverse()], 1.1);
+  KB.stand(Math.max(0.3, T.oil[0] - 0.55 - C0 - bBack), 90, { prop: null, left: 'mizrak_silver:none' });
+  const bFlask = KB.T + UP_AT;
+  KB.stand(0.15, FLASK.h, { pose: 'reach_down', phase: (q) => q, prop: null, left: 'mizrak_silver:none' });
+  KB.stand(0.12, FLASK.h, { prop: 'oil_flask', left: 'mizrak_silver:none' });
+  KB.walkTo([FLASK.at, [253.0, 329.2, 13.5]], 0.6, { prop: 'oil_flask', left: 'mizrak_silver:none' });
+  KB.stand(Math.max(0.05, T.oil[0] - C0 - KB.T), 50, { at: [253.0, 329.2, 13.5], prop: 'oil_flask', left: 'mizrak_silver:none' });
+  KB.stand(0.3, 50, { at: [253.0, 329.2, 13.5], pose: 'pour', phase: (q) => q, prop: landing('oil_flask:oil/0.8>0.5', 253.56, 329.67, 15.7), left: 'mizrak_silver:none' });
+  KB.stand(T.oil[1] - T.oil[0] + 1.2, 70, { at: [253.0, 329.2, 13.5], prop: 'oil_flask:oil/0.5', left: 'mizrak_silver:none' });
+  KB.walkTo([[253.0, 329.2, 13.5], [250.0, 336.0, 13.5], ...[...PINCHAS].reverse()], 1.1, { prop: 'oil_flask:oil/0.5', left: 'mizrak_silver:none' });
   KB.done();
-  return { it: KB, blood: [bBlood, bBack] };
+  return { it: KB, flask: bFlask, blood: [bBlood, bBack] };
 }
 
 const _s = {};

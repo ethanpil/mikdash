@@ -135,10 +135,11 @@ ctx.time = {
   t,                 // minutes since local midnight, Israel Standard Time (UTC+2), cyclic [0,1440)
   speed, paused,     // speed = sim-seconds per real-second (1 = real time)
   date: { y, m, d }, weekday /*0=Sun*/, hebrew: { day, month, monthName, year, he },
-  dayType,           // 'weekday' | 'friday' | 'shabbat'  (festivals: future)
-  occasions,         // [] | ['rosh-chodesh'] — orthogonal to dayType (a Shabbat Rosh Chodesh is both); belongs to the
+  dayType,           // 'weekday' | 'friday' | 'shabbat'  (a festival keeps its weekday's type)
+  occasions,         // [] | ['rosh-chodesh'] | ['sukkot', 'yom-tov', 'regel', …] (a festival's own name first, then helper
+                     // tags: docs/decisions/festivals.md) — orthogonal to dayType (a Shabbat Rosh Chodesh is both); belongs to the
                      // civil date's DAYTIME as dayType does. roshChodesh (bool), occasionsEvening, occasionsAt(t),
-                     // nextOccasion(id) -> 'YYYY-MM-DD'. Rosh Chodesh = the 1st of a month only, never 1 Tishrei.
+                     // nextOccasion(id, from?, { notShabbat }?) -> 'YYYY-MM-DD'. Rosh Chodesh = the 1st of a month only, never 1 Tishrei.
   zmanim: { alot, sunrise, chatzot, minchaGedola, minchaKetana, plagHamincha, sunset, tzeit, midnight,
             shaahDay, shaahNight },   // minutes; GRA hours (sunrise→sunset; sunset→sunrise), alot = sun −16.1°
   set(t), setDate('YYYY-MM-DD'), setSpeed(n), pause(bool),
@@ -218,7 +219,8 @@ export const EVENTS = [{
   id: 'tamid-morning-slaughter',
   title: { en, he },
   dayTypes: ['weekday','friday','shabbat'],        // omit = all
-  occasion: 'rosh-chodesh',                        // optional: active only on a date carrying that occasion
+  occasion: 'rosh-chodesh',                        // optional: active only on a date carrying that occasion (or one of a list);
+                                                   // the festivals' events and what they change: data/schedule-festivals.js
   onWeekday: 0,                                    // optional: only on that weekday (0 = Sunday … 6 = Shabbat)
   byOccasion: { 'rosh-chodesh': { when, … } },     // optional overrides on such a date (as byDay per day type);
                                                    // read through eventsFor(dayType, time)
@@ -271,6 +273,7 @@ mizrak_gold mizrak_silver knife limb lamb_carcass log keys flask scroll sudar ba
 `ctx.people.crowd({ roles, count, region: {min:[X,Y], max:[X,Y]} | points, pose, heading, seed }) ->
 { setPose(name, phase), setVisible, setCount }` — GPU-instanced, cheap. Budget: `quality.maxFigures`.
 What is drawn is prepared (`public/assets/people/`, `tools/bake/people/`; procedural until loaded or if it fails): `docs/decisions/people-prepared-assets.md`.
+Actions, contents of vessels, casts and feet: `docs/decisions/actions-real.md` (contents.js, footwork.js, lyres.js; `sim/lib/{hands,throw,forks,giveway}.js`); checks `actions-check.mjs`, `feet-check.mjs`, `props-build.mjs` (node).
 Checks: `src/people/dev/{layercheck,covercheck,eyecheck,geotime}.mjs [--prepared low|medium|high]` (node), `loadcheck.mjs` (browser).
 Costume rules: report Part VIII §34 (kohanim: four white linen garments, barefoot; KG: eight garments;
 Levites: no Mishnaic uniform — keep plain and flag).

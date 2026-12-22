@@ -138,16 +138,16 @@ if (out.duchan !== 13) fails.push(`${out.duchan} Levites on the duchan during th
       if (!s) continue;
       if (s._pose === 'carry_limbs' && s._prop === 'coins') steps.money = steps.money || time.format(t);
       if (s._pose === 'point') steps.seal = steps.seal || time.format(t);
-      if (/^carry/.test(s._pose) && s._prop === 'wine_jug') steps.wine = steps.wine || time.format(t);
+      if (/^carry/.test(s._pose) && s._prop?.split(':')[0] === 'wine_jug') steps.wine = steps.wine || time.format(t);
       const off = shown('chambers-daily', 'seals');
       if (off.some((o) => o._pose === 'carry_limbs' && o._prop === 'coins')) steps.yochanan = steps.yochanan || time.format(t);
-      if (off.some((o) => /^carry/.test(o._pose) && o._prop === 'wine_jug')) steps.achiyah = steps.achiyah || time.format(t);
+      if (off.some((o) => /^carry/.test(o._pose) && o._prop?.split(':')[0] === 'wine_jug')) steps.achiyah = steps.achiyah || time.format(t);
       if (Math.round(t / 0.04) % 6 === 0) sweep(`seals ${time.format(t)}`);
     }
     out.seals.desk = steps;
     for (const k of ['money', 'seal', 'wine', 'yochanan', 'achiyah']) if (!steps[k]) fails.push(`seals: no "${k}" at the desk (${JSON.stringify(steps)})`);
     await at(b.mark + 0.2);
-    const kh = shown('chambers-daily', 'seal-kohanim').filter((s) => s._prop === 'wine_jug');
+    const kh = shown('chambers-daily', 'seal-kohanim').filter((s) => s._prop?.split(':')[0] === 'wine_jug');
     if (!kh.length) fails.push('seals: no kohen with the wine after the hand-over');
     await at(b.tSet - 0.05);
     const kt = shown('chambers-daily', 'seal-kohanim').map((s) => siteOf(s).map(r2));
@@ -225,5 +225,5 @@ out.errors = errs;
 if (errs.length) fails.push(`console errors ${errs.length}`);
 out.fails = fails;
 console.error = oe;
-if (fails.length) throw new Error(`source-gaps: ${fails.length} failure(s)\n${JSON.stringify(out, null, 1).slice(0, 6000)}`);
+if (fails.length) throw new Error(`source-gaps: ${fails.length} failure(s): ${fails.join("; ")}\n${JSON.stringify(out, null, 1).slice(0, 6000)}`);
 return out;

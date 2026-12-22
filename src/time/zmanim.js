@@ -97,13 +97,46 @@ export function gematria(n) {
  * was sanctified, else the 31st — and its musaf was offered on that day alone (Rambam Kiddush HaChodesh 3:5–6: witnesses
  * after minchah, "נוהגין אותו היום קדש ולמחר קדש ומקריבין מוסף למחר"); the fixed calendar's 30th of a full month (the
  * first of today's two days) is a month not sanctified on its 30th, so an ordinary day in the Mikdash. 1 Tishrei is
- * 'rosh-hashanah', a festival the model does not stage yet (its own musaf and song, the shofar, no individuals'
- * offerings), so it is not shown as an ordinary Rosh Chodesh. The calendar is Intl's fixed 'hebrew' one.
+ * Rosh Hashana, not an ordinary Rosh Chodesh. The calendar is Intl's fixed 'hebrew' one.
+ *
+ * The festivals (docs/decisions/festivals.md) follow the Mikdash's own calendar in the Land: one day of each yom tov.
+ * The day's own name comes first, then helper tags the schedule data (src/data/schedule-festivals.js) hangs its
+ * changes on, the more general the later:
+ *   'yom-tov'             a day on which work is forbidden as on a festival (not Yom Kippur, which has its own rules)
+ *   'chol-hamoed'         an intermediate day; with 'chol-hamoed-pesach' | 'chol-hamoed-sukkot'
+ *   'regel'               any day of the three pilgrim festivals, Shemini Atzeret included
+ *   'eve-of-holy-day'     the civil date whose evening begins a yom tov or Yom Kippur (weekday fats are not burned on it)
+ *   'erev-pesach-friday'  14 Nisan on a Friday: the afternoon service an hour earlier again (Pesachim 5:1)
+ *   'simchat-beit-hashoeva' a day of chol hamoed Sukkot with the rejoicing on its evening ('sbh-evening'); 'sbh-night'
+ *                         marks a date whose small hours are such a night. No rejoicing on the night of Shabbat or of
+ *                         the first yom tov (Sukkah 5:1).
+ * As with dayType, the tags belong to the civil date: its small hours are the night that began the evening before.
  */
 export function occasionsOf(h) {
   if (!h || !h.day) return [];
-  if (h.month === 7 && h.day === 1) return ['rosh-hashanah'];
-  return h.day === 1 ? ['rosh-chodesh'] : [];
+  const { month: m, day: d } = h, wd = h.weekday;
+  const out = [];
+  if (m === 1 && d === 14) { out.push('erev-pesach'); if (wd === 5) out.push('erev-pesach-friday'); }
+  if (m === 1 && d === 15) out.push('pesach', 'yom-tov', 'regel');
+  if (m === 1 && d === 16) out.push('omer', 'chol-hamoed-pesach', 'chol-hamoed', 'regel');
+  if (m === 1 && d >= 17 && d <= 20) out.push('chol-hamoed-pesach', 'chol-hamoed', 'regel');
+  if (m === 1 && d === 21) out.push('pesach-last', 'yom-tov', 'regel');
+  if (m === 3 && d === 6) out.push('shavuot', 'yom-tov', 'regel');
+  if (m === 7 && d === 1) out.push('rosh-hashana', 'yom-tov');
+  if (m === 7 && d === 9) out.push('erev-yom-kippur');
+  if (m === 7 && d === 10) out.push('yom-kippur');
+  if (m === 7 && d === 15) out.push('sukkot', 'yom-tov', 'regel');
+  if (m === 7 && d >= 16 && d <= 20) {
+    if (wd !== 5 && wd !== 6) out.push('simchat-beit-hashoeva');
+    out.push('chol-hamoed-sukkot', 'chol-hamoed', 'regel');
+  }
+  if (m === 7 && d === 21) out.push('hoshana-rabba', 'chol-hamoed', 'regel');
+  if (m === 7 && d === 22) out.push('shemini-atzeret', 'yom-tov', 'regel');
+  if (m === 7 && d >= 15 && d <= 20 && wd !== 5) out.push('sbh-evening');
+  if (m === 7 && d >= 16 && d <= 21 && wd !== 6) out.push('sbh-night');
+  if ((m === 1 && (d === 14 || d === 20)) || (m === 3 && d === 5) || (m === 6 && d === 29) || (m === 7 && (d === 9 || d === 14 || d === 21))) out.push('eve-of-holy-day');
+  if (d === 1 && m !== 7) out.push('rosh-chodesh');
+  return out;
 }
 
 let fmtEn = null;
@@ -121,7 +154,7 @@ export function hebrewDate({ y, m, d }) {
     const monthName = parts.month;
     const monthHe = fmtHe.format(at);
     return {
-      day, month: MONTH_NUM[monthName] ?? 0, monthName, year,
+      day, month: MONTH_NUM[monthName] ?? 0, monthName, year, weekday: at.getUTCDay(),
       he: `${gematria(day)} ב${monthHe} ${gematria(year % 1000)}`,
       en: `${day} ${monthName} ${year}`,
     };
