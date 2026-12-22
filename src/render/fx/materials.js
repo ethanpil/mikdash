@@ -726,7 +726,8 @@ attribute vec3 iPos;    // column foot (the fire's base)
 attribute vec4 iCol;    // height (m), base radius r0 (m), widening k (dr/dh), optical depth across the base (τ0)
 attribute vec4 iPuff;   // seed, kind (0 wood, 1 incense), rise speed (m/s), height of the visible smoke's start above iPos (m)
 attribute vec3 iGlow;   // fire beneath: colour × luminous intensity (cd, physical)
-attribute vec2 iMisc;   // sway at the top (m), the share of the height over which it dissolves at the top
+attribute vec3 iMisc;   // sway at the top (m), the share of the height over which it dissolves at the top, the share of
+                        // the open sky and Sun that reaches it (a room's column: its room's)
 varying vec2 vQ;        // x across (units of the local radius), y height above the smoke's start (m)
 varying vec4 vCol;      // r (m), τ across here, the dissolve factor, seed
 varying vec4 vPuff;     // kind, rise, f (height fraction), h0
@@ -735,8 +736,10 @@ varying vec3 vFwd;
 varying float vViewZ;
 varying vec3 vGlow;
 varying vec3 vWorld;
+varying float vOpen;
 ${VCOMMON}
 void main() {
+  vOpen = iMisc.z;
   float H = max(iCol.x, 0.1), r0 = max(iCol.y, 0.01), k = iCol.z, tau0 = iCol.w;
   float seed = iPuff.x, h0 = iPuff.w;
   float f = position.y;
@@ -788,6 +791,7 @@ varying vec3 vFwd;
 varying float vViewZ;
 varying vec3 vGlow;
 varying vec3 vWorld;
+varying float vOpen;
 ${COMMON}
 float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
 void main() {
@@ -843,7 +847,7 @@ void main() {
   // wood smoke: fine grey particles (a little warm); incense paler
   vec3 albedo = mix(vec3(0.5, 0.49, 0.48), vec3(0.8, 0.81, 0.84), kind);
   vec3 ambD = mix(vec3(dot(amb, vec3(0.2126, 0.7152, 0.0722))), amb, 0.6);
-  vec3 col = albedo * (direct + ambD + glow);
+  vec3 col = albedo * ((direct + ambD) * vOpen + glow);
   col = mix(col, uFogColor, fogAmount());
   a *= softFade(vViewZ, 1.5);
   gl_FragColor = vec4(col, 1.0);

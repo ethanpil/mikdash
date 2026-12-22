@@ -127,7 +127,7 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
   const halos = new InstanceBatch('halos', { iPos: 3, iParams: 4, iColor: 3 }, 512, { x0: -1, x1: 1, y0: -1, y1: 1 });
   const embers = new InstanceBatch('embers', { iPos: 3, iParams: 4, iParams2: 2 }, 4096);
   const beds = new InstanceBatch('beds', { iPos: 3, iParams: 4, iChar: 2 }, 512, 'box');
-  const smoke = new InstanceBatch('smoke', { iPos: 3, iCol: 4, iPuff: 4, iGlow: 3, iMisc: 2 }, 256, { ribbon: SMOKE_RIBBON });
+  const smoke = new InstanceBatch('smoke', { iPos: 3, iCol: 4, iPuff: 4, iGlow: 3, iMisc: 3 }, 256, { ribbon: SMOKE_RIBBON });
   const spills = new InstanceBatch('spill', { iRect: 4, iY: 1 }, 32);
   // draw order: the coal-bed decal (it chars and lights the scene's own surfaces), smoke (alpha), additive glow, flames,
   // embers on top
@@ -345,6 +345,7 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
   }
 
   // ------------------------------------------------------------------ smoke columns
+  const _smokeAt = { V: 1, vol: null, s: 0 };
   function addColumn(o) {
     const kindNum = o.kind === 'incense' || o.kind === 1 ? 1 : 0;
     const col = {
@@ -352,6 +353,7 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
       rise: o.rise ?? (kindNum ? 0.8 : 2.2), spread: o.spread ?? (kindNum ? 1.3 : 3.0), base: Math.max(0, o.base ?? 0),
       kind: kindNum, fire: o.fire || null, seed: ((o.seed ?? hashStr(String(Math.random()))) % 1000) / 1000,
       slots: [], glow: new Color(0, 0, 0), intensity: 1,
+      open: 1, // the share of the open sky and Sun that reaches it: 1 outdoors, its room's own share within (else a white slab)
       // sky-smoke-fire: plume grouping (groupColumns): the column drawing this one's smoke, and the members it draws
       lead: null, members: null, feeder: false, centre: new Vector3(),
     };
@@ -428,7 +430,7 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
     smoke.set(s, 'iCol', H, r0, k, tau);
     smoke.set(s, 'iPuff', col.seed * 7.31, col.kind, col.rise, base);
     smoke.set(s, 'iGlow', gl.r, gl.g, gl.b);
-    smoke.set(s, 'iMisc', sway, diss);
+    smoke.set(s, 'iMisc', sway, diss, col.open);
   }
 
   function removeColumn(col) {
@@ -547,7 +549,9 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
       const f = col.fire;
       if (f) col.glow.copy(f.color).multiplyScalar(f.glowCandela * f.cur * (f.gain ?? 1));
     }
+    const at = env.interiors?.at;
     for (const col of columns) {
+      if (!col.fire && at) { col.open = at(col.pos, _smokeAt).V; writeColumn(col); }
       if (col.members && col.members.length > 1) for (let i = 1; i < col.members.length; i++) col.glow.add(col.members[i].glow);
       if (col.fire) writeColumn(col);
     }
