@@ -4,8 +4,9 @@ import { defineConfig } from 'vite';
 // its ~25 choreography chunks, audio, ui): a waterfall of round trips on the network. This lists those chunks in a
 // <meta name="mk-boot-chunks"> tag; main.js modulepreloads them (fetch + parse, no evaluation) as the boot begins, so
 // they arrive while the world is built. Optional chunks stay on demand: the post pipeline (medium+, main.js preloads it
-// when the tier needs it), debug overlays, the people demo and the materials preview.
-const OPTIONAL = /\/(debug|demo|preview|testscene)\.js$|\/render\/post\.js$|\/dev\//;
+// when the tier needs it), debug overlays, the people demo, the materials preview and
+// photo mode.
+const OPTIONAL = /\/(debug|demo|preview|testscene)\.js$|\/render\/post\.js$|\/dev\/|\/photo\//;
 
 function bootChunks() {
   return {

@@ -10,6 +10,7 @@
 //   ao         false | 'volume' (env's load-time visibility volume: env/visibility.js) | 'n8ao' (screen space, post)
 //   interiors  'volume' (room sky visibility from the visibility volume) | 'exact' (per-pixel room and aperture loop)
 //   reflections 'screen': smooth surfaces mirror last frame's picture (render/ssr.js); read at boot, so it needs a reload
+//   photo      photo mode is offered (src/photo): it lays its path-traced picture into the post chain, and wants a real GPU
 //   micro      close-range surface layer on the world's materials: false | 'plain' (one fetch) | 'comb' (+ chisel strokes)
 import { detectTier, isMobile } from '../render/detect.js';
 // The render/ owner may refine autoDetect() and add knobs; keep existing keys stable.
@@ -19,7 +20,7 @@ export const TIERS = {
     key: 'low', label: 'Low — phones & integrated graphics',
     pixelRatioCap: 1.0, renderScale: 0.8,
     shadows: 'static', shadowFilter: 'pcf1', shadowMapSize: 4096, cascades: 1,
-    post: false, ao: 'volume', interiors: 'volume', bloom: false, aa: 'fxaa', godrays: false,
+    post: false, ao: 'volume', interiors: 'volume', bloom: false, aa: 'fxaa', godrays: false, photo: false,
     textureSize: 512, anisotropy: 2, detail: 0, micro: 'plain',
     maxFigures: 60, maxFireLights: 2, terrainSegments: 96, drawDistance: 2500,
   },
@@ -27,7 +28,7 @@ export const TIERS = {
     key: 'medium', label: 'Medium — balanced',
     pixelRatioCap: 1.25, renderScale: 1.0,
     shadows: 'cached', shadowFilter: 'pcf5', shadowMapSize: 2048, cascades: 1,
-    post: true, ao: 'volume', interiors: 'volume', bloom: true, aa: 'smaa', godrays: false,
+    post: true, ao: 'volume', interiors: 'volume', bloom: true, aa: 'smaa', godrays: false, photo: true,
     textureSize: 1024, anisotropy: 4, detail: 1, micro: 'comb',
     maxFigures: 180, maxFireLights: 4, terrainSegments: 192, drawDistance: 4000,
   },
@@ -35,7 +36,7 @@ export const TIERS = {
     key: 'high', label: 'High — discrete GPU',
     pixelRatioCap: 1.5, renderScale: 1.0,
     shadows: 'cascaded', shadowFilter: 'pcf5', shadowMapSize: 4096, cascades: 2,
-    post: true, ao: 'n8ao', interiors: 'exact', bloom: true, aa: 'smaa', godrays: false,
+    post: true, ao: 'n8ao', interiors: 'exact', bloom: true, aa: 'smaa', godrays: false, photo: true,
     textureSize: 2048, anisotropy: 8, detail: 2, micro: 'comb',
     maxFigures: 450, maxFireLights: 8, terrainSegments: 320, drawDistance: 6000,
   },
@@ -43,7 +44,7 @@ export const TIERS = {
     key: 'ultra', label: 'Ultra — maximum realism',
     pixelRatioCap: 2.0, renderScale: 1.0,
     shadows: 'cascaded', shadowFilter: 'pcf5', shadowMapSize: 4096, cascades: 2,
-    post: true, ao: 'n8ao', interiors: 'exact', bloom: true, aa: 'smaa', godrays: true, reflections: 'screen',
+    post: true, ao: 'n8ao', interiors: 'exact', bloom: true, aa: 'smaa', godrays: true, reflections: 'screen', photo: true,
     textureSize: 2048, anisotropy: 16, detail: 3, micro: 'comb',
     maxFigures: 1200, maxFireLights: 12, terrainSegments: 512, drawDistance: 8000,
   },
@@ -55,7 +56,7 @@ export const TIERS = {
  * They draw straight to the canvas ('msaa': core/engine.js makes it a multisampled one) at a higher pixel ratio, which
  * render/adaptive.js lowers when a phone cannot hold 30 fps. High and ultra are only ever a visitor's own choice.
  */
-const DIRECT = { post: false, bloom: false, ao: 'volume', interiors: 'volume', aa: 'msaa' };
+const DIRECT = { post: false, bloom: false, ao: 'volume', interiors: 'volume', aa: 'msaa', photo: false };
 export const PHONE = {
   low: { ...DIRECT, pixelRatioCap: 1.5, renderScale: 1, shadowMapSize: 3072 },
   medium: { ...DIRECT, pixelRatioCap: 2 },
