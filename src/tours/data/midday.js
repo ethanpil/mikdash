@@ -40,7 +40,7 @@ export default [
     title: { en: 'Hair for the fire', he: 'שיער תחת הדוד' },
     text: { en: 'A nazirite let his hair grow and drank no wine for as long as he had vowed. On the day it ends he comes to this corner. He cooks his peace offering, cuts off his hair and puts it in the fire under the pot. Then he may drink wine again.', he: 'הנזיר גידל את שערו ולא שתה יין כל ימי נדרו. ביום שהנדר נגמר הוא בא אל הפינה הזאת, מבשל את שלמיו, מגלח את שערו ונותן אותו באש שתחת הדוד. אחר כך הוא מותר ביין.' },
     sources: ['Middot 2:5', 'Nazir 6:8–9', 'Bamidbar 6:18–20'] },
-  { event: 'parvah', t: 'd4.9', at: [130.2, 274, 16], look: [134.4, 269.9, 17.6],
+  { event: 'parvah', t: 'd5.0', at: [130.2, 274, 16], look: [134.4, 269.9, 17.6],
     title: { en: 'Salt and hides', he: 'מלח ועורות' },
     text: { en: 'Nothing is thrown away. The hides of the offerings are salted here, and later the priests of the watch share them out. The altar’s own salt is kept next door: no offering goes on the fire without it.', he: 'שום דבר אינו הולך לאיבוד. כאן מולחים את עורות הקרבנות, ואחר כך מחלקים אותם אנשי המשמר ביניהם. המלח של המזבח מונח בלשכה הסמוכה: שום קרבן אינו עולה על האש בלי מלח.' },
     sources: ['Middot 5:3', 'Vayikra 2:13', 'Vayikra 7:8'] },
