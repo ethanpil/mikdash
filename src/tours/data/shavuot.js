@@ -35,7 +35,7 @@ export default [
     sources: ['Rambam Temidin uMusafin 8:11', 'Sukkah 5:7'] },
   { event: 'shavuot-bikkurim', t: 'd5.543', stay: 28, at: [420, 296, 0], look: [434, 262, 2.6],
     title: { en: 'Here come the first fruits', he: 'הביכורים עולים' },
-    text: { en: 'From today farmers bring the first ripe fruit of their land. When a man saw the first fig redden, he tied a reed round it and said, “This is for the first fruits.” Whole towns come together. An ox walks in front with gilded horns and a crown of olive leaves, and a flute plays.', he: 'מהיום מביאים החקלאים את ראשית פרי אדמתם. כשראה אדם תאנה שביכרה, קשר לה גמי ואמר: ״הרי אלו ביכורים״. ערים שלמות עולות יחד. לפניהם הולך שור, קרניו מצופות זהב ועטרה של זית בראשו, והחליל מכה.' },
+    text: { en: 'From today farmers bring the first ripe fruit of their land. When a man saw the first fig redden, he tied a reed round it and said, “This is for the first fruits.” Whole towns come together. An ox walks in front with gilded horns and a crown of olive, and a flute plays.', he: 'מהיום מביאים החקלאים את ראשית פרי אדמתם. כשראה אדם תאנה שביכרה, קשר לה גמי ואמר: ״הרי אלו ביכורים״. ערים שלמות עולות יחד. לפניהם הולך שור, קרניו מצופות זהב ועטרה של זית בראשו, והחליל מכה.' },
     sources: ['Bikkurim 1:3', 'Bikkurim 3:1–3'] },
   { event: 'shavuot-bikkurim', t: 'd5.698', stay: 28, act: 'cue:bik', at: [417.5, 317, 0], look: [430, 325, 2.4],
     title: { en: '“Come in peace”', he: '״באתם לשלום״' },

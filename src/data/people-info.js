@@ -254,7 +254,7 @@ export const ANIMALS_INFO = {
   },
   bull_crowned: {
     title: { en: 'The ox of the first fruits', he: 'שור הביכורים' },
-    what: { en: 'It walks before the people who bring first fruits, its horns overlaid with gold and a wreath of olive on its head. It is offered as their peace offering.', sources: ['Bikkurim 3:3', 'Rambam Bikkurim 4:16'] },
+    what: { en: 'It walks before the people who bring first fruits, its horns overlaid with gold and a wreath of olive on its head, a sign that the first fruits are of the seven kinds.', sources: ['Bikkurim 3:3', 'Rambam Bikkurim 4:16'] },
   },
   dove: {
     title: { en: 'Young pigeon', he: 'בן יונה' }, glossary: 'bnei yonah',
