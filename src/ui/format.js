@@ -1,6 +1,7 @@
 // Formatting helpers: civil clock, seasonal hours (sha'ot zmaniyot, GRA), Hebrew numerals, dates.
 
 export const wrap = (t) => ((t % 1440) + 1440) % 1440;
+const N = (s) => s;   // a string of the interface, translated where it is shown (i18n)
 const pad2 = (n) => String(n).padStart(2, '0');
 
 /** minutes → "HH:MM" (Israel Standard Time) */
@@ -124,6 +125,23 @@ export function civilShort(time) {
 
 export const DAY_TYPE_LABEL ={ weekday: 'Weekday', friday: 'Erev Shabbat', shabbat: 'Shabbat' };
 
+/** the days of the calendar by name (ctx.time.occasions; the English is the key of the Hebrew in i18n/he.js) */
+export const OCCASION_LABEL = {
+  'erev-pesach': N('The eve of Pesach'), pesach: N('Pesach, the first day'), omer: N('Pesach, the day of the omer'),
+  'chol-hamoed-pesach': N('The middle days of Pesach'), 'pesach-last': N('Pesach, the seventh day'), shavuot: N('Shavuot'),
+  'rosh-hashana': N('Rosh Hashana'), 'erev-yom-kippur': N('The eve of Yom Kippur'), 'yom-kippur': N('Yom Kippur'),
+  sukkot: N('Sukkot, the first day'), 'hoshana-rabba': N('Hoshana Rabba'), 'chol-hamoed-sukkot': N('The middle days of Sukkot'),
+  'shemini-atzeret': N('Shemini Atzeret'), 'rosh-chodesh': N('Rosh Chodesh'),
+};
+/** the days the time panel can jump to ("Go to a festival"), in the order of the year */
+export const FESTIVAL_JUMPS = ['erev-pesach', 'pesach', 'omer', 'shavuot', 'rosh-hashana', 'yom-kippur', 'sukkot', 'hoshana-rabba', 'shemini-atzeret'];
+/** the English name of the day in force at t (from sunset the next Hebrew date's), or null on a day without one */
+export function occasionName(time, t = time?.t) {
+  const o = (time?.occasionsAt ? time.occasionsAt(t) : time?.occasions) || [];
+  for (const k of Object.keys(OCCASION_LABEL)) if (o.includes(k)) return OCCASION_LABEL[k];
+  return null;
+}
+
 /** is the Hebrew date in force at t Rosh Chodesh? (ctx.time.occasionsAt — from sunset the next date's; the 1st of a
  *  month, not 1 Tishrei: src/time/zmanim.js occasionsOf) */
 export function isRoshChodesh(time, t = time?.t) {
@@ -144,8 +162,8 @@ export function dayPhrase(time, t = time?.t, when = '') {
   const tt = wrap(t);
   const civil = WEEKDAYS[wd], next = WEEKDAYS[(wd + 1) % 7];
   const civilEn = wd === 6 ? 'Saturday' : civil;
-  const rc = isRoshChodesh(time, tt) ? ', Rosh Chodesh' : '';
-  if (tt < z.sunset) return `${when || 'daytime'} on ${rc ? 'Rosh Chodesh, ' : time.dayType === 'weekday' ? 'an ordinary ' : ''}${civil}`;
+  const name = occasionName(time, tt), rc = name ? `, ${name}` : '';
+  if (tt < z.sunset) return `${when || 'daytime'} on ${name ? `${name}, ` : time.dayType === 'weekday' ? 'an ordinary ' : ''}${civil}`;
   const dusk = tt < z.tzeit;
   if (wd === 5) return `${dusk ? 'dusk as Shabbat begins (Friday evening)' : 'Shabbat night (Friday evening)'}${rc}`;
   if (wd === 6) return `${dusk ? 'dusk as Shabbat ends (Saturday evening)' : 'motza\'ei Shabbat (Saturday night)'}${rc}`;
