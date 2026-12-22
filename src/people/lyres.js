@@ -16,14 +16,14 @@ export const LYRES = {
   kinnor: {
     strings: 7,                                    // "the kinnor of the Mikdash was of seven strings" (Arachin 13b)
     tail: { y: 0.026, z: -0.041, x: span(7, 0.12) }, bridge: { y: 0.1, z: -0.05, x: span(7, 0.128) }, yoke: { y: 0.405, z: -0.0135, x: span(7, 0.17) },
-    at: [-0.125, 0.9, -0.17], rot: [-9, 14, 9],     // its foot's middle on the body (rest pose, figure 1.67 m), degrees
+    at: [-0.15, 0.9, -0.18], rot: [-9, -18, 9],     // its foot's middle on the body (rest pose, figure 1.67 m), degrees
     // the plucks of one turn of the clip: [string, how far up it from the bridge (0) to the yoke (1)]
     plucks: [[1, 0.36], [3, 0.38], [5, 0.42], [4, 0.36], [2, 0.34], [4, 0.4], [6, 0.44], [3, 0.38]],
   },
   nevel: {
     strings: 10,                                   // "with a ten-stringed nevel" (Tehillim 33:2)
     tail: { y: 0.05, z: -0.062, x: span(10, 0.13) }, bridge: { y: 0.15, z: -0.083, x: span(10, 0.15) }, yoke: { y: 0.69, z: -0.017, x: span(10, 0.225) },
-    at: [-0.12, 0.8, -0.19], rot: [-8, 12, 7],
+    at: [-0.145, 0.8, -0.2], rot: [-8, -16, 7],
     plucks: [[2, 0.3], [5, 0.33], [7, 0.37], [4, 0.32], [8, 0.38], [3, 0.31]],
   },
 };

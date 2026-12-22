@@ -10,6 +10,7 @@
 //           itinerary is built lazily (allocation once per episode, not per frame).
 import { AMAH } from '../../../core/units.js';
 import { clamp, wrap, since, rand, hashStr, upperBound } from '../../lib/core.js';
+import { fitLegs } from '../../lib/hands.js';
 import { headingTo, angleDiff } from '../../lib/path.js';
 
 export const DEG = Math.PI / 180;
@@ -123,6 +124,7 @@ const WALK = 0, STAND = 1;
 export const TURN = 0.045;
 const BLEND_M = 3.0, BLEND_H = 1.6;   // metres over which a walk leg merges from where the last leg ended
 const _q0 = {}, _q1 = {};
+const HANDS = { at: (g, k) => g.phase(k, k * (g.t1 - g.t0)), min: (g) => g.t1 - g.t0, held: (g) => (g.hand === 'left' ? [g.props2, g.prop] : [g.prop, g.props2]), play: (g, f) => { g.phase = (k, u) => f(u); } };
 export class Itin {
   constructor() { this.legs = []; this.T = 0; this.m = 0; this.end = null; }
   /**
@@ -186,6 +188,7 @@ export class Itin {
   /** finish: link the stand legs' turn-in / turn-out headings to their neighbours */
   done() {
     const L = this.legs;
+    fitLegs(L, HANDS);
     for (let i = 0; i < L.length; i++) {
       const g = L[i];
       if (g.kind !== STAND || !g.turn) continue;

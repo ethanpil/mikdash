@@ -3,7 +3,7 @@
 // The clips move the feet only in a walk along the way he faces. Turning on the spot, a side step, a step back or the
 // first pace of a walk begun while he still faces elsewhere would slide them over the floor. Here each foot of such a man
 // stays where it stood in the world until his body has moved on from it, then steps to its new place while the other
-// bears him; the legs reach the feet by the clips' own two-bone solution, everything above the hips is the pose's. It
+// bears him; and a walk's phase follows the ground he covers (stridePhase). The legs reach the feet by the clips' own two-bone solution, everything above the hips is the pose's. It
 // works on whatever moves the figure (every script, crowd-free), engages only while he moves so, costs two number
 // compares a figure otherwise, and writes a scratch frame of the animation atlas like a cross-fade.
 import { Vector3, Quaternion } from 'three';
@@ -11,6 +11,7 @@ import { PoseBuilder } from './pose.js';
 import { clothCage } from './cloth.js';
 import { smooth } from './util.js';
 
+export const isRun = (clip) => (clip.base || clip.name).startsWith('run');
 const JUMP = 0.6;            // m in one frame: a jump of the clock, not a step
 const wrapPi = (a) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
 const _v = new Vector3(), _t = new Vector3(), _q = new Quaternion(), _k = new Vector3();
@@ -22,13 +23,30 @@ const yawOf = (q) => { _k.set(0, 0, -1).applyQuaternion(q); return Math.atan2(-_
 const foot = () => ({ x: 0, z: 0, yaw: 0, sx: 0, sz: 0, syaw: 0, k: -1, lx: 0, lz: 0, lyaw: 0, T: 0.4 });
 
 /**
+ * A walk's phase from the way he has really come: whatever moves him (a file closing up, a lane left or joined, a corner
+ * cut), his legs answer for the ground he covers and the bearing foot stays put. phase: the script's own (kept after a
+ * jump and wherever it already fits); S: the stride at his size, m. Call before watchFeet.
+ */
+export function stridePhase(a, clip, phase, S, dt) {
+  const w = a._fw;
+  if (!w) return phase;
+  const p = a.object3D.position, yaw = a.object3D.rotation.y, dx = p.x - w.x, dz = p.z - w.z, d = Math.hypot(dx, dz);
+  if (w.clip !== clip || dt <= 0 || d > JUMP || d > (isRun(clip) ? 4.5 : 2.6) * dt + 0.02) { w.clip = clip; w.sp = phase; w.dp = 0; return phase; }
+  w.dp += (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / S - (phase - w.sp - Math.round(phase - w.sp));
+  w.sp = phase;
+  if (Math.abs(w.dp) < 1e-3) return phase;
+  const q = phase + w.dp;
+  return q - Math.floor(q);
+}
+
+/**
  * Follow one figure this frame. a: the actor; loco: its clip walks; returns true while the feet need placing (then call
  * placeFeet with the pose). dt: real seconds.
  */
 export function watchFeet(a, loco, run, dt) {
   const o = a.object3D, p = o.position, yaw = o.rotation.y;
   let w = a._fw;
-  if (!w) { a._fw = w = { x: p.x, y: p.y, z: p.z, yaw, on: false, still: 0, w: 1, vx: 0, vz: 0, r: 0, L: foot(), R: foot(), px: p.x, pz: p.z, pyaw: yaw, fresh: false }; return false; }
+  if (!w) { a._fw = w = { x: p.x, y: p.y, z: p.z, yaw, on: false, still: 0, w: 1, vx: 0, vz: 0, r: 0, L: foot(), R: foot(), px: p.x, pz: p.z, pyaw: yaw, fresh: false, clip: null, sp: 0, dp: 0 }; return false; }
   const dx = p.x - w.x, dz = p.z - w.z, dyaw = wrapPi(yaw - w.yaw);
   w.px = w.x; w.pz = w.z; w.pyaw = w.yaw;
   w.x = p.x; w.z = p.z; w.yaw = yaw;

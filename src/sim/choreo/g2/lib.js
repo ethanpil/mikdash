@@ -14,6 +14,7 @@ import { clamp, since, within, wrap, rand, smooth } from '../../lib/core.js';
 import { m2w, AMAH } from '../../../core/units.js';
 import { HUMAN_CLIPS } from '../../../people/clips.js';
 import { RELEASE, landsAfter, baseProp } from '../../../people/contents.js';
+import { fitReaches, gesturePhase, handPose } from '../../lib/hands.js';
 
 export const SPEED = { walk: 1.2, slow: 0.9, carry: 1.0, ramp: 0.85, run: 3.0, lamb: 0.8 };   // m/s ⚙
 const DEG = 180 / Math.PI;
@@ -108,7 +109,7 @@ export class Script {
     let h = this.h;
     if (opts.face) h = headingOf(this.cur[0], this.cur[1], opts.face[0], opts.face[1]);
     else if (Number.isFinite(opts.heading)) h = opts.heading;
-    const st = { kind: 'act', d: min, pos: this.cur.slice(), pose: opts.pose || 'stand', phase: opts.phase ?? null, h, props: opts.props || null,
+    const st = { kind: 'act', d: min, pos: this.cur.slice(), pose: handPose(opts.pose || 'stand', opts.phase, opts.table ? 2 : (opts.face?.[2] ?? NaN) - this.cur[2]), phase: opts.phase ?? null, h, props: opts.props || null,
       sway: opts.sway ?? 0, seed: opts.seed ?? 0, turn: opts.turn ?? TURN, zx: !!(opts.zExact ?? this.exactZ) };
     this._push(st);
     this.h = h;
@@ -174,6 +175,7 @@ const _q = {}, _q2 = {};
 export function evalScript(S, t, out, phaseFor) {
   out.vis = false;
   if (!S || !S.steps.length) return out;
+  if (S._fit !== S.steps.length) { fitReaches(S.steps); S._fit = S.steps.length; }
   let u = since(t, S.t0);
   const total = S.u;
   if (u > total + 1e-9) return out;              // gone (or a time before the start)
@@ -216,7 +218,7 @@ export function evalScript(S, t, out, phaseFor) {
   const el = u - st.u0;
   out.h = st.turn > 0 && el < st.turn ? lerpH(st.hIn, h, smooth(0, st.turn, el)) : ((h % 360) + 360) % 360;
   out.pose = st.pose;
-  out.ph = phaseOf(st.phase, k, el, t);
+  out.ph = Array.isArray(st.phase) ? gesturePhase(st.pose, st.phase[0], st.phase[1], el, st.d) : phaseOf(st.phase, k, el, t);
   return out;
 }
 

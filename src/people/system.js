@@ -15,7 +15,7 @@ import { halterPoint } from './animals.js';
 import { gripOffset } from './clips.js';
 import { PROPS, HELD_VESSELS, buildPropGeometry, propAttach, propTip, propPlacement } from './props.js';
 import { LYRES, sounding, stringAt } from './lyres.js';
-import { watchFeet, poseFor, placeFeet } from './footwork.js';
+import { isRun, stridePhase, watchFeet, poseFor, placeFeet } from './footwork.js';
 import { parseProp, baseProp, CONTENTS, INSIDE, surface, fillAt, flow, flowing, releasePhase } from './contents.js';
 import { createPeopleMaterial, createPeopleDepthMaterials, HUMAN_RIG_ID, EMBER } from './material.js';
 import { ContactShadows, poseFootprint, hoofPrints } from './contact.js';
@@ -108,6 +108,8 @@ const memberVar = (c, i) => (c.off[i] * 7.31) % 1;
 function propClip(arch, prop, pose, prop2 = null) {
   const pp = prop && PROPS[prop.name]?.poses?.[pose];
   if (!prop2) return pp ? arch.clip(pp) : null;
+  const both = prop && PROPS[prop.name]?.poses2?.[pose];
+  if (both) return arch.clip(both);
   // a second vessel in the left hand: both arms carry ('<clip>_2'); alone there, the left one ('<clip>_l')
   const lp = PROPS[prop2.name]?.poses?.[pose];
   if (!lp) return pp ? arch.clip(pp) : null;
@@ -134,7 +136,8 @@ const _fc = [0, 0, 0];
 const _mv = new Matrix4();
 const FEET_M = 32;       // nearer than this (m) a man who turns or shifts on the spot steps (footwork.js)
 const CONTENTS_M = 45;
-const _sa = new Vector3(), _sb = new Vector3();   // beyond this (m) what a vessel holds is not drawn: a few pixels
+const _sa = new Vector3(), _sb = new Vector3();
+const PINCH = { name: '_pinch', side: 'r', c: parseProp('_pinch:salt/1>0') };   // what he strews from the bowl in his left hand (clip salt)   // beyond this (m) what a vessel holds is not drawn: a few pixels
 const _e2 = new Float32Array(16);
 
 // distinct prop batches (draw calls) per frame by tier (low … ultra); see the draw loop
@@ -400,6 +403,9 @@ function zArg(Z) {
   return { exact: null, near: null };
 }
 
+const TURN_RATE = 300, TURN_STEP = 7;   // degrees a second a man turns in his place; what is let pass in one frame
+const turnOf = (a, b) => { const d = (b - a) % 360; return d > 180 ? d - 360 : d < -180 ? d + 360 : d; };
+
 /** A single figure (person, animal or free-standing prop). See ARCHITECTURE.md §10. */
 export class Actor {
   constructor(sys, arch, opts = {}) {
@@ -474,11 +480,18 @@ export class Actor {
   }
   setPosition(v) { this._floor = null; this.object3D.position.copy(v); this._placed(); return this; }
   setHeading(deg) {
+    const from = this.yawDeg ?? deg, w = this._fw, p = this.object3D.position;
     this.heading = deg;
-    this.object3D.rotation.set(0, headingToYaw(deg), 0);
-    this._placed();
+    // a man on his feet in plain sight comes round at a man's pace: a script may face him about between two frames
+    if (w && this.visible && !this.sys.snapping && !this.arch?.isAnimal && Math.abs(turnOf(from, deg)) > TURN_STEP && this.sys.turns && Math.hypot(p.x - w.x, p.z - w.z) < 0.6) {
+      if (!this.turning) { this.turning = true; this.sys.turning.push(this); }
+      return this;
+    }
+    this.turning = false;
+    this._yaw(deg);
     return this;
   }
+  _yaw(deg) { this.yawDeg = deg; this.object3D.rotation.set(0, headingToYaw(deg), 0); this._placed(); }
   /** its position / rotation changed: matrix and world matrix now (matrixAutoUpdate is off) */
   _placed() { this.object3D.updateMatrix(); this.object3D.updateMatrixWorld(); }
   /** name: a pose (ARCHITECTURE §10); phase: 0..1 (omit → auto-advance at the clip's natural rate) */
@@ -969,6 +982,7 @@ export class PeopleSystem {
     this._clock = 0;          // real seconds of update() (clamped per frame like dt): the actors' lazy ticks (Actor._flush)
     this.spawnCount = 0;
     this.snapping = false;
+    this.turning = []; this.turns = false;   // figures coming round to a new heading (Actor.setHeading)
     this._warnedPose = new Set();
     this.frustum = new Frustum();
     this.stats = { figures: 0, drawn: 0, lod: [0, 0, 0, 0], props: 0, batches: 0, culled: 0, overBudget: 0, far: 0, dropped: 0 };
@@ -1390,6 +1404,14 @@ export class PeopleSystem {
     const snap = this.snapping || paused !== this._paused || !!ctx.params?.shot;
     this._paused = paused;
     this._lists();
+    // those coming round to a new heading (Actor.setHeading); at a fast clock, in stills and after a jump they are there
+    this.turns = !snap && dt > 0 && (ctx.time?.speed ?? 1) <= 3;
+    for (let q = this.turning.length - 1; q >= 0; q--) {
+      const a = this.turning[q], d = turnOf(a.yawDeg, a.heading), step = TURN_RATE * dt;
+      const there = !a.turning || a.disposed || !a.visible || !this.turns || Math.abs(d) <= step;
+      if (!a.disposed && a.turning) a._yaw(there ? a.heading : a.yawDeg + Math.sign(d) * step);
+      if (there) { a.turning = false; this.turning[q] = this.turning[this.turning.length - 1]; this.turning.pop(); }
+    }
     const AL = this._alist, CL = this._clist;
     // (perf-cpu: only the figures that may be drawn advance now; a hidden one catches up when needed — Actor._flush)
     for (let q = 0; q < AL.length; q++) { const a = AL[q]; if (a.visible || a.fade > 0 || a.scratch >= 0) a._flush(); }
@@ -1500,9 +1522,10 @@ export class PeopleSystem {
         if (a.autoProp) mask &= ~1;  // asleep under his own mantle (Tamid 1:1): not also wearing it
         if (arch.isAnimal) mask = (mask & ~56) | (clip.halter ? 8 | (a.leader ? 0 : 16) : 0) | (clip.cord ? 32 : 0);
         mA = a.morph[0]; mB = a.morph[1];
+        if (!arch.isAnimal && clip.stride > 0) phase = stridePhase(a, clip, phase, clip.stride * (a.scale || 1), dt);
         if (prevClip && this._crossfade(a, arch, clip, phase, prevClip, prevPhase, fade)) { prevClip = null; fade = -1; }
         // turning or shifting where he stands: his feet step (footwork.js)
-        if (!arch.isAnimal && watchFeet(a, clip.stride > 0, clip.base === 'run', dt) && dist < FEET_M && this._feet(a, arch, clip, phase, fade === -1, dt)) { prevClip = null; fade = -1; }
+        if (!arch.isAnimal && watchFeet(a, clip.stride > 0, isRun(clip), dt) && dist < FEET_M && this._feet(a, arch, clip, phase, fade === -1, dt)) { prevClip = null; fade = -1; }
       }
       alpha *= this._farFade(owner, C.idx[ci], k, cutIn, cutOut, frame, fstep);
       const near = this._nearFade(owner, C.idx[ci], e16, arch, frame, fstep, cx, cy, cz);
@@ -1561,12 +1584,14 @@ export class PeopleSystem {
         let np = 0;
         if (grip === 'pair') {
           const pg = clip.pairGrip || 'fist';
-          if (s1) { PL[np++] = prop; PL[np++] = 'r'; PL[np++] = pg; }
-          if (prop2 ? s2 : s1) { PL[np++] = prop2 || prop; PL[np++] = 'l'; PL[np++] = pg; }
+          if (s1) { PL[np++] = prop; PL[np++] = pg === 'palm' ? prop.side : 'r'; PL[np++] = pg; }
+          // (one part on open palms is one part, not two; only a pair of cymbals is named once)
+          if (prop2 ? s2 : s1 && pg !== 'palm') { PL[np++] = prop2 || prop; PL[np++] = 'l'; PL[np++] = pg; }
         } else {
           if (s1) { PL[np++] = prop; PL[np++] = clip.hand || prop.side; PL[np++] = grip; }
-          if (s2 && (grip === 'fist' || grip.startsWith('pillow')) && (clip.hand || prop?.side || 'r') !== 'l') { PL[np++] = prop2; PL[np++] = 'l'; PL[np++] = 'fist'; }
+          if (s2 && (grip === 'fist' || grip === 'palm' && clip.name.endsWith('_2') || grip.startsWith('pillow')) && (clip.hand || prop?.side || 'r') !== 'l') { PL[np++] = prop2; PL[np++] = 'l'; PL[np++] = 'fist'; }
         }
+        if (clip.name === 'salt' && lod < 2 && dist < 14) this._pushContents(PINCH, 'palm', clip, phase, e16, _fa, propAttach('_pinch', 'palm', 'r', arch.rig), lod, 'r', arch);
         for (let q = 0; q < np; q += 3) {
           const pr = PL[q], name = pr.name, side = PL[q + 1], gcls = PL[q + 2];
           const att = propAttach(name, gcls, side, arch.rig);

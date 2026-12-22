@@ -154,6 +154,7 @@ export const INSIDE = {
   oil_flask: { inside: [[0.03, 0.004], [0.04, 0.03], [0.036, 0.07], [0.012, 0.1], [0.012, 0.126]] },
   bazach_open: { inside: [[0.034, 0.005], [0.052, 0.02], [0.058, 0.03]] },
   handful: { inside: [[0.03, 0], [0.047, 0.012]] },   // both palms cupped (clips.js cupArms)
+  _pinch: { inside: [[0.006, 0], [0.014, 0.004]] },   // what the fingers take of the salt (clip salt)
   // no vessel: what lies on the golden altar's top — the coals heaped and spread (fuller = wider), the incense on them
   coal_bed: { inside: [[0.45, 0.002], [1, 0.004]], sx: 0.175, sz: 0.175 },
   incense_bed: { inside: [[0.3, 0.002], [1, 0.004]], sx: 0.15, sz: 0.15 },
@@ -182,6 +183,7 @@ export const RELEASE = {
   scoop_pan: { at: [0.54, 0.68], kind: 'fill' },
   pour_pan: { at: [0.36, 0.6], kind: 'pour', fall: [0.02, 0.1] },
   scoop_ash: { at: [0.63, 0.7], kind: 'pour', fall: [0, 0.16] },
+  salt: { at: [0.47, 0.5], kind: 'throw', fall: [0.16, 0.92], fan: 0.09 },
   lay_incense: { at: [0.12, 0.86], kind: 'sift', fall: [0, 0.12] },
 };
 
@@ -286,7 +288,7 @@ export function flow(M, I, P, clip, phase, fwd, e, push) {
     dx = (q.x / L) * R.fall[0]; dz = (q.z / L) * R.fall[0]; dy = -R.fall[1];
   }
   const D = Math.hypot(dx, dz);
-  const T = R.kind === 'throw' ? throwTime(D) : Math.sqrt((2 * Math.max(0.03, -dy)) / G);
+  const T = R.kind === 'throw' ? Math.max(throwTime(D), dy < 0 ? 0.8 * Math.sqrt((-2 * dy) / G) : 0) : Math.sqrt((2 * Math.max(0.03, -dy)) / G);
   if (tau > dur + T + 0.1) return 0;
   _v0.set(dx / T, R.kind === 'throw' ? (dy + 0.5 * G * T * T) / T : 0, dz / T);
   const amount = Math.min(1, 0.35 + (P.f0 - P.f1) * 1.3);
@@ -322,7 +324,7 @@ export function flow(M, I, P, clip, phase, fwd, e, push) {
     for (let i = 0; i < N; i++) {
       const a = rnd(i, 1), b = rnd(i, 2), w = rnd(i, 3), s = tau - a * lag;
       if (s <= 0 || s >= T * (1 + 0.05 * (w - 0.5))) continue;
-      const side = (b - 0.5) * 2, spread = 0.11 * D * side * (0.6 + 0.4 * w), lift = 0.07 * D * (rnd(i, 4) - 0.5) * 2;
+      const side = (b - 0.5) * 2, spread = (0.11 * D + (R.fan || 0)) * side * (0.6 + 0.4 * w), lift = 0.07 * D * (rnd(i, 4) - 0.5) * 2;
       _v.copy(_v0).addScaledVector(_q1, spread / T); _v.y += lift / T;
       _p.copy(_lip).addScaledVector(_q1, side * 0.035).addScaledVector(_v, s); _p.y -= 0.5 * G * s * s;
       _v.y -= G * s;

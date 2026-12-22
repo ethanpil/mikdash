@@ -61,8 +61,8 @@ const VIEW_PASS = { strict: { cone: true, level: true }, level: { cone: false, l
 // the Mount's walkable floor inside its walls and stoas' back walls (site amot): the torch-bearers keep within it ⚙
 const MOUNT_IN = [3, 497];
 // m: at a post the torch-bearers stand this far ahead of him and to either side (the guard is STOP_OFFSET ahead); they
-// move there over his last FLANK_BLEND metres to it ⚙
-const FLANK_AHEAD = 0.9, FLANK_SIDE = 0.85, FLANK_BLEND = 2.5;
+// move there over his last FLANK_BLEND metres to it, and take the lead again over FLANK_LEAVE metres of the way on ⚙
+const FLANK_AHEAD = 0.9, FLANK_SIDE = 0.85, FLANK_BLEND = 6, FLANK_LEAVE = 9;
 // the incident, as fractions of his visit (from the unanswered greeting to the event's end): blows, the guard up, the
 // torch put to his garment, the fire out, the officer moves on (1) ⚙
 const INC = { strike: [0.04, 0.12], wake: 0.12, back: [0.12, 0.15], bearer: [0.16, 0.62], fire: [0.2, 0.26, 0.55, 0.7] };
@@ -173,16 +173,24 @@ export default {
         // at a post they stand before him, one either side, between him and the guard; blended in over his last metres
         // to it and out over his first metres from it (the path's "ahead" there would put them on the way back) ⚙
         const F = postBlend(state, O, state.flank);
+        const lead = Math.min(TORCH_AHEAD, F.room);         // never on past the post they are coming to
         for (let k = 0; k < 2; k++) {
           const b = state.bearers.slot(k);
-          const q = path.offset(O.dAhead, k ? -TORCH_SIDE : TORCH_SIDE, TORCH_AHEAD, k ? state.tmpB : state.tmpA);
+          // (beside the way as it runs over a pace and a half before and behind him: at a corner they come round with it)
+          const q = path.sample(O.dAhead + lead - 1.8, k ? state.tmpB : state.tmpA), ax = q.X, ay = q.Y;
+          path.sample(O.dAhead + lead + 1.8, q);
+          const hq = Math.hypot(q.X - ax, q.Y - ay) > 0.5 ? headingTo(ax, ay, q.X, q.Y) : O.heading;
+          path.sample(O.dAhead + lead, q);
+          q.heading = hq;
+          q.X += (Math.cos(hq * Math.PI / 180) * (k ? -TORCH_SIDE : TORCH_SIDE)) / AMAH; q.Y -= (Math.sin(hq * Math.PI / 180) * (k ? -TORCH_SIDE : TORCH_SIDE)) / AMAH;
           let X = q.X, Y = q.Y, Z = Number.isFinite(q.Z) ? q.Z : O.Z;
           let hd = bw ? q.heading : headingTo(X, Y, O.faceX, O.faceY);
           if (F.w > 0) {
             const h = (F.h * Math.PI) / 180, sd = k ? -FLANK_SIDE : FLANK_SIDE;
-            const fx = F.X + (Math.sin(h) * FLANK_AHEAD + Math.cos(h) * sd) / AMAH, fy = F.Y + (Math.cos(h) * FLANK_AHEAD - Math.sin(h) * sd) / AMAH;
-            X += (fx - X) * F.w; Y += (fy - Y) * F.w; Z += (F.Z - Z) * F.w;
-            if (F.w > 0.5) hd = F.h;
+            // as he goes, so do they: from their places about him at the post to their places on the way ahead
+            const fx = O.X + (Math.sin(h) * FLANK_AHEAD + Math.cos(h) * sd) / AMAH, fy = O.Y + (Math.cos(h) * FLANK_AHEAD - Math.sin(h) * sd) / AMAH;
+            X += (fx - X) * F.w; Y += (fy - Y) * F.w; Z += (O.Z - Z) * F.w;
+            if (F.w > (bw ? 0.9 : 0.5)) hd = F.h;
           }
           // on the Mount's floor they keep inside its walls: along the north wall the path's side offset put one in the
           // wall (placed on its top, 40 amot up — qa-r2 SIM-R2-5) ⚙
@@ -191,9 +199,9 @@ export default {
           }
           if (O.incident && k === 0 && state.cloakAt && O.u > INC.bearer[0] && O.u < INC.bearer[1]) {
             // the torch is put to the garment the guard slept under
-            const c = state.cloakAt;
+            const c = state.cloakAt, go = Math.min(smooth(INC.bearer[0], INC.bearer[0] + 0.012, O.u), 1 - smooth(INC.bearer[1] - 0.012, INC.bearer[1], O.u));
             const a = headingTo(c.X, c.Y, O.X, O.Y) * Math.PI / 180;
-            X = c.X + Math.sin(a) * 1.7; Y = c.Y + Math.cos(a) * 1.7; Z = c.Z;
+            X += (c.X + Math.sin(a) * 1.7 - X) * go; Y += (c.Y + Math.cos(a) * 1.7 - Y) * go; Z += (c.Z - Z) * go;
             hd = headingTo(X, Y, c.X, c.Y);
           }
           b.placeNear(X, Y, Z).heading(hd).pose(bw ? 'torch_walk' : 'torch', bw ? phaseFor(ctx, b, 'torch_walk', O.d + TORCH_AHEAD) : undefined).show();
@@ -441,31 +449,34 @@ function exitAt(state, Q, w, O, tmp) {
  * his first metres from one (not during the incident: its own staging)
  */
 function postBlend(state, O, out) {
-  out.w = 0;
-  if (O.incident) return out;
+  out.w = 0; out.room = Infinity;
   const stops = state.stops;
   const set = (st, w) => {
-    out.w = w * w * (3 - 2 * w); out.X = st.X; out.Y = st.Y; out.Z = st.Z;
+    out.w = 0.5 * w + 0.5 * w * w * (3 - 2 * w); out.X = st.X; out.Y = st.Y; out.Z = st.Z;
     out.h = headingTo(st.X, st.Y, st.post.X, st.post.Y);
     return out;
   };
   if (O.gate) {
     // between his gate's portal and its guard
     const s0 = stops[0], dd = Math.hypot(O.X - s0.X, O.Y - s0.Y) * AMAH;
-    return dd < FLANK_BLEND && s0.post ? set(s0, 1 - dd / FLANK_BLEND) : out;
+    return dd < FLANK_LEAVE && s0.post ? set(s0, 1 - dd / FLANK_LEAVE) : out;
   }
   if (O.exit) {
     const X = state.exitRoute, i = state.exitNom.iS0, s0 = stops[0];
     const dd = Math.abs(X.at[i] - O.d);
-    return dd < FLANK_BLEND && s0.post ? set(s0, 1 - dd / FLANK_BLEND) : out;
+    return dd < FLANK_LEAVE && s0.post ? set(s0, 1 - dd / FLANK_LEAVE) : out;
   }
   const i = O.stop, st = stops[i];
+  // at the sleeping guard they draw aside from the blows, and come back to him as he goes on
+  if (O.incident) return st.post ? set(st, 1 - smooth(0, 0.02, O.u) + smooth(0.97, 0.995, O.u)) : out;
   if (!O.walking) return st.post ? set(st, 1) : out;
   const at = state.route.at, n = stops.length;
   const next = stops[(i + 1) % n];
   const toNext = at[i + 1] - O.d, fromThis = O.d - at[i];
+  if (next.post) out.room = Math.max(0, toNext);
   if (next.post && toNext < FLANK_BLEND) return set(next, 1 - toNext / FLANK_BLEND);
-  if (st.post && fromThis < FLANK_BLEND) return set(st, 1 - fromThis / FLANK_BLEND);
+  const away = Math.min(FLANK_LEAVE, at[i + 1] - at[i] - (next.post ? FLANK_BLEND : 0));
+  if (st.post && fromThis < away) return set(st, 1 - fromThis / away);
   return out;
 }
 
