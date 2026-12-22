@@ -34,7 +34,7 @@ export const TOURS = [
   { id: 'shabbat', group: 'special', day: 'shabbat', minutes: 7, stops: 16, cover: 9, load: () => import('./data/shabbat.js'),
     title: { en: 'Shabbat in the Temple', he: 'שבת במקדש' },
     lead: { en: 'From the baking on Friday to the Song at the Sea: trumpets, fresh loaves, and a new watch of priests.', he: 'מן האפייה ביום שישי ועד שירת הים: חצוצרות, לחם טרי ומשמר כהנים חדש.' } },
-  { id: 'rosh-chodesh', group: 'special', day: 'rosh-chodesh', minutes: 5, stops: 10, cover: 5, load: () => import('./data/rosh-chodesh.js'),
+  { id: 'rosh-chodesh', group: 'special', day: 'rosh-chodesh', minutes: 4, stops: 10, cover: 5, load: () => import('./data/rosh-chodesh.js'),
     title: { en: 'The new month', he: 'ראש חודש' },
     lead: { en: 'Rosh Chodesh: two bulls and forty-eight priests, trumpets over the wine, and a thin moon at the end.', he: 'שני פרים וארבעים ושמונה כהנים, חצוצרות על היין, ולבנה דקה בסוף.' } },
   { id: 'rosh-hashana', group: 'special', day: 'rosh-hashana', minutes: 5, stops: 11, cover: 7, load: () => import('./data/rosh-hashana.js'),
