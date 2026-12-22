@@ -6,8 +6,11 @@
 // (interiors-glsl.js mkGi…). Rooms keep their own light (interiors.js).
 import { Data3DTexture, UnsignedByteType, RGBAFormat, LinearFilter, ClampToEdgeWrapping, ShaderLib } from 'three';
 
+import { AMAH } from '../core/units.js';
+
 export const GI_UNIFORM = 'mkGiTex';
 const NEAR = 40 * Math.PI / 180;     // a baked direction counts within this angle of the key light
+const BAKED_AMAH = 0.48;              // the bake's geometry (tools/bake/export-soup.mjs): another amah scales the whole Mount
 const MOVED = Math.cos(0.5 * Math.PI / 180);
 
 class SharedData3DTexture extends Data3DTexture {
@@ -27,7 +30,7 @@ export function createGI(ctx) {
   tex.needsUpdate = true;
   for (const lib of [ShaderLib.standard, ShaderLib.physical]) if (lib?.uniforms) lib.uniforms[GI_UNIFORM] = { value: tex };
 
-  let meta = null, worker = null, busy = false, id = 0, enabled = true;
+  let meta = null, worker = null, busy = false, again = 0, id = 0, enabled = true;
   let sky = false, skyMax = 1, bounceMax = 1, landed = false;
   const want = { dir: [0, 1, 0], ratio: 0 }, have = { dir: [0, -1, 0], ratio: -1 }, sent = { dir: [0, -1, 0], ratio: -1 };
   let resolveReady;
@@ -82,7 +85,7 @@ export function createGI(ctx) {
   }
 
   async function remix() {
-    if (busy || !sky) return;
+    if (busy || !sky || performance.now() < again) return;
     busy = true;
     sent.dir = [...want.dir]; sent.ratio = want.ratio;
     try {
@@ -95,9 +98,13 @@ export function createGI(ctx) {
       stats.skyShare = meta.mean[1] / Math.max(meta.mean[1] + mean, 1e-9);
       stats.terms = list.length + 1; stats.mixes++;
       resolveReady(true);
-    } catch (e) { fail(e); sky = false; }
+    } catch (e) {
+      // a term did not download: the light stays as it was and is asked for again (the worker forgets a failed term)
+      fail(e);
+      again = performance.now() + 5000;
+    }
     busy = false;
-    if (sky && stale()) remix();   // the clock ran on (or jumped) meanwhile
+    if (stale()) remix();   // the clock ran on (or jumped) meanwhile
   }
 
   const stale = () => !landed || want.dir[0] * have.dir[0] + want.dir[1] * have.dir[1] + want.dir[2] * have.dir[2] < MOVED
@@ -126,7 +133,8 @@ export function createGI(ctx) {
     /** the shader's block entries: out[0…3] origin and cell, out[4…7] dims and strength, out[8] / out[9] the halves' maxima */
     params(out) {
       if (!landed || !enabled) { out.fill(0); out[3] = 1; out[4] = out[5] = out[6] = 1; return out; }
-      out[0] = meta.origin[0]; out[1] = meta.origin[1]; out[2] = meta.origin[2]; out[3] = meta.cell;
+      const k = AMAH / BAKED_AMAH;
+      out[0] = meta.origin[0] * k; out[1] = meta.origin[1] * k; out[2] = meta.origin[2] * k; out[3] = meta.cell * k;
       out[4] = meta.dims[0]; out[5] = meta.dims[1]; out[6] = meta.dims[2]; out[7] = 1;
       out[8] = skyMax; out[9] = bounceMax;
       return out;

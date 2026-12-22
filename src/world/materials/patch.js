@@ -296,13 +296,13 @@ float mkRiser = 1.0;     // (materials-realism) 0 on the horizontal faces of a r
       float mkMarg = 1.0 - smoothstep( mkComb.x, mkComb.y, mkR );
       float mkEy = min( mkLy, mkRh - mkLy );
       bool mkVert = mkEy < mkComb.w;
-      vec2 mkCuv = ( mkVert ? vMkUv : vMkUv.yx ) * mkDetail.x;
+      vec2 mkCuv = ( mkVert ? vMkUv : vMkUv.yx ) * 5.0;   // (its own scale and strength: a 0.2 m tile, while the stone's is 1 m)
       vec4 mkC = texture2D( mkCombMap, mkCuv );
       vec2 mkCn = ( mkC.rg * 2.0 - 1.0 ) * mkComb.z;
       mkCn = mkVert ? mkCn : mkCn.yx;
       mkDn = mix( mkDn, mkCn, mkMarg );
-      mkDa = mix( mkDa, mkDetail.z * ( mkC.b - 0.5 ) * 2.0, mkMarg );
-      mkDr = mix( mkDr, mkDetail.w * ( mkC.a - 0.5 ) * 2.0, mkMarg );
+      mkDa = mix( mkDa, 0.1 * ( mkC.b - 0.5 ), mkMarg );
+      mkDr = mix( mkDr, 0.12 * ( mkC.a - 0.5 ), mkMarg );
     }
     #endif
     diffuseColor.rgb *= 1.0 + mkDa * mkDf;

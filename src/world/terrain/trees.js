@@ -11,7 +11,9 @@ import { instancesSphere, sectorsOn, sectorMin, timed, groupInstances, geoTris }
 
 // gate-world-materials: more trees (the QA gate: hundreds in the Mount of Olives views, ~10 seen from the crest), paid for
 // by a third, very cheap level of detail beyond MID_R
-const MAX_BY_DETAIL = [1450, 2800, 4600, 6000];
+const MAX_BY_DETAIL = [2000, 3200, 4600, 6000];
+// the hills' groves west, south and north have a budget of their own, so the slope facing the Temple keeps its trees
+const HILLS_BY_DETAIL = [350, 800, 1400, 1800];
 
 /**
  * Olive forms ⚙ (qa-r1-fix-world: three instead of one, so groves are not rows of clones). Each: the bole
@@ -189,9 +191,8 @@ export function buildTrees(ctx, T, detail, feat = {}) {
 
   // baked-light's landscape pass: olive groves on the hills west, south and north, outside the city: none within it, where no
   // gardens or orchards were made (Bava Kamma 82b). Loose groves with open ground between them ⚙
-  const inCity = (X, Y) => plan.districts.some((d) => X > d.rect[0] - m(25) && X < d.rect[2] + m(25) && Y > d.rect[1] - m(25) && Y < d.rect[3] + m(25));
   scatter(fp.x0 - m(1700), fp.y0 - m(1500), fp.x1 + m(500), fp.y1 + m(1400), m(17), (X, Y) => {
-    if (inCity(X, Y) || (X > fp.x1 && Y > fp.y0 - m(650) && Y < fp.y1 + m(550))) return 0;
+    if (X > fp.x1 && Y > fp.y0 - m(650) && Y < fp.y1 + m(550)) return 0;
     return 0.85 * T.grove(X, Y);
   }, 'hill');
 
@@ -200,11 +201,12 @@ export function buildTrees(ctx, T, detail, feat = {}) {
   const focusX = fp.x1 + m(620), axisY = ctx.site.axisY;
   for (const c of cand) {
     const d = Math.hypot((c.X - focusX) * A, (c.Y - axisY) * A * 0.8);
-    const w = c.court ? 50 : 1 / (1 + (d / 450) ** 2) + (c.kind === 'garden' ? 0.6 : c.kind === 'hill' ? 0.4 : 0.08);
+    const w = c.court ? 50 : 1 / (1 + (d / 450) ** 2) + (c.kind === 'garden' ? 0.6 : 0.08);
     c.key = Math.pow(rand(), 1 / w);
   }
   cand.sort((p, q) => q.key - p.key);
-  const list = cand.slice(0, max);
+  const top = (l, n) => l.slice(0, n);
+  const list = [...top(cand.filter((c) => c.kind !== 'hill'), max), ...top(cand.filter((c) => c.kind === 'hill'), HILLS_BY_DETAIL[Math.max(0, Math.min(3, detail))])];
   if (!list.length) return null;
 
   // two levels of detail swapped by distance to the camera (near: 10 detailed lumps, casting; far: 4 low-poly lumps), in

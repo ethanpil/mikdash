@@ -471,6 +471,10 @@ export const SPEC = {
     set: 'roof_earth', outdoor: true, macro: MAC.earth, detail: DET.stone, flat: ['#a89984', 0.95, 0],
     info: { en: 'City house roofs of rolled earth with lime worked in (rolled flat, straw flecks, shrinkage cracks)', sources: ['period building practice'], confidence: 'reconstruction' },
   },
+  field_rubble: {
+    set: 'rubble', outdoor: true, color: '#c4bfb8', macro: MAC.wall, detail: DET.stone, flat: ['#8d877c', 0.92, 0],
+    info: { en: 'Dry-stone terrace walls of field stones, weathered darker than the houses\' walls', sources: ['period building practice'], confidence: 'reconstruction' },
+  },
   house_rubble: {
     set: 'rubble', outdoor: true, macro: MAC.wall, detail: DET.stone, flat: ['#b9ae99', 0.92, 0],
     info: { en: 'City house walls of roughly coursed field-stone rubble in mud-lime mortar (rounded stones standing proud, mortar raked back)', sources: ['period building practice'], confidence: 'reconstruction' },
@@ -1181,6 +1185,7 @@ export function createMaterialLibrary(ctx) {
       try {
         const later = LATER_GROUPS.map((g) => g.filter((k) => patchState.detail || k !== 'detail'));   // (no detail layer on low)
         baker.flatFor = flatFor;
+        baker.scanWait = shotMode ? 0 : 8000;
         await baker.start(BOOT_KINDS, later);
         if (shotMode) baker.compileLater();
         if (patchState.detail) for (const id of ['d_stone', 'd_metal', 'd_wood', 'd_cloth', ...(patchState.comb ? [COMB[0]] : [])]) detailTex(id);

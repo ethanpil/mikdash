@@ -38,6 +38,8 @@ export const MK_BLOCK = [
   ['mkVolE', MK_LIMITS.vol], ['mkVolF', MK_LIMITS.vol], ['mkVolW', MK_LIMITS.vol], ['mkVis', 1], ['mkVisN', 1],
   // the baked bounced light (env/gi.js): the grid, the halves' scales, the sky's and the bounced light's colours
   ['mkGi', 1], ['mkGiN', 1], ['mkGiS', 1], ['mkGiB', 1], ['mkGiH', 1], ['mkGiD', 1],
+  // last frame's camera (clip x, y, w rows) and the reflections' strength (render/ssr.js)
+  ['mkSsr', 4],
 ];
 
 /** flag bits in mkUnionA.w (a float: exact to 2^24): occluded fire lights at occShift (1 bit; which ones: mkOcc[0].w) */
@@ -103,6 +105,9 @@ uniform highp sampler3D mkVisRoom; // per room: the share of the hemisphere each
 #ifdef MK_VIS_AO
 uniform highp sampler3D mkVisAO;   // precinct ambient obscurance, SH L1: r = a, gba = b × 0.5 + 0.5 (a + b·n)
 #endif
+#ifdef MK_SSR
+uniform highp sampler2D mkSsrTex;  // last frame: rgb its light, a the distance along its view axis (m)
+#endif
 #ifdef MK_GI
 uniform highp sampler3D mkGiTex;   // two halves along y (sky, bounced): r = sqrt( a / max ), gba = b / a (−2 … 2)
 #endif
@@ -152,9 +157,42 @@ float mkVisOcclusion( vec3 P, vec3 N ) {
   vec4 c = texture( mkVisAO, q / D.xyz );
   float a = clamp( c.r + dot( c.gba * 2.0 - 1.0, N ), 0.0, 1.0 );
   #ifdef MK_GI
-  a = mix( 1.0, a, 0.6 );   // the bounced-light grid already holds the wide shade: the corners remain
+  a = mix( 1.0, a, mix( 0.6, 1.0, mkS ) );   // outdoors the bounced-light grid already holds the wide shade; rooms do not use it
   #endif
   return mix( 1.0, a, D.w );
+}
+#endif
+
+#ifdef MK_SSR
+// what a smooth surface at P mirrors along R, from last frame's picture (render/ssr.js): rgb, and how far to trust it.
+// Steps grow with distance (15 cm to about 40 m), then the crossing is halved four times
+vec4 mkReflect( vec3 P, vec3 N, vec3 R, float rough ) {
+  float k = mkSsr[ 3 ].x * ( 1.0 - smoothstep( 0.3, 0.5, rough ) );
+  if ( k <= 0.0 ) return vec4( 0.0 );
+  P += N * 0.05;
+  float n = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+  float t0 = 0.0, t = 0.1 + 0.08 * n;
+  for ( int i = 0; i < 20; i ++ ) {
+    vec4 q = vec4( P + R * t, 1.0 );
+    vec3 h = vec3( dot( mkSsr[ 0 ], q ), dot( mkSsr[ 1 ], q ), dot( mkSsr[ 2 ], q ) );
+    vec2 uv = h.xy / h.z * 0.5 + 0.5;
+    if ( h.z < 0.1 || uv.x <= 0.0 || uv.y <= 0.0 || uv.x >= 1.0 || uv.y >= 1.0 ) break;
+    float d = h.z - textureLod( mkSsrTex, uv, 0.0 ).a;
+    if ( d > 0.0 && d < 0.3 + ( t - t0 ) * 1.2 ) {
+      float a = t0, b = t;
+      for ( int j = 0; j < 4; j ++ ) {
+        float m = 0.5 * ( a + b );
+        q = vec4( P + R * m, 1.0 );
+        h = vec3( dot( mkSsr[ 0 ], q ), dot( mkSsr[ 1 ], q ), dot( mkSsr[ 2 ], q ) );
+        uv = h.xy / h.z * 0.5 + 0.5;
+        if ( h.z > textureLod( mkSsrTex, uv, 0.0 ).a ) b = m; else a = m;
+      }
+      vec2 e = smoothstep( vec2( 0.0 ), vec2( 0.12 ), min( uv, 1.0 - uv ) );
+      return vec4( textureLod( mkSsrTex, uv, min( 5.0, rough * ( 4.0 + 2.0 * log2( 1.0 + b ) ) ) ).rgb, k * e.x * e.y );
+    }
+    t0 = t; t *= 1.34;
+  }
+  return vec4( 0.0 );
 }
 #endif
 
@@ -733,6 +771,12 @@ void mkIBL( vec3 geoPos, vec3 viewDir, vec3 normal, float roughness ) {
   mkIrr *= ao;
   mkRad *= mix( 1.0, ao, roughness );
   #endif
+  #ifdef MK_SSR
+  if ( ( mkFlags & MK_F_CAPTURE ) == 0 ) {
+    vec4 rf = mkReflect( Pw, Nw, Rw, roughness );
+    mkRad = mix( mkRad, rf.rgb, rf.a );
+  }
+  #endif
 }
 #endif
 
@@ -761,13 +805,14 @@ let parsText = '';
  * opts.origin: world point the 16-bit centimetre coordinates count from; opts.records: fire occluder records
  * ({ enc: { rect: [x0, z0, x1, z1], tops: [x−, x+, z−, z+] } | null, plate: { rect, top } | null }, world m).
  */
-export function installInteriorChunks(ShaderChunk, { probes = true, origin = [0, 0, 0], records = [], debug = false, volume = false, ao = false, gi = false } = {}) {
+export function installInteriorChunks(ShaderChunk, { probes = true, origin = [0, 0, 0], records = [], debug = false, volume = false, ao = false, gi = false, ssr = false } = {}) {
   if (installed || ShaderChunk.__mkInt) return true;
   probesOn = !!probes;
   debugOn = !!debug;
   volumeOn = !!volume;
   aoOn = !!ao;
   giOn = !!gi;
+  ssrOn = !!ssr;
   const env = ShaderChunk.envmap_physical_pars_fragment;
   const begin = ShaderChunk.lights_fragment_begin;
   const maps = ShaderChunk.lights_fragment_maps;
@@ -810,9 +855,10 @@ let debugOn = false;
 let volumeOn = false;
 let aoOn = false;
 let giOn = false;
+let ssrOn = false;
 // stock IBL helpers (clearcoat, anisotropy) read the sky slice of the atlas
 function envChunk(env) {
-  const defs = `${probesOn ? '#define MK_PROBES\n' : ''}${debugOn ? '#define MK_DEBUG\n' : ''}${volumeOn ? '#define MK_VOLUME\n' : ''}${aoOn ? '#define MK_VIS_AO\n' : ''}${giOn ? '#define MK_GI\n' : ''}`;
+  const defs = `${probesOn ? '#define MK_PROBES\n' : ''}${debugOn ? '#define MK_DEBUG\n' : ''}${volumeOn ? '#define MK_VOLUME\n' : ''}${aoOn ? '#define MK_VIS_AO\n' : ''}${giOn ? '#define MK_GI\n' : ''}${ssrOn ? '#define MK_SSR\n' : ''}`;
   return `${defs}${parsText}\n${env.replaceAll('textureCubeUV( envMap,', 'mkSky( envMap,')}`;
 }
 

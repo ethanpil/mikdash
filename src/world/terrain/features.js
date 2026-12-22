@@ -96,7 +96,7 @@ function buildTerraces(ctx, T, kit, detail, blocked, rand) {
   // gate-world-materials: 1.2 m (was 0.95): the Judean hill terraces' dry-stone risers stand 1–2 m; at under a metre the
   // benches did not read as steps from the crest or the causeway
   const wallH = m(1.2), thick = m(0.6), bury = m(0.5);
-  const KEY = ctx.mats?.has?.('house_rubble') ? 'house_rubble' : 'terrain_rock';
+  const KEY = ctx.mats?.has?.('field_rubble') ? 'field_rubble' : 'terrain_rock';
   for (const row of rows) {
     const P = row.pts;
     for (let i = 0; i + 1 < P.length; i++) {
@@ -145,7 +145,7 @@ function buildPlots(ctx, T, kit, detail, blocked, rand) {
   }
   // low field walls (0.6 m), draped in 4 m pieces, a gap for the gate on the side toward the bed ⚙
   const H = m(0.6), t = m(0.45), step = m(4);
-  const KEY = ctx.mats?.has?.('house_rubble') ? 'house_rubble' : 'terrain_rock';
+  const KEY = ctx.mats?.has?.('field_rubble') ? 'field_rubble' : 'terrain_rock';
   for (const [x0, y0, x1, y1] of plots) {
     const xt = T.thalwegX((y0 + y1) / 2);
     const gateSide = Math.abs(x0 - xt) < Math.abs(x1 - xt) ? 3 : 1;   // edge index nearer the bed (3 = west, 1 = east)

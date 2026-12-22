@@ -193,9 +193,12 @@ function createTerrain(ctx) {
 
   /** site X of the Kidron bed at Y (the site.js thalweg line, meandering away from the Mount's frontage) */
   const thalwegX = (Y) => kt.x + kMeander(Y) * wK(thalM) / A + rowShift(Y);
+  /** in or beside the city's quarters: no gardens or orchards there (Bava Kamma 82b) */
+  const edge = 25 / A;
+  function inCity(X, Y) { return plan.districts.some(({ rect: r }) => X > r[0] - edge && X < r[2] + edge && Y > r[1] - edge && Y < r[3] + edge); }
   /** 0..1: the olive groves of the hills outside the city (trees.js plants them, index.js greens the ground under them) ⚙ */
-  function grove(X, Y) { return smooth(-0.02, 0.14, noise.fbm(X * A / 170 + 11, Y * A / 170 + 7, 3)); }
-  return { A, DATUM, fp, plan, grove, macro, sample, heightASL, heightZ, footDist, rockiness, noise, thalM, thalwegX, zA };
+  function grove(X, Y) { return inCity(X, Y) ? 0 : smooth(-0.02, 0.14, noise.fbm(X * A / 170 + 11, Y * A / 170 + 7, 3)); }
+  return { A, DATUM, fp, plan, grove, inCity, macro, sample, heightASL, heightZ, footDist, rockiness, noise, thalM, thalwegX, zA };
 }
 
 /** Monotone piecewise-cubic Hermite interpolant (Fritsch–Carlson) through [[x, y], …], clamped beyond the ends. */

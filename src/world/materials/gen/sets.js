@@ -342,8 +342,8 @@ export const SETS = {
     kind: 'soil', tile: [6, 6], px: [512, 512], seed: 287,
     u: { uP0: [0.001, 0.025, 0.7, 0.008], uP1: [1, 0.5, 0.3, 0.004], uC0: '#a89984', uC1: '#8d7e6a', uC2: '#c4b9a5', uC3: '#b3a58e', uC4: '#d2c8b2' },
   },
-  // gate-world-materials: ~10 % darker — the terrace walls' sunlit tops read as white dashes across the olive slopes, and
-  // the city's rubble walls a value step further below the Temple's marble
+  // field stones: the city's walls in limestone; the terrace walls use the same stones darker (index.js field_rubble), or their
+  // sunlit tops read as white dashes across the olive slopes
   rubble: {
     kind: 'rubble', tile: [4, 4], px: [512, 512], seed: 241,
     u: { uP0: [0.34, 0.2, 0.03, 0.045], uP1: [0.45, 0.025, 0.6, 0], uC0: '#b9ae99', uC1: '#c2b190', uC2: '#a89c86', uC3: '#8f8c74', uC4: '#978c76' },

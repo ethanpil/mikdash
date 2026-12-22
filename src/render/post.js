@@ -3,6 +3,7 @@
 //   medium : RenderPass -> FX -> [heat shimmer + bloom + grade] -> SMAA
 //   high   : RenderPass -> N8AO (half-res) -> FX -> [heat shimmer + bloom + grade] -> SMAA
 //   ultra  : RenderPass -> N8AO (full-res) -> FX -> sun shafts -> [heat shimmer + bloom + grade + vignette] -> SMAA
+import { ReflectionPass } from './ssr.js';
 import { HalfFloatType, Vector2, Vector3, Color, MathUtils, Uniform } from 'three';
 import {
   EffectComposer, RenderPass, EffectPass, ToneMappingEffect, ToneMappingMode, SMAAEffect,
@@ -111,6 +112,9 @@ export function buildPost(ctx, fx, quality, toneMapper, prepass = null) {
   const fxPass = new FXPass(fx, camera);
   composer.addPass(fxPass); // creates the composer's stable depth texture (needsDepthTexture)
   const depth = fxPass.getDepthTexture();
+
+  // the live reflections' picture of this frame, fires included (ssr.js; ?ssr=0: none)
+  if (quality.reflections === 'screen' && ctx.params?.raw?.get?.('ssr') !== '0') composer.addPass(new ReflectionPass(ctx));
 
   if (quality.godrays) {
     out.shafts = new SunShaftsEffect({ samples: 64, resolutionScale: 0.5 });

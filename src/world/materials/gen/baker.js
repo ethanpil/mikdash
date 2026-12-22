@@ -205,7 +205,9 @@ export class Baker {
     for (const g of this.groups) for (const k of g) this.waiting.add(k);
     this.stats.kinds = list.length;
     const t1 = performance.now();
-    this.whenReady = Promise.all([this.compileKinds(list), scans]).then(() => { this.stats.compileMs = performance.now() - t1; });
+    // a slow connection does not hold the world: without its scan a set keeps the generated surface
+    const inTime = this.scanWait ? Promise.race([scans, new Promise((r) => setTimeout(r, this.scanWait))]) : scans;
+    this.whenReady = Promise.all([this.compileKinds(list), inTime]).then(() => { this.stats.compileMs = performance.now() - t1; });
     return this.whenReady;
   }
 
@@ -316,6 +318,8 @@ export class Baker {
 
   /** Free the scratch target (re-created on demand). */
   releaseScratch() {
+    // the scans too (≈ 70 MB with their mipmaps at 1024 px): three uploads them again if a set is baked later
+    for (const s of Object.values(this.scans || {})) for (const t of [s.a, s.h]) if (t.name) t.dispose();
     this.scratch?.dispose();
     this.scratch = null;
   }
@@ -340,7 +344,7 @@ export class Baker {
     const sc = set.scan, scan = sc && this.scans?.[sc[0]];
     u.tSA.value = (scan || NO_SCAN).a;
     u.tSH.value = (scan || NO_SCAN).h;
-    u.uScan.value.set(scan ? sc[1] : 0, scan ? sc[2] : 0, scan ? sc[3] : 0, L ? 1 : 0);
+    u.uScan.value.set(scan ? sc[1] : 0, scan ? sc[2] : 0, scan ? sc[3] : 0, L && set.kind !== 'stone' ? 1 : 0);   // ('stone' bakes no blocks: the shader draws the steps' joints)
     if (L) {
       u.tL.value = L.tex;
       u.uRows.value = L.layout.rows;

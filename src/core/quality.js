@@ -9,6 +9,7 @@
 //   aa         'none' | 'msaa' (phones: the canvas itself) | 'fxaa' (one pass over the finished frame: render/fxaa.js) | 'smaa' (post pipeline)
 //   ao         false | 'volume' (env's load-time visibility volume: env/visibility.js) | 'n8ao' (screen space, post)
 //   interiors  'volume' (room sky visibility from the visibility volume) | 'exact' (per-pixel room and aperture loop)
+//   reflections 'screen': smooth surfaces mirror last frame's picture (render/ssr.js); read at boot, so it needs a reload
 //   micro      close-range surface layer on the world's materials: false | 'plain' (one fetch) | 'comb' (+ chisel strokes)
 import { detectTier, isMobile } from '../render/detect.js';
 // The render/ owner may refine autoDetect() and add knobs; keep existing keys stable.
@@ -42,7 +43,7 @@ export const TIERS = {
     key: 'ultra', label: 'Ultra — maximum realism',
     pixelRatioCap: 2.0, renderScale: 1.0,
     shadows: 'cascaded', shadowFilter: 'pcf5', shadowMapSize: 4096, cascades: 2,
-    post: true, ao: 'n8ao', interiors: 'exact', bloom: true, aa: 'smaa', godrays: true,
+    post: true, ao: 'n8ao', interiors: 'exact', bloom: true, aa: 'smaa', godrays: true, reflections: 'screen',
     textureSize: 2048, anisotropy: 16, detail: 3, micro: 'comb',
     maxFigures: 1200, maxFireLights: 12, terrainSegments: 512, drawDistance: 8000,
   },

@@ -274,11 +274,13 @@ export async function init(ctx) {
   if (!off('interiors') && !off('gi') && !off('intshader')) {
     try { gi = createGI(ctx); } catch (e) { console.warn('[env] bounced light unavailable', e); }
   }
+  const ssr = ctx.quality?.reflections === 'screen' && !off('interiors') && !off('ssr') && !off('intshader');
+  if (ssr) (await import('../render/ssr.js')).createReflections();
   if (!off('interiors')) {
     // lowend-visuals: the visibility volume where the tier's flags ask for it (?visvol=0: the exact paths everywhere)
     const vq = ctx.quality || {};
     const visOn = !off('visvol');
-    try { interiors = createInteriors(ctx, { probes: qkey !== 'low' && !off('probes'), volume: visOn && vq.interiors === 'volume', ao: visOn && vq.ao === 'volume', gi: !!gi }); } catch (e) { console.warn('[env] interior light unavailable', e); }
+    try { interiors = createInteriors(ctx, { probes: qkey !== 'low' && !off('probes'), volume: visOn && vq.interiors === 'volume', ao: visOn && vq.ao === 'volume', gi: !!gi, ssr }); } catch (e) { console.warn('[env] interior light unavailable', e); }
   }
   // the precinct AO is ray-marched after the first view (its worker would take CPU from the shader warm-up); a screenshot
   // starts it at once and waits for it (main.js), normal play once the boot's background compiles have drained

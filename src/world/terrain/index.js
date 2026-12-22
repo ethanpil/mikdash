@@ -81,11 +81,12 @@ export async function build(ctx) {
     let rock = Math.max(slope, smooth(0.42, 0.62, r + 0.18 * fine) * (0.35 + 0.65 * onSlope));
     const u = (X - fp.x1) * A;
     const bed = X > fp.x1 ? 1 - smooth(2.5, 6, Math.abs(X - T.thalwegX(Y)) * A) : 0;
-    const green = X > fp.x1 ? Math.max(smooth(100, 140, u) * (1 - smooth(280, 320, u)) * 0.7, smooth(300, 380, u) * (1 - smooth(1000, 1300, u)) * 0.45) : 0;
+    const green = X > fp.x1 ? Math.max(smooth(100, 140, u) * (1 - smooth(280, 320, u)) * 0.7, smooth(260, 340, u) * (1 - smooth(1000, 1300, u)) * (0.55 + 0.4 * smooth(-0.2, 0.2, T.noise.fbm(X * A / 90 - 3, Y * A / 90 + 8, 2)))) : 0;
     // the open hillsides: dry grass and low scrub in patches, thicker where the slope faces north and keeps its damp ⚙
     const nz = -nor[v * 3 + 2];
     const scrub = (1 - bed) * 0.75 * smooth(-0.15, 0.3, T.noise.fbm(X * A / 120 + 21, Y * A / 120 - 13, 3) - 0.35 * nz);
-    const veg = Math.max(green, scrub, X > fp.x1 ? 0 : 0.95 * T.grove(X, Y));
+    const wild = Math.max(scrub * (T.inCity(X, Y) ? 0.25 : 1), X > fp.x1 ? 0 : 0.95 * T.grove(X, Y));
+    const veg = Math.max(green, wild * (1 - graded[v]));
     // limestone strata outcropping along the contours (every ~7.5 m of height, in patches) on moderate slopes — the
     // banded look of the Judean hills; faded out far away where the cells cannot carry it ⚙
     const hm = pos[v * 3 + 1] + 3 * T.noise.fbm(X * A / 60 - 7, Y * A / 60 + 2, 2);

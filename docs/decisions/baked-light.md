@@ -41,4 +41,10 @@ Format: **choice**: why; what was considered instead.
   below the Temple's marble.
 - **Groves only outside the city**: in Jerusalem "no gardens or orchards are made" (Bava Kamma 82b). The same baraita
   forbids projections and balconies over the public way, so there are none, and no awnings.
-- Low: about +10 % triangles in the Azarah view (511 k before; the added trees were cut back for it). Not measured on a GPU.
+- Low: 587 k triangles and 277 draw calls in the Azarah view (sunrise + 120, `at=235,275`), after cutting the added trees back
+
+## Live reflections (ultra)
+- **Smooth surfaces mirror last frame's picture** (`render/ssr.js`, `mkReflect`): gold, bronze, silver, water and polished marble
+  show people, flames and the wall opposite. One sampler, read inside the lit programs, so no extra geometry pass. Where the
+  ray leaves the picture the baked reflection stays. Read at boot (`reflections: 'screen'`), so switching to ultra in play
+  needs a reload to get them. `?ssr=0` turns them off.
