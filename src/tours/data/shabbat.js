@@ -1,7 +1,7 @@
 // "Shabbat in the Temple": from the baking on Friday to the Song at the Sea on Shabbat afternoon. The Shabbat shown is a
 // changing of the watch (every Shabbat is one, Sukkah 5:8). The small hours after Friday belong to the date of Shabbat.
 export default [
-  { event: 'beit-garmu', day: 'friday', t: 'd3.6', at: [216.2, 398.9, 16], look: [219.6, 395.6, 17.6],
+  { event: 'beit-garmu', day: 'friday', t: 'd3.6', at: [217.2, 400.5, 16], look: [215.4, 404.9, 17.3],
     title: { en: 'Twelve loaves for Shabbat', he: 'שנים עשר לחמים לשבת' },
     text: { en: 'It is Friday, and the family of Garmu bakes the twelve loaves for the golden table. They keep the secret of getting them out of the oven whole. And so that nobody can say they eat of it, no child of theirs was ever seen with fine white bread.', he: 'יום שישי, ובני בית גרמו אופים שנים עשר לחמים לשולחן הזהב. סוד הרדייה מן התנור בלי שיישברו שמור אצלם. וכדי שלא יאמרו שהם נהנים מלחם הפנים, מעולם לא נמצאה פת נקייה ביד בניהם.' },
     sources: ['Vayikra 24:5–6', 'Shekalim 5:1', 'Yoma 38a'] },
@@ -9,11 +9,11 @@ export default [
     title: { en: 'Cleaning for Shabbat', he: 'מנקים לכבוד שבת' },
     text: { en: 'As in every house, there is cleaning on Friday. Priests wipe the stones of the altar with cloths. Nothing of iron may touch them: iron was made to shorten life, and the altar to lengthen it.', he: 'כמו בכל בית, גם כאן מנקים ביום שישי. כהנים מנגבים במפה את אבני המזבח. ברזל לא יגע בהן: הברזל נברא לקצר ימיו של אדם, והמזבח נברא להאריך ימיו של אדם.' },
     sources: ['Middot 3:4'] },
-  { event: 'friday-blasts-work', day: 'friday', t: 'sunset-39.62', stay: 30, act: 'pose:blow_trumpet', at: [215.6, 261.2, 36], look: [220.6, 262, 38.2],
+  { event: 'friday-blasts-work', day: 'friday', t: 'sunset-39.62', stay: 30, act: 'pose:blow_trumpet', at: [216.5, 260.25, 37.5], look: [220.9, 261.6, 38.6],
     title: { en: 'Put down your work', he: 'להבטיל את העם ממלאכה' },
     text: { en: 'Three blasts go out over the city. On every other day the trumpets sound for the gates and the offerings. These are for the people at their work: it is time to stop.', he: 'שלוש תקיעות נשמעות על פני העיר. בכל יום תוקעים בחצוצרות לשערים ולקרבנות. התקיעות האלה הן לאנשים שבמלאכתם: הגיעה השעה להפסיק.' },
     sources: ['Sukkah 5:5', 'Shabbat 35b'] },
-  { event: 'friday-blasts-holy', day: 'friday', t: 'sunset-3.62', stay: 30, act: 'pose:blow_trumpet', at: [215.6, 261.2, 36], look: [220.6, 262, 38.2],
+  { event: 'friday-blasts-holy', day: 'friday', t: 'sunset-3.62', stay: 30, act: 'pose:blow_trumpet', at: [216.5, 260.25, 37.5], look: [220.9, 261.6, 38.6],
     title: { en: 'Between weekday and holy', he: 'להבדיל בין קודש לחול' },
     text: { en: 'The sun is almost down, and three more blasts mark the line between weekday and holy day. They are the last of the week’s work: on the altar too, only what was laid on by day goes on burning.', he: 'השמש כמעט שקעה, ושלוש תקיעות נוספות מבדילות בין קודש לחול. בזה נגמר השבוע: גם על המזבח ממשיך לבעור רק מה שהונח עליו מבעוד יום.' },
     sources: ['Sukkah 5:5', 'Rambam Temidin uMusafin 1:7'] },
@@ -53,7 +53,7 @@ export default [
     title: { en: 'Six for you, six for us', he: 'שש לנו ושש לכם' },
     text: { en: 'The watch that is arriving shares out its bread in the north of the court, the watch that is leaving in the south, so everyone can see who is who. In good times a priest got a piece the size of an olive and was satisfied by it.', he: 'המשמר הנכנס חולק את הלחם בצפון העזרה והמשמר היוצא בדרום, וכך ניכר מי נכנס ומי יוצא. בימים הטובים הגיע לכהן חלק בגודל זית, ואכל ושבע.' },
     sources: ['Sukkah 5:8', 'Yoma 39a'] },
-  { event: 'court-in-chel', t: 'd4.98', at: [27.1, 385, 0.5], look: [29.3, 379.3, 2.7],
+  { event: 'court-in-chel', t: 'd4.98', at: [28.4, 383.8, 1.5], look: [33.6, 379.8, 7],
     title: { en: 'Questions on the steps', he: 'שאלות על המעלות' },
     text: { en: 'On Shabbat the high court does not sit in its hall. The judges come out here among the people, and whoever has a question about the Torah may ask it.', he: 'בשבת אין הסנהדרין יושבת בלשכתה. הדיינים יוצאים ויושבים כאן, קרוב לעם, ומי שיש לו שאלה בתורה בא ושואל.' },
     sources: ['Sanhedrin 88b'] },
