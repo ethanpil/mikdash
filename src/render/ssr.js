@@ -15,8 +15,10 @@ let target = null;
 export function createReflections() {
   target = new WebGLRenderTarget(2, 2, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter });
   target.texture.name = 'render:last-frame';
-  target.texture.clone = () => target.texture;   // three clones a built-in material's uniforms: one texture for all of them
-  for (const lib of [ShaderLib.standard, ShaderLib.physical]) if (lib?.uniforms) lib.uniforms[SSR_UNIFORM] = { value: target.texture };
+  // three copies a built-in material's uniforms and puts null for a render target's texture: this stands in for it there and
+  // hands over the texture itself, one for every material
+  const stand = { isTexture: true, isRenderTargetTexture: false, clone: () => target.texture };
+  for (const lib of [ShaderLib.standard, ShaderLib.physical]) if (lib?.uniforms) lib.uniforms[SSR_UNIFORM] = { value: stand };
   return target;
 }
 

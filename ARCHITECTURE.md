@@ -173,9 +173,15 @@ Default date **2026-11-02** (Monday, 22 Cheshvan — ordinary weekday, psalm 48)
   date (`?clouds=0`, `?cumulus=`, `?cirrus=`). Cumulus: prepared whole-sky maps (`public/assets/clouds/`, baked offline by
   `tools/bake/clouds.py`), lit at run time for the Sun's or Moon's direction, half the size where `ao === 'volume'` or
   there is no post. Cirrus: a tile baked in a Worker, cached in IndexedDB. Both load after 'firstFrame' in play.
+* **Bounced light** (`env/gi.js`, docs/decisions/baked-light.md): a baked 3 m grid over the Mount (`public/assets/gi/`) gives
+  each outdoor point its open sky and the sunlight off the stone round it, for 21 directions of the Sun, re-mixed in a
+  Worker as the key light moves. Every tier. Rooms keep `env/interiors.js`. `?gi=0`: the sky alone.
+* **Reflections**: low's gilded rooms mirror a prepared picture (`env/room-mirror.js`, `?room=0`); ultra's smooth surfaces mirror
+  last frame's picture (`render/ssr.js`, `?ssr=0`).
+* **Battery saver** (`core/saver.js`, `ctx.saver`, bus `saver:change`): the frame cap (phones 60 fps; 30 fps when saving).
 * **Tier capabilities** (lowend-visuals): what each tier draws is chosen by flags in `ctx.quality` — `shadows`
   (`'static'` low: the static world only, re-rendered when it changes; `'cached'` medium; `'cascaded'` high/ultra),
-  `shadowFilter` (`'pcf1'` low, `'pcf5'`), `aa` (`'fxaa'` low, `'smaa'`), `ao` (`'volume'` low/medium, `'n8ao'` high/ultra),
+  `shadowFilter` (`'pcf2'` low, `'pcf4'` low on phones, `'pcf5'`), `aa` (`'fxaa'` low, `'smaa'`), `ao` (`'volume'` low/medium, `'n8ao'` high/ultra),
   `interiors` (`'volume'` low/medium, `'exact'` high/ultra). Code reads the flag, never the tier's name. env's **visibility
   volume** (`env/visibility.js`, a Worker after the boot) holds each room's openings per 0.4–8 m cell (replacing the
   per-pixel aperture loop) and the precinct's ambient obscurance on a 2 m grid (ray-marched through a voxelisation of the

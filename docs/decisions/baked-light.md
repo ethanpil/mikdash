@@ -47,7 +47,10 @@ Format: **choice**: why; what was considered instead.
 - **Smooth surfaces mirror last frame's picture** (`render/ssr.js`, `mkReflect`): gold, bronze, silver, water and polished marble
   show people, flames and the wall opposite. One sampler, read inside the lit programs, so no extra geometry pass. Where the
   ray leaves the picture the baked reflection stays. Read at boot (`reflections: 'screen'`), so switching to ultra in play
-  needs a reload to get them. `?ssr=0` turns them off.
+  needs a reload to get them. `?ssr=0` turns them off; `?ssr=1` gives them to medium and high.
+- **A stand-in holds its place in ShaderLib's uniforms**: three replaces a render target's texture by null when it copies a
+  material's uniforms, so every reflection was black and unused until a render showed it. Clearing `isRenderTargetTexture`
+  instead makes three try to upload it after a resize.
 
 ## The Kodesh's gold on low (env/room-mirror.js)
 - **A 4 KB picture of the room, taken from medium's own probe** (`tools/bake/room-mirror.mjs`, `room-mirror-pack.py`): by day
@@ -55,3 +58,8 @@ Format: **choice**: why; what was considered instead.
   even box and read as mustard paint. Box-projected, one fetch, inside the gilded rooms' branch only. `?room=0`: as before.
 - **Fixed on the way**: the main opening's weight was packed as code + 8 × weight and read with mod 8, right only for a
   weight of 1; the Kodesh's gate has less, so low's gold never saw it. Now code + weight / 2.
+
+## Sunset
+- **The horizon term is held to 0.6 of the mean** (`writeGI`, env/index.js): the sky's brightness round the horizon is one
+  cosine per colour, which a sunset's narrow glow exceeds; the walls facing away lost more red than they had and turned a
+  vivid blue. Seen only in a render at sunset − 15: check a change to this light at sunrise, noon, sunset and night.

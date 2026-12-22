@@ -24,6 +24,18 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
 - Site frame X east / Y north / Z up in amot; world frame meters with −z north. Default amah 48 cm (R' Chaim Naeh).
 - Procedural first, for size, licensing and load speed; prepared assets are allowed when made by our own scripts
   (`tools/bake/`, runtime files in `public/assets/`) or CC0, each noted in `docs/ASSETS.md`.
+- Outdoor bounced light is baked (`tools/bake/gi.cpp` → `public/assets/gi/`, `src/env/gi.js`): one small 3D texture replaces
+  the outdoor irradiance lookup on every tier. It depends on the geometry: after moving a wall outdoors, re-run
+  `export-soup.mjs`, `gi.cpp`, `gi-pack.py`. The horizon term (`giH`, env/index.js `writeGI`) is held to 0.6 of the mean: one
+  cosine cannot hold a sunset's glow and turned the walls facing away blue. `?gi=0` (docs/decisions/baked-light.md).
+- Scanned stone (`public/assets/scan/`, `scan:` in `materials/gen/sets.js`) only roughens the researched blocks: coursing,
+  joints and colour still come from the generators. `quality.micro` is the close-up layer; `detail` must stay a whole number.
+- MkInteriors is declared twice, in `MK_BLOCK` (interiors.js) and as GLSL text (interiors-glsl.js): change both together.
+- Phones take the same tiers spent differently (`PHONE`, `LEAN` in quality.js: the canvas's own MSAA, higher pixel ratio, no
+  post) and at most 60 fps; `ctx.saver` (core/saver.js) holds 30 fps on the setting or a low battery. A lost graphics
+  context reloads lean for an hour.
+- Low's gold mirrors a prepared 4 KB picture of the Kodesh (env/room-mirror.js); ultra mirrors last frame's picture
+  (render/ssr.js, `reflections: 'screen'`, read at boot).
 - Simulation is a pure function of sim time so the clock can be scrubbed/jumped instantly.
 - `THREE.Clock` is deprecated in r186 → engine uses `THREE.Timer`.
 - Dev machine GPU is an Intel HD 4600: the `low` tier is tuned against it.

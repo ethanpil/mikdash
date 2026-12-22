@@ -184,7 +184,7 @@ vec4 mkRoomAt( vec3 P, vec3 R, float rough, out vec3 c ) {
 // what a smooth surface at P mirrors along R, from last frame's picture (render/ssr.js): rgb, and how far to trust it.
 // Steps grow with distance (15 cm to about 40 m), then the crossing is halved four times
 vec4 mkReflect( vec3 P, vec3 N, vec3 R, float rough ) {
-  float k = mkSsr[ 3 ].x * ( 1.0 - smoothstep( 0.3, 0.5, rough ) );
+  float k = mkSsr[ 3 ].x * ( 1.0 - smoothstep( 0.12, 0.6, rough ) );   // (beaten gold, 0.3: about 0.7, so its relief stays)
   if ( k <= 0.0 ) return vec4( 0.0 );
   P += N * 0.05;
   float n = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
@@ -204,8 +204,10 @@ vec4 mkReflect( vec3 P, vec3 N, vec3 R, float rough ) {
         uv = h.xy / h.z * 0.5 + 0.5;
         if ( h.z > textureLod( mkSsrTex, uv, 0.0 ).a ) b = m; else a = m;
       }
+      // a ray that went by behind something thin never closes on its surface: no hit
+      float off = abs( h.z - textureLod( mkSsrTex, uv, 0.0 ).a );
       vec2 e = smoothstep( vec2( 0.0 ), vec2( 0.12 ), min( uv, 1.0 - uv ) );
-      return vec4( textureLod( mkSsrTex, uv, min( 5.0, rough * ( 4.0 + 2.0 * log2( 1.0 + b ) ) ) ).rgb, k * e.x * e.y );
+      return vec4( textureLod( mkSsrTex, uv, min( 5.0, rough * ( 4.0 + 2.0 * log2( 1.0 + b ) ) ) ).rgb, k * e.x * e.y * ( 1.0 - smoothstep( 0.06, 0.2, off / ( 0.6 + 0.1 * b ) ) ) );
     }
     t0 = t; t *= 1.34;
   }

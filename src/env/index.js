@@ -270,7 +270,7 @@ export async function init(ctx) {
   if (!off('interiors') && !off('gi') && !off('intshader')) {
     try { gi = createGI(ctx); } catch (e) { console.warn('[env] bounced light unavailable', e); }
   }
-  const ssr = ctx.quality?.reflections === 'screen' && !off('interiors') && !off('ssr') && !off('intshader');
+  const ssr = (ctx.quality?.reflections === 'screen' || (ctx.quality?.post && ctx.params?.raw?.get?.('ssr') === '1')) && !off('interiors') && !off('ssr') && !off('intshader');
   if (ssr) (await import('../render/ssr.js')).createReflections();
   // tiers without live room probes mirror the Kodesh from a small prepared picture of it (?room=0: the drawn-up one)
   const room = qkey === 'low' && !off('interiors') && !off('room') && !off('intshader');

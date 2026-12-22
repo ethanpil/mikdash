@@ -114,7 +114,7 @@ export function buildPost(ctx, fx, quality, toneMapper, prepass = null) {
   const depth = fxPass.getDepthTexture();
 
   // the live reflections' picture of this frame, fires included (ssr.js; ?ssr=0: none)
-  if (quality.reflections === 'screen' && ctx.params?.raw?.get?.('ssr') !== '0') composer.addPass(new ReflectionPass(ctx));
+  if (ctx.params?.raw?.get?.('ssr') === '1' || (quality.reflections === 'screen' && ctx.params?.raw?.get?.('ssr') !== '0')) composer.addPass(new ReflectionPass(ctx));
 
   if (quality.godrays) {
     out.shafts = new SunShaftsEffect({ samples: 64, resolutionScale: 0.5 });

@@ -19,6 +19,8 @@
 //   seed=N                         deterministic seed for procedural variation
 //   fov=N                          camera vertical field of view in degrees, clamped to the settings range 40–95
 //   clouds=0                       no cloud layer; cumulus=0..1 / cirrus=0..1 override the date's weather (read in env/)
+//   gi=0, room=0, ssr=0           without the baked bounced light, low's picture of the Kodesh in its gold, ultra's live
+//                                  reflections; ssr=1: those on medium and high too (A/B switches; read in env/ and render/)
 //   sectors=0                      landscape batches whole, not in cells round the Mount (A/B switch; sectorMin=N: a cell's
 //                                  least triangles, default 4000; read in world/sectors.js)
 
