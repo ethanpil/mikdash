@@ -17,8 +17,9 @@ import { places as songPlaces } from '../g3/places.js';
 import { Script, runScripts, evalScript, applyFigure, phaseFn, setLead, FreeProps, ahead, clipMin } from '../g2/lib.js';
 import { landing } from '../../../people/contents.js';
 import { addFestivalPeople } from '../../../people/festival.js';
-import { STAFF_PAIR } from '../../../people/festival-clips.js';
+import { STAFF_PAIR, ARMS_LOAD } from '../../../people/festival-clips.js';
 import { restOf } from '../../lib/hands.js';
+import { from } from './held.js';
 import { BowlRow, FULL, ROW_HALF, ROW_TAU } from './rows.js';
 
 const Z = 16, EY = 13.5;
@@ -321,12 +322,39 @@ export default festivalModule({
   init: (k) => { k.shared = () => (SH ||= shared(k)); SH = null; k.shared(); return {}; },
   parts: {
     'ep-two-loaves': {
-      lead: 230, lag: 0,                          // they lie there from the morning
-      init: ({ ctx }) => ({ sets: LOAVES.map((at, i) => datedSet(ctx, `ep.loaf-${i}`, (b) => b.geo(loaf(...at), 'terrain_soil'))) }),
-      plan: ({ z }) => ({ taken: [4, 5].map((h) => z.sunrise + (h * (z.sunset - z.sunrise)) / 12) }),
-      update({ t, say }, m, S) {
+      lead: 230, lag: 1.5,                        // they lie there from the morning
+      init: ({ ctx, sim }) => {
+        addFestivalPeople(ctx);
+        return {
+          sets: LOAVES.map((at, i) => datedSet(ctx, `ep.loaf-${i}`, (b) => b.geo(loaf(...at), 'terrain_soil'))),
+          man: sim.pool({ name: 'pesach-loaves', role: 'levi', count: 1, seed: 0x9391, importance: 3, scale: 1 }), fns: [], out: {},
+        };
+      },
+      plan: ({ z }) => {
+        const taken = [4, 5].map((h) => z.sunrise + (h * (z.sunset - z.sunrise)) / 12);
+        // he comes over the roof to the parapet, puts his forearms under the loaf, lifts it, and goes back with it ⚙ who
+        const S = taken.map((tk, i) => {
+          const [X, Y] = LOAVES[i], at = [X, Y + 1.55, 20], q = Script.from(tk - 0.5, [X + 3, 490, 20], 180, 'loaf').exact();
+          q.walkAt(tk - 0.03, [at], { wait: { pose: 'stand', heading: 180 } });
+          q.until(tk + 0.12, { pose: 'carry_arms', heading: 180 });
+          q.walk([[X + 3, 490, 20]], { speed: 0.8, pose: 'carry_arms_walk' });
+          return q;
+        });
+        return { taken, S };
+      },
+      update({ ctx, t, say }, m, S) {
         S.plan.taken.forEach((tk, i) => {
-          S.sets[i].show(since(t, tk) > 720);     // still before the minute it is taken
+          const set = S.sets[i], [X, Y] = LOAVES[i], q = S.plan.S[i], u = since(t, tk) > 720 ? -1 : since(t, tk);
+          if (t > q.t0 && t < q.now()) applyFigure(S.man.slot(0), evalScript(q, t, S.out, S.fns[0] ||= phaseFn(ctx, S.man.slot(0))));
+          // it lies on the parapet until his arms are under it, then on his forearms
+          const held = u > 0.012 && t < q.now(), r = Math.min(1, Math.max(0, (u - 0.012) / 0.03));
+          let dx = 0, dy = 0, dz = 0;
+          if (held) {
+            const c = from([S.out.X, S.out.Y, S.out.Z], S.out.h, ARMS_LOAD.z < 0 ? -ARMS_LOAD.z : ARMS_LOAD.z, 0, ARMS_LOAD.y);
+            dx = (c[0] - X) * AMAH * r; dz = -(c[1] - Y) * AMAH * r; dy = (c[2] - ROOF) * AMAH * r;
+          }
+          if (held || set.off) { set.group.position.set(dx, dy, dz); set.moved(); set.off = held; }
+          set.show(u < 0 || held);
           say(`ep-loaf-${i}`, tk + 0.02, [250, 480, 20], TEXT.loaves[i], { id: 'ep-loaf', dur: 9, range: 140 });
         });
       },

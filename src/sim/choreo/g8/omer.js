@@ -205,7 +205,7 @@ export default festivalModule({
         men: sim.pool({ name: 'omer-workers', role: 'kohen', count: 5, seed: 0x9611, importance: 3, avnet: false, scale: 1 }),
         torch: sim.pool({ name: 'omer-torches', role: 'kohen', count: 2, seed: 0x9621, importance: 3, avnet: false, prop: 'torch' }),
         free: new FreeProps(ctx), held: new Held(ctx, ['abuv', 'mill_top']), out: {}, f: [], f2: [],
-        fires: datedFires(ctx, [{ id: 'omer.fire', kind: 'fire', pos: [PIPE_AT[0], PIPE_AT[1], Z + 0.1], size: 0.34 }]),
+        fires: datedFires(ctx, [{ id: 'omer.fire', kind: 'hearth', pos: [PIPE_AT[0], PIPE_AT[1], Z + 0.1], size: 0.5 }]),
       }),
       plan: (k, ev, S) => {
         const P = planPrepared(ev.t0, S), B = planBrought(ev.t0 - 15);

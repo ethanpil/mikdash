@@ -40,7 +40,7 @@ export const TOURS = [
   { id: 'erev-pesach', group: 'special', day: 'erev-pesach', minutes: 5, stops: 13, cover: 4, load: () => import('./data/erev-pesach.js'),
     title: { en: 'The eve of Pesach', he: 'ערב פסח' },
     lead: { en: 'Two loaves on a roof, three crowds with their lambs, and rows of silver and gold bowls passing from hand to hand.', he: 'שתי חלות על הגג, שלוש כיתות עם כבשיהן, ושורות של כסף ושל זהב מיד ליד.' } },
-  { id: 'pesach', group: 'special', day: 'pesach', minutes: 5, stops: 11, cover: 8, load: () => import('./data/pesach.js'),
+  { id: 'pesach', group: 'special', day: 'pesach', minutes: 5, stops: 11, cover: 9, load: () => import('./data/pesach.js'),
     title: { en: 'Pesach in the Temple', he: 'פסח במקדש' },
     lead: { en: 'The first day of the festival: a court full before dawn, a flute at the altar, and a golden table held up for all to see.', he: 'יום טוב ראשון: עזרה מלאה לפני עלות השחר, חליל לפני המזבח, ושולחן זהב שמגביהים לעיני כולם.' } },
   { id: 'omer', group: 'special', day: 'omer', minutes: 5, stops: 12, cover: 8, load: () => import('./data/omer.js'),
