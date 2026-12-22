@@ -162,16 +162,16 @@ export const SETS = {
   // the Even Shetiyah (world-4): pale Jerusalem limestone beside the Kodesh HaKodashim's gold, so lighter stone, fewer
   // and shallower crevices, little patina or soil (it stands indoors) and a weaker baked cavity AO (0.55 -> 0.3)
   bedrock: {
-    kind: 'rock', tile: [4, 4], px: [576, 576], seed: 71, scan: ['rock', 4, 0.8, 0.05], ao: [0.12, 0.03, 0.3],
+    kind: 'rock', tile: [4, 4], px: [576, 576], seed: 71, scan: ['rock', 4, 0.5, 0.04], ao: [0.12, 0.03, 0.3],
     u: { uP0: [0.04, 0.35, 0.35, 0.0], uP1: [0.05, 0.06, 0.88, 0], uC0: '#d9cdb2', uC1: '#cec2a6', uC2: '#aba294', uC3: '#8a6a52' },
   },
   // gate-world-materials: warmer (the cool grey read blue-white before dawn: the boulders and loose stones as snow), rougher
   terrain_rock: {
-    kind: 'rock', tile: [8, 8], px: [576, 576], seed: 73, scan: ['rock', 8, 0.9, 0.1],
+    kind: 'rock', tile: [8, 8], px: [576, 576], seed: 73, scan: ['rock', 8, 0.5, 0.08],
     u: { uP0: [0.08, 0.9, 0.7, 0.6], uP1: [0.55, 0.6, 0.95, 0], uC0: '#b3a58d', uC1: '#a6977f', uC2: '#857c6e', uC3: '#7f5640' },
   },
   terrain_soil: {
-    kind: 'soil', tile: [4, 4], px: [640, 640], seed: 79, scan: ['soil', 4, 1, 0.02],
+    kind: 'soil', tile: [4, 4], px: [640, 640], seed: 79, scan: ['soil', 4, 0.6, 0.015],
     u: { uP0: [0.005, 0.07, 0.4, 0.012], uP1: [0, 0, 0, 0.012], uC0: '#745f4f', uC1: '#614f41', uC2: '#bdb3a0', uC3: '#8c7b69' },
   },
   // gate-world-materials: rough-dressed local limestone (meleke / mizzi hilu) for unroofed stonework on the hills — the
@@ -313,14 +313,14 @@ export const SETS = {
   // mean): the rock a weathered warm cream-grey (was a cool #8e8a81, which before dawn read blue-grey and, with the
   // sky's sheen, wet), rough (0.95)
   tb_rock: {
-    kind: 'rock', tile: [6, 6], px: [704, 704], seed: 211, scan: ['rock', 6, 0.9, 0.1], pack: 'blend',
+    kind: 'rock', tile: [6, 6], px: [704, 704], seed: 211, scan: ['rock', 6, 0.5, 0.08], pack: 'blend',
     u: { uP0: [0.07, 0.9, 0.7, 0.6], uP1: [1.0, 0.6, 0.95, 0], uC0: '#b2a48c', uC1: '#a69780', uC2: '#8a8173', uC3: '#7d5a42' },
   },
   // g (soil) is the open hillside — the builder's weights put vegetation only on cultivated ground — so it is stony
   // terra rossa with clumped dry grass tufts and grey dwarf-shrub cushions (batha); b (vegetation) is cultivated
   // ground: stubble rows over furrowed soil, a little new green after the first rains
   tb_soil: {
-    kind: 'grass', tile: [6, 6], px: [640, 640], seed: 223, scan: ['soil', 3, 1, 0.02], pack: 'blend',
+    kind: 'grass', tile: [6, 6], px: [640, 640], seed: 223, scan: ['soil', 3, 0.6, 0.015], pack: 'blend',
     // gate-world-materials: the terra rossa warmer and lighter (#6d5d4e read as dark wet mud under the dawn sky)
     u: { uP0: [0.35, 0.35, 0.12, 0.1], uP1: [0.02, 0.04, 0.5, 0], uC0: '#977d66', uC1: '#bcae8c', uC2: '#8b7964', uC3: '#857f6e', uC4: '#b3a690', uC5: '#6f7b4b' },
   },

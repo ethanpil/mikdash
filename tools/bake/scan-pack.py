@@ -21,8 +21,8 @@ SCANS = {
     'veined': (A('Marble012', 'Color'), None, 0.5, 0.25),
     'bedded': (A('Travertine009', 'Color'), None, 0.6, 0.35),
     'plaster': (P('plastered_wall_04', 'Color'), P('plastered_wall_04', 'NormalGL'), 0.3, 0.12),
-    'rock': (P('aerial_rocks_02', 'Color'), P('aerial_rocks_02', 'NormalGL'), 0.6, 0.2),
-    'soil': (P('rocky_terrain_02', 'Color'), P('rocky_terrain_02', 'NormalGL'), 0.6, 0.2),
+    'rock': (P('aerial_rocks_02', 'Color'), P('aerial_rocks_02', 'NormalGL'), 0.12, 0.2),
+    'soil': (P('rocky_terrain_02', 'Color'), P('rocky_terrain_02', 'NormalGL'), 0.12, 0.2),
 }
 
 def freq(n):
