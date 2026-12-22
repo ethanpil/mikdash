@@ -43,7 +43,7 @@ export default [
     title: { en: 'A week without a bed', he: 'לא ראינו שינה בעינינו' },
     text: { en: 'It is after midnight. Rabbi Yehoshua ben Chananya remembered these days: the morning offering, prayer, the musaf, study, a meal, the afternoon offering, and then here again until dawn. “We did not see sleep in our eyes.” They dozed on one another’s shoulders.', he: 'אחרי חצות. רבי יהושע בן חנניה סיפר: תמיד של שחר, תפילה, מוסף, בית המדרש, אכילה ושתייה, תמיד של בין הערביים, ומשם לשמחת בית השואבה. ״לא ראינו שינה בעינינו.״ היו מנמנמים איש על כתף רעהו.' },
     sources: ['Sukkah 53a'] },
-  { event: 'sbh-cockcrow', t: 'alot-71.65', stay: 30, act: 'cue:sbh-crow', at: [286, 325, 6], look: [264, 330.5, 16],
+  { event: 'sbh-cockcrow', t: 'alot-71.65', stay: 30, act: 'cue:sbh-crow', at: [272.5, 322.5, 10.5], look: [263.5, 331, 16],
     title: { en: 'The cock crows', he: 'קרא הגבר' },
     text: { en: 'Two priests are standing at the upper gate with trumpets in their hands. At cockcrow they blow a long blast, a broken one and a long one. They come down ten steps and blow again, and once more when they reach the floor of the court.', he: 'שני כהנים עומדים בשער העליון ושתי חצוצרות בידיהם. קרא הגבר: תקעו והריעו ותקעו. הגיעו למעלה עשירית: תקעו והריעו ותקעו. הגיעו לעזרה: תקעו והריעו ותקעו.' },
     sources: ['Sukkah 5:4'] },

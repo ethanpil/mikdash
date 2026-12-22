@@ -181,7 +181,7 @@ async function visit({ stop: raw, kind, prev, frames, from }) {
   const is = () => (basic ? T.dayType === kind && !T.occasions.length : T.occasions.includes(kind));
   if (from) T.setDate(from);
   if (!is()) {
-    if (basic) { let d = T.date; for (let i = 0; i < 40 && !is(); i++) { d = addDays(d, 1); T.setDate(formatDate(d)); } } else { const d = T.nextOccasion(kind); if (d) T.setDate(d); }
+    if (basic) { let d = T.date; for (let i = 0; i < 40 && !is(); i++) { d = addDays(d, 1); T.setDate(formatDate(d)); } } else { const d = T.nextOccasion(kind, undefined, { notShabbat: true }); if (d) T.setDate(d); }
   }
   T.pause(false); T.setSpeed(1);
   const stop = { ...settle(ctx, raw), find: null };
