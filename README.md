@@ -46,7 +46,7 @@ reading level is Simple (plain words) or Scholar (the Hebrew terms, measures, so
 | Click the ground | walk there (any movement key stops the walk) |
 | Drag | look round (Settings has a captured mouse instead) |
 | `W` `A` `S` `D`, or `Up`/`Down` | walk (`Left`/`Right` turn) |
-| `Shift` | hold to run |
+| `Shift` | hold to run; with `Left`/`Right` (or `A`/`D`) it steps sideways at a walk |
 | `F` | bird's-eye view, and back to walking; up there `Space` rises, `C` sinks |
 | `Esc` | back one level, then close; opens the panel when it is closed |
 | `I` · `N` · `M` · `G` | Explore · Now · Map · Settings |
@@ -56,7 +56,7 @@ reading level is Simple (plain words) or Scholar (the Hebrew terms, measures, so
 | `+` `−` | faster / slower during a walk |
 | On the map | drag, wheel or pinch; a double click or `+` `−` zooms, `0` shows all; the nearer, the more it shows |
 | `?` | help |
-| `Space` · `N` · `B` | on a tour: pause · next · back |
+| `Space` · `N` · `B` · `M` | on a tour: pause · next · back · its map |
 
 **Touch:** tap the ground to walk, drag to look; a thumb stick is in Settings. **Gamepad:** sticks walk and look, LT
 runs, Y is the bird's-eye view, Start opens the panel, View the map, X tells about what you face; in the panel the D-pad
