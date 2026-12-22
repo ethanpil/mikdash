@@ -266,6 +266,7 @@ export function buildRC(ctx, sim) {
       t.blood[key].push(r.now() + 0.2);
       r.act(0.45, { pose: 'throw', phase: [0, 1], face: [A.yesod.min[0] + 0.5, A.yesod.min[1] + 0.5], props: MZR });
       r.act(0.4, { pose: 'pour', phase: [0, 1], face: [A.yesod.min[0] + 1.4, A.yesod.min[1] + 0.5], props: MZR });
+      r.act(0.05, { pose: 'stand', face: [A.yesod.min[0] + 1.4, A.yesod.min[1] + 0.5], props: MZ });      // (the bowl to his left hand)
       r.walk([[199.7, 309.4, Z], [P.apronX, 321, Z], [P.apronX, 340.0, Z], [P.apronX + 1.2, 343.6, Z]], { speed: SPEED.walk, props: MZ });
     } else {
       // up the ramp's east half, right onto the sovev by its small ramp, the four horns with the finger, the rest on
@@ -277,6 +278,7 @@ export function buildRC(ctx, sim) {
       r.walk([[a.lane - 0.6, a.rStand[1], Z], [a.lane - 0.6, 343.6, Z], [P.way.eastLine, 340, Z], [P.way.eastLine, 301, Z], [234.5, 297.5, Z], [228, 285, Z], [R.east, 274.3, Z], [R.east, 282, R.kevZ(282)], [223.6, 301.6, R.kevZ(301.6)]],
         { speed: SPEED.walk, props: MZR });
       r.walk([[226.0, 302.5, rsZ(302.5)], [226.0, 306.3, SOV], [226.0, 307.0, SOV]], { speed: 0.8, props: MZR, zExact: true });
+      r.act(0.05, { pose: 'stand', heading: 90, props: MZ, zExact: true });      // (the bowl to his left hand: his right gives the blood)
       t.blood.goat = [];
       horns.forEach(([X, Y, h], j) => {
         r.walk([[X, Y, SOV]], { speed: 0.9, props: MZ, zExact: true });
@@ -287,9 +289,11 @@ export function buildRC(ctx, sim) {
       // back round to the SE corner (the sovev is walked to the right — the way back the same ledge) and down
       r.walk([[202.5, 336.0, SOV], [231.5, 336.0, SOV], [231.5, 307.0, SOV], [226.0, 307.0, SOV], [226.0, 306.3, SOV], [226.0, 302.5, rsZ(302.5)]], { speed: 1.0, props: MZ, zExact: true });
       r.walk([[223.6, 301.6, R.kevZ(301.6)], [217, 300, R.kevZ(300)], [213, 296, R.kevZ(296)], [210.6, 292.4, R.kevZ(292.4)], [208.0, 292.7, 20.6], [208.0, 303.4, 17.05], [202.6, 304.6, 17.0]], { speed: 0.9, props: MZ });
+      r.act(0.05, { pose: 'stand', heading: 0, props: MZR });
       t.blood.goat.push(r.now() + 0.1);
       r.act(0.3, { pose: 'pour', phase: [0, 1], heading: 0, props: MZR });
       t.goatBloodEnd = r.now();
+      r.act(0.05, { pose: 'stand', heading: 0, props: MZ });
       r.walk([[200.6, 302, Z], [P.apronX, 321, Z], [P.apronX, 340, Z], [P.apronX + 1.2, 343.6, Z]], { speed: SPEED.walk, props: MZ });
     }
     ready[k] = r.now();
