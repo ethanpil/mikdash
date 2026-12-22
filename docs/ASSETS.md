@@ -26,6 +26,30 @@ the app):
 
     python3 tools/bake/smoke.py
 
+## Sounds
+
+`audio/` (12 files, 1.45 MB; `tools/bake/sounds.py`; choice and treatment: docs/decisions/sound-recordings.md). Every licence was
+read on the item's archive.org page on 2026-12-22. All other sounds are synthesised by our own code.
+
+| File | Recording | By, recorded | Page | Licence |
+| --- | --- | --- | --- | --- |
+| `wind` | Wind, Monte La Noce, Sant'Antioco, Sardinia | sardegnasonora, 2023-03-09 | <https://archive.org/details/aporee_59775_68620> | [Public Domain Mark 1.0](https://creativecommons.org/publicdomain/mark/1.0/) |
+| `crowd-court` | Museum Fridericianum, Kassel, art audience | Frank Schulte, 2012-09-13 | <https://archive.org/details/aporee_14837_17301> | [Public Domain Mark 1.0](https://creativecommons.org/publicdomain/mark/1.0/) |
+| `crowd-far` | Audience Leaving, Tewkesbury Abbey | David Pitt, 2024-08-27 | <https://archive.org/details/aporee_65095_75187> | [Public Domain Mark 1.0](https://creativecommons.org/publicdomain/mark/1.0/) |
+| `insects` | Night sounds in the field, Aminteo, Greece | alexadros_97, 2021-08-28 | <https://archive.org/details/aporee_54277_62057> | [Public Domain Mark 1.0](https://creativecommons.org/publicdomain/mark/1.0/) |
+| `sparrows` | Morning birds, Ramat Gan, Israel | meir.daniel, 2016-03-19 | <https://archive.org/details/aporee_31475_36165> | [Public Domain Mark 1.0](https://creativecommons.org/publicdomain/mark/1.0/) |
+| `songbird`, `dove` | Birds, Hebrew University, Mount Scopus, Jerusalem | Elad Horenstein (uploaded by meir.daniel), 2019-03-25 | <https://archive.org/details/aporee_43305_49340> | [Public Domain Mark 1.0](https://creativecommons.org/publicdomain/mark/1.0/) |
+| `swift` | Swallows buzz the bell-tower, Topolò, Italy | abyssence, 2019-07-21 | <https://archive.org/details/aporee_45588_51770> | [Public Domain Mark 1.0](https://creativecommons.org/publicdomain/mark/1.0/) |
+| `swift` | Common swifts, Staré Mesto, Slovakia | LOCAL ACT, 2013-07-17 | <https://archive.org/details/aporee_19015_22056> | [Public Domain Mark 1.0](https://creativecommons.org/publicdomain/mark/1.0/) |
+| `fire`, `campfire` | Campfire 01 (freesound 729395) | HECKFRICKER | <https://archive.org/details/soundica-fs-729395-campfire-01> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `fire` | Red Library: Fire, R27-25 | USC sound effects archive | <https://archive.org/details/Red_Library_Fire> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `water` | Water stream (freesound 550756) | chrov_ | <https://archive.org/details/soundica-fs-550756-water-stream> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `sheep` | Red Library: Animals Farm, R01-05, R01-29, R01-43 | USC sound effects archive | <https://archive.org/details/Red_Library_Animals_Farm> | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
+To rebuild them (Python 3 with numpy, ffmpeg; the sources are fetched into a folder outside the repository):
+
+    python3 -I tools/bake/sounds.py --src /path/to/recordings --fetch
+
 ## Interface
 
 | Files | Source | Licence |
