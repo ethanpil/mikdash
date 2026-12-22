@@ -45,7 +45,7 @@ for (const [name, w, h, touch] of [['desktop', 960, 540, false], ['phone', 360, 
   ok('nearer with the wheel or two fingers, and still flying', await page.evaluate((z) => __mikdash.ui.console.tours.drone.zoom < z && __mikdash.ui.console.tours.drone.running, d0), await tell());
   await page.evaluate(() => { __mikdash.ui.console.tours.drone.zoom = 1; });
   // a look round
-  if (touch) await page.evaluate(() => __mikdash.bus.emit('player:intent', { kind: 'look' })); else { await page.mouse.move(w * 0.4, h * 0.3); await page.mouse.down(); await page.mouse.move(w * 0.4 + 60, h * 0.3 + 10, { steps: 4 }); await page.mouse.up(); }
+  if (touch) await page.evaluate(() => __mikdash.bus.emit('player:intent', { kind: 'look' })); else { await page.mouse.move(w * 0.7, h * 0.3); await page.mouse.down(); await page.mouse.move(w * 0.7 + 60, h * 0.3 + 10, { steps: 4 }); await page.mouse.up(); }
   ok('a look round holds it', await until(() => __mikdash.ui.console.state().tour.state === 'held' && !__mikdash.ui.console.tours.drone.running && __mikdash.player.mode === 'fly', null, 20000), await tell());
   await page.click('.mk-tour__acts .mk-btn:nth-child(2)');
   ok('"Go on" takes it up from there', await air(0), await tell());

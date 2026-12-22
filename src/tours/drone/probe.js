@@ -105,11 +105,12 @@ export function createProbe(ctx, { m2w }) {
         if (was && !was.actor && s.actor) was.actor = s.actor;
         if (was?.actor && s.want && s.placed && s.actor) take(s, n, was.actor);
         n++;
-       }
+      }
     } catch (err) { ok = false; if (!e._probeWarned) { e._probeWarned = true; console.warn(`[drone] ${e.id}: cannot look ahead`, err); } }
     e.forced = forced;
     for (let i = 0; i < kept.length; i += 3) {
       const s = kept[i], was = kept[i + 1], vecs = kept[i + 2];
+      if (!was.actor && s.actor) was.actor = s.actor;
       for (const k of Object.keys(s)) if (!(k in was)) s[k] = undefined;
       Object.assign(s, was);
       for (let j = 0; j < vecs.length; j += 2) { const v = vecs[j], o = vecs[j + 1]; if (Array.isArray(v)) { v.length = o.length; for (let q = 0; q < o.length; q++) v[q] = o[q]; } else v.copy(o); }
