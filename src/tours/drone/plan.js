@@ -52,7 +52,7 @@ export function* planShot(S, sight, o) {
   const jump = new Uint8Array(n);
   let base, aim, dist, wants;
   if (people) {
-    for (let k = 1; k < n; k++) if (S.lead[k] !== S.lead[k - 1] && hyp(S.chest[3 * k] - S.chest[3 * k - 3], S.chest[3 * k + 2] - S.chest[3 * k - 1]) > 6) jump[k] = 1;
+    for (let k = 1; k < n; k++) if (S.lead[k] !== S.lead[k - 1] && hyp(S.chest[3 * k] - S.chest[3 * k - 3], S.chest[3 * k + 2] - S.chest[3 * k - 1]) > 3.5) jump[k] = 1;
     const G = new Float64Array(3 * n), E = new Float64Array(3 * n), C = new Float64Array(3 * n);
     for (let k = 0; k < n; k++) for (let c = 0; c < 3; c++) {
       const i = 3 * k + c, m = S.mates[k].length >= 2 ? 0.75 : 0.4;
@@ -278,7 +278,7 @@ export function* planShot(S, sight, o) {
     const list = [], slow = Math.min(1, T / 20);
     if (vista) {
       const run = Math.min(0.12 * D, 9) * slow; // (what the stop tells of may lie right before one's feet)
-      for (const f0 of [-10, -5, 0]) for (const l0 of [-10, -5, 0, 5, 10]) for (const u0 of room ? [1.7, 2.4, 3.4] : [2, 4, 7, 11, 16]) for (const dl of [-6, 6]) for (const k of [0.4, 0.7, 1]) {
+      for (const f0 of [-15, -10, -5, 0]) for (const l0 of [-10, -5, 0, 5, 10]) for (const u0 of room ? [1.7, 2.4, 3.4] : [2, 4, 7, 11, 16]) for (const dl of [-6, 6]) for (const k of [0.4, 0.7, 1]) {
         list.push({ f0, f1: f0 + run, l0, l1: l0 + dl * slow, u0, u1: Math.max(1.8, u0 * k), c: 0.3 * Math.abs(Math.log(u0 / (room ? 2.4 : 10))) + 0.03 * Math.abs(l0 + dl / 2) + (k === 1 ? 0.1 : 0) + (k === 0.4 ? 0.05 : 0) });
       }
     } else {
@@ -298,6 +298,10 @@ export function* planShot(S, sight, o) {
       for (let j = 0; j < LOOKS && c < bc; j++) {
         const u = j / (LOOKS - 1);
         way(g, u, p);
+        if (vista) { // the ground before the visitor's feet belongs to the picture: the stop speaks of it too
+          const ahead = 7 - (p[0] - S.stand.x) * fx - (p[2] - S.stand.z) * fz, below = Math.atan2(p[1] - S.stand.y, Math.max(0.5, ahead)) / DEG, up = Math.atan2(F.y - p[1], hyp(F.x - p[0], F.z - p[2])) / DEG;
+          c += (0.06 * Math.max(0, below + up - (o.fov / 2 - 3))) / LOOKS;
+        }
         c += full(Math.round(u * (n - 1)), p[0], p[1], p[2], 2) / LOOKS * 1.6;
         if (nearest(Math.round(u * (n - 1)), p[0], p[1], p[2]) < 1) c += 0.5;
         if (sun) { const L = hyp(F.x - p[0], F.y - p[1], F.z - p[2]), a = Math.acos(clamp(((F.x - p[0]) * sun.x + (F.y - p[1]) * sun.y + (F.z - p[2]) * sun.z) / L, -1, 1)) / DEG; if (a < 25) c += 0.12 * (1 - a / 25); }
