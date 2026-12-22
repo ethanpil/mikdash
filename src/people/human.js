@@ -955,6 +955,44 @@ function underCloth(B, rig, [m0, m1, i0], [c0, c1, always], lod) {
   }
 }
 
+/** the reduced levels of the prepared mantle keep a few of the back's folds as one-triangle grooves, a centimetre wide and as
+ *  deep, down the spine: at the size those levels are drawn a groove is a bright slit in the cloth. Filled, outward only,
+ *  from the vertices round it; their normals are taken again from the faces. Vertices from `v0`, indices from `i0`. */
+function fillGrooves(B, v0, i0, yLow) {
+  const { pos: P, idx: I } = B, n = B.count - v0, id = new Int32Array(n), at = new Map(), near = [];
+  for (let v = 0; v < n; v++) {
+    const k = [0, 1, 2].map((j) => Math.round(P[(v + v0) * 3 + j] * 5e3)).join();
+    if (!at.has(k)) { at.set(k, near.length); near.push(new Set()); }
+    id[v] = at.get(k);
+  }
+  for (let i = i0; i < I.length; i += 3) for (let j = 0; j < 3; j++) { const a = id[I[i + j] - v0], b = id[I[i + (j + 1) % 3] - v0]; if (a !== b) { near[a].add(b); near[b].add(a); } }
+  const z = new Float64Array(near.length), x = new Float64Array(near.length), y = new Float64Array(near.length);
+  for (let v = 0; v < n; v++) { x[id[v]] = P[(v + v0) * 3]; y[id[v]] = P[(v + v0) * 3 + 1]; z[id[v]] = P[(v + v0) * 3 + 2]; }
+  const zMean = z.reduce((a, b) => a + b, 0) / z.length, k = z.map((q, i) => (q > zMean ? smooth(0.17, 0.11, Math.abs(x[i])) * smooth(yLow - 0.25, yLow, y[i]) : 0));
+  for (let pass = 0; pass < 6; pass++) {
+    const was = z.slice();
+    for (let i = 0; i < z.length; i++) {
+      if (!k[i] || !near[i].size) continue;
+      let sum = 0, w = 0;
+      for (const j of near[i]) { const d = 1 / (0.01 + Math.hypot(x[j] - x[i], y[j] - y[i])); sum += was[j] * d; w += d; }
+      z[i] = Math.max(was[i], was[i] + (sum / w - was[i]) * 0.7 * k[i]);
+    }
+  }
+  const N = new Float64Array(near.length * 3), e = V(), f = V();
+  for (let v = 0; v < n; v++) P[(v + v0) * 3 + 2] = z[id[v]];
+  for (let i = i0; i < I.length; i += 3) {
+    const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3];
+    e.set(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]).cross(f.set(P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]));
+    for (const q of [a, b, c]) { const g = id[q / 3 - v0] * 3; N[g] += e.x; N[g + 1] += e.y; N[g + 2] += e.z; }
+  }
+  const set = B.nset?.find(([from]) => from === v0)?.[1];
+  if (set) for (let v = 0; v < n; v++) {
+    const g = id[v], w = k[g];
+    if (!w) continue;
+    e.fromArray(N, g * 3).normalize(); f.fromArray(set, v * 3).lerp(e, w).normalize().toArray(set, v * 3);
+  }
+}
+
 /** from `o` along the unit `d`: how far out the farthest of B's triangles in the index range `at` lies, or with `first` the nearest (0: none in the way) */
 function reach(B, at, o, d, first = false) {
   const { pos: P, idx: I } = B;
@@ -1966,7 +2004,7 @@ export function mantle(B, rig, lod, o = {}) {
       const off = lod === 0 ? (q - (n - 1) / 2) * 0.0022 : (blue ? 0.0036 : -0.001);
       const top0 = base.clone().addScaledVector(out, 0.006).add(V(0, -gl, 0)).addScaledVector(tang, off * 0.4);
       const pts = [0, 0.5, 1].map((u) => top0.clone().addScaledVector(tang, off * u * 1.6).addScaledVector(out, 0.004 * u).add(V(0, -u * 0.1 * k, 0)));
-      B.ribbon(pts, lod === 0 ? 0.0016 : blue ? 0.0022 : 0.0065, { side: tang, weights: wts });
+      B.ribbon(pts, lod === 0 ? 0.0016 : blue ? 0.003 : 0.0095, { side: tang, weights: wts });
     }
     // plumb: each vertex carries its height h below the knot (material.js VERT_BEGIN) — the strings hang from the
     // corner straight down in any pose and lie on the floor where they reach it — and the corner's hang share q/20 (so
@@ -1990,6 +2028,7 @@ export function mantle(B, rig, lod, o = {}) {
     // the draped cloth (prepared.js): the same place, weights, hang and arm clearance as the sheet below, with real folds
     const q = V(0, 0, 0), end = B.count;
     B.mantleAt = [s1, end, i1];
+    if (lod > 0) fillGrooves(B, s1, i1, ySeat);
     for (let v = s1; v < end; v++) {
       q.fromArray(B.pos, v * 3);
       const th = angleOf(q), hang = q.y <= ySeat ? hangAt(th) : 0;

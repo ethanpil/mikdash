@@ -1477,10 +1477,18 @@ export const OFFERING_PROPS = {
   loaves_todah: { big: true, build(B, lod) { loavesTodah(B, lod); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, shoulder: { grip: [0, 0, 0], rot: ID() } } },
   oil_flask: { build(B, lod) { flaskOil(B, lod); }, grips: { fist: { grip: [0, 0.11, 0], rot: ID() }, palm: { grip: [0, 0, 0], rot: PALM } } },
   wine_jug: { build(B, lod) { jugWine(B, lod); }, grips: { fist: { grip: [0, 0.14, 0.08], rot: ID() }, palm: { grip: [0, 0, 0], rot: PALM }, tray: { grip: [0, 0, 0], rot: ID() } } },
+  palm_oil: { build(B, lod) { inPalm(B, lod, '#a5822c', 0.08); }, grips: { palm: { grip: [0, 0, 0], rot: PALM } } },     // the oil in his colleague's palm (Negaim 14:10)
+  palm_blood: { build(B, lod) { inPalm(B, lod, '#5c0f10', 0.2); }, grips: { palm: { grip: [0, 0, 0], rot: PALM } } },   // the blood received in the hand (Negaim 14:8)
   salt: { build(B, lod) { saltBowl(B, lod); }, grips: { palm: { grip: [0, 0, 0], rot: PALM }, tray: { grip: [0, 0, 0], rot: ID() } } },
 };
 // ---------------------------------------------------------------------------------------------- people-3 props
 // (docs/decisions/people-3.md)
+
+/** a little of a liquid lying in the hollow of a palm */
+function inPalm(B, lod, color, rough) {
+  S(B, 'flour', { color, rough, pat: PAT.NONE });
+  B.ellipsoid(V(0.004, 0.004, 0), [0.024, 0.005, 0.02], { nu: lod ? 8 : 14, nv: lod ? 4 : 6, bone: 0 });
+}
 
 /** the kaf (Tamid 5:4), optionally with its domed cover and the cloth (metotelet) laid over it */
 function kaf(B, lod, o = {}) {
@@ -2877,7 +2885,7 @@ for (const [poses, names] of [
   [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'taper', 'taper_out', 'sudar', 'cymbal', 'lot']],
   [held('hold_over'), ['magrefah', 'fork']],
   [held('hold_tool'), ['keys', 'migbaat', 'bird_cage', 'bird_cage_pigeons']],
-  [held('hold_palm'), ['salt', 'coins', 'bread_piece', 'wipe_cloth']],
+  [held('hold_palm'), ['salt', 'coins', 'bread_piece', 'wipe_cloth', 'palm_oil', 'palm_blood']],
   [held('torch'), ['torch', 'torch_out']],
   [held('carry_limb'), ['dove_held', 'measure']],
   [held('carry'), ['scroll', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'lamb_carcass', 'lamb_dead']],

@@ -1428,7 +1428,7 @@ SERVICE_CLIPS.pour_out = {
     armHang(P, 'l', { flex: 6 + 26 * down, elbow: 16 + 18 * down });
   },
 };
-// ---- the incense (Tamid 5:5–6:3; Rambam Temidin uMusafin 3:2–8). The golden altar's top is two amot up (≈ 0.96 m), its
+// ---- the incense (Tamid 5:5–6:3; Rambam Temidin uMusafin 3:4–9). The golden altar's top is two amot up (≈ 0.96 m), its
 // middle ≈ 0.55 m ahead of him.
 /** both palms side by side, cupped: c = the middle of the two (model space); part = the gap opened between them (m) */
 function cupArms(P, r, c, part = 0, tilt = 0.3) {
@@ -1474,7 +1474,7 @@ Object.assign(SERVICE_CLIPS, {
     },
   },
   scoop_ash: { // "he scoops with his hands" the ashes off the golden altar into the basket on the floor before him (Tamid
-    // 3:9; Rambam 3:2): both hands gather over its top, then down to the basket by his left foot, and open
+    // 3:9; Rambam 3:4): both hands gather over its top, then down to the basket by his left foot, and open
     frames: 56, loop: false, rate: 1 / 7, grip: 'palm', hand: 'r',
     fn(P, r, ph) {
       const k = r.dims.H / 1.67;
@@ -1541,6 +1541,36 @@ for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.055, -0.55, -38
     },
   };
 }
+// the oil or the blood in the palm of his left hand (Negaim 14:8–10; Vayikra 14:14–18; Rambam Mechusrei Kapparah 4:2):
+// palm_out — held out for it; sprinkle_palm — the right forefinger dipped in it and flicked, once for every sprinkling;
+// anoint_* — dipped, then put on the ear, the thumb and the toe of the man before him, and what is left on his head
+const inPalm = (P, r, up = 0) => openHand(P, 'l', V(-0.1 * r.dims.H / 1.67, r.dims.H * (0.62 + up), -0.31 * r.dims.H / 1.67), palmUp('l').thumb, V(0.25, 0.1, -1), { curl: 34, icurl: 26, thumb: 18, elbow: [0.5, -1, 0.5] });
+// the right wrist over that palm, the finger down in it
+const overPalm = (r, d) => V(0.0, r.dims.H * (0.755 - 0.04 * d), -0.33 * r.dims.H / 1.67);
+const DIP = [V(-0.6, 0.15, -0.9), V(-0.3, -1, -0.3)], POINT = { curl: 78, icurl: 6, thumb: 40, elbow: [0.6, -1, 0.3] };
+SERVICE_CLIPS.palm_out = {
+  frames: 32, loop: false, rate: 1 / 8, grip: 'palm', hand: 'l',
+  fn(P, r, ph) { const k = r.dims.H / 1.67; stance(P, r, { lean: -3, neck: -4, head: -12 }); inPalm(P, r, 0.012 * sin(ph * Math.PI)); armHang(P, 'r', { flex: 10, elbow: 26 }); breathe(P, ph * 2 * k); },
+};
+SERVICE_CLIPS.sprinkle_palm = {
+  frames: 32, loop: true, rate: 0.055, grip: 'palm', hand: 'l',
+  fn(P, r, ph) {
+    const k = r.dims.H / 1.67, dip = 1 - smooth(0.18, 0.45, ph) * (1 - smooth(0.8, 1, ph)), d = smooth(0, 0.06, ph) * (1 - smooth(0.08, 0.16, ph)), flick = smooth(0.46, 0.56, ph) * (1 - smooth(0.62, 0.82, ph));
+    stance(P, r, { lean: -3 - 3 * flick, neck: -4, head: -5 - 9 * dip });
+    inPalm(P, r);
+    openHand(P, 'r', V(0.17 * k, r.dims.H * 0.76, -0.3 * k).lerp(V(0.13 * k, r.dims.H * 0.7, -0.5 * k), flick).lerp(overPalm(r, d), dip), V(-0.6, 0.4, -0.7).lerp(DIP[0], dip).normalize(), V(-0.1, 0.3 - 0.75 * flick, -1).lerp(DIP[1], dip).normalize(), POINT);
+  },
+};
+for (const [name, x, y, z, low, fx, fy] of [['ear', -0.2, 0.9, -0.44, 0, 0.12, 0.2], ['hand', -0.26, 0.84, -0.44, 0.05, -0.1, -0.15], ['foot', -0.02, 0.105, -0.55, 1, -0.05, -0.8], ['head', -0.02, 1.03, -0.53, 0, 0, -0.05]]) SERVICE_CLIPS[`anoint_${name}`] = {
+  frames: 40, loop: false, rate: 1 / 9, grip: 'palm', hand: 'l',
+  fn(P, r, ph) {
+    const k = r.dims.H / 1.67, dip = smooth(0.02, 0.14, ph) * (1 - smooth(0.24, 0.36, ph)), d = smooth(0.12, 0.18, ph) * (1 - smooth(0.2, 0.26, ph)), e = smooth(0.26, 0.5, ph) * (1 - smooth(0.76, 0.98, ph)), rub = e * sin(clamp((ph - 0.5) / 0.26) * TAU) * 0.012 * k, b = low * e;
+    stance(P, r, { noLegs: low > 0.5, dy: -0.53 * k * (low > 0.5 ? b : 0), pz: 0.2 * k * (low > 0.5 ? b : 0), pp: -36 * (low > 0.5 ? b : 0), lean: -3 - 4 * e - 28 * (low > 0.5 ? b : 0), chest: -2 * e - 18 * (low > 0.5 ? b : 0), neck: -3, head: -4 - 9 * dip - (low ? 4 * e : 0) });
+    if (low > 0.5) for (const [s, sg] of [['r', 1], ['l', -1]]) P.leg(s, V(sg * (r.dims.hipX * 1.02 + 0.012 + 0.05 * b * k), r.dims.ankleY, -0.03 * b * k), { yaw: 7, knee: [sg * 0.35 * b, 0.3 * b, -1] });
+    if (low > 0.5) openHand(P, 'l', V(-0.1 * k, r.dims.H * 0.62, -0.31 * k).lerp(V(-0.2 * k, 0.5 * k, -0.42 * k), b), palmUp('l').thumb, V(0.25, 0.1, -1), { curl: 34, icurl: 26, thumb: 18, elbow: [0.5, -0.8, 0.5] }); else inPalm(P, r);
+    openHand(P, 'r', V(0.2 * k, r.dims.H * 0.53, -0.13 * k).lerp(overPalm(r, d), dip).lerp(V(x * k + rub, y * r.dims.H, z * k), e), V(-0.3, 0, -1).lerp(DIP[0], dip).lerp(V(-1, 0.3, 0.1), e).normalize(), V(-0.05, -1, -0.15).lerp(DIP[1], dip).lerp(V(fx, fy, -0.9), e).normalize(), name === 'head' ? { curl: 14 + 50 * dip, icurl: 8, thumb: 20, elbow: [0.6, -0.9, 0.3] } : { ...POINT, curl: 30 + 48 * Math.max(dip, e) });
+  },
+};
 SERVICE_CLIPS.scoop_pan = { // coals taken from the fire (Tamid 5:5): bent to it, he clears them "this way and that" with the
   // pan's rim, thrusts it under, lifts it level and full
   frames: 56, loop: false, rate: 1 / 8, grip: 'fist', hand: 'r',

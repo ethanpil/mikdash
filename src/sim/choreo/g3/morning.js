@@ -252,7 +252,7 @@ export function buildMorning(ctx, P, W, D) {
   const A1 = Script.from(ic0, H.opener, 90, 'A-clear', ['teni', 'keys']);
   A1.act(0.07, { pose: 'stand', heading: 270 });
   // "he set the Teni before him, and scooped with his hands, and put into it; at the last he swept the rest into it"
-  // (Tamid 3:9; Rambam Temidin uMusafin 3:2)
+  // (Tamid 3:9; Rambam Temidin uMusafin 3:4)
   A1.walk([H.ashStand], { speed: 1.0 });
   const tTeniDown = setDown(A1, { heading: 215 });
   A1.act(0.03, { pose: 'stand', heading: 270 });

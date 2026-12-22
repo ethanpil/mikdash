@@ -528,7 +528,7 @@ function arriveAt(G, tr, from, to, tArr, o = {}) {
 }
 const add = (p, dx, dy, z) => [p[0] + dx, p[1] + dy, z ?? p[2]];
 /** a thing from one man's hand to the other's, face to face GIVE.apart between them, at the giver's now (people's `give`) */
-function handOver(from, to, prop, other = {}) {
+export function handOver(from, to, prop, other = {}) {
   const t = Math.max(from.t, to.t), hf = headTo(from.p, to.p), ht = (hf + 180) % 360, g = { pose: other.pose || 'give', ...(other.prop2 ? { prop2: other.prop2 } : {}) };
   for (const [k, h, had] of [[from, hf, true], [to, ht, false]]) {
     k.hold(t, had ? { pose: g.prop2 ? 'carry_limbs' : 'stand', h, prop, prop2: g.prop2 } : { pose: 'stand', h });
@@ -537,7 +537,7 @@ function handOver(from, to, prop, other = {}) {
   }
 }
 /** GIVE.apart from a toward b */
-const apart = (a, b, d = GIVE.apart / 0.48) => { const h = (headTo(a, b) * Math.PI) / 180; return [a[0] + Math.sin(h) * d, a[1] + Math.cos(h) * d, a[2]]; };
+export const apart = (a, b, d = GIVE.apart / 0.48) => { const h = (headTo(a, b) * Math.PI) / 180; return [a[0] + Math.sin(h) * d, a[1] + Math.cos(h) * d, a[2]]; };
 const headTo = (a, b) => { const h = (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180) / Math.PI; return h < 0 ? h + 360 : h; };
 
 // ---------------------------------------------------------------------------------------- the animal offerings
