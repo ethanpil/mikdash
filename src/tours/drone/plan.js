@@ -449,12 +449,14 @@ export function* planShot(S, sight, o) {
     const pos = new Float64Array(3 * m), am = new Float64Array(3 * m), cut = new Uint8Array(m);
     // when each cut falls: at the subject's own jump, else half way between the two places
     const cuts = way.map((p, q) => { if (!q || !p.cutIn) return null; for (let k = (q - 1) * KEY + 1; k <= q * KEY; k++) if (jump[k]) return k * step; return (q - 0.5) * SPAN; });
+    // (a cut may fall just at a place of the chain, so it is marked here and not on the way through)
+    for (const c of cuts) if (c != null) { const j = Math.ceil(c / DT - 1e-6); if (j < m) cut[j] = 1; }
     const rel = way.map((p, q) => { const b = base[p.s], i = 3 * q * KEY; const dx = p.x - b[i], dy = p.y - b[i + 1], dz = p.z - b[i + 2]; return { az: Math.atan2(dx, -dz), d: hyp(dx, dz), y: dy, s: p.s }; });
     for (let j = 0; j < m; j++) {
       const t = j * DT, q = Math.min(keys - 1, Math.floor(t / SPAN + 1e-9)), k = t / step;
       let a = rel[q], b = rel[Math.min(keys - 1, q + 1)], f = clamp(t / SPAN - q, 0, 1);
       const ct = cuts[q + 1];
-      if (ct != null) { if (t < ct - 1e-6) b = a; else { a = b; if (t - DT < ct - 1e-6) cut[j] = 1; } }
+      if (ct != null) { if (t < ct - 1e-6) b = a; else a = b; }
       if (a === b) f = 0;
       // (never quite at rest: a slow arc of a few degrees, and a little nearer)
       const az = a.az + turn(b.az, a.az) * f + sway * 6 * DEG * Math.sin((t * 2 * Math.PI) / 26), d = (a.d + (b.d - a.d) * f) * (1 - sway * 0.07 * Math.sin((t * Math.PI) / 26)), y = a.y + (b.y - a.y) * f;
@@ -484,13 +486,15 @@ export function* planShot(S, sight, o) {
       yield;
     }
     // never through anything: where the line still touches something it waits before it, and goes on from beyond with a cut
-    let ok = -1, held = false;
+    let ok = -1, held = false, bad = -1;
     for (let j = 0; j < m; j++) {
       const i = 3 * j, q = 3 * ok, x = p[i], y = p[i + 1], z = p[i + 2];
-      const good = sight.gap(x, y, z) > 0.12 && (ok < 0 || cut[j] || held || sight.clear(p[q], p[q + 1], p[q + 2], x, y, z, 0));
-      if (good) { if (held && hyp(x - p[q], y - p[q + 1], z - p[q + 2]) > 0.3) cut[j] = 1; ok = j; held = false; continue; }
-      if (ok < 0) continue;
-      if (cut[j]) { ok = -1; continue; }
+      if (cut[j]) bad = -1;
+      const good = sight.gap(x, y, z) > 0.12 && (ok >= 0 && !cut[j] && !held || sight.free(x, y, z)) && (ok < 0 || cut[j] || held || sight.clear(p[q], p[q + 1], p[q + 2], x, y, z, 0));
+      if (good) { if (held && hyp(x - p[q], y - p[q + 1], z - p[q + 2]) > 0.3) cut[j] = 1; if (bad >= 0) for (let e = bad; e < j; e++) { p[3 * e] = x; p[3 * e + 1] = y; p[3 * e + 2] = z; } ok = j; held = false; bad = -1; continue; }
+      // (a stretch that begins in something begins where it first comes out)
+      if (cut[j]) ok = -1;
+      if (ok < 0) { if (bad < 0) bad = j; held = false; continue; }
       held = true;
       p[i] = p[q]; p[i + 1] = p[q + 1]; p[i + 2] = p[q + 2];
       // (stopping dead at the wall: the cut comes at once)
