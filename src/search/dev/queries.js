@@ -1,4 +1,4 @@
-// Search fixture (docs/console-design.md §6.3.2): queries with the documents that must come first. Each entry is
+// Search fixture (docs/interface-core.md §6.3.2): queries with the documents that must come first. Each entry is
 // [query, expected id | [acceptable ids]]; the first 40 must rank an expected document first, the rest in the top 3.
 // Where two documents are the same subject (the place and its fixture, the term and the place it names), either counts.
 
@@ -156,15 +156,15 @@ export const CONTEXT = [
 ];
 
 /**
- * A's UI documents as of this build (src/ui/console/sections/settings.js LABELS, commands.js COMMANDS, learn.js
- * LEARN_SECTIONS, help.js HELP_TOPICS): the app adds them through search.add; the node test has no DOM, so a copy.
+ * Documents of the kinds the interface adds through search.add (settings, commands, Learn, Help), to test the ranking
+ * against: the node test has no DOM. The interface's own are in src/ui/pages/ and console/commands.js.
  */
 export const UI_DOCS = [
   ...[['travelWay', 'Way to travel', ['travel', 'go', 'walk', 'run', 'instant', 'default']], ['travelPace', 'Pace', ['travel', 'speed', 'faster', 'slower', 'pace']],
     ['lookMode', 'Look mode', ['mouse', 'pointer lock', 'drag', 'look', 'camera', 'trackpad']], ['mouseSensitivity', 'Look sensitivity', ['mouse', 'sensitivity', 'look speed', 'touch']],
     ['invertY', 'Invert vertical look', ['invert', 'mouse', 'look', 'y axis']], ['fov', 'Field of view', ['fov', 'zoom', 'wide', 'angle', 'camera']],
-    ['headBob', 'Head bob', ['bob', 'sway', 'motion', 'walking']], ['quickChips', 'Quick chips', ['chips', 'wake', 'menu', 'buttons']],
-    ['areaNames', 'Area names', ['banner', 'names', 'places', 'entering', 'arrived']], ['restrictedNotices', 'Restricted-area notices', ['restricted', 'access', 'notice', 'kohanim', 'warning']],
+    ['headBob', 'Head bob', ['bob', 'sway', 'motion', 'walking']],
+    ['restrictedNotices', 'Restricted-area notices', ['restricted', 'access', 'notice', 'kohanim', 'warning']],
     ['labels', 'Activity markers', ['markers', 'labels', 'tags', 'diamonds', 'activity']], ['aggadah', 'Aggadah layer', ['aggadah', 'miracles', 'traditions', 'legends']],
     ['reducedMotion', 'Reduce motion', ['motion', 'animation', 'accessibility', 'sickness']], ['quality', 'Graphics quality', ['quality', 'graphics', 'performance', 'gpu', 'low', 'high', 'ultra']],
     ['amah', 'Length of the amah', ['amah', 'cubit', 'measure', 'scale', 'naeh', 'chazon ish', 'feinstein']], ['volume', 'Volume', ['volume', 'sound', 'audio', 'loud']],

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Mikdash — Walk the Second Temple</title>
   <meta name="description" content="An immersive, source-grounded 3D walk through Har HaBayit and the Second Temple, following the daily service hour by hour." />
-  <meta name="theme-color" content="#0d0b08" />
+  <meta name="theme-color" content="#1f5fae" />
   <!-- share cards: the site-URL placeholder is filled in at build time (vite.config.js siteUrl) -->
   <link rel="canonical" href="%MK_SITE_URL%" />
   <meta property="og:type" content="website" />
@@ -19,77 +19,76 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Early-morning sun on the Heichal of the Second Temple and its courts, seen from above the north-east of Har HaBayit, the smoke of the altar rising straight up and Jerusalem beyond. A render from Mikdash." />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%230d0b08%22/%3E%3Cpath d=%22M8 26V12h16v14M12 26v-8h8v8M6 12l10-6 10 6%22 stroke=%22%23d4a640%22 stroke-width=%222%22 fill=%22none%22/%3E%3C/svg%3E" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icons/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="icon" href="/icons/mark.svg" type="image/svg+xml" sizes="any" />
+  <link rel="apple-touch-icon" href="/icons/apple-180.png" />
+  <link rel="preload" href="/fonts/assistant-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <script>
+    // the saved look and language, before the first paint (the interface itself starts after the first drawn frame)
+    (function () {
+      var get = function (k) { try { return localStorage.getItem('mikdash.' + k); } catch (e) { return null; } }, d = document.documentElement;
+      d.dataset.theme = get('theme') === 'dark' ? 'dark' : 'light';
+      var l = get('language') || (/^(he|iw)\b/i.test(navigator.language || '') ? 'he' : 'en');
+      if (l === 'he') { d.lang = 'he'; d.dir = 'rtl'; }
+    })();
+  </script>
   <style>
-    html, body { margin: 0; height: 100%; background: #0d0b08; overflow: hidden; }
-    #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
-    #boot { position: fixed; inset: 0; display: grid; place-items: center; color: #e8dcc0;
-      font: 15px/1.4 Georgia, serif; background: #0d0b08; transition: opacity .8s; z-index: 50; }
-    #boot .bar { width: min(320px, 70vw); height: 2px; background: #3a3226; margin-top: 14px; }
-    #boot-progress { height: 100%; width: 0; background: #d4a640; transition: width .3s; }
-    body.booted #boot { opacity: 0; pointer-events: none; }
+    @font-face { font-family: 'Assistant'; font-weight: 200 800; font-display: swap;
+      src: url(/fonts/assistant-latin-wght-normal.woff2) format('woff2');
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-200B, U+2010-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+    @font-face { font-family: 'Assistant'; font-weight: 200 800; font-display: swap;
+      src: url(/fonts/assistant-hebrew-wght-normal.woff2) format('woff2');
+      unicode-range: U+0307-0308, U+0590-05FF, U+200C-200F, U+20AA, U+25CC, U+FB1D-FB4F; }
+    @font-face { font-family: 'Assistant'; font-weight: 200 800; font-display: swap;
+      src: url(/fonts/assistant-latin-ext-wght-normal.woff2) format('woff2');
+      unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF; }
+    html { --boot-bg: #f6f0e4; --boot-panel: #fffdf8; --boot-ink: #211c14; --boot-ink2: #5a5043; --boot-line: #ddd3c0; --boot-accent: #1f5fae; --boot-on: #fff; }
+    html[data-theme="dark"] { --boot-bg: #1d1a15; --boot-panel: #1d1a15; --boot-ink: #f7f1e4; --boot-ink2: #cfc4af; --boot-line: #453e32; --boot-accent: #9cc4f5; --boot-on: #14110c; }
+    html, body { margin: 0; height: 100%; background: var(--boot-bg); overflow: hidden; }
+    #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; touch-action: none; }
+    #boot { position: fixed; inset: 0; display: grid; place-items: end center; color: var(--boot-ink); text-align: center;
+      font: 17px/1.5 Assistant, system-ui, 'Segoe UI', Arial, sans-serif; background: var(--boot-bg); transition: opacity .8s, visibility 0s .8s; z-index: 50; }
+    /* a daylight picture of the Temple behind the loading bar; the first screen opens over the same one (shell/welcome.js) */
+    #boot picture, #boot picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    #boot > div { position: relative; margin-bottom: calc(min(9vh, 72px) + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; min-width: min(360px, calc(100vw - 32px)); padding: 24px 28px 22px; border-radius: 24px; background: var(--boot-panel); box-shadow: 0 10px 40px rgba(33, 28, 20, .28); }
+    #boot .mk-logo { display: block; width: 112px; height: 112px; margin: 0 auto 10px; }
+    @media (max-width: 600px), (max-height: 560px) { #boot .mk-logo { width: 88px; height: 88px; } }
+    #boot .boot-name { font-size: 32px; font-weight: 700; line-height: 1.2; }
+    #boot .boot-name span + span { margin-left: 8px; }
+    #boot .bar { width: min(320px, 70vw); height: 6px; border-radius: 3px; background: var(--boot-line); margin: 18px auto 0; overflow: hidden; }
+    #boot-progress { height: 100%; width: 0; background: var(--boot-accent); transition: width .3s; }
+    #boot-label { margin-top: 12px; color: var(--boot-ink2); }
+    body.booted #boot { opacity: 0; visibility: hidden; pointer-events: none; }
     body.shot #boot { display: none; }
-    #boot .boot-msg { max-width: min(460px, calc(100vw - 32px)); margin: 18px auto 0; text-align: center; }
-    #boot .boot-msg p { margin: 0 0 10px; }
-    #boot .boot-msg .lead { font-size: 17px; }
-    #boot .boot-msg .hint { opacity: .8; font-size: 14px; }
-    #boot .boot-msg button { margin-top: 8px; padding: 8px 26px; font: inherit; color: #1a140b; background: #d4a640;
-      border: 0; border-radius: 6px; cursor: pointer; }
-    #boot .boot-msg button:focus-visible { outline: 2px solid #f0dca8; outline-offset: 3px; }
-    #boot .boot-msg details { margin-top: 18px; text-align: left; font-size: 12px; opacity: .7; }
+    #boot .boot-msg { max-width: min(480px, calc(100vw - 32px)); margin: 18px auto 0; }
+    #boot .boot-msg p { margin: 0 0 12px; }
+    #boot .boot-msg .lead { font-size: 20px; font-weight: 600; }
+    #boot .boot-msg .hint { color: var(--boot-ink2); }
+    #boot .boot-msg button { margin-top: 8px; min-height: 48px; padding: 8px 28px; font: inherit; font-weight: 600; color: var(--boot-on); background: var(--boot-accent);
+      border: 0; border-radius: 12px; cursor: pointer; }
+    #boot .boot-msg button:focus-visible { outline: 3px solid var(--boot-accent); outline-offset: 3px; }
+    #boot .boot-msg details { margin-top: 18px; text-align: left; font-size: 15px; color: var(--boot-ink2); }
     #boot .boot-msg summary { cursor: pointer; text-align: center; }
     #boot .boot-msg pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow: auto; margin: 8px 0 0;
-      padding: 8px 10px; background: #17130d; border-radius: 4px; font: 11px/1.45 ui-monospace, Consolas, monospace; }
-    body.boot-failed #boot { display: grid; opacity: 1; pointer-events: auto; }
+      padding: 8px 10px; border: 1px solid var(--boot-line); border-radius: 6px; font: 14px/1.45 ui-monospace, Consolas, monospace; }
+    body.boot-failed #boot { display: grid; opacity: 1; visibility: visible; pointer-events: auto; }
     body.boot-failed #boot .bar, body.boot-failed #boot-label { display: none; }
-    /* a lost graphics context (main.js): the notice covers the view and the HUD until the page reloads */
-    body.gfx-reset #boot { display: grid; opacity: 1; pointer-events: auto; z-index: 1000; transition: opacity .25s; }
+    /* a lost graphics context (main.js): the notice covers the view and the interface until the page reloads */
+    body.gfx-reset #boot { display: grid; opacity: 1; visibility: visible; pointer-events: auto; z-index: 1000; transition: opacity .25s; }
     body.gfx-reset #boot .bar { display: none; }
   </style>
   <noscript><style>#boot .bar, #boot-label { display: none; }</style></noscript>
-  <script>
-    // Web fonts (Google Fonts), requested at boot so the faces are in before the intro, never render- or boot-blocking
-    // (media=print until loaded; display=swap: Georgia / David until then). The latin and Hebrew faces are fetched as
-    // soon as the sheet is in, not at the UI's first layout, which waits for the world build and the shader warm-up
-    // (6 files, ~190 kB: the set the UI uses in its first seconds anyway). None in screenshot mode or with the UI off
-    // (params.js `ui`); offline, no request (so no console error) until the browser is back online.
-    // src/ui/index.js skips its own insert when link[data-mk-fonts] exists.
-    (function () {
-      var q = new URLSearchParams(location.search), on = function (k) { return q.get(k) === '1' || q.get(k) === 'true'; };
-      if (on('shot') || q.get('ui') === '0') return;
-      var add = function (rel, href, cors) {
-        var l = document.createElement('link');
-        l.rel = rel;
-        if (href) l.href = href;
-        if (cors) l.crossOrigin = 'anonymous';
-        return document.head.appendChild(l);
-      };
-      var sheet = add('stylesheet');
-      sheet.setAttribute('data-mk-fonts', '');
-      sheet.media = 'print';
-      sheet.onload = function () {
-        sheet.media = 'all';
-        if (document.fonts) document.fonts.forEach(function (f) {
-          if (/\bU\+0+-0*FF\b|\bU\+0*590-0*5FF\b/i.test(f.unicodeRange)) f.load().catch(function () {}); // "U+0-FF" in Chromium
-        });
-      };
-      var go = function () {
-        add('preconnect', 'https://fonts.googleapis.com');
-        add('preconnect', 'https://fonts.gstatic.com', true);
-        sheet.href = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500'
-          + '&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Frank+Ruhl+Libre:wght@400;500;700&display=swap';
-      };
-      if (navigator.onLine === false) addEventListener('online', go, { once: true }); else go();
-    })();
-  </script>
 </head>
 <body>
   <canvas id="scene"></canvas>
   <div id="ui-root"></div>
-  <div id="boot"><div><div style="font-size:34px;letter-spacing:.06em;text-align:center">מקדש</div>
-    <div style="text-align:center;opacity:.8">Mikdash</div><div class="bar"><div id="boot-progress"></div></div>
-    <div id="boot-label" style="text-align:center;margin-top:8px;opacity:.7;font-size:13px">Loading…</div>
+  <div id="boot"><picture><source media="(orientation: portrait)" srcset="/assets/welcome/tall.webp" /><img src="/assets/welcome/wide.webp" alt="" fetchpriority="high" /></picture>
+    <div><!-- the logo (public/brand/logo.svg) on its blue tile: inline, so it is there at the first paint -->
+    <svg class="mk-logo" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="20" fill="#1f5fae"/><g transform="translate(9 9) scale(.82)"><path fill="#fff6e0" d="M8 92V8H92V92Z"/><path fill="#8fb0d6" d="M8 92V46L92 62V92Z"/><g fill="#1f5fae"><rect x="40.76" y="57.56" width="18.48" height="0.84"/><rect x="39.92" y="55.88" width="20.16" height="0.84"/><rect x="39.08" y="54.2" width="21.84" height="0.84"/><rect x="38.24" y="52.52" width="23.52" height="0.84"/><rect x="37.4" y="50.84" width="25.2" height="0.84"/></g><path fill="#f7b733" d="M41.6 92V58.4H58.4V92Z"/></g></svg>
+    <div class="boot-name" dir="ltr"><span lang="en">Mikdash</span> <span lang="he">מקדש</span></div><div class="bar"><div id="boot-progress"></div></div>
+    <div id="boot-label">Getting the Temple ready…</div>
+    <script>if (document.documentElement.lang === 'he') document.getElementById('boot-label').textContent = 'מכינים את המקדש…';</script>
     <noscript><div class="boot-msg"><p class="lead">Mikdash needs JavaScript and WebGL 2.</p>
       <p class="hint">Turn on JavaScript for this site, then reload the page.</p></div></noscript></div></div>
   <script type="module" src="/src/main.js"></script>

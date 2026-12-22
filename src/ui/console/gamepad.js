@@ -1,30 +1,27 @@
-// Gamepad in the console (console §6.1, standard mapping): Start (9) opens / closes the Menu, View (8) the map. In the
-// Menu: D-pad / left stick ↑↓ move focus within the region, ←→ between rail and content (or between tiles), LB/RB the
-// sections, A activates, B goes back then closes, X the focused row's Show me, Y its Go; the right stick scrolls; LT/RT
-// on Time step the clock by 1/12 hour. During a trip with the Menu closed, D-pad ←→ change the pace. Repeat 400 ms, then
-// 90 ms. The player reads no pad input while the Menu is open (setInputEnabled({ pad: false })).
+// Gamepad (standard mapping): Start (9) opens / closes the panel, View (8) the map. In the panel: D-pad / left stick ↑↓
+// move focus, ←→ between the panel and the bar, LB/RB the four buttons, A chooses, B goes back then closes; the right
+// stick scrolls. On a tour: A pauses or goes on, ←→ the stop before and after, B ends it. On a walk with the panel closed,
+// D-pad ←→ change its speed. Repeat 400 ms, then 90 ms. The player reads no pad input while the panel is open
+// (setInputEnabled({ pad: false })).
+import { listen } from '../dom.js';
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type=hidden]), select:not([disabled]), [tabindex="0"]';
 const REPEAT0 = 400, REPEAT = 90;
 
 export function createGamepad(app) {
   const { ctx } = app;
   let pads = 0;
-  addEventListener('gamepadconnected', () => { pads++; });
-  addEventListener('gamepaddisconnected', () => { pads = Math.max(0, pads - 1); });
+  listen(window, 'gamepadconnected', () => { pads++; });
+  listen(window, 'gamepaddisconnected', () => { pads = Math.max(0, pads - 1); });
   const prev = new Map(); // button index -> pressed
   const held = new Map(); // logical key -> { since, next }
 
   const visible = (e) => e.getClientRects().length && !e.closest('[hidden], [inert], .is-hidden');
-  const regionEls = () => {
-    const m = app.menuEl;
-    if (!m) return [];
-    return [m.querySelector('.mk-rail:not([hidden])'), m.querySelector('.mk-menu__view.is-current'), m.querySelector('.mk-head')].filter((x) => x && visible(x));
-  };
+  const regionEls = () => [app.shell?.el, app.shell?.nav].filter((x) => x && visible(x));
   function focusables(region) { return [...region.querySelectorAll(FOCUSABLE)].filter(visible); }
   function moveFocus(d) {
     const regs = regionEls();
     const a = document.activeElement;
-    let reg = regs.find((r) => r.contains(a)) || regs.find((r) => r.matches('.mk-menu__view')) || regs[0];
+    let reg = regs.find((r) => r.contains(a)) || regs[0];
     if (!reg) return;
     const list = focusables(reg);
     if (!list.length) return;
@@ -37,26 +34,25 @@ export function createGamepad(app) {
     const regs = regionEls();
     if (!regs.length) return;
     const a = document.activeElement;
-    // a grid of tiles: ← → move between tiles
-    if (a?.closest('.mk-tiles')) { moveFocus(d); return; }
     const i = Math.max(0, regs.findIndex((r) => r.contains(a)));
     const r = regs[(i + d + regs.length) % regs.length];
-    // the selected tab on the rail; otherwise the first visible control (the header's selected option is a closed
-    // popover's: hidden)
-    const sel = [...r.querySelectorAll('[aria-selected=true]')].find(visible);
-    const f = sel || focusables(r)[0];
+    const f = r.querySelector('.is-on') || focusables(r)[0];
     f?.focus();
     f?.scrollIntoView?.({ block: 'nearest' });
-  }
-  function rowAct(act) {
-    const a = document.activeElement;
-    const row = a?.closest('.mk-row, .mk-card, .mk-sres');
-    row?.querySelector(`[data-act="${act}"]`)?.click();
   }
 
   function press(i, gp) {
     app.input.setPad(gp.id);
-    app.beacon?.wake('pad');
+    if (app.welcomeOpen()) {
+      const l = focusables(app.welcome.el), k = l.indexOf(document.activeElement);
+      if (i === 0) (l[k] || l[0])?.click(); else if (i === 1) app.welcome.enter(null);
+      else if (i >= 12 && i <= 15) l[(k + (i === 12 || i === 14 ? -1 : 1) + l.length) % l.length]?.focus();
+      return;
+    }
+    if (app.tours.running) {
+      if (i === 0) app.tours.toggle(); else if (i === 1) app.tours.end(); else if (i === 14 || i === 4) app.tours.step(-1); else if (i === 15 || i === 5) app.tours.step(1);
+      return;
+    }
     const open = app.menuOpen();
     if (i === 9) { if (open) app.close(); else app.openMenu({ from: null }); return; }
     if (i === 8) { app.toggle('map'); return; }
@@ -65,10 +61,8 @@ export function createGamepad(app) {
       return;
     }
     switch (i) {
-      case 0: { const a = document.activeElement; if (a && a !== document.body && app.menuEl.contains(a)) a.click(); else moveFocus(0); break; }
+      case 0: { const a = document.activeElement; if (a && a !== document.body && (app.shell.el.contains(a) || app.shell.nav.contains(a))) a.click(); else moveFocus(0); break; }
       case 1: app.back(); break;
-      case 2: rowAct('show'); break;
-      case 3: rowAct('go'); break;
       case 4: app.stepSection(-1); break;
       case 5: app.stepSection(1); break;
       case 6: case 7: if (app.section === 'time') app.stepClock(i === 6 ? -1 / 12 : 1 / 12); break;
@@ -92,7 +86,7 @@ export function createGamepad(app) {
       const b = (i) => !!gp.buttons[i]?.pressed;
       for (let i = 0; i < Math.min(17, gp.buttons.length); i++) {
         const p = b(i);
-        if (p && !prev.get(i) && i !== 12 && i !== 13 && !(app.menuOpen() && (i === 14 || i === 15))) press(i, gp);
+        if (p && !prev.get(i) && (app.welcomeOpen() || (i !== 12 && i !== 13)) && !(app.menuOpen() && (i === 14 || i === 15))) press(i, gp);
         prev.set(i, p);
       }
       if (!app.menuOpen()) { held.clear(); return; }
@@ -106,7 +100,7 @@ export function createGamepad(app) {
         if (app.section === 'map' && app.mapPan) app.mapPan(0, -ry * 600 * dt);
         else {
           // the current view scrolls itself (or, in a view that does not, its first scrolling part)
-          const v = app.menuEl.querySelector('.mk-menu__view.is-current');
+          const v = app.shell.el.querySelector('.mk-view.is-current');
           const sc = v && (v.scrollHeight > v.clientHeight + 1 ? v : v.querySelector('.mk-scroll, [data-scroll]'));
           sc?.scrollBy(0, ry * 900 * dt);
         }

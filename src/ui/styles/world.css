@@ -1,0 +1,66 @@
+/* ---------------- over the view: the walk, a Show me, the bird's-eye ---------------- */
+.mk-hud, .mk-flybar { position: absolute; z-index: 4; left: calc((var(--mk-free-l, 0px) + 100vw - var(--mk-free-r, 0px)) / 2); bottom: calc(var(--mk-free-b, 0px) + .8rem); transform: translateX(-50%); max-width: calc(100vw - var(--mk-free-l, 0px) - var(--mk-free-r, 0px) - 1.2rem); }
+.mk-hud { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem .9rem; width: max-content; padding: .5rem .6rem; padding-inline-start: 1.1rem; border-radius: 1.15rem; background: var(--mk-panel); box-shadow: var(--mk-shadow); }
+.mk-hud__acts { display: flex; flex-wrap: wrap; gap: .45rem; }
+.mk-travel__line { display: flex; align-items: center; gap: .55rem; font-weight: 600; min-width: 0; line-height: 1.25; }
+.mk-travel__ico { color: var(--mk-accent); display: grid; }
+.mk-show__line { display: grid; line-height: 1.25; }
+.mk-show__title, .mk-showchip__t { font-weight: 700; }
+.mk-show__mode { color: var(--mk-ink2); font-size: .95rem; }
+.mk-show__track { flex: 1 0 100%; order: 3; height: .28rem; border-radius: .2rem; background: var(--mk-line); overflow: hidden; }
+.mk-show__fill { display: block; height: 100%; background: var(--mk-gold-fill); transform: scaleX(0); transform-origin: 0 0; }
+.mk-show__track.is-ind .mk-show__fill { width: 30%; transform: none; animation: mk-ind 1.3s ease-in-out infinite alternate; }
+@keyframes mk-ind { to { transform: translateX(233%); } }
+.mk-flybar { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; width: max-content; }
+.mk-flybar .mk-btn { box-shadow: var(--mk-shadow-s); }
+.mk-flybar .mk-vert { touch-action: none; user-select: none; -webkit-user-select: none; }
+.mk-travelling .mk-flybar, .mk-showing .mk-flybar { visibility: hidden; }
+
+.mk-captions { position: absolute; z-index: 3; left: calc((var(--mk-free-l, 0px) + 100vw - var(--mk-free-r, 0px)) / 2); bottom: calc(var(--mk-free-b, 0px) + var(--mk-bottom-gap, 0px) + .8rem); transform: translateX(-50%); width: max-content; max-width: min(36rem, calc(100vw - var(--mk-free-l, 0px) - var(--mk-free-r, 0px) - 1.6rem)); display: grid; gap: .4rem; justify-items: center; }
+.mk-cap { padding: .4rem 1rem .5rem; border-radius: .9rem; background: rgba(24, 19, 12, .88); color: #fffaf0; font-size: 1.06rem; line-height: 1.4; text-align: center; display: grid; opacity: 0; transition: opacity .3s; }
+.mk-cap.in { opacity: 1; }
+.mk-cap__he { font-size: 1.12rem; }
+.mk-full .mk-captions { visibility: hidden; }
+[data-layout="sheet-portrait"].mk-touring .mk-captions, [data-layout="sheet-landscape"].mk-touring .mk-captions { display: none; }
+
+.mk-notices { position: absolute; z-index: 15; top: calc(5.2rem + var(--mk-sa-t)); left: calc((var(--mk-free-l, 0px) + 100vw - var(--mk-free-r, 0px)) / 2); transform: translateX(-50%); width: max-content; max-width: min(28rem, calc(100vw - 1.6rem)); display: grid; gap: .4rem; justify-items: center; }
+.mk-toast { padding: .55rem 1.1rem; border-radius: .9rem; background: var(--mk-ink); color: var(--mk-panel); font-weight: 600; line-height: 1.35; text-align: center; opacity: 0; transition: opacity .25s; }
+.mk-toast.in { opacity: 1; }
+
+/* black for a change of place: over the view, under the interface */
+.mk-veil { position: fixed; inset: 0; z-index: 5; background: #000; opacity: 0; pointer-events: none; }
+.mk-veiltxt { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; padding: 1.5rem; pointer-events: none; opacity: 0; transition: opacity .3s; color: #fffaf0; font: 600 1.35rem/1.35 Assistant, system-ui, Arial, sans-serif; text-align: center; visibility: hidden; }
+.mk-veiltxt.on { opacity: 1; visibility: visible; }
+.mk-vignette { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .35s; background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, .5) 100%); }
+.mk-vignette.on { opacity: 1; }
+
+/* ---------------- marks in the world ---------------- */
+.mk-goal { position: absolute; left: 0; top: 0; z-index: 1; width: 50px; height: 50px; margin: -25px 0 0 -25px; transform-origin: 50% 50%; }
+.mk-goal i { position: absolute; inset: 0; border-radius: 50%; border: 4px solid #fff; background: radial-gradient(circle, rgba(31, 78, 140, .95) 0 18%, rgba(31, 78, 140, .28) 20% 100%); box-shadow: 0 0 0 2px rgba(31, 78, 140, .8); animation: mk-goal 1.5s ease-in-out infinite alternate; }
+@keyframes mk-goal { from { transform: scale(.82); } to { transform: scale(1); } }
+.mk-markers, .mk-picklayer { position: absolute; inset: 0; z-index: 1; overflow: hidden; }
+.mk-markers.is-hidden, .mk-picklayer.is-off { visibility: hidden; }
+#ui-root button.mk-marker { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; width: 3rem; height: 3rem; margin: -1.5rem 0 0 -1.5rem; }
+#ui-root button.mk-marker.is-on { visibility: visible; pointer-events: auto; }
+.mk-marker__d { position: absolute; inset: 0; display: grid; place-items: center; }
+.mk-marker__d::before { content: ''; width: 1.05rem; height: 1.05rem; border-radius: 50%; background: var(--mk-gold-fill); border: 3px solid #fff; box-shadow: 0 0 0 1.5px rgba(60, 42, 8, .75), 0 2px 8px rgba(0, 0, 0, .4); }
+.mk-marker__t { position: absolute; top: 50%; left: 2.5rem; transform: translateY(-50%); white-space: nowrap; padding: .15rem .7rem; border-radius: .8rem; background: var(--mk-panel); color: var(--mk-ink); font-weight: 600; font-size: .98rem; box-shadow: var(--mk-shadow-s); opacity: 0; transition: opacity .2s; pointer-events: none; }
+.mk-marker.is-left .mk-marker__t { left: auto; right: 2.5rem; }
+.mk-marker.is-label .mk-marker__t { opacity: 1; pointer-events: auto; }
+
+/* what the pointer is over, and what the middle of the view aims at with the mouse captured */
+.mk-ring { position: absolute; left: 0; top: 0; width: 100px; height: 100px; transform-origin: 0 0; border-radius: 50%; border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px rgba(31, 78, 140, .9); opacity: 0; transition: opacity .15s; }
+.mk-ring.in, .mk-ring.on { opacity: 1; }
+.mk-reticle { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(20, 15, 8, .7); opacity: 0; }
+.mk-reticle.in, .mk-reticle.on { opacity: .9; }
+.mk-ptip, .mk-rprompt { position: absolute; left: 0; top: 0; padding: .3rem .8rem; border-radius: .8rem; background: var(--mk-panel); color: var(--mk-ink); font-weight: 600; box-shadow: var(--mk-shadow-s); white-space: nowrap; opacity: 0; transition: opacity .12s; }
+.mk-rprompt { left: 50%; top: calc(50% + 2rem); transform: translateX(-50%); display: flex; align-items: center; gap: .5rem; }
+.mk-ptip.in, .mk-rprompt.in, .mk-ptip.on, .mk-rprompt.on { opacity: 1; }
+.mk-rprompt__v { color: var(--mk-ink2); font-weight: 500; }
+#ui-root button.mk-namechip { position: absolute; z-index: 4; left: calc((var(--mk-free-l, 0px) + 100vw - var(--mk-free-r, 0px)) / 2); bottom: calc(var(--mk-free-b, 0px) + var(--mk-bottom-gap, 0px) + .8rem); transform: translateX(-50%); display: flex; align-items: center; gap: .8rem; min-height: var(--mk-hit); max-width: calc(100vw - 1.6rem); padding: .4rem 1.1rem; border-radius: 1rem; background: var(--mk-panel); box-shadow: var(--mk-shadow); font-weight: 600; }
+.mk-namechip__more { color: var(--mk-accent); text-decoration: underline; text-underline-offset: .18em; }
+.mk-pop { position: absolute; z-index: 9; display: grid; gap: .3rem; padding: .6rem; border-radius: 1.1rem; background: var(--mk-panel); box-shadow: var(--mk-shadow); width: max-content; max-width: min(22rem, calc(100vw - 1.2rem)); max-height: 60dvh; overflow: auto; }
+.mk-chooser__h { padding: .2rem .6rem !important; font-weight: 700; }
+#ui-root button.mk-pop__opt { display: flex; align-items: center; gap: .6rem; min-height: var(--mk-hit); padding: .3rem .8rem; border-radius: .75rem; background: var(--mk-bg2); font-weight: 600; width: 100%; }
+#ui-root button.mk-pop__opt:hover { background: var(--mk-weak); }
+.mk-intro-open .mk-markers, .mk-intro-open .mk-picklayer, .mk-intro-open .mk-captions, .mk-intro-open .mk-flybar { visibility: hidden; }

@@ -1,8 +1,9 @@
-// Layout (console §3.2): breakpoints, the free area (the viewport minus the Menu) as CSS variables --mk-free-l/r/t/b
+// Layout: breakpoints, the free area (the viewport minus the bar and the panel) as CSS variables --mk-free-l/r/t/b
 // and ctx.inspect.setViewInset, and the phone sheet's detents and drag.
-//   dock             width ≥ 960 and height ≥ 560: the Menu docks on the right
+//   dock             width ≥ 960 and height ≥ 560: a panel in the corner above the bar
 //   sheet-portrait   otherwise, taller than wide: a bottom sheet (detents mini | peek | full)
-//   sheet-landscape  otherwise: a right sheet
+//   sheet-landscape  otherwise: a panel beside the bar
+import { listen } from '../dom.js';
 
 export const DOCK_MIN_W = 960;
 export const DOCK_MIN_H = 560;
@@ -32,7 +33,7 @@ export function createLayout(app, { onChange }) {
     root.dataset.layout = m;
     onChange?.(changed);
   }
-  addEventListener('resize', () => {
+  listen(window, 'resize', () => {
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(relayout);
   });

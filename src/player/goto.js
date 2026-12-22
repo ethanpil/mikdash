@@ -3,7 +3,7 @@
 // when ctx.ui.fade exists) for 'instant' and for the last stretch to targets the walk cannot reach. A path through
 // a climb (nav/climbs.js) is walked in legs with the climb between; the arrival is framed (ARRIVAL).
 // Every goTo is a trip (trip.js): a pace multiplier applied by sub-stepping (player/index.js), the route's places, and
-// the bus events travel:start | progress | pace | zone | end (docs/console-design.md §6.3.1).
+// the bus events travel:start | progress | pace | zone | end (docs/interface-core.md §6.3.1).
 import { Vector3 } from 'three';
 import { m2w, w2m, a, EYE_HEIGHT, headingToYaw } from '../core/units.js';
 import { BODY } from './controller.js';

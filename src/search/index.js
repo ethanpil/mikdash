@@ -1,4 +1,4 @@
-// Search (docs/console-design.md §4.4, §6.3.2): createSearch(ctx) → one index over places, things, the day's rites and
+// Search (docs/interface-core.md §4.4, §6.3.2): createSearch(ctx) → one index over places, things, the day's rites and
 // the live offerings, offering types, roles and words; the UI adds its Learn, Help, settings and command documents and
 // the modules' through search.add(). Cheap to create: the documents are prepared in idle slices (≤ 8 ms each) after the
 // first frame (the UI loads this module then), re-prepared for the rites on time:date. query() is synchronous.

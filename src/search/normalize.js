@@ -1,4 +1,4 @@
-// Search normalisation (docs/console-design.md §6.3.2): Hebrew without niqqud, cantillation and final forms;
+// Search normalisation (docs/interface-core.md §6.3.2): Hebrew without niqqud, cantillation and final forms;
 // transliteration folded so the common spellings meet (ch/kh/h, tz/ts/z, k/q/c/ck, ph/f, w/v, th/t, doubled letters,
 // ei/ai/ay/ey, a word-final h after a vowel); the Ashkenazi s↔t variant; a vowel-free skeleton as a lower tier.
 // Pure functions, no DOM: shared by the engine and its node test.

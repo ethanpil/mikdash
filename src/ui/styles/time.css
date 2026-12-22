@@ -1,0 +1,43 @@
+/* ---------------- choose exact time ---------------- */
+.mk-timectl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
+.mk-clock { display: grid; min-width: 0; gap: .1rem; }
+.mk-clock__t { font-size: 2.2rem; font-weight: 700; line-height: 1.15; }
+.mk-clock__s { color: var(--mk-ink2); }
+.mk-transport { display: grid; min-width: 0; gap: .7rem; }
+.mk-transport__row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.mk-transport__row .mk-btn { flex: 1 1 0; }
+#ui-root .mk-transport__row .mk-btn { padding-inline: .5rem; }
+.mk-transport__speed { display: grid; gap: .35rem; justify-items: start; }
+.mk-transport .ico svg, .mk-timectl svg:not(.mk-dial) { width: 1.3rem; height: 1.3rem; }
+.mk-daterow { display: grid; gap: .5rem; }
+.mk-daterow__line { display: flex; flex-wrap: wrap; gap: .5rem; }
+.mk-daterow__pick { position: relative; flex: 1 1 100%; }
+.mk-daterow__main { width: 100%; flex-wrap: wrap; }
+.mk-daterow__he { color: var(--mk-ink2); font-weight: 500; }
+#ui-root .mk-daterow__input { position: absolute; inset: 0; opacity: 0; pointer-events: none; width: 100%; height: 100%; }
+.mk-daybtn { flex: 1 1 8rem; }
+.mk-zmanim { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.6rem), 1fr)); gap: .45rem; }
+#ui-root button.mk-zman { justify-content: space-between; color: var(--mk-ink); }
+.mk-zman b { color: var(--mk-accent); }
+/* the dial (Scholar) */
+.mk-dialwrap { position: relative; width: min(100%, 25rem); margin-inline: auto; direction: ltr; }
+.mk-dial { display: block; width: 100%; height: auto; touch-action: none; }
+.mk-dial__ring { cursor: grab; outline: none; }
+#ui-root .mk-dial__ring:focus-visible { outline: none; box-shadow: none; }
+.mk-dial__ring:focus-visible ~ .mk-dial__focus { stroke: var(--mk-accent); stroke-width: 4; }
+.mk-dial__hand { fill: var(--mk-dial-now); stroke: var(--mk-panel); stroke-width: 3; }
+.mk-dial text { font: 600 18px Assistant, sans-serif; fill: var(--mk-ink); }
+.mk-dial text.is-night { fill: var(--mk-ink2); }
+.mk-ev-arc { cursor: pointer; outline: none; }
+.mk-ev-arc.is-peek .mk-ev-arc__vis, .mk-ev-arc:focus-visible .mk-ev-arc__vis { stroke: var(--mk-accent); }
+.mk-readout { position: absolute; inset: 27%; display: grid; place-items: center; text-align: center; pointer-events: none; line-height: 1.2; }
+.mk-readout > div { grid-area: 1 / 1; }
+.mk-readout__peek { visibility: hidden; }
+.mk-readout.is-peek .mk-readout__peek { visibility: visible; }
+.mk-readout.is-peek .mk-readout__now { visibility: hidden; }
+.mk-readout__half, .mk-readout__of, .mk-readout__hint { color: var(--mk-ink2); font-size: .92rem; }
+.mk-readout__hour { font-size: 1.6rem; font-weight: 700; }
+.mk-readout__title { font-weight: 700; }
+.mk-readout__he { color: var(--mk-ink2); }
+.mk-readout__civil { font-weight: 600; }
+.mk-readout__civil small { font-size: .88rem; font-weight: 500; color: var(--mk-ink2); }

@@ -1,9 +1,10 @@
-// Player input: keyboard (WASD/arrows, Shift, F, Space/Q/C, E inspects), mouse look with pointer lock (drag-look
-// fallback, or `lookMode: 'drag'`), touch (left virtual joystick, right-side drag look, two-finger tap toggles run, a
-// short tap anywhere is a tap), gamepad (sticks, run, fly, X inspects, B stops a walking trip).
+// Player input: keyboard (WASD/arrows, Shift, F, Space/Q/C, E inspects), mouse (dragging the scene looks round; with
+// `lookMode: 'lock'` a click captures the mouse instead), touch (dragging looks round, a short tap is a tap; with the
+// `joystick` setting a thumb stick on the left walks and a two-finger tap toggles running), gamepad (sticks, run, fly,
+// X inspects, B stops a walking trip).
 // The input never moves the camera itself: it fills `state` and calls onLook(dYaw, dPitch) in radians, onIntent(kind)
 // ('move' | 'look' | 'fly' | 'escape' | 'tap'), onInspect({ source, x?, y? }) and onTap({ x, y, pointerType })
-// (docs/console-design.md §6.3.1).
+// (docs/interface-core.md §6.3.1).
 
 const MOVE_KEYS = {
   KeyW: ['fwd', 1], ArrowUp: ['fwd', 1], KeyS: ['fwd', -1], ArrowDown: ['fwd', -1],
@@ -14,6 +15,8 @@ const MOVE_KEYS = {
 const UI_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter', 'Home', 'End', 'PageUp', 'PageDown']);
 /** a click / tap: shorter than this (ms) and moving less than CLICK_PX (mouse) / TAP_PX (touch) */
 const TAP_MS = 300, CLICK_PX = 5, TAP_PX = 10;
+/** without the thumb stick a finger that rests has no other meaning: slower taps count too */
+const SLOW_TAP_MS = 700;
 /** the joystick appears after this much movement (px) or hold (ms), so a quick tap neither flashes it nor moves */
 const JOY_PX = 10, JOY_MS = 150;
 const FIELDS = ['keys', 'move', 'look', 'pointerLock', 'pad', 'touch'];
@@ -49,7 +52,9 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
     return Number.isFinite(s) && s > 0 ? s : 1;
   };
   const invert = () => { const v = setting('invertY', 'invertMouse', 'invert'); return v === true || v === 'true' || v === 1; };
-  const dragMode = () => setting('lookMode') === 'drag';
+  const dragMode = () => setting('lookMode') !== 'lock';
+  // the thumb stick is an option (Settings): without it one finger anywhere looks round and a tap on the ground walks
+  const stick = () => { const v = setting('joystick'); return v === true || v === 'true'; };
 
   const look = (dx, dy, base) => {
     const k = base * sens();
@@ -136,7 +141,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
     down = null;
     // a short click that did not capture the mouse (refused by the filter, drag mode, Menu open): a tap
     if (!d || state.locked || e.button !== 0) return;
-    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < CLICK_PX && stamp(e) - d.t < TAP_MS && e.target === canvas) {
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < CLICK_PX && stamp(e) - d.t < (dragMode() ? SLOW_TAP_MS : TAP_MS) && e.target === canvas) {
       onTap({ x: e.clientX, y: e.clientY, pointerType: 'mouse' });
       onIntent('tap');
     }
@@ -168,7 +173,9 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
       if (m > 1000) return;
       dx *= 250 / m; dy *= 250 / m;
     }
-    if (dx || dy) { look(dx, dy, 0.0022); if (Math.abs(dx) + Math.abs(dy) > 1) onIntent('look'); }
+    // a captured mouse turns the head; a drag takes hold of the scene and pulls it (as street and map views do)
+    const s = state.locked ? 1 : -1;
+    if (dx || dy) { look(dx * s, dy * s, state.locked ? 0.0022 : 0.003); if (Math.abs(dx) + Math.abs(dy) > 1) onIntent('look'); }
   });
 
   // ---------- touch: left joystick, right look, two-finger tap, taps ----------
@@ -201,7 +208,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
     try { canvas.setPointerCapture?.(e.pointerId); } catch { /* the pointer is already up (a stalled frame) */ }
     const t = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: stamp(e), held: 0, role: 'look', multi: touches.size > 0, moved: false };
     for (const o of touches.values()) o.multi = true;
-    if (joyId === null && e.clientX < innerWidth * 0.45 && ![...touches.values()].some((o) => o.role === 'joy-pending')) t.role = 'joy-pending';
+    if (stick() && joyId === null && e.clientX < innerWidth * 0.45 && ![...touches.values()].some((o) => o.role === 'joy-pending')) t.role = 'joy-pending';
     touches.set(e.pointerId, t);
     // two-finger tap detection
     if (touches.size === 2) {
@@ -218,7 +225,9 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
     if (t.role === 'joy-pending' && Math.hypot(t.x - t.x0, t.y - t.y0) >= JOY_PX && (!tapCandidate || tapCandidate.moved)) startJoy(e.pointerId, t);
     if (t.role === 'joy') moveJoy(t);
     else if (t.role === 'look' && en.look && (!tapCandidate || tapCandidate.moved)) {
-      look(dx, dy, 0.0048);
+      // one finger pulls the scene; beside a thumb stick it turns the head, as games do
+      const s = stick() ? 1 : -1;
+      look(dx * s, dy * s, 0.0048);
       if (Math.abs(t.x - t.x0) + Math.abs(t.y - t.y0) > 6) onIntent('look');
     }
   });
@@ -230,7 +239,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
     if (tapCandidate?.ids.has(e.pointerId)) {
       tapCandidate.up++;
       if (tapCandidate.up === 2) {
-        if (!tapCandidate.moved && stamp(e) - tapCandidate.t0 < 350) {
+        if (stick() && !tapCandidate.moved && stamp(e) - tapCandidate.t0 < 350) {
           state.touchRun = !state.touchRun;
           touchUI.flash(state.touchRun ? 'Run' : 'Walk');
         }
@@ -238,7 +247,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
       }
     }
     // a single short touch that did not move: a tap (in either zone; a joystick that never moved the observer too)
-    if (e.type === 'pointerup' && !t.multi && !t.moved && Math.hypot(t.x - t.x0, t.y - t.y0) < TAP_PX && stamp(e) - t.t0 < TAP_MS) {
+    if (e.type === 'pointerup' && !t.multi && !t.moved && Math.hypot(t.x - t.x0, t.y - t.y0) < TAP_PX && stamp(e) - t.t0 < (stick() ? TAP_MS : SLOW_TAP_MS)) {
       onTap({ x: t.x, y: t.y, pointerType: e.pointerType || 'touch' });
       onIntent('tap');
     }
@@ -370,17 +379,17 @@ function createTouchUI(ctx) {
   root.setAttribute('aria-hidden', 'true');
   root.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .15s;';
   const base = document.createElement('div');
-  base.style.cssText = 'position:absolute;border-radius:50%;border:1.5px solid rgba(232,220,192,.55);background:rgba(13,11,8,.22);'
+  base.style.cssText = 'position:absolute;border-radius:50%;border:2px solid rgba(255,253,248,.85);background:rgba(33,28,20,.3);'
     + 'box-shadow:0 0 0 1px rgba(0,0,0,.15) inset;transform:translate(-50%,-50%);';
   const knob = document.createElement('div');
-  knob.style.cssText = 'position:absolute;left:0;top:0;width:44%;height:44%;border-radius:50%;background:rgba(232,220,192,.7);'
+  knob.style.cssText = 'position:absolute;left:0;top:0;width:44%;height:44%;border-radius:50%;background:rgba(255,253,248,.92);'
     + 'transform:translate(-50%,-50%);transition:background .2s;';
   base.appendChild(knob);
   root.appendChild(base);
   const label = document.createElement('div');
-  label.style.cssText = 'position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);'
-    + 'font:600 12px/1 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#e8dcc0;'
-    + 'background:rgba(13,11,8,.55);padding:7px 12px;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .3s;z-index:4;';
+  label.style.cssText = 'position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);'
+    + 'font:600 17px/1 Assistant,system-ui,sans-serif;color:#fff;'
+    + 'background:#211c14;padding:10px 16px;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .3s;z-index:4;';
   document.body.append(root, label);
   let r = 50, flashT = 0;
   return {
@@ -393,7 +402,7 @@ function createTouchUI(ctx) {
     },
     knob(dx, dy, run) {
       knob.style.left = `calc(50% + ${dx}px)`; knob.style.top = `calc(50% + ${dy}px)`;
-      knob.style.background = run ? 'rgba(212,166,64,.9)' : 'rgba(232,220,192,.7)';
+      knob.style.background = run ? '#e3b341' : 'rgba(255,253,248,.92)';
     },
     hide() { root.style.opacity = '0'; },
     flash(text) {

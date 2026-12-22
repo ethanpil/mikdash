@@ -1,10 +1,13 @@
-// Inline SVG line icons for the console (console §3.8): 24-unit viewBox drawn at 20 px, stroke 1.5, currentColor.
+// Inline SVG line icons for the interface: 24-unit viewBox, stroke 1.7, currentColor.
 // Every icon is shown with a visible text label beside it; the SVGs are aria-hidden.
 import { h } from '../dom.js';
 
-const S = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+const S = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 
 export const ICONS = {
+  compass: S('<circle cx="12" cy="12" r="8.6"/><path d="M15.6 8.4l-2.2 5-5 2.2 2.2-5z"/>'),
+  more: S('<path d="M5 7h14M5 12h14M5 17h14"/>'),
+  about: S('<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5"/><circle cx="12" cy="7.9" r=".6" fill="currentColor"/>'),
   here: S('<path d="M4 11.5L12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/><path d="M10 19v-5h4v5"/>'),
   happening: S('<path d="M12 3.5l1.9 5.4 5.6.3-4.4 3.5 1.5 5.5L12 15l-4.6 3.2 1.5-5.5-4.4-3.5 5.6-.3z"/>'),
   map: S('<path d="M4 6.5l5-2 6 2 5-2v13l-5 2-6-2-5 2z"/><path d="M9 4.5v13M15 6.5v13"/>'),
@@ -16,7 +19,8 @@ export const ICONS = {
   search: S('<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>'),
   close: S('<path d="M6 6l12 12M18 6L6 18"/>'),
   menu: S('<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>'),
-  fly: S('<path d="M12 3.5v17M12 3.5l-4 4M12 3.5l4 4"/><path d="M5 14c2.5-1.5 4.5-1.5 7 0 2.5 1.5 4.5 1.5 7 0"/>'),
+  fly: S('<path d="M2.5 9.5c3.6-2.6 7.2-1.6 9.5 3 2.3-4.6 5.9-5.6 9.5-3"/><path d="M12 12.5v3.2l-2.6 2.8h5.2L12 15.7"/>'),
+  list: S('<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r="1.1" fill="currentColor"/><circle cx="4.8" cy="12" r="1.1" fill="currentColor"/><circle cx="4.8" cy="17.5" r="1.1" fill="currentColor"/>'),
   walk: S('<circle cx="13" cy="4.6" r="1.6"/><path d="M10.5 21l2-6 2.5 2.5V21M9 12l1.5-4.5 3.5 1 2 3.5M13 8.5l-1.5 6.5"/>'),
   run: S('<circle cx="15" cy="4.6" r="1.6"/><path d="M6 20l3.5-4.5 3 1.5 1.5-5M8 10l3-2.5 4 1.5 1.5 3.5 3 1M12.5 12.5l-3 3"/>'),
   instant: S('<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>'),
@@ -25,6 +29,8 @@ export const ICONS = {
   play: S('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>'),
   pause: S('<path d="M8 5.5v13M16 5.5v13" stroke-width="3"/>'),
   back: S('<path d="M9 7.5L4.5 12 9 16.5"/><path d="M5 12h9.5a5 5 0 010 10H12"/>'),
+  fwd: S('<path d="M13 6l6 6-6 6M5 6l6 6-6 6"/>'),
+  rew: S('<path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/>'),
   prev: S('<path d="M14.5 6l-6 6 6 6"/>'),
   next: S('<path d="M9.5 6l6 6-6 6"/>'),
   down: S('<path d="M6 9.5l6 6 6-6"/>'),
@@ -44,7 +50,8 @@ export const ICONS = {
   place: S('<path d="M4 11.5L12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/>'),
   event: S('<path d="M12 3.5l1.9 5.4 5.6.3-4.4 3.5 1.5 5.5L12 15l-4.6 3.2 1.5-5.5-4.4-3.5 5.6-.3z"/>'),
   offering: S('<path d="M12 3.5c2.5 3 4 5.2 4 7.5a4 4 0 01-8 0c0-2.3 1.5-4.5 4-7.5z"/><path d="M5 17.5h14M7 20.5h10"/>'),
-  word: S('<path d="M6 19V5h7a4 4 0 010 8H6M12 13l5 6"/>'),
+  camera: S('<path d="M4 8h3.6l1.6-2.4h5.6L16.4 8H20v11H4z"/><circle cx="12" cy="13.2" r="3.4"/>'),
+  word: S('<path d="M3.5 18L8.5 6l5 12M5.3 14h6.4"/><circle cx="17.6" cy="15.2" r="2.7"/><path d="M20.4 12.4V18"/>'),
   role: S('<circle cx="9" cy="8" r="2.6"/><circle cx="16.5" cy="9" r="2.1"/><path d="M3.5 19c.5-3.3 2.6-5.3 5.5-5.3s5 2 5.5 5.3M14.5 14.2c2.6-.3 4.8 1.4 5.5 4.8"/>'),
   command: S('<path d="M8 8h8v8H8z"/><path d="M8 8V6a2 2 0 10-2 2h2M16 8V6a2 2 0 112 2h-2M8 16v2a2 2 0 11-2-2h2M16 16v2a2 2 0 102-2h-2"/>'),
   voice: S('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3"/>'),
@@ -58,8 +65,11 @@ export const ICONS = {
   sr: S('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15 8.5h5M15 12h5M15 15.5h5"/>'),
 };
 
+const FLIP = new Set(['prev', 'next', 'go', 'back', 'rew', 'fwd', 'skip']); // arrows that point the way the text runs: mirrored in Hebrew
+
 /** an icon element: name from ICONS, or an SVG string (modules) */
 export function ico(name, cls = '') {
+  if (FLIP.has(name)) cls = cls ? `mk-flip.${cls}` : 'mk-flip';
   const svg = ICONS[name] || (typeof name === 'string' && name.trim().startsWith('<svg') ? name : '');
   return h(`span.ico${cls ? `.${cls}` : ''}`, { html: svg, 'aria-hidden': 'true' });
 }

@@ -105,7 +105,7 @@ export async function init(ctx) {
   let probeErrored = false;
   engine.setRenderFn((dt) => {
     const now = performance.now();
-    adaptive.sample((now - last) / 1000);
+    if (!engine.passingCap) adaptive.sample((now - last) / 1000); // (a cap asked for is not slowness)
     last = now;
     renderer.info.reset();
     pipeline.updateFrame();

@@ -1,7 +1,8 @@
-// Captions (console §3.7, §4.2): the lane at the bottom centre of the free area (max 2, English and Hebrew), shown when
-// Subtitles is on; every caption also goes to the Listen log (the last 50, with ≈ time and source), Subtitles or not.
+// Captions: the lane at the bottom centre of the free area (max 2, in Hebrew and, in the English interface, English), shown when
+// Subtitles is on; every caption also goes to the Sound page's log (the last 50, with ≈ time and source), Subtitles or not.
 // During a Show-me warp incoming captions are held (the last one is kept and shown when the warp ends).
 import { h, he } from '../dom.js';
+import { isHe } from '../i18n/index.js';
 import { clock } from '../format.js';
 
 export function createCaptions(app) {
@@ -19,7 +20,7 @@ export function createCaptions(app) {
   }
   function show(c) {
     if (ctx.settings?.get('captions') === false) return;
-    const el = h(`div.mk-cap${c.source === 'narration' ? '.mk-cap--narration' : ''}`, c.en ? h('span.mk-cap__en', c.en) : null, c.he ? he(c.he, 'mk-cap__he') : null);
+    const el = h(`div.mk-cap${c.source === 'narration' ? '.mk-cap--narration' : ''}`, c.en && !(isHe() && c.he) ? h('span.mk-cap__en', { lang: 'en' }, c.en) : null, c.he ? he(c.he, 'mk-cap__he') : null);
     lane.append(el);
     while (lane.children.length > 2) lane.firstChild.remove();
     requestAnimationFrame(() => el.classList.add('in'));

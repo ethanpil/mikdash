@@ -1,20 +1,23 @@
-// The Time control (console §3.5, section Time): the seasonal-hour dial (sha'ot zmaniyot, GRA: sunrise→sunset in 12
-// equal hours, the night likewise) with the day's events as arcs, play/pause and speed, the date, the zmanim, and "How
-// the hours are counted" (the single home of that explanation). The lists of events live in Happening; an arc click or
-// Enter opens that event's card under the dial (onArc).
-import { h, he, icon, setText, clear, append } from './dom.js';
+// Exact time (pages/time.js): a slider over the whole day (Simple) or the dial of the day's seasonal hours (Scholar:
+// sha'ot zmaniyot, GRA — sunrise to sunset in 12 equal hours, the night likewise — with the day's services as arcs), the
+// clock's play / pause and speed, the date, the day's own hours, and "How the hours are counted" (its single home). An
+// arc opens that service's card under the dial (onArc).
+import { h, he, setText, clear, append } from './dom.js';
+import { ico } from './console/icons.js';
 import {
-  seasonal, seasonalLabelHe, fromDial, clock, ordinal, quarters, elapsedPhrase, hebrewAt, civilDate, civilShort, addDays,
-  dayBadge, isRoshChodesh, PSALM_OF_DAY, WEEKDAYS,
+  seasonal, seasonalLabelHe, fromDial, clock, elapsedPhrase, hebrewAt, civilDate, civilShort, addDays,
+  dayBadge, isRoshChodesh, PSALM_OF_DAY,
 } from './format.js';
 import { ZMAN_ANGLES } from '../time/zmanim.js';
+import { t as tr, N, isHe } from './i18n/index.js';
+import { isSimple, eventName, partOfDay } from './plain.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const VB = 172; // viewBox half-size
 const R = 118; // sky ring radius
 const RW = 20; // ring width
 const LANES = [137, 144, 151]; // event tracks, innermost first
-const GLYPH_R = 162; // sunrise / midday / sunset / midnight glyphs and the dawn / nightfall diamonds
+const GLYPH_R = 162; // the marks of sunrise, midday, sunset, midnight, dawn and nightfall
 const LONG = 2; // events longer than this (seasonal hours) are drawn as a thin underlay
 const TRIM = 0.04; // seasonal hours cut from both ends of an arc so neighbours stay apart
 const MIN_SPAN = 0.1; // shortest drawn arc
@@ -61,23 +64,24 @@ export function createTimeControl(app, opts = {}) {
   const { ctx, data } = app;
   const body = h('div.mk-timectl');
   const section = (title, ...children) => h('section.mk-sec', title ? h('h3.mk-h', title) : null, ...children);
+  const simple = isSimple(app);
   const T = () => (ctx.time?.zmanim ? ctx.time : null);
 
   // ---------------- dial ----------------
   const svg = svgEl('svg', { viewBox: `${-VB} ${-VB} ${2 * VB} ${2 * VB}`, class: 'mk-dial' });
   const ring = svgEl('g', {
-    class: 'mk-dial__ring', role: 'slider', tabindex: '0', 'aria-label': 'Seasonal-hour dial: drag or use the arrow keys to set the time',
+    class: 'mk-dial__ring', role: 'slider', tabindex: '0', 'aria-label': tr('The hour of the day: drag, or use the arrow keys'),
     'aria-valuemin': '0', 'aria-valuemax': '24',
   });
   const gStatic = svgEl('g');
-  const curHour = svgEl('path', { fill: 'none', stroke: 'rgba(255,244,214,.34)', 'stroke-width': RW + 4, 'pointer-events': 'none' });
+  const curHour = svgEl('path', { fill: 'none', stroke: 'var(--mk-dial-now)', 'stroke-width': RW + 4, 'pointer-events': 'none' });
   const focusRing = svgEl('circle', { r: R + RW / 2 + 4, fill: 'none', stroke: 'transparent', 'stroke-width': 1.5, class: 'mk-dial__focus' });
   const handle = svgEl('g', { 'pointer-events': 'none' });
-  const handleGlow = svgEl('circle', { r: 17, fill: 'rgba(255,226,150,.25)' });
-  const handleDisc = svgEl('circle', { r: 10.5, stroke: '#1a140d', 'stroke-width': 2 });
+  const handleGlow = svgEl('circle', { r: 17, fill: 'var(--mk-dial-glow)' });
+  const handleDisc = svgEl('circle', { r: 10.5, class: 'mk-dial__hand' });
   handle.append(handleGlow, handleDisc);
   ring.append(gStatic, curHour, focusRing, handle);
-  const gEvents = svgEl('g', { class: 'mk-dial__events', role: 'group', 'aria-label': 'Events of the day on the dial. Arrow keys move between them; Enter opens the event.' });
+  const gEvents = svgEl('g', { class: 'mk-dial__events', role: 'group', 'aria-label': tr('The services of the day. The arrow keys move between them; Enter opens one.') });
   svg.append(ring, gEvents);
 
   const roHalf = h('div.mk-readout__half');
@@ -85,10 +89,10 @@ export function createTimeControl(app, opts = {}) {
   const roOf = h('div.mk-readout__of');
   const roHe = he('', 'mk-readout__he');
   const roCivilT = h('span');
-  const roCivil = h('div.mk-readout__civil.num', roCivilT, h('small', 'IST'));
+  const roCivil = h('div.mk-readout__civil', roCivilT, h('small', ` ${tr('clock')}`));
   const peekWhen = h('div.mk-readout__half');
   const peekTitle = h('div.mk-readout__title');
-  const peekTime = h('div.mk-readout__civil.num');
+  const peekTime = h('div.mk-readout__civil');
   const peekHint = h('div.mk-readout__hint');
   const readout = h('div.mk-readout', { 'aria-hidden': 'true' },
     h('div.mk-readout__now', roHalf, roHour, roOf, roHe, roCivil),
@@ -96,54 +100,58 @@ export function createTimeControl(app, opts = {}) {
   const dialWrap = h('div.mk-dialwrap', svg, readout);
 
   // ---------------- transport ----------------
-  const playBtn = h('button.mk-play', { type: 'button', on: { click: () => { const t = T(); if (!t) return; t.pause(!t.paused); update(true); } } });
-  const stepBack = h('button.mk-step', { type: 'button', 'aria-label': 'Back one seasonal hour', title: 'Back one seasonal hour', on: { click: () => stepHours(-1) } }, icon('back'), h('span.mk-step__t', '1 h'));
-  const stepFwd = h('button.mk-step', { type: 'button', 'aria-label': 'Forward one seasonal hour', title: 'Forward one seasonal hour', on: { click: () => stepHours(1) } }, h('span.mk-step__t', '1 h'), icon('fwd'));
-  const speedSeg = h('div.mk-seg', { role: 'group', 'aria-label': 'Clock speed' }, SPEEDS.map((n) => h('button', {
-    type: 'button', 'data-speed': n, 'aria-pressed': 'false', title: n === 1 ? 'Real time' : `${n} times real time`,
+  const playBtn = h('button.mk-btn.mk-btn--primary.mk-play', { type: 'button', on: { click: () => { const t = T(); if (!t) return; t.pause(!t.paused); update(true); } } });
+  const stepBack = h('button.mk-btn.mk-step', { type: 'button', 'aria-label': tr('One hour back'), on: { click: () => stepHours(-1) } }, ico('rew'), h('span', tr('1 hour')));
+  const stepFwd = h('button.mk-btn.mk-step', { type: 'button', 'aria-label': tr('One hour forward'), on: { click: () => stepHours(1) } }, h('span', tr('1 hour')), ico('fwd'));
+  const speedSeg = h('div.mk-seg', { role: 'group', 'aria-label': tr('Speed of the clock') }, SPEEDS.map((n) => h('button', {
+    type: 'button', 'data-speed': n, 'aria-pressed': 'false',
     on: { click: () => { const t = T(); if (!t) return; t.setSpeed(n); t.pause(false); update(true); } },
-  }, `${n}×`)));
-  const transport = h('div.mk-transport', stepBack, playBtn, stepFwd, speedSeg);
+  }, n === 1 ? tr('Real') : `${n}×`)));
+  const transport = h('div.mk-transport', h('div.mk-transport__row', stepBack, playBtn, stepFwd), h('div.mk-transport__speed', h('span.mk-set__label', tr('Speed of the clock')), speedSeg));
+
+  // ---------------- the slider (Simple): the whole day, from midnight to midnight ----------------
+  const sBig = h('p.mk-clock__t'), sSub = h('p.mk-clock__s');
+  const slider = h('input.mk-clock__range', { type: 'range', min: '0', max: '1439', step: '1', 'aria-label': tr('The time of day') });
+  slider.addEventListener('input', () => setTime(+slider.value));
+  const clockBox = h('div.mk-clock', sBig, sSub, slider);
 
   // ---------------- date (one compact row: ‹ Mon 2 Nov · כ״ב בחשון › + day type / psalm) ----------------
   const shiftDay = (n) => { const t = T(); if (t) t.setDate(addDays(t.dateString, n)); };
   // labelled (AC-5): the arrow over a short visible label; the accessible name starts with it
-  const dayBtn = (n, ico, label, vis) => h('button.mk-close.mk-daybtn', { type: 'button', 'aria-label': label, title: label, on: { click: () => shiftDay(n) } }, icon(ico), h('span.mk-daybtn__t', vis));
-  const dateEn = h('span.mk-daterow__en.num');
+  const dayBtn = (n, icon, label) => h('button.mk-btn.mk-daybtn', { type: 'button', on: { click: () => shiftDay(n) } }, ico(icon), h('span', label));
+  const dateEn = h('span.mk-daterow__en');
   const dateHe = he('', 'mk-daterow__he');
   const dateInput = h('input.mk-daterow__input', { type: 'date', tabindex: '-1', 'aria-hidden': 'true' });
   dateInput.addEventListener('change', () => { if (dateInput.value) T()?.setDate(dateInput.value); });
   const openPicker = () => { try { dateInput.showPicker(); } catch { dateInput.focus(); dateInput.click(); } };
-  const dateMain = h('button.mk-daterow__main', { type: 'button', on: { click: openPicker } }, icon('cal'), dateEn, h('span.mk-daterow__dot', '·'), dateHe);
+  const dateMain = h('button.mk-btn.mk-daterow__main', { type: 'button', on: { click: openPicker } }, ico('cal'), dateEn, dateHe);
   const dateMeta = h('div.mk-daterow__meta');
   const dateRow = h('div.mk-daterow',
-    h('div.mk-daterow__line', dayBtn(-1, 'prev', 'Previous day', 'Previous'), h('div.mk-daterow__pick', dateMain, dateInput), dayBtn(1, 'next', 'Next day', 'Next')),
+    h('div.mk-daterow__line', h('div.mk-daterow__pick', dateMain, dateInput), dayBtn(-1, 'prev', tr('Day before')), dayBtn(1, 'next', tr('Day after'))),
     dateMeta);
 
   const arcSlot = h('div.mk-timectl__card');
-  const sample = h('p.mk-sample', 'Sample schedule — the full daily order will replace these entries.');
 
   // ---------------- zmanim + explanation (after the lists) ----------------
   const zmanimEl = h('div.mk-zmanim');
   const teaser = h('p.mk-p.mk-muted.mk-teaser');
   const explainLead = h('p.mk-p');
   const explainMore = h('div');
-  const explain = h('details.mk-explain', h('summary', 'How the hours are counted'), explainLead, explainMore);
+  const explain = h('details.mk-fold', h('summary', tr('How the hours are counted')), explainLead, explainMore);
 
-  const noClock = h('div.mk-empty', { hidden: true }, 'The clock is unavailable: the time system did not start, so the hour cannot be shown or set.');
+  const noClock = h('div.mk-empty', { hidden: true }, tr('The clock did not start, so the hour cannot be shown or set.'));
   const live = [
-    section(null, dialWrap, transport, dateRow),
+    section(null, simple ? clockBox : dialWrap, transport), section(tr('The day'), dateRow),
     arcSlot,
-    section('Seasonal hours', zmanimEl, teaser, explain),
+    section(tr('Go to an hour of the day'), zmanimEl, teaser, explain),
   ];
-  body.append(noClock, ...live, sample);
+  body.append(noClock, ...live);
   let clockShown = null;
   function showClock(ok) {
     if (ok === clockShown) return;
     clockShown = ok;
     noClock.hidden = ok;
     for (const el of live) el.hidden = !ok;
-    sample.hidden = !ok || !data.fixtureEvents;
   }
 
   // ---------------- dial construction (per date) ----------------
@@ -152,7 +160,7 @@ export function createTimeControl(app, opts = {}) {
     const time = T();
     if (!time) return;
     const z = time.zmanim;
-    const key = `${time.dateString}|${data.fixtureEvents}|${ctx.settings?.get('aggadah')}`;
+    const key = `${time.dateString}|${ctx.settings?.get('aggadah')}`;
     if (key === built) return;
     built = key;
     clear(gStatic);
@@ -182,28 +190,26 @@ export function createTimeControl(app, opts = {}) {
     for (let k = 0; k < 24; k++) {
       const [x0, y0] = pt(k, R - RW / 2), [x1, y1] = pt(k, R + RW / 2);
       const major = k % 6 === 0;
-      gStatic.append(svgEl('line', { x1: f2(x0), y1: f2(y0), x2: f2(x1), y2: f2(y1), stroke: major ? 'rgba(10,8,5,.75)' : 'rgba(10,8,5,.4)', 'stroke-width': major ? 1.6 : 1 }));
+      gStatic.append(svgEl('line', { x1: f2(x0), y1: f2(y0), x2: f2(x1), y2: f2(y1), stroke: `rgba(10,8,5,${major ? 0.75 : 0.4})`, 'stroke-width': major ? 1.6 : 1 }));
       const day = k < 12;
-      const [tx, ty] = pt(k + 0.5, R - RW / 2 - 11);
-      const t = svgEl('text', { x: f2(tx), y: f2(ty + 3.6), 'text-anchor': 'middle', 'font-size': 10.5, fill: day ? '#e9dcbc' : '#8e97ae' });
+      const [tx, ty] = pt(k + 0.5, R - RW / 2 - 14);
+      const t = svgEl('text', { x: f2(tx), y: f2(ty + 5), 'text-anchor': 'middle', class: day ? 'is-day' : 'is-night' });
       t.textContent = String((k % 12) + 1);
       gStatic.append(t);
     }
     // the event band behind the lanes
-    gStatic.append(svgEl('circle', { r: LANES[1], fill: 'none', stroke: 'rgba(241,232,212,.045)', 'stroke-width': LANES[2] - LANES[0] + 7 }));
+    gStatic.append(svgEl('circle', { r: LANES[1], fill: 'none', stroke: 'var(--mk-bg2)', 'stroke-width': LANES[2] - LANES[0] + 7 }));
     // zman glyphs outside the lanes: sunrise, midday, sunset, midnight; diamonds for alot & tzeit
     const glyph = (s, kind) => {
       const [x, y] = pt(s, GLYPH_R);
       const g = svgEl('g', { transform: `translate(${f2(x)} ${f2(y)})`, 'pointer-events': 'none' });
-      if (kind === 'sun') g.innerHTML = '<circle r="3.6" fill="#f2d38a"/><g stroke="#f2d38a" stroke-width="1.1" stroke-linecap="round"><path d="M0 -6.6V-5.4M0 6.6V5.4M-6.6 0H-5.4M6.6 0H5.4M-4.7 -4.7l.85 .85M4.7 4.7l-.85 -.85M-4.7 4.7l.85 -.85M4.7 -4.7l-.85 .85"/></g>';
-      else if (kind === 'rise' || kind === 'set') g.innerHTML = '<path d="M-5.5 1.6a5.5 5.5 0 0 1 11 0z" fill="#e0a067"/><path d="M-7.5 2.4H7.5" stroke="#e0a067" stroke-width="1.1"/>';
-      else if (kind === 'moon') g.innerHTML = '<path d="M2.2 -4.6a5 5 0 1 0 2.6 8.4a4 4 0 1 1 -2.6 -8.4z" fill="#c9d3e8"/>';
-      else g.innerHTML = '<rect x="-2.6" y="-2.6" width="5.2" height="5.2" transform="rotate(45)" fill="none" stroke="#b9b2cf" stroke-width="1.2"/>';
+      if (kind === 'sun') g.innerHTML = '<circle r="3.6" fill="var(--mk-gold)"/><g stroke="var(--mk-gold)" stroke-width="1.1" stroke-linecap="round"><path d="M0 -6.6V-5.4M0 6.6V5.4M-6.6 0H-5.4M6.6 0H5.4M-4.7 -4.7l.85 .85M4.7 4.7l-.85 -.85M-4.7 4.7l.85 -.85M4.7 -4.7l-.85 .85"/></g>';
+      else if (kind === 'rise' || kind === 'set') g.innerHTML = '<path d="M-5.5 1.6a5.5 5.5 0 0 1 11 0z" fill="var(--mk-gold)"/><path d="M-7.5 2.4H7.5" stroke="var(--mk-gold)" stroke-width="1.1"/>';
+      else if (kind === 'moon') g.innerHTML = '<path d="M2.2 -4.6a5 5 0 1 0 2.6 8.4a4 4 0 1 1 -2.6 -8.4z" fill="var(--mk-ink2)"/>';
+      else g.innerHTML = '<rect x="-2.6" y="-2.6" width="5.2" height="5.2" transform="rotate(45)" fill="none" stroke="var(--mk-ink2)" stroke-width="1.2"/>';
       gStatic.append(g);
     };
     glyph(0, 'rise'); glyph(6, 'sun'); glyph(12, 'set'); glyph(18, 'moon'); glyph(sAlot, 'dia'); glyph(sTzeit, 'dia');
-    // inner hairline
-    gStatic.append(svgEl('circle', { r: R - RW / 2 - 22, fill: 'none', stroke: 'rgba(212,166,64,.18)', 'stroke-width': 1 }));
     buildEvents();
     buildZmanim();
     explainText();
@@ -235,12 +241,12 @@ export function createTimeControl(app, opts = {}) {
       const d = arcPath(a0, a1, r);
       const vis = svgEl('path', {
         d, fill: 'none', class: 'mk-ev-arc__vis', 'stroke-linecap': 'butt', 'pointer-events': 'none',
-        stroke: imp >= 3 ? '#d4a640' : imp === 2 ? '#a08045' : '#7b7262', 'stroke-width': it.long ? 2.5 : imp >= 3 ? 4.5 : 4,
+        stroke: imp >= 3 ? 'var(--mk-accent)' : imp === 2 ? 'var(--mk-dial-arc2)' : 'var(--mk-dial-arc1)', 'stroke-width': it.long ? 2.5 : imp >= 3 ? 4.5 : 4,
       });
       const hit = svgEl('path', { d, fill: 'none', class: 'mk-ev-arc__hit', stroke: 'transparent', 'stroke-width': it.long ? 5 : 7, 'pointer-events': 'stroke' });
       const g = svgEl('g', {
         class: `mk-ev-arc${it.long ? ' is-long' : ''}`, role: 'button', tabindex: '-1',
-        'aria-label': `${it.ev.title?.en || it.ev.id}, about ${clock(it.r.t0)} to ${clock(it.r.t1)}. Enter opens it: watch it, go there, or set the clock to its start.`,
+        'aria-label': `${eventName(app, it.ev)}, ≈ ${clock(it.r.t0)}–${clock(it.r.t1)}`,
       });
       g.append(hit, vis);
       it.g = g; it.vis = vis;
@@ -277,6 +283,7 @@ export function createTimeControl(app, opts = {}) {
     peekItem = null;
     readout.classList.remove('is-peek');
   }
+  const hourName = (i) => tr(i.half === 'day' ? 'Hour {n} of the day' : 'Hour {n} of the night', { n: i.hour });
   function setRoving(it) { for (const a of arcs) a.g.setAttribute('tabindex', a === it ? '0' : '-1'); }
   function peek(it, src) {
     if (peekItem && peekItem !== it) peekItem.g.classList.remove('is-peek');
@@ -285,10 +292,10 @@ export function createTimeControl(app, opts = {}) {
     it.g.classList.add('is-peek');
     const time = T();
     const si = seasonal(time, it.r.t0);
-    setText(peekWhen, `${si.half === 'day' ? 'Day' : 'Night'} · hour ${si.hour}`);
-    setText(peekTitle, it.ev.title?.en || it.ev.id);
+    setText(peekWhen, hourName(si));
+    setText(peekTitle, eventName(app, it.ev));
     setText(peekTime, `≈ ${clock(it.r.t0)}–${clock(it.r.t1)}`);
-    setText(peekHint, src === 'tap' ? 'Tap again for details' : src === 'focus' ? 'Enter for details' : 'Click for details');
+    setText(peekHint, src === 'tap' ? tr('Tap again to read') : tr('Choose to read'));
     readout.classList.add('is-peek');
   }
   function unpeek(src) {
@@ -306,17 +313,9 @@ export function createTimeControl(app, opts = {}) {
   function buildZmanim() {
     const z = T().zmanim;
     clear(zmanimEl);
-    const items = [
-      ['Dawn', 'עלות השחר', z.alot, `Alot hashachar — the sun ${Math.abs(ZMAN_ANGLES.alot)}° below the horizon`],
-      ['Sunrise', 'הנץ', z.sunrise, 'Netz hachamah — the day\'s first seasonal hour begins'],
-      ['Midday', 'חצות', z.chatzot, 'Chatzot — the end of the sixth hour of the day'],
-      ['Sunset', 'שקיעה', z.sunset, 'Shkiah — the night\'s first seasonal hour begins'],
-      ['Stars', 'צאת', z.tzeit, `Tzeit hakochavim — three medium stars, the sun ${Math.abs(ZMAN_ANGLES.tzeit)}° below`],
-      ['Midnight', 'חצות הלילה', z.midnight, 'Chatzot halailah — the end of the sixth hour of the night'],
-    ];
-    for (const [en, heText, t, tip] of items) {
-      zmanimEl.append(h('button.mk-zman', { type: 'button', title: `${heText} — ${tip}. Set the clock here.`, on: { click: () => setTime(t + 0.01) } },
-        h('span', en), h('b', clock(t))));
+    const items = [[N('Dawn'), z.alot], [N('Sunrise'), z.sunrise], [N('Midday'), z.chatzot], [N('Sunset'), z.sunset], [N('Stars come out'), z.tzeit], [N('Midnight'), z.midnight]];
+    for (const [name, m] of items) {
+      zmanimEl.append(h('button.mk-btn.mk-zman', { type: 'button', on: { click: () => setTime(m + 0.01) } }, h('span', tr(name)), h('b', clock(m))));
     }
   }
 
@@ -324,13 +323,12 @@ export function createTimeControl(app, opts = {}) {
     const time = T();
     const z = time.zmanim;
     const at = (hrs) => clock(time.fromZmani('day', hrs));
-    teaser.textContent = `Day and night are each twelve equal hours, so their length follows the season: today a day hour is ${Math.round(z.shaahDay)} minutes and a night hour ${Math.round(z.shaahNight)}.`;
-    explainLead.textContent = 'The Mishnah tells time in seasonal hours (sha\'ot zmaniyot): daylight, from sunrise to sunset, is divided into twelve equal hours, and the night, from sunset to sunrise, into twelve more — the reckoning of the Vilna Gaon. Their length follows the season.';
+    const day = Math.round(z.shaahDay), night = Math.round(z.shaahNight);
+    teaser.textContent = tr('In the Temple the day was counted as twelve hours from sunrise to sunset, and the night as twelve more. So the hours are longer in summer: today a day hour is {day} minutes and a night hour {night}.', { day, night });
+    explainLead.textContent = tr('The Mishnah counts this way (sha’ot zmaniyot), and the times here follow the reckoning of the Vilna Gaon. The afternoon offering was slaughtered at eight and a half hours and offered at nine and a half (Pesachim 5:1): today about {a} and {b}.', { a: at(8.5), b: at(9.5) });
     clear(explainMore).append(
-      h('p.mk-p', `On this date a day hour lasts ${Math.round(z.shaahDay)} minutes and a night hour ${Math.round(z.shaahNight)}. The afternoon Tamid was slaughtered at "eight and a half hours" and offered at "nine and a half" (Pesachim 5:1) — today about ${at(8.5)} and ${at(9.5)}.`),
-      h('p.mk-p', `Dawn (alot hashachar) is taken when the sun is ${Math.abs(ZMAN_ANGLES.alot)}° below the horizon, and nightfall when three medium stars appear (${Math.abs(ZMAN_ANGLES.tzeit)}°). Sunrise and sunset are the visible ones at sea level. Clock times are Israel Standard Time for Jerusalem, shown with ≈ because the Mishnah counts hours, not minutes.`),
-      h('p.mk-p', 'On the dial, day runs across the top from sunrise on the left to sunset on the right, and night across the bottom. The outer arcs are the events of the day, packed into three tracks; the long watches are the faint inner line. Point at an arc (or tap it once) to see what it is; click it (or tap again) to open it: watch it, go there, or set the clock to its start.'),
-    );
+      h('p.mk-p', tr('Dawn is when the sun is {a}° below the horizon, and nightfall, when three medium stars appear, {b}°. The clock times are those of Israel’s winter clock, and are marked ≈ because the Mishnah counts hours, not minutes.', { a: Math.abs(ZMAN_ANGLES.alot), b: Math.abs(ZMAN_ANGLES.tzeit) })));
+    if (!simple) explainMore.append(h('p.mk-p', tr('On the dial the day runs across the top, from sunrise at the left to sunset at the right, and the night across the bottom. The outer lines are the services of the day; the long watches are the thin inner line.')));
   }
 
   // ---------------- interaction ----------------
@@ -391,6 +389,9 @@ export function createTimeControl(app, opts = {}) {
   });
 
   // ---------------- per-tick update ----------------
+  const DAYS = { weekday: N('An ordinary day'), friday: N('The day before Shabbat'), shabbat: N('Shabbat') };
+  const dayName = (time, badge) => (isHe() || simple ? tr(DAYS[time.dayType] || '') : badge);
+  const nextShabbat = () => { const tm = T(); if (tm) tm.setDate(addDays(tm.dateString, (6 - tm.weekday + 7) % 7 || 7)); };
   let last = { hour: -1, half: '', date: '', speed: NaN, paused: null };
   function update(force = false) {
     const time = T();
@@ -410,18 +411,22 @@ export function createTimeControl(app, opts = {}) {
       const s0 = (info.half === 'day' ? 0 : 12) + info.hour - 1;
       curHour.setAttribute('d', arcPath(s0 + 0.03, s0 + 0.97, R));
     }
-    setText(roHalf, info.half === 'day' ? 'Day' : 'Night');
+    setText(roHalf, info.half === 'day' ? tr('Day hour') : tr('Night hour'));
     setText(roHour, String(info.hour));
-    setText(roOf, elapsedPhrase(info.half, info.elapsed));
-    setText(roHe, seasonalLabelHe(info));
+    setText(roOf, isHe() ? '' : elapsedPhrase(info.half, info.elapsed));
+    setText(roHe, isHe() ? '' : seasonalLabelHe(info));
+    if (simple) {
+      setText(sBig, `≈ ${clock(t)}`);
+      setText(sSub, `${partOfDay(time, t)} · ${hourName(info)}`);
+      if (document.activeElement !== slider || Math.abs(+slider.value - t) > 2) slider.value = String(Math.round(t) % 1440);
+      slider.setAttribute('aria-valuetext', `${clock(t)}, ${hourName(info)}`);
+    }
     setText(roCivilT, `≈ ${clock(t)}`);
     ring.setAttribute('aria-valuenow', info.s.toFixed(2));
-    ring.setAttribute('aria-valuetext', `${ordinal(info.hour)} hour of the ${info.half} (hours of ${Math.round(info.lenMin)} minutes), about ${clock(t)}`);
+    ring.setAttribute('aria-valuetext', `${hourName(info)}, ${clock(t)}`);
 
     if (time.paused !== last.paused) {
-      clear(playBtn).append(icon(time.paused ? 'play' : 'pause'), h('span.mk-play__t', time.paused ? 'Play' : 'Pause'));
-      playBtn.setAttribute('aria-label', time.paused ? 'Play' : 'Pause');
-      playBtn.title = time.paused ? 'Play' : 'Pause';
+      clear(playBtn).append(ico(time.paused ? 'play' : 'pause'), h('span', time.paused ? tr('Let it run') : tr('Stop')));
     }
     if (time.speed !== last.speed) for (const b of speedSeg.children) b.setAttribute('aria-pressed', +b.dataset.speed === time.speed ? 'true' : 'false');
     const evening = t >= time.zmanim.sunset;
@@ -429,20 +434,17 @@ export function createTimeControl(app, opts = {}) {
     const dateKey = `${time.dateString}|${evening}|${badge}|${isRoshChodesh(time, t)}`;
     if (dateKey !== last.date) {
       const hd = hebrewAt(time, t);
-      setText(dateEn, civilShort(time));
+      setText(dateEn, isHe() ? `${time.date.d}.${time.date.m}` : civilShort(time));
       setText(dateHe, (hd?.he || '').split(' ').slice(0, 2).join(' '));
-      const full = `${civilDate(time)}${hd?.en ? ` · ${hd.en}` : ''}`;
-      dateMain.setAttribute('aria-label', `${full}. Choose another date`);
-      dateMain.title = `${full}${hd?.he ? ` · ${hd.he}` : ''} — choose another date`;
+      const full = isHe() ? hd?.he || civilDate(time) : `${civilDate(time)}${hd?.en ? ` · ${hd.en}` : ''}`;
+      dateMain.setAttribute('aria-label', `${full}. ${tr('Choose another date')}`);
       dateInput.value = time.dateString;
       const rc = isRoshChodesh(time, t);
       append(clear(dateMeta), [
-        h('span.mk-badge.mk-badge--gold', badge),
-        rc ? h('span.mk-badge.mk-badge--gold', { title: 'The new moon: the musaf of two bulls, a ram, seven lambs and a goat after the morning Tamid (Bamidbar 28:11–15)' }, 'Rosh Chodesh') : null,
-        h('span.mk-badge', { title: `The Levites' psalm for ${WEEKDAYS[time.weekday]} (Tamid 7:4)` }, `Psalm ${PSALM_OF_DAY[time.weekday]}`),
-        evening ? h('span.mk-badge', { title: 'The Hebrew day begins at sunset' }, 'Evening: the Hebrew date has turned') : null,
-        // the next date whose day is Rosh Chodesh (its musaf is by day), at the same hour
-        time.nextOccasion ? h('button.mk-linkbtn', { type: 'button', title: 'Go to the next Rosh Chodesh, at this hour', on: { click: () => { const tm = T(); const d = tm?.nextOccasion?.('rosh-chodesh'); if (d) tm.setDate(d); } } }, 'Next Rosh Chodesh ›') : null,
+        h('p.mk-p.mk-muted', isHe() ? hd?.he || '' : full),
+        h('p.mk-p.mk-muted', [dayName(time, badge), rc ? tr('Rosh Chodesh') : null, simple ? null : tr('The Levites sing Psalm {n}', { n: PSALM_OF_DAY[time.weekday] }), evening ? tr('After sunset it is already the next Hebrew day') : null].filter(Boolean).join(' · ')),
+        h('div.mk-go', time.dayType === 'shabbat' ? null : h('button.mk-btn', { type: 'button', on: { click: nextShabbat } }, tr('Next Shabbat')),
+          time.nextOccasion ? h('button.mk-btn', { type: 'button', on: { click: () => { const tm = T(); const d = tm?.nextOccasion?.('rosh-chodesh'); if (d) tm.setDate(d); } } }, tr('Next Rosh Chodesh')) : null),
       ]);
     }
     last = { hour: info.hour, half: info.half, date: dateKey, speed: time.speed, paused: time.paused };
@@ -464,7 +466,8 @@ export function createTimeControl(app, opts = {}) {
     ring,
     update,
     stepHours,
-    focusTarget: () => (T() ? ring : null),
+    focusTarget: () => (T() ? (simple ? slider : ring) : null),
+    openHours() { explain.open = true; requestAnimationFrame(() => explain.scrollIntoView({ block: 'start' })); },
     rebuild() { built = ''; update(true); },
   };
 }

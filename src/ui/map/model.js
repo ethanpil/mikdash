@@ -2,6 +2,7 @@
 // places, a label tier, a short label name, and a label anchor — the most open point of the part of its main box
 // that is really "it" on the plan (where a click would select it). Geometry comes only from ctx.site.zones.
 import { prettyId } from '../format.js';
+import { t, N, isHe } from '../i18n/index.js';
 
 /**
  * Zones that are a storey above or below another walkable floor. The site model gives each zone a floorZ, but the
@@ -14,15 +15,14 @@ const LEVEL = {
   'ulam-upper': 'upper', roof: 'roof', 'taim-roofs': 'roof',
   'underground-passage': 'below', 'beit-hatevilah': 'below', 'gate-chuldah-w': 'below', 'gate-chuldah-e': 'below',
 };
-export const LEVEL_TAG = { upper: 'upper', roof: 'roof', below: 'below' };
 
 export const GROUPS = [
-  { id: 'around', label: 'Around the Mount' },
-  { id: 'mount', label: 'Har HaBayit' },
-  { id: 'en', label: 'Ezrat Nashim' },
-  { id: 'azarah', label: 'The Azarah' },
-  { id: 'chambers', label: 'Chambers and gates of the Azarah' },
-  { id: 'sanctuary', label: 'The Sanctuary' },
+  { id: 'around', label: N('Around the Mount') },
+  { id: 'mount', label: N('The Temple Mount') },
+  { id: 'en', label: N('The Women’s Court') },
+  { id: 'azarah', label: N('The inner courts') },
+  { id: 'chambers', label: N('Rooms and gates round the inner court') },
+  { id: 'sanctuary', label: N('The Sanctuary') },
 ];
 /** list order inside each group: roughly the order in which a visitor meets them */
 const GROUP_OF = {
@@ -65,7 +65,8 @@ export function searchKey(s) {
   return String(s || '').normalize('NFD').replace(/[̀-֑ͯ-ׇ]/g, '').toLowerCase().replace(/[^a-z0-9א-ת]+/g, '');
 }
 
-export function createModel(ctx, data) {
+/** names(id) → { en, he }: what a place is called at the reading level in use (../plain.js) */
+export function createModel(ctx, data, names) {
   const site = ctx.site?.zones || {};
   const mount = site['har-habayit']?.boxes?.[0] || null;
   const zones = new Map();
@@ -88,7 +89,7 @@ export function createModel(ctx, data) {
       group: gi?.group || null, order: gi?.order ?? 999,
       area: area2(main),
       // filled lazily
-      anchor: null, room: null, children: null, name: null,
+      anchor: null, room: null, children: null, name: null, grid: null,
     });
   }
   const list = [...zones.values()];
@@ -187,6 +188,10 @@ export function createModel(ctx, data) {
       if (!d[k]) continue;
       d[k] = Math.min(d[k], at(i + 1, j) + 1, at(i, j + 1) + 1, at(i + 1, j + 1) + 1.4, at(i - 1, j + 1) + 1.4);
     }
+    // the zone's own ground as a summed-area table: labels.js asks whether a name lies wholly on it
+    const sum = new Uint16Array((nx + 1) * (ny + 1));
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) sum[(j + 1) * (nx + 1) + i + 1] = own[j * nx + i] + sum[j * (nx + 1) + i + 1] + sum[(j + 1) * (nx + 1) + i] - sum[j * (nx + 1) + i];
+    z.grid = { nx, ny, cw, ch, sum };
     let bi = -1, bd = -1, bc = Infinity;
     const ci = (nx - 1) / 2, cj = (ny - 1) / 2;
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -226,7 +231,7 @@ export function createModel(ctx, data) {
     return z;
   }
 
-  /** names from zone content (data.zone: real ZONE_CONTENT, else fixture names, else the id) */
+  /** names from zone content at the reading level in use */
   let named = false;
   function nameOf(z) {
     if (!named) nameAll();
@@ -240,20 +245,16 @@ export function createModel(ctx, data) {
     for (const z of list) seen.set(z.name.short, (seen.get(z.name.short) || 0) + 1);
     for (const z of list) {
       if (seen.get(z.name.short) < 2) continue;
-      const q = z.name.en.split(' — ')[1];
+      const q = isHe() ? '' : z.name.full.split(' — ')[1];
       if (q) z.name.short = `${z.name.short} (${q})`;
     }
   }
   function nameOne(z) {
-    const c = data.zone(z.id) || {};
-    const n = c.name || {};
+    z.standless = data.zone(z.id)?.stand === null;
+    const n = names(z.id), full = data.zone(z.id)?.name || {};
     const en = n.en || prettyId(z.id);
-    z.standless = c.stand === null;
-    const heShort = String(n.he || '').split(' — ')[0];
-    z.name = {
-      en, he: heShort, heFull: n.he || '', translit: n.translit || '', short: shortName(en),
-      key: searchKey(`${en} ${n.translit || ''} ${n.he || ''} ${z.id}`),
-    };
+    const mine = isHe() && n.he ? n.he : shortName(en);
+    z.name = { en, short: mine, he: isHe() ? '' : n.he || '', key: searchKey(`${en} ${full.en || ''} ${full.translit || ''} ${full.he || ''} ${z.id}`), full: full.en || en };
     return z.name;
   }
 
@@ -277,14 +278,28 @@ export function createModel(ctx, data) {
     return Number.isFinite(x0) ? [[x0 - pad, y0 - pad], [x1 + pad, y1 + pad]] : null;
   };
   /** preset extents, from the site model */
+  const boxesOf = (test) => {
+    let r = null;
+    for (const e of Object.values(ctx.site?.elements || {})) {
+      if (!e.box || !test(e.id)) continue;
+      const { min, max } = e.box;
+      if (!r) r = [[min[0], min[1]], [max[0], max[1]]];
+      else { r[0][0] = Math.min(r[0][0], min[0]); r[0][1] = Math.min(r[0][1], min[1]); r[1][0] = Math.max(r[1][0], max[0]); r[1][1] = Math.max(r[1][1], max[1]); }
+    }
+    return r;
+  };
+  const grown = (r, p) => r && [[r[0][0] - p, r[0][1] - p], [r[1][0] + p, r[1][1] + p]];
+  /** the outer walls of the courts, and the Sanctuary building on its platform */
+  const temple = boxesOf((id) => /^(azarah|en)\.wall\./.test(id)) || unionOf(['azarah', 'ezrat-nashim'], 5);
+  const building = boxesOf((id) => id === 'heichal.otem') || unionOf(['heichal', 'ulam', 'taim'], 0);
   const PRESETS = {
-    mount: { label: 'Mount', rect: unionOf(['har-habayit'], 4) || [[-10, -10], [510, 510]] },
-    courts: { label: 'Courts', rect: unionOf(['chel'], 6) || [[40, 240], [420, 420]] },
-    sanctuary: { label: 'Sanctuary', rect: unionOf(['heichal', 'ulam', 'taim', 'mesibah', 'mizbeach', 'kevesh', 'kiyor'], 6) || [[80, 280], [240, 385]] },
+    mount: { label: t('All'), rect: unionOf(['har-habayit'], 2) || [[-10, -10], [510, 510]] },
+    courts: { label: t('Courts'), rect: grown(temple, 2) || [[40, 240], [420, 420]] },
+    sanctuary: { label: t('Sanctuary'), rect: grown(boxesOf((id) => ['heichal.otem', 'altar.yesod', 'altar.kevesh', 'altar.kiyor.muchni'].includes(id)), 4) || [[80, 280], [240, 385]] },
   };
 
   return {
-    zones, list, ground, stacked: stackedList,
+    zones, list, ground, stacked: stackedList, temple, building,
     get: (id) => zones.get(id) || null,
     groundAt, stackedAt, childrenOf, anchorOf, nameOf, extent, presets: PRESETS,
     /** stacked zones over a ground zone's main box, or the ground zones under a stacked one */

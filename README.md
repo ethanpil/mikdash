@@ -31,33 +31,38 @@ tests) and `node tools/shot.mjs "<query>"` (headless screenshots). See [ARCHITEC
 
 ## Controls
 
-One control is always on screen: the **Menu** button, with a live minimap and the name of the place you stand in
-(top-left with a mouse, bottom-right on touch). Everything else is in the Menu: where you are, what is happening, the
-map, the hour, the codex, sound, settings and help. Its **Help** section lists the controls for your device (mouse and
-keyboard, touch, gamepad, screen reader). The essentials: **Esc = Menu · E / click / tap = learn about anything ·
-Go ▸ = travel.**
+Four buttons are always on screen. **Explore**: the place you are in, guided tours, places to go, people and things near
+you. **Now**: what is happening and what comes next, each with "Take me there", and moments of the day to jump to.
+**Map**: tap a place to walk there or be there at once, or look down from above. **More**: search, a dictionary, sound,
+settings, help and credits. The strip at the top names the place and the time of day.
+
+**Tap or click the ground to walk there. Drag to look round. Tap a person or a thing to learn about it.**
+
+The interface is in English and in Hebrew, with light and dark colours, four text sizes and a high-contrast option. The
+reading level is Simple (plain words) or Scholar (the Hebrew terms, measures, sources and how certain each point is).
 
 | Keyboard and mouse | |
 |---|---|
+| Click the ground | walk there (any movement key stops the walk) |
+| Drag | look round (Settings has a captured mouse instead) |
 | `W` `A` `S` `D`, or `Up`/`Down` | walk (`Left`/`Right` turn) |
 | `Shift` | hold to run |
-| Mouse | look around (click the view to capture the mouse, or drag in Settings → Look & move) |
-| `F` | fly / walk; while flying, `Space` rises, `Q` or `C` sinks |
-| `Esc` | open the Menu (frees the mouse); back one level; close |
-| `M` · `T` · `I` | the map · the hour · this place (the same key closes it) |
-| `/` or `Ctrl` `K` | search everything: places, rites, people, things, words, settings, in English, Hebrew or transliteration |
-| `?` | help: the controls for your device |
-| `P` | pause / play the clock |
-| Click, or `E` | learn about a person, an animal or a thing: its card, with Show me ▸ and Go ▸. A click on a wall or the floor captures the mouse; `E` opens anything, walls and gates too (`E` or a click aims at the centre dot while the mouse is captured) |
-| `+` `−` | faster / slower during a trip |
+| `F` | bird's-eye view, and back to walking; up there `Space` rises, `C` sinks |
+| `Esc` | back one level, then close; opens the panel when it is closed |
+| `I` · `N` · `M` · `G` | Explore · Now · Map · Settings |
+| `/` or `Ctrl` `K` | search places, services, people, things and words in English, Hebrew or transliteration |
+| `T` · `P` | exact time · stop the clock or let it run |
+| Click, or `E` | learn about a person, an animal or a thing |
+| `+` `−` | faster / slower during a walk |
+| On the map | drag, wheel or pinch; a double click or `+` `−` zooms, `0` shows all; the nearer, the more it shows |
+| `?` | help |
+| `Space` · `N` · `B` | on a tour: pause · next · back |
 
-**Touch:** drag with the left thumb to walk and with the right thumb to look; tap with two fingers to switch between
-walking and running. Tap the Menu button for the Menu; tap a wall, a gate or the floor for its name (tap the name for its
-card) and the quick chips (the hour, Map, Search); tap a person, an animal or a thing to learn about it. **Gamepad:** sticks walk and look, LT runs, Y flies, Start opens the Menu, View
-the map, X learns about what you face; in the Menu the D-pad moves, A chooses, B goes back, LB/RB change section.
+**Touch:** tap the ground to walk, drag to look; a thumb stick is in Settings. **Gamepad:** sticks walk and look, LT
+runs, Y is the bird's-eye view, Start opens the panel, View the map, X tells about what you face; in the panel the D-pad
+moves, A chooses, B goes back, LB/RB change the button.
 
-Every **Go ▸** walks, runs or moves you at once, at a pace of ½× to 10×; your choice becomes the default. Looking around
-never stops a trip; moving does.
+The site can be installed as an app; after a first visit it opens without a connection.
 
 ## Links to a time and place
 
@@ -95,13 +100,13 @@ and what the model does instead.
 Limits you should know about:
 
 - Where the authorities disagree (the shape of the Heichal, the side of the Azarah's six chambers, the single or double
-  curtain, and others) the model shows one reading. The About panel (`?`, "Where the sources differ") names the reading
-  shown and the one not shown, with sources for both.
+  curtain, and others) the model shows one reading. With the Scholar reading level, More → Learn → "Where the sources differ" names
+  the reading shown and the one not shown, with sources for both.
 - Every element of the site model is labelled `explicit` (a number stated in a source), `derived` (arithmetic from
   stated numbers), `locked` (a recorded choice between sources) or `reconstruction` (not fixed by the sources). An
   element takes the label of its weakest defining number, so many whose plan is in Middot are still `reconstruction`
   because a height or footprint is not given. Details are in [docs/site-model.md](docs/site-model.md).
-- The sources give the order of the service, and seldom its minutes. In the app each event carries a badge: "Time
+- The sources give the order of the service, and seldom its minutes. At the Scholar level each event carries a badge: "Time
   sourced", "Order sourced · minutes reconstructed" or "Time reconstructed". Clock times are shown with ≈ because the
   Mishnah counts hours. Seasonal hours follow the Vilna Gaon (sunrise to sunset is twelve hours); dawn is the sun 16.1°
   below the horizon and nightfall 8.5°.
@@ -133,8 +138,8 @@ Bundled code: [three.js](https://threejs.org/) (MIT), [three-mesh-bvh](https://g
 `third-party-licenses.md` next to the page, so the live site serves them at
 <https://mikdash.net/third-party-licenses.md>.
 
-Typefaces: Cormorant Garamond, EB Garamond and Frank Ruhl Libre, under the SIL Open Font License 1.1. The page loads
-them from Google Fonts, so visitors' browsers contact Google's font servers.
+Typeface: [Assistant](https://github.com/hafontia/Assistant), Hebrew and Latin, under the SIL Open Font License 1.1. It
+is served with the page ([licence](public/fonts/Assistant-OFL.txt)); no font service is contacted.
 
 The Hebrew of the psalms and songs is from the Westminster Leningrad Codex (public domain). Source links open on
 [Sefaria](https://www.sefaria.org/); no Sefaria text is bundled.

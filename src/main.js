@@ -72,7 +72,7 @@ function setLoading(label, frac) {
   const el = document.getElementById('boot-progress');
   if (el) el.style.width = `${Math.round(frac * 100)}%`;
   const tx = document.getElementById('boot-label');
-  if (tx && label) tx.textContent = label;
+  if (tx && label) tx.title = label; // (the words on screen are index.html's, plain and in the visitor's language)
 }
 
 /**

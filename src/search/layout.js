@@ -1,4 +1,4 @@
-// The wrong keyboard layout (docs/console-design.md §4.4): a query typed with the Israeli layout (SI-1452) while meaning
+// The wrong keyboard layout (docs/interface-core.md §4.4): a query typed with the Israeli layout (SI-1452) while meaning
 // Latin letters, or the reverse. `nzcj` → מזבח; `שךאשר` → altar.
 const PAIRS = "q/ w' eק rר tא yט uו iן oם pפ aש sד dג fכ gע hי jח kל lך ;ף zז xס cב vה bנ nמ mצ ,ת .ץ";
 

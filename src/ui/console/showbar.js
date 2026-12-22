@@ -1,10 +1,11 @@
-// The Show-me bar (console §3.3.7, §4.1): what the inspect core's director is doing — "Skipping ahead 14 min",
-// "Rewinding to ≈07:43", "Tomorrow, ≈07:40" — with progress (sim time in a warp; indeterminate in a jump), Skip and
-// Cancel. After arrival a chip "Showing: X · ↶ Back to 08:39 at Ezrat Nashim" for 30 s; then the Back chip lives in the
-// header's clock block and the beacon's wake row until the next trip or show, or for 10 min.
+// The bar shown while the inspect core's director takes you to a moment ("Take me there"): what is coming, the change of
+// time in words, progress, Skip and Cancel. After arrival a chip offers the way back to where and when you were, for 30 s;
+// until the next trip or show, or for 10 minutes, the Now panel offers it too (showBack).
 import { h, setText } from '../dom.js';
 import { ico } from './icons.js';
 import { clock, wrap } from '../format.js';
+import { t, tn, isHe } from '../i18n/index.js';
+import { partOfDay } from '../plain.js';
 
 const CHIP_MS = 30000;
 const BACK_MS = 600000;
@@ -13,11 +14,11 @@ const BACK_MS = 600000;
  * ("Wednesday 4 Nov") */
 export function dayText(fromDate, toDate) {
   const d0 = Date.parse(`${fromDate}T12:00:00Z`), d1 = Date.parse(`${toDate}T12:00:00Z`);
-  if (!Number.isFinite(d0) || !Number.isFinite(d1)) return 'Another day';
+  if (!Number.isFinite(d0) || !Number.isFinite(d1)) return t('Another day');
   const n = Math.round((d1 - d0) / 864e5);
-  if (n === 1) return 'Tomorrow';
-  if (n === -1) return 'Yesterday';
-  return new Date(d1).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  if (n === 1) return t('Tomorrow');
+  if (n === -1) return t('Yesterday');
+  return new Date(d1).toLocaleDateString(isHe() ? 'he-IL' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
 export function createShowBar(app) {
@@ -26,61 +27,57 @@ export function createShowBar(app) {
   const mode = h('span.mk-show__mode');
   const fill = h('i.mk-show__fill');
   const track = h('span.mk-show__track', fill);
-  const skip = h('button.mk-hbtn', { type: 'button', on: { click: () => ctx.inspect?.show?.skip?.() } }, ico('skip'), h('span', 'Skip'));
-  const cancel = h('button.mk-hbtn', { type: 'button', on: { click: () => ctx.inspect?.show?.cancel?.() } }, ico('close'), h('span', 'Cancel'));
-  const bar = h('div.mk-showbar.mk-glass.mk-live', { hidden: true, role: 'group', 'aria-label': 'Show me' },
-    h('div.mk-show__line', ico('show'), title), h('div.mk-show__ctl', mode, track, skip, cancel));
-  const chipTxt = h('span');
-  const chipBack = h('span.mk-showchip__back', 'Back');
-  const chip = h('div.mk-showchip.mk-glass.mk-live', { hidden: true },
-    chipTxt, h('button.mk-hbtn', { type: 'button', on: { click: () => ctx.inspect?.back?.() } }, ico('back'), chipBack));
-  const veilTxt = h('div.mk-veiltxt', { 'aria-hidden': 'true' }, h('span.mk-veiltxt__glyph', { html: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="none" stroke="#d4a640" stroke-width="1.5"/><path d="M20 20L20 8" stroke="#f2d38a" stroke-width="2" stroke-linecap="round"/><path d="M5 20h30" stroke="rgba(212,166,64,.4)"/></svg>' }), h('span.mk-veiltxt__t'));
+  const skip = h('button.mk-btn', { type: 'button', on: { click: () => ctx.inspect?.show?.skip?.() } }, ico('skip'), h('span', t('Skip')));
+  const cancel = h('button.mk-btn', { type: 'button', on: { click: () => ctx.inspect?.show?.cancel?.() } }, ico('close'), h('span', t('Cancel')));
+  const bar = h('div.mk-hud.mk-showbar.mk-live', { hidden: true, role: 'group', 'aria-label': t('On the way') },
+    h('div.mk-show__line', title, mode), track, h('div.mk-hud__acts', skip, cancel));
+  const chipTxt = h('span.mk-showchip__t');
+  const chip = h('div.mk-hud.mk-showchip.mk-live', { hidden: true },
+    chipTxt, h('div.mk-hud__acts', h('button.mk-btn', { type: 'button', on: { click: () => { chip.hidden = true; ctx.inspect?.back?.(); } } }, ico('back'), h('span', t('Take me back')))));
+  const veilTxt = h('div.mk-veiltxt', { 'aria-hidden': 'true' }, h('span.mk-veiltxt__t'));
   const live = h('div.sr-only', { 'aria-live': 'polite' });
 
   let phase = null, backUntil = 0, chipTimer = 0, lastLabel = '';
   const active = () => phase && !['done', 'cancelled', 'failed', 'showing'].includes(phase);
 
+  /** the change of time in words: "20 minutes later" · "Early morning, ≈ 06:12" */
   function modeText(s) {
     if (!s) return '';
     const from = s.from || {}, to = s.target || {};
-    if (to.date && from.date && to.date !== from.date) return `${dayText(from.date, to.date)}, ≈ ${clock(to.t)}`;
-    if (s.mode === 'warp') return `Skipping ahead ${Math.max(1, Math.round(wrap((to.t ?? 0) - (from.t ?? 0))))} min`;
-    if (s.mode === 'jump') return wrap((to.t ?? 0) - (from.t ?? 0)) > 720 ? `Rewinding to ≈ ${clock(to.t)}` : `Skipping to ≈ ${clock(to.t)}`;
-    if (s.mode === 'now') return 'Watching now';
-    return '';
+    const at = `${partOfDay(ctx.time, to.t)}, ≈ ${clock(to.t)}`;
+    if (to.date && from.date && to.date !== from.date) return `${dayText(from.date, to.date)} · ${at}`;
+    if (s.mode === 'warp') { const m = Math.max(1, Math.round(wrap((to.t ?? 0) - (from.t ?? 0)))); return tn(m, 'One minute later', '{n} minutes later'); }
+    return s.mode === 'jump' ? at : '';
   }
+  /** what the show is of: a rite by its name at the reading level, else the inspect core's label */
+  const nameOf = (e, s) => app.eventName(app.findEvent(s?.action?.eventId)) || app.labelOf(e) || app.labelOf(s);
 
   ctx.bus.on('inspect:show', (e) => {
     const s = ctx.inspect?.show;
     const prev = phase;
     phase = e?.phase || s?.phase || null;
-    const label = e?.label?.en || s?.label?.en || '';
+    const label = nameOf(e, s);
     if (label) lastLabel = label;
     if (phase === 'showing') {
       bar.hidden = true;
       backUntil = performance.now() + BACK_MS;
-      // "Showing: X · ↶ Back to 08:39 at Ezrat Nashim" (§4.1): the Back button carries the place and hour it returns to
-      setText(chipTxt, `Showing: ${lastLabel}`);
-      // (phones: "Back to 04:37" — the place squeezed "Showing: …" to its first word; the title keeps it)
-      const bl = ctx.inspect?.backLabel?.en || 'Back';
-      setText(chipBack, app.layout.isSheet ? bl.replace(/\s+at\s+.*$/, '') : bl);
-      chipBack.parentElement.title = bl;
+      setText(chipTxt, lastLabel);
       chip.hidden = !ctx.inspect?.canBack;
       clearTimeout(chipTimer);
       chipTimer = setTimeout(() => { chip.hidden = true; }, CHIP_MS);
-      say(`Showing ${lastLabel}`);
+      say(t('Here it is: {name}', { name: lastLabel }));
     } else if (phase === 'done' || phase === 'cancelled' || phase === 'failed') {
       bar.hidden = true;
       if (phase !== 'done') { chip.hidden = true; }
-      if (phase === 'failed') app.toast('That moment could not be shown');
+      if (phase === 'failed') app.toast(t('That moment could not be shown'));
     } else if (phase) {
       bar.hidden = false;
       chip.hidden = true;
-      setText(title, label ? `Showing ${label.replace(/^([A-Z])(?=[a-z])/, (c) => c.toLowerCase())}` : 'Show me');
-      setText(mode, modeText(s) || (e?.mode === 'warp' ? 'Skipping ahead' : ''));
+      setText(title, label || t('On the way'));
+      setText(mode, modeText(s));
       skip.hidden = !(s?.mode === 'warp' && typeof s.skip === 'function');
       if (prev !== phase && phase === 'warping') say(`${modeText(s)}: ${label}`);
-      if (prev !== phase && phase === 'jumping') say(`Clock set to about ${clock(s?.target?.t)}, showing ${label}`);
+      if (prev !== phase && phase === 'jumping') say(`${modeText(s)}: ${label}`);
     }
     app.root.classList.toggle('mk-showing', !!active());
     veil(phase === 'jumping' || phase === 'placing', s);
@@ -95,10 +92,10 @@ export function createShowBar(app) {
     veilTxt.classList.toggle('on', on);
     if (on) {
       const newDay = s?.target?.date && s?.from?.date && s.target.date !== s.from.date;
-      veilTxt.querySelector('.mk-veiltxt__t').textContent = newDay ? 'Preparing that day\'s service…' : (lastLabel || '');
+      veilTxt.querySelector('.mk-veiltxt__t').textContent = newDay ? t('Preparing that day…') : (lastLabel || '');
     }
   }
-  const say = (t) => { setText(live, ''); requestAnimationFrame(() => setText(live, t)); };
+  const say = (v) => { setText(live, ''); requestAnimationFrame(() => setText(live, v)); };
   // a new trip ends the Back chip's life
   ctx.bus.on('travel:start', () => { backUntil = 0; chip.hidden = true; });
 

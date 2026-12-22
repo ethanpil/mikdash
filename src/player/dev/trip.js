@@ -1,4 +1,4 @@
-// Travel acceptance (docs/console-design.md §6.3.1, AC-11, AC-12): trips at every way and pace over six routes, stepped
+// Travel acceptance (docs/interface-core.md §6.3.1, AC-11, AC-12): trips at every way and pace over six routes, stepped
 // by hand on a virtual 60 Hz clock (ctx.player._hold / _tick), so the walk is measured in walking time whatever the
 // machine's frame rate. Checks per trip: arrival; no tunnelling (the body never inside a collider; no straight step
 // passes through one); the walk to the stand takes the 1× walk's time / pace within ±15 % for paces ≤ 5 (the absolute

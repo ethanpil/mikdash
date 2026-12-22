@@ -1,12 +1,14 @@
+import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { defineConfig } from 'vite';
 
 // perf-1: the boot imports each system's chunk only when that system starts (time, env, render, player, people, sim and
 // its ~25 choreography chunks, audio, ui): a waterfall of round trips on the network. This lists those chunks in a
 // <meta name="mk-boot-chunks"> tag; main.js modulepreloads them (fetch + parse, no evaluation) as the boot begins, so
 // they arrive while the world is built. Optional chunks stay on demand: the post pipeline (medium+, main.js preloads it
-// when the tier needs it), debug overlays, the people demo, the materials preview and
-// photo mode.
-const OPTIONAL = /\/(debug|demo|preview|testscene)\.js$|\/render\/post\.js$|\/dev\/|\/photo\//;
+// when the tier needs it), debug overlays, the people demo, the materials preview, photo mode, the Hebrew of the
+// interface and the tours' texts.
+const OPTIONAL = /\/(debug|demo|preview|testscene)\.js$|\/render\/post\.js$|\/dev\/|\/photo\/|\/i18n\/he\.js$|\/tours\/data\//;
 
 function bootChunks() {
   return {
@@ -53,10 +55,30 @@ function siteUrl() {
   };
 }
 
+// The offline copy (src/pwa/sw.js): the list of the built files, and a version made from their names and the page itself.
+function serviceWorker() {
+  return {
+    name: 'mikdash-service-worker',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle: {
+      order: 'post',
+      handler(_, bundle) {
+        const files = Object.keys(bundle).filter((f) => /^assets\/.*\.(js|css|woff2|wasm)$/.test(f)).sort();
+        const page = String(bundle['index.html']?.source || '');
+        const version = createHash('sha256').update(`${files.join()}|${page}`).digest('hex').slice(0, 12);
+        const source = fs.readFileSync(new URL('./src/pwa/sw.js', import.meta.url), 'utf8')
+          .replace("'__MK_VERSION__'", JSON.stringify(version)).replace('__MK_FILES__', JSON.stringify(files));
+        this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+      },
+    },
+  };
+}
+
 // base './' so the build works under GitHub Pages' /mikdash/ subpath and locally.
 export default defineConfig({
   base: './',
-  plugins: [siteUrl(), bootChunks()],
+  plugins: [siteUrl(), bootChunks(), serviceWorker()],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 2000,

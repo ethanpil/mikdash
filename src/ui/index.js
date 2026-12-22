@@ -1,32 +1,18 @@
-// UI system (ARCHITECTURE.md §13; the Luach console, docs/console-design.md).
+// The interface (ARCHITECTURE.md §13; docs/console-design.md).
 //   ctx.settings = { get(key), set(key, value), all(), defs, define(def), isSet(key) }   localStorage 'mikdash.<key>';
 //                  bus 'settings:change'
 //   ctx.ui       = { toast(msg, ms?), fade(to, ms) | fade(ms) -> Promise, open(section, opts?), close(), toggle(section),
-//                    panel, hints(on), enter(), card(ref | hit), search(q?, { scope }), banner(zone | {en, he}, { kind }),
-//                    modules, console, map }   sections: 'here' | 'happening' | 'map' | 'time' | 'learn' | 'listen' |
-//                    'settings' | 'help' (+ legacy 'info' → here, 'about' → learn)
+//                    panel, hints(on), enter(), card(ref | hit), search(q?, { scope }), banner(zone | {en, he}),
+//                    tour(id), moment(id), setLanguage('en'|'he'), setLevel('simple'|'scholar'), modules, console, map }
+//                    sections: 'explore' | 'now' | 'map' | 'more', and the pages 'tours' | 'places' | 'nearby' | 'order' |
+//                    'moments' | 'time' | 'listen' | 'learn' | 'settings' | 'help' | 'about' (older names still work:
+//                    'here' and 'info' → explore, or a place's card with { zone }; 'happening' → now)
 // fade(to 0..1, ms) moves the black veil (the player's teleport contract: fade(1, 220) … fade(0, 320));
 // fade(ms) alone dips to black, resolves when black, then lifts by itself.
-// Nothing is mounted when ctx.params.ui is false (shot=1 or ui=0); the UI code is then never loaded.
+// A change of language or reading level mounts the interface again in place; ctx.ui stays the same object.
+// Nothing is mounted when ctx.params.ui is false (shot=1 or ui=0); the interface's code is then never loaded.
 import { createSettings } from './settings.js';
-
-const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500'
-  + '&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Frank+Ruhl+Libre:wght@400;500;700&display=swap';
-
-/** Web fonts as a script-inserted <link> (never render- or boot-blocking; display=swap; Georgia/David until then). */
-function loadFonts() {
-  if (document.querySelector('link[data-mk-fonts]')) return;
-  const link = (rel, href, cors) => {
-    const l = document.createElement('link');
-    l.rel = rel;
-    l.href = href;
-    if (cors) l.crossOrigin = 'anonymous';
-    return l;
-  };
-  const sheet = link('stylesheet', FONTS_URL);
-  sheet.setAttribute('data-mk-fonts', '');
-  document.head.append(link('preconnect', 'https://fonts.googleapis.com'), link('preconnect', 'https://fonts.gstatic.com', true), sheet);
-}
+import { setLang } from './i18n/index.js';
 
 export async function init(ctx) {
   const p = ctx.params || {};
@@ -46,20 +32,30 @@ export async function init(ctx) {
     const noModules = { register: () => () => {}, unregister() {}, has: () => false, get: () => null };
     ctx.ui = {
       toast() {}, fade: async () => {}, open: () => false, close() {}, toggle() {}, panel: null, hints() {}, enter() {}, enabled: false,
-      card: () => false, search() {}, banner() {}, modules: noModules, console: null, map: null,
+      card: () => false, search() {}, banner() {}, tour: async () => false, moment: async () => false, setLanguage() {}, setLevel() {},
+      modules: noModules, console: null, map: null,
     };
     return;
   }
 
-  loadFonts(); // not awaited: nothing network-bound may stand in front of init's return
-  const { mountUi } = await import('./app.js');
-  const ui = mountUi(ctx);
-  ui.enabled = true;
-  ctx.ui = ui;
+  const [{ mountUi }] = await Promise.all([import('./app.js'), setLang(ctx.settings.get('language')).catch((e) => console.error('[ui] language', e))]);
+  let ui = null;
+  const mount = (keep) => { ui = mountUi(ctx, { keep, remount }); };
+  async function remount(keep) {
+    try { await setLang(ctx.settings.get('language')); } catch (e) { console.error('[ui] language', e); ui.toast('The language could not be loaded. Check the connection and try again.'); return; }
+    ui.dispose();
+    mount(keep);
+  }
+  mount(null);
+  // callers keep ctx.ui: it reads through to whichever mount is current
+  ctx.ui = new Proxy({ enabled: true }, {
+    get: (o, k) => (k in o ? o[k] : ui[k]),
+    set: (o, k, v) => { o[k] = v; return true; },
+    has: (o, k) => k in o || k in ui,
+  });
 
-  // the screenshot tool's --keep-ui mode waits for __mikdashReady, which main.js only sets for shot=1.
-  // Wait for the fonts so shots show the real faces, but never longer than 5 s (offline / slow fonts host).
-  // (perf-1: from the first drawn frame — main.js compiles the shaders between 'ready' and 'firstFrame')
+  // the screenshot tool's --keep-ui mode waits for __mikdashReady, which main.js only sets for shot=1: some frames after
+  // the first drawn one (main.js compiles the shaders between 'ready' and 'firstFrame'), with the typeface in
   ctx.bus.on('firstFrame', () => {
     let n = 0;
     const wait = () => {

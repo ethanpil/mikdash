@@ -1,6 +1,5 @@
-// Read-side adapter over ctx.schedule (§9), ctx.zones (§8) and ctx.time (§6), with the UI fixtures as a fallback
-// while those subsystems are still stubs. Everything here is a pure function of (date, t) + settings.
-import { FIXTURE_EVENTS, FIXTURE_ZONES, ZONE_NAMES } from './fixtures.js';
+// Read-side adapter over ctx.schedule (§9), ctx.zones (§8) and ctx.time (§6): every read is guarded, so a
+// missing piece shows as nothing. Everything here is a pure function of (date, t) + settings.
 import { zoneAtSite } from '../data/site.js';
 import { w2m } from '../core/units.js';
 import { wrap, prettyId } from './format.js';
@@ -38,11 +37,8 @@ export function createData(ctx) {
   const unwrap = (r) => (r && r.event && !r.id ? r.event : r);
 
   const data = {
-    /** true while the UI is showing sample events */
-    get fixtureEvents() { return !(ctx.schedule?.events?.length); },
-    get fixtureZones() { return !hasZoneContent(); },
 
-    events() { return ctx.schedule?.events?.length ? ctx.schedule.events : FIXTURE_EVENTS; },
+    events() { return ctx.schedule?.events || []; },
 
     /** { t0, t1 } minutes for an event on the current date (cached per date, by event id) */
     times(ev) {
@@ -52,7 +48,7 @@ export function createData(ctx) {
       if (Number.isFinite(ev.t0)) return { t0: ev.t0, t1: Number.isFinite(ev.t1) ? ev.t1 : wrap(ev.t0 + 15) };
       const key = time.dateString || '';
       if (key !== cacheDate) { timeCache.clear(); cacheDate = key; }
-      const id = ev.id ?? ev; // ids are stable across calls; objects without one are rare fixtures
+      const id = ev.id ?? ev; // ids are stable across calls
       if (timeCache.has(id)) return timeCache.get(id);
       let t0 = time.resolve?.(ev.when?.start);
       let t1 = time.resolve?.(ev.when?.end);
@@ -198,14 +194,11 @@ export function createData(ctx) {
       return best;
     },
 
-    /** content for a zone (real ZONE_CONTENT, else fixture) merged with a fallback name */
+    /** the written content of a zone (ZONE_CONTENT), or its id as a name */
     zone(id) {
       if (!id) return null;
       const real = realZone(id);
-      if (real) return { id, ...real, name: { ...(ZONE_NAMES[id] || {}), ...(real.name || {}) }, fixture: false };
-      if (!hasZoneContent() && FIXTURE_ZONES[id]) return { id, ...FIXTURE_ZONES[id], fixture: true };
-      const n = ZONE_NAMES[id];
-      return { id, name: n ? { ...n } : { en: prettyId(id) }, fixture: !hasZoneContent() };
+      return real ? { id, ...real } : { id, name: { en: prettyId(id) } };
     },
 
     /** a chamber half in kodesh and half in chol (its content says so: Lishkat HaGazit, Beit HaMoked): one rung does
@@ -229,14 +222,6 @@ export function createData(ctx) {
   function contentSource() {
     const z = ctx.zones;
     return z?.content || z?.ZONE_CONTENT || null;
-  }
-  function hasZoneContent() {
-    const z = ctx.zones;
-    if (!z) return false;
-    if (contentSource() && Object.keys(contentSource()).length) return true;
-    if (typeof z.info === 'function' || typeof z.get === 'function') return true;
-    const l = z.list;
-    return Array.isArray(l) ? l.some((o) => o && typeof o === 'object' && o.name) : !!(l && typeof l === 'object' && Object.keys(l).length);
   }
   function realZone(id) {
     const z = ctx.zones;

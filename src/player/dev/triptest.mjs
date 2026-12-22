@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Travel tests (docs/console-design.md §6.3.1): first the route-places unit checks in node (trip.js), then the
+// Travel tests (docs/interface-core.md §6.3.1): first the route-places unit checks in node (trip.js), then the
 // in-page acceptance script src/player/dev/trip.js through the sim runner (its own Vite server and headless Edge).
 //   node src/player/dev/triptest.mjs [--unit] ["<extra query>"]     e.g. "troutes=tunnel&tpaces=1,10"
 import { spawnSync } from 'node:child_process';

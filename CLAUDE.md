@@ -164,15 +164,27 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   `#include <lights_physical_fragment>` and writes the surface down instead of lighting it; the same twins drawn as points
   read back every vertex (skinned, instanced). A lit material whose shader loses that include or `mvPosition` breaks it.
   Check the tracer with `node src/photo/dev/check.mjs` (known answers, minutes, no app boot; docs/decisions/photo-mode.md).
-- UI is the Luach console (docs/console-design.md): one always-on Menu beacon, Esc as the only key to remember,
-  one card system for every subject, a module registry for new sections (narration mounts in Listen). Inspect is
-  CPU picking (no GPU queries); its describer and content load after firstFrame so cold boot does not regress.
-- A free click or tap on structure (walls, gates, chambers, stairs, floors) is scenery: a click captures the mouse, a
-  tap wakes the Menu with a name chip that opens the card; E, an aimed click and Nearby open anything
-  (`ui/console/pickui.js`). Event rows lead with Show me (gold); a clock jump of more than an hour is never a primary
-  button. On phones the Map hosts the travel bar only while it really covers the world (not at its mini detent), and a
-  Show me drops the sheet to mini before framing. Glosses come from the glossary's first clause (`console/gloss.js`),
-  never a second word list (docs/decisions/ux-audit.md, phase 2).
+- The interface is four labelled buttons (Explore, Now, Map, More), the place strip and nothing else on screen in play
+  (docs/console-design.md; the cores under it in docs/interface-core.md). A new feature is a page, a card section or a
+  module of the registry, never another button on the view. Nothing of it runs before `firstFrame`; the map's raster, the
+  search index and the card texts wait for the boot's compile queue to drain. Inspect is CPU picking (no GPU queries).
+- The map (`ui/mappanel.js`, `ui/map/`): a gesture moves one layer by a transform and draws nothing; the plan is redrawn in
+  small steps once the view is still. Detail comes by scale, only from `site.js` or the built scene. A name or badge that
+  cannot keep 12 px clear is left out, never squeezed in. Speed is pass/fail: run `node src/ui/dev/maptest.mjs` after any
+  change (docs/console-design.md "The map").
+- Every interface string goes through `t()` (`src/ui/i18n/`): the English is the key, the Hebrew in `he.js`;
+  `node src/ui/dev/i18ntest.mjs` fails on a missing one. A change of language or reading level mounts the interface again
+  in place, so parts take their bus and engine from the scoped `app.ctx`, and `ctx.ui` is a proxy: never keep a reference
+  to what it returned. CSS uses logical properties only (Hebrew mirrors by itself).
+- Simple is the default reading level: plain names and texts come from `src/data/plain.js`, no badges, no transliteration
+  without its meaning. Scholar shows the full data.
+- A tap or click on open ground walks there (`app.walkTo`), on a person or a thing opens its card, on a wall names it.
+  Dragging looks; the captured mouse and the thumb stick are settings. A phone's sheet closes when a walk or a Show me
+  starts. Anything that opens over the view must respect `app.layout.free`.
+- Tours (`src/tours/data/`) say only what the project's data supports, each stop with a primary source; check a changed
+  stop's view with a screenshot. `src/data/pictures.js` and `public/assets/ui/` are written by `tools/bake/ui-pictures.mjs`.
+- After any interface change run `node src/ui/dev/consoletest.mjs` (behaviour, then an audit of contrast, sizes, names and
+  overflow over six window sizes, both languages and themes, 100 and 150 % text).
 - Occasions: `ctx.time.occasions` (Rosh Chodesh = the 1st of a month only, never 1 Tishrei: in the Temple the musaf
   was offered on one day, Rambam Kiddush HaChodesh 3:5–6) are orthogonal to `dayType`; events take `occasion` /
   `byOccasion` and are read through `eventsFor(dayType, time)`. Rosh Chodesh's limbs are laid on the altar top between
@@ -201,7 +213,7 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
 
 ## Tools
 - README.md is the public page on GitHub: its controls, URL parameters and credits mirror `src/ui/controls.js`,
-  `src/core/params.js` and the About panel (`src/ui/aboutpanel.js`). Update it when those change. Its three
+  `src/core/params.js` and the About page (`src/ui/pages/about.js`). Update it when those change. Its three
   absolute links (live site, example, licence texts) hard-code `https://mikdash.net/`: change them if the domain
   changes (the share cards follow the deploy on their own).
 - Hosting: GitHub Pages deployed by `.github/workflows/deploy.yml`, custom domain `mikdash.net`. The domain lives in the

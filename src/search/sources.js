@@ -1,4 +1,4 @@
-// The built-in search sources (docs/console-design.md §6.3.2): places (ZONE_CONTENT), things (site elements of the
+// The built-in search sources (docs/interface-core.md §6.3.2): places (ZONE_CONTENT), things (site elements of the
 // pickable kinds plus objects.js titles and aka), the day's rites and the occasional ones, the live offerings in
 // progress or coming (dynamic schedule events), offering types, roles and words (the glossary). Everything comes from the
 // data modules handed in, so the same code runs in the app (index.js) and in node (dev/searchtest.mjs).

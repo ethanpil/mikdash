@@ -1,4 +1,4 @@
-// Trips (docs/console-design.md §4.3, §4.5, §6.3.1): the bookkeeping of one goTo — its route as a polyline of world
+// Trips (docs/interface-core.md §4.3, §4.5, §6.3.1): the bookkeeping of one goTo — its route as a polyline of world
 // feet points, the places (zones) the route crosses, sampled every 0.5 m and with runs under 1 m merged so a wall or a
 // gateway never flickers, and the crossings as the walker's distance along the route grows. Pure: no bus, no physics;
 // goto.js feeds it and emits the travel:* events. Node-testable (src/player/dev/triptest.mjs runs its unit part).

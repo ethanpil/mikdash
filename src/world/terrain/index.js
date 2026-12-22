@@ -163,6 +163,7 @@ export async function build(ctx) {
   // ---------------------------------------------------------------- rocks, terraces, gardens; city massing and trees
   const feat = buildFeatures(ctx, T, kit, group, detail);
   const city = buildCity(ctx, T, kit, detail);
+  ctx.landMap = { houses: city.quads, streets: [...T.plan.streets, T.plan.parahPath], plaza: T.plan.plaza };
   // perf-cpu round 2: the landscape's merged batches (the city's rubble, ashlar and roofs, the terraces, the streets) in
   // cells round the Mount (world/sectors.js), so three culls what is behind the viewer; colliders were registered whole
   const kg = kit.build();

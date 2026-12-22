@@ -1,0 +1,9 @@
+/* The interface's look (docs/console-design.md): warm white limestone panels, near-black warm ink, techelet for what can
+   be pressed, gold only for what is happening now. All sizes are in rem: 1rem = 17 px × the Text size setting. Layout
+   uses logical properties throughout, so the Hebrew interface mirrors by itself. */
+@import './base.css';
+@import './shell.css';
+@import './pages.css';
+@import './world.css';
+@import './map.css';
+@import './time.css';

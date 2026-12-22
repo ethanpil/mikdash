@@ -1,22 +1,23 @@
-// Activity markers (console §3.6), replacing the floating tags: at most 3, for active events whose place is within
+// Marks over what is going on (Settings, "Names in the view"; off by default): at most 3, for active events whose place is within
 // 80 m and in line of sight (one physics raycast per candidate at 2 Hz). Beyond 25 m a marker is a 10 px gold diamond;
 // its label shows within 25 m, on hover, on keyboard focus or under the reticle — and never more than one label in the
 // centre 40 % of the screen. A click or tap opens the event card. Positioned by transform (camera matrices, no WebGL).
 import { Vector3 } from 'three';
 import { h } from '../dom.js';
+import { t } from '../i18n/index.js';
 import { m2w } from '../../core/units.js';
 
 const MAX = 3, RANGE = 80, NEAR = 25, LABEL_W = 220;
 
 export function createMarkers(app) {
   const { ctx, data } = app;
-  const layer = h('div.mk-markers', { 'aria-label': 'Activity nearby', role: 'group' });
+  const layer = h('div.mk-markers', { 'aria-label': t('Happening near you'), role: 'group' });
   const items = new Map(); // ev.id -> { el, txt, ev, pos, on, … }
   const v = new Vector3(), dir = new Vector3();
   let hidden = false, slow = 1, hoverId = null;
 
   function make(ev, p) {
-    const txt = h('span.mk-marker__t', ev.title?.en || ev.id);
+    const txt = h('span.mk-marker__t', app.eventName(ev));
     const el = h('button.mk-marker', {
       type: 'button', tabindex: '-1', 'aria-hidden': 'true', 'data-ev': ev.id,
       on: {
@@ -25,7 +26,7 @@ export function createMarkers(app) {
         focus: () => { hoverId = ev.id; }, blur: () => { if (hoverId === ev.id) hoverId = null; },
       },
     }, h('span.mk-marker__d'), txt);
-    el.setAttribute('aria-label', `${ev.title?.en || ev.id}: happening now. Open its card`);
+    el.setAttribute('aria-label', `${app.eventName(ev)}: ${t('Happening now')}`);
     layer.append(el);
     return { el, txt, ev, pos: m2w(p[0], p[1], (p[2] ?? 16) + 3), on: false, vis: false, tf: '', lbl: null };
   }
@@ -65,7 +66,6 @@ export function createMarkers(app) {
     const cx0 = W * 0.3, cx1 = W * 0.7, cy0 = H * 0.3, cy1 = H * 0.7;
     let centreLabel = false;
     const locked = !!ctx.player?.locked;
-    const bn = app.banner?.rect?.() || null; // a label never runs under the area banner (it stays a diamond)
     // nearest first, so the nearest gets the centre's one label
     const list = [...items.values()].map((it) => ({ it, d: cam.position.distanceTo(it.pos) })).sort((a, b) => a.d - b.d);
     for (const { it, d } of list) {
@@ -92,7 +92,6 @@ export function createMarkers(app) {
       const lw = it.lw || LABEL_W;
       let left = false;
       if (lbl && x + 12 + lw > W - fr.r - 6) { if (x - 12 - lw >= fr.l + 6) left = true; else lbl = false; }
-      if (lbl && bn && (left ? x - 12 - lw : x - 10) < bn.r && (left ? x + 10 : x + 12 + lw) > bn.l && y - 16 < bn.b && y + 16 > bn.t) lbl = false;
       if (left !== it.left) { it.left = left; it.el.classList.toggle('is-left', left); }
       if (lbl !== it.lbl) { it.lbl = lbl; it.el.classList.toggle('is-label', lbl); }
     }

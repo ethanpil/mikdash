@@ -1,5 +1,7 @@
 // Last input → #ui-root[data-input] = mouse | touch | keyboard | pad (console §1.1: key caps follow the last input).
 // The gamepad module reports pad input through set('pad'); PlayStation pads swap the glyphs (padKind 'ps').
+import { listen } from '../dom.js';
+
 
 const PS = /054c|playstation|dualsense|dualshock/i;
 
@@ -34,7 +36,7 @@ export function createInputMode(root, { coarse }) {
   // the mouse is told by pointer events of type 'mouse' only: mobile browsers fire a compatibility mousemove at every
   // tap, which must not turn a phone's key caps into Esc / T / M. A tiny jitter is not a switch either (a pad user's desk)
   let mx = null, my = null, touchAt = -1e9;
-  addEventListener('pointermove', (e) => {
+  listen(window, 'pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
     // (with the pointer captured the position stands still; movementX / Y carry the motion)
     const moved = document.pointerLockElement ? Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0)
@@ -42,13 +44,13 @@ export function createInputMode(root, { coarse }) {
     mx = e.screenX; my = e.screenY;
     if (moved > 6 && performance.now() - touchAt > 800) set('mouse');
   }, { passive: true, capture: true });
-  addEventListener('pointerdown', (e) => {
+  listen(window, 'pointerdown', (e) => {
     if (e.pointerType === 'mouse') { if (performance.now() - touchAt > 800) set('mouse'); return; }
     touchAt = performance.now();
     set('touch');
   }, { passive: true, capture: true });
   const textField = (t) => !!t?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
-  addEventListener('keydown', (e) => {
+  listen(window, 'keydown', (e) => {
     if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta') return;
     // a soft keyboard typing into the search (or composing) says nothing about the device in hand
     if (e.isComposing || e.key === 'Unidentified' || e.key === 'Process' || ((mode === 'touch') && textField(e.target))) return;

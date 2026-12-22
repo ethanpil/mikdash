@@ -2,6 +2,8 @@
 
 Everything under `public/assets/` is made by the scripts in `tools/bake/` from the sources below.
 
+## The world
+
 | Files | Made from | Licence |
 | --- | --- | --- |
 | `gi/` | Our own geometry, path-traced (`gi.cpp`, `gi-pack.py`) | ours |
@@ -23,3 +25,13 @@ To rebuild the smoke (same needs; about 10 minutes on 4 cores, 1 GB of RAM; `--p
 the app):
 
     python3 tools/bake/smoke.py
+
+## Interface
+
+| Files | Source | Licence |
+| --- | --- | --- |
+| `public/fonts/assistant-*-wght-normal.woff2` | The Assistant typeface by Ben Nathan (Hebrew) and Paul D. Hunt (Latin, from Source Sans), variable weight; the Hebrew, Latin and Latin Extended subsets of the npm package `@fontsource-variable/assistant` | SIL Open Font License 1.1 (`public/fonts/Assistant-OFL.txt`) |
+| `public/icons/mark.svg`, `public/brand/logo.svg` | The logo, "The front at sunrise": drawn for this project from Middot 3:7 and 4:6–7 | the project's own |
+| `public/icons/*.png` | Made from `mark.svg` by `node tools/bake/icons.mjs` | the project's own |
+| `public/assets/welcome/wide.webp`, `tall.webp` | One daylight picture of the scene itself, behind the loading bar and the first screen, made by `node tools/bake/welcome.mjs` | the project's own |
+| `public/assets/ui/*.webp` | Pictures of the scene itself, for the cards of places, tours and moments, made by `node tools/bake/ui-pictures.mjs` | the project's own |

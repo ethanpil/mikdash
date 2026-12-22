@@ -1,4 +1,4 @@
-// The search engine (docs/console-design.md §6.3.2): document sources, prepared fields, ranking. No DOM, no ctx: index.js
+// The search engine (docs/interface-core.md §6.3.2): document sources, prepared fields, ranking. No DOM, no ctx: index.js
 // wires it to the app (idle building, the bus, live sources), dev/searchtest.mjs to the data modules in node.
 //
 // Matching, per field (the best tier wins): exact 1.00 · prefix of the field 0.90 · every query token a prefix of a field

@@ -1,74 +1,68 @@
-// ONE card renderer (console §3.3.6) for every subject: a person, an animal, an object, a place, a rite, an offering
-// type, a word, a role. The skeleton: a type chip; the title (Hebrew large, English, transliteration); NOW, live at 4 Hz
-// with progress; the action row (See in action, Follow, Go, Map, Learn, then module actions) right under it, so "see it
-// in action" is in view when the card opens; WHY / WHAT IT IS FOR / WHO as a lead sentence with "more ›" and one
-// "n sources ›" chip each; the type's sections (the first open, the rest collapsed); SOURCES n ›; the confidence badge.
+// ONE card renderer for every subject: a person, an animal, an object, a place, a rite, an offering type, a word, a
+// role. In order: the title; NOW, live at 4 Hz; the buttons ("Take me there", "Walk there", the map, module actions); the
+// text (why, what, who: a lead sentence with "more"); the type's sections (the first open, the rest closed); the sources.
+// The Simple level leads with the plain text (src/data/plain.js), leaves out measures, confidence and the finer
+// controls, and closes every section; the Scholar level shows all of it.
 import { h, he, setText, clear } from '../dom.js';
 import { ico } from './icons.js';
 import { parseSources } from '../sources.js';
 import { sentences, clock } from '../format.js';
+import { t, tn, L, isHe, enProps, N } from '../i18n/index.js';
+import { isSimple, eventNames, eventText, placeNames, placeText } from '../plain.js';
+import { duration } from './eventrow.js';
 import { parseRef, refStr } from './describe.js';
 
 const TYPE = {
-  person: 'Person', animal: 'Animal', object: 'Object', place: 'Place', event: 'Rite', offering: 'Offering', term: 'Word',
-  role: 'Role', crowd: 'People', fire: 'Fire',
+  person: N('Person'), animal: N('Animal'), object: N('Object'), place: N('Place'), event: N('Service'), offering: N('Offering'), term: N('Word'),
+  role: N('Role'), crowd: N('People'), fire: N('Fire'),
 };
 const CONF = {
-  explicit: ['Sourced', 'mk-badge--gold'],
-  ordering: ['Order sourced · minutes reconstructed', ''],
-  reconstruction: ['Reconstruction', 'mk-badge--recon'],
+  explicit: [N('Sourced'), 'mk-badge--gold'],
+  ordering: [N('Order sourced · minutes reconstructed'), ''],
+  reconstruction: [N('Reconstruction'), 'mk-badge--recon'],
 };
-const CONF_EVENT = { explicit: 'Time sourced', ordering: 'Order sourced · minutes reconstructed', reconstruction: 'Time reconstructed' };
+const CONF_EVENT = { explicit: N('Time sourced'), ordering: N('Order sourced · minutes reconstructed'), reconstruction: N('Time reconstructed') };
 
 /** a list of citations as Sefaria links (plain text where no link is certain) */
 export function sourcesEl(list) {
   const items = parseSources(list);
   if (!items.length) return null;
   return h('div.mk-srcs', items.map((s) => (s.url
-    ? h('a.mk-src', { href: s.url, target: '_blank', rel: 'noopener noreferrer', title: `Open ${s.text} on Sefaria (new tab)` }, s.text, ico('ext'))
-    : h('span.mk-src', s.text))));
+    ? h('a.mk-src', { href: s.url, target: '_blank', rel: 'noopener noreferrer', title: t('Open {name} on Sefaria (new tab)', { name: s.text }), lang: 'en', dir: 'auto' }, s.text, ico('ext'))
+    : h('span.mk-src', { lang: 'en', dir: 'auto' }, s.text))));
 }
 
-const tx = (o) => (o == null ? '' : typeof o === 'string' ? o : (o.en ?? ''));
-/** an action label without the glyphs the inspect core writes in it ("▸ Watch now", "◎ Follow", "Go closer ▸"): the
- * button draws its own icon */
-const actLabel = (o) => tx(o).replace(/^\s*[▸◎↶►⟶→]\s*/u, '').replace(/\s*[▸►]\s*$/u, '');
+const tx = L;
+/** props for prose that has no Hebrew, in the Hebrew interface */
+const lg = (o) => (typeof o === 'object' && o?.he ? {} : enProps());
+const en = (o) => (o == null ? '' : typeof o === 'string' ? o : (o.en ?? ''));
 
-const lowerThe = (s) => s.replace(/^(The|A|An) /, (m) => m.toLowerCase());
-const durTxt = (m) => { m = Math.round(Math.abs(m)); return m < 60 ? `${Math.max(1, m)} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`; };
-const LONG_JUMP = 60; // min: a clock jump longer than this is never the gold primary (ux-audit D)
+const LONG_JUMP = 60; // min: beyond this a clock jump is said on the button
 /**
- * A see-in-action in one verb with its timing under it (ux-audit D): "Show me: the night watch" / "now · ≈1 h 14 left";
- * "Show me: young kohanim on watch" / "moves the clock to ≈17:26, 11 h 30 ahead". The inspect core's own labels ("Watch
- * now (…)", "Skip to ≈17:26 (in 11 h 30)") said when but not what. Its action id ends in the kind of moment.
- * → { main, sub, mode, long }
+ * A see-in-action in one verb, with its timing under it: "Take me there" / "now"; "See: young kohanim on watch" / "moves
+ * the clock to ≈17:26". The inspect core's action id ends in the kind of moment. → { main, sub, mode, long }
  */
-export function showWords(a, card, kind, time) {
-  const what0 = tx(a.what);
-  const title = tx(card?.title);
+export function showWords(a, card, kind, time, simple = false) {
+  const what0 = en(a.what);
   const short = (s) => { const i = s.indexOf(': '); return i >= 8 ? s.slice(0, i) : s; };
-  const what = what0 && what0 !== 'this' && !(kind === 'event' && what0 === title) ? lowerThe(short(what0)) : '';
-  const verb = what ? `Show me: ${what}` : 'Show me';
+  const what = !isHe() && what0 && what0 !== 'this' && !(kind === 'event' && what0 === en(card?.title)) ? short(what0).replace(/^(The|A|An) /, (m) => m.toLowerCase()) : '';
+  let main = kind === 'event' || simple ? t('Take me there') : what ? t('See: {what}', { what }) : t('See it happen');
   const m = String(a.id || '').split(':').pop();
-  const lbl = actLabel(a.label);
-  const paren = (/\(([^)]*)\)\s*$/.exec(lbl) || [])[1] || '';
   let gap = null;
   if (time && Number.isFinite(a.t) && Number.isFinite(time.t)) {
     const days = a.date && time.dateString && a.date !== time.dateString ? Math.round((Date.parse(a.date) - Date.parse(time.dateString)) / 864e5) : 0;
     gap = days * 1440 + a.t - time.t;
   }
-  const at = Number.isFinite(a.t) ? `≈${clock(a.t)}` : '';
+  const at = Number.isFinite(a.t) ? `≈ ${clock(a.t)}` : '';
   const long = a.mode === 'jump' && gap != null && Math.abs(gap) > LONG_JUMP;
-  let main = verb, sub = '';
-  if (m === 'now') sub = paren ? `now · ${paren}` : 'now';
-  else if (m === 'start') { main = 'From the start'; sub = gap != null && gap < 0 ? `back to ${at}, ${durTxt(gap)} ago` : `from ${at}`; }
-  else if (m === 'warp') sub = gap != null && gap >= 1 ? `begins in ${durTxt(gap)} · skips ahead` : 'begins in a moment';
-  else if (m === 'later') sub = `moves the clock to ${at}, ${durTxt(gap ?? 0)} ahead`;
-  else if (m === 'rewind') sub = `turns the clock back to ${at}`;
-  else if (m === 'tomorrow') sub = `tomorrow, ${at}`;
-  else if (m === 'another') { main = lbl.replace(/\s*\([^)]*\)\s*$/, '') || verb; sub = paren || ''; }
-  else { main = /^show me/i.test(lbl) ? lbl.replace(/\s*\([^)]*\)\s*$/, '') : verb; sub = paren || lbl; }
-  if (!sub) sub = a.mode === 'now' ? 'now' : at;
+  let sub = '';
+  if (m === 'now' || a.mode === 'now') sub = t('Happening now');
+  else if (m === 'start') { main = t('From the start'); sub = t('from {time}', { time: at }); }
+  else if (m === 'warp') sub = gap != null && gap >= 1 ? t('begins in {time}', { time: duration(gap) }) : t('begins in a moment');
+  else if (m === 'tomorrow') sub = t('tomorrow, {time}', { time: at });
+  else if (gap != null && at) sub = gap >= 0 ? t('moves the time to {time}', { time: at }) : t('turns the time back to {time}', { time: at });
+  else sub = at;
+  if (m === 'another') main = t('See another one');
   return { main, sub, mode: m, long };
 }
 
@@ -82,22 +76,21 @@ function leadMore(text, lead) {
   const restEl = h('span.mk-card__rest', { hidden: true }, ` ${rest}`);
   const more = rest ? h('button.mk-linkbtn.mk-card__more', {
     type: 'button', 'aria-expanded': 'false',
-    on: { click: () => { const on = restEl.hidden; restEl.hidden = !on; more.setAttribute('aria-expanded', on ? 'true' : 'false'); setText(more.firstChild, on ? 'less' : 'more'); } },
-  }, h('span', 'more'), ' ›') : null;
-  return h('p.mk-card__p', first, restEl, more ? ' ' : null, more);
+    on: { click: () => { const on = restEl.hidden; restEl.hidden = !on; more.setAttribute('aria-expanded', on ? 'true' : 'false'); setText(more.firstChild, on ? t('Less') : t('Read more')); } },
+  }, h('span', t('Read more'))) : null;
+  return h('p.mk-card__p', lg(text), first, restEl, more ? ' ' : null, more);
 }
-const paras = (text) => String(tx(text)).split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => h('p.mk-card__p', p));
+const paras = (text) => String(tx(text)).split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => h('p.mk-card__p', lg(text), p));
 
 /** a block's citations as one "n sources ›" chip that opens them in place (the card's Sources list holds them all) */
 function sourcesChip(list) {
   const n = parseSources(list).length;
   if (!n) return null;
-  if (n === 1) return sourcesEl(list);
   const box = h('div.mk-card__blksrc', { hidden: true });
   const btn = h('button.mk-chip3.mk-chip3--btn.mk-card__srcchip', {
     type: 'button', 'aria-expanded': 'false',
     on: { click: () => { const on = box.hidden; if (on && !box.childNodes.length) box.append(sourcesEl(list)); box.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false'); } },
-  }, `${n} sources ›`);
+  }, t('{n} sources', { n }));
   return h('div.mk-card__blksrcs', btn, box);
 }
 
@@ -107,7 +100,7 @@ function holdingEl(list) {
   let openI = -1;
   const chips = list.map((p, i) => {
     const has = !!tx(p.what);
-    if (!has) return h('span.mk-chip3', tx(p.title), p.title?.he ? [' ', he(p.title.he)] : null);
+    if (!has) return h('span.mk-chip3', tx(p.title));
     const b = h('button.mk-chip3.mk-chip3--btn', {
       type: 'button', 'aria-expanded': 'false',
       on: {
@@ -117,18 +110,18 @@ function holdingEl(list) {
           openI = on ? i : -1;
           b.setAttribute('aria-expanded', on ? 'true' : 'false');
           what.hidden = !on;
-          if (on) what.replaceChildren(h('b', `${tx(p.title)}: `), tx(p.what));
+          if (on) what.replaceChildren(h('b', `${tx(p.title)}: `), h('span', lg(p.what), tx(p.what)));
         },
       },
-    }, tx(p.title), p.title?.he ? [' ', he(p.title.he)] : null, ' ›');
+    }, tx(p.title));
     return b;
   });
-  return h('div.mk-card__blk', h('span.mk-card__k', 'Holding'), h('div.mk-chips', chips), what);
+  return h('div.mk-card__blk', h('h4.mk-card__k', t('Holding')), h('div.mk-chips', chips), what);
 }
 
 /**
- * card: the Card data (describe). opts: { onBack(), backLabel, pinned, onPin(), sectionsFirst (Here: the live blocks
- * first), now: false (no NOW line), extraSections, augment(card) -> card (re-applied when fresh data arrives) }
+ * card: the Card data (describe). opts: { now: false (no NOW line), typeText (a line over the title), extraSections,
+ * augment(card) -> card (re-applied when fresh data arrives) }
  * returns { el, update(t), card, focus(), openSources(), section(id) }. A placeholder card (card.loading: the inspect
  * core's describer still loading) rebuilds itself when the real one arrives.
  */
@@ -157,67 +150,72 @@ function buildCard(app, card, opts = {}) {
   const titleId = `mk-card-${Math.random().toString(36).slice(2, 8)}`;
 
   // ---------------- head ----------------
-  const typeChip = h('span.mk-card__type', opts.typeText || TYPE[kind] || 'About', card.title?.he && kind !== 'place' ? [' · ', he(card.title.he)] : null);
-  const headBtns = [];
-  if (opts.onPin) headBtns.push(h('button.mk-hbtn.mk-card__pin', { type: 'button', 'aria-pressed': opts.pinned ? 'true' : 'false', on: { click: opts.onPin } }, ico('pin'), h('span', opts.pinned ? 'Pinned' : 'Pin')));
-  if (opts.onBack) headBtns.push(h('button.mk-hbtn.mk-card__back', { type: 'button', on: { click: opts.onBack } }, ico('prev'), h('span', opts.backLabel || 'Back')));
-  // titleSrOnly: the place you stand in, on Here — the header above already names it (ux-audit G); kept for screen readers
-  const titleEl = h(`h3.mk-card__title${opts.titleSrOnly ? '.sr-only' : ''}`, { id: titleId, tabindex: '-1' },
-    card.title?.he ? he(card.title.he, 'mk-card__he') : null,
-    h('span.mk-card__en', tx(card.title) || ref),
-    card.translit ? h('span.mk-card__tr', card.translit) : null);
-  const sub = card.subtitle && !opts.titleSrOnly ? h('p.mk-card__sub', tx(card.subtitle)) : null;
+  const simple = isSimple(app);
+  const id0 = parseRef(card.ref)?.id;
+  const ev0 = kind === 'event' ? card.event || app.findEvent(id0) : null;
+  const names = kind === 'place' ? placeNames(app, id0) : ev0 ? eventNames(app, ev0) : { en: en(card.title) || ref, he: card.title?.he };
+  const plain = kind === 'place' ? (simple ? placeText(id0) : null) : ev0 && simple ? eventText(app, ev0) : null;
+  const typeChip = opts.typeText ? h('p.mk-card__type', opts.typeText) : null;
+  const titleEl = h('h3.mk-card__title', { id: titleId, tabindex: '-1' },
+    h('span.mk-card__en', isHe() && !names.he ? enProps() : {}, L(names) || ref),
+    !isHe() && names.he ? [' ', he(names.he, 'mk-card__he')] : null);
+  const subText = simple ? null : [TYPE[kind] ? t(TYPE[kind]) : '', card.translit, en(card.subtitle)].filter(Boolean).join(' · ');
+  const sub = subText ? h('p.mk-card__sub', enProps(), subText) : null;
+  const lead = plain ? h('p.mk-card__lead', lg(plain), tx(plain)) : null;
 
   // ---------------- now ----------------
   const nowTxt = h('span.mk-card__nowtxt');
   const nowBar = h('i.mk-card__nowbar');
-  const nowEl = h('div.mk-card__now', { hidden: true }, h('span.mk-card__k', 'Now'), nowTxt, h('span.mk-card__nowtrack', nowBar));
+  const nowEl = h('div.mk-card__now', { hidden: true }, nowTxt, h('span.mk-card__nowtrack', nowBar));
 
   // ---------------- why / what / who ----------------
   const block = (k, label) => {
     const b = card[k];
     if (!b || !tx(b.text)) return null;
-    return h(`div.mk-card__blk.mk-card__${k}`, h('span.mk-card__k', label), leadMore(b.text), b.sources?.length ? sourcesChip(b.sources) : null);
+    return h(`div.mk-card__blk.mk-card__${k}`, h('h4.mk-card__k', label), leadMore(b.text), b.sources?.length && !simple ? sourcesChip(b.sources) : null);
   };
-  const whatLabel = kind === 'term' ? 'Meaning' : kind === 'offering' ? 'What it is' : kind === 'place' ? 'About' : 'What it is for';
-  const blocks = [block('why', 'Why'), block('what', whatLabel), block('who', kind === 'event' ? 'Who' : 'Who')];
+  const whatLabel = kind === 'term' ? t('Meaning') : kind === 'offering' ? t('What it is') : kind === 'place' ? t('About') : t('What it is for');
+  const blocks = plain ? [] : [block('why', t('Why')), block('what', whatLabel), block('who', t('Who'))];
 
   const holding = card.holding?.length ? holdingEl(card.holding) : null;
-  const measures = card.measures?.length ? h('div.mk-card__blk', h('span.mk-card__k', 'Measures'),
-    h('dl.mk-card__meas', card.measures.flatMap((m) => [h('dt', tx(m.label)), h('dd.num', `${m.amot} amot ≈ ${m.m} m`, m.confidence && m.confidence !== 'explicit' && m.confidence !== 'derived' && m.confidence !== 'locked' ? h('span.mk-badge.mk-badge--recon', m.confidence) : null)]))) : null;
+  const measures = card.measures?.length && !simple ? h('div.mk-card__blk', h('h4.mk-card__k', t('Measures')),
+    h('dl.mk-card__meas', card.measures.flatMap((m) => [h('dt', tx(m.label)), h('dd', t('{a} amot ≈ {m} m', { a: m.amot, m: m.m }), m.confidence && m.confidence !== 'explicit' && m.confidence !== 'derived' && m.confidence !== 'locked' ? h('span.mk-badge.mk-badge--recon', t(CONF[m.confidence]?.[0] || m.confidence)) : null)]))) : null;
 
   // ---------------- sections ----------------
   const live = []; // { update(t) } of live parts
   const secEls = [];
-  const allSections = [...(card.sections || []), ...(opts.extraSections || []), ...app.modules.cardSections(card)];
-  allSections.forEach((s, i) => {
+  // the plain text leads: what it was drawn from (the full text and the fields above) moves into the sections
+  const covered = plain ? ['why', 'what', 'who'].filter((k) => tx(card[k]?.text)).map((k) => ({ id: k, title: { why: t('Why'), what: whatLabel, who: t('Who') }[k], text: card[k].text })) : [];
+  const own = (card.sections || []).filter((x) => !(simple && ['timing', 'freq', 'levels'].includes(x.id)) && !(plain && x.id === 'summary'));
+  const allSections = [...(opts.extraSections || []), ...covered, ...own, ...app.modules.cardSections(card)];
+  allSections.forEach((s) => {
     const body = h('div.mk-card__secbody');
     if (s.mount) { try { const r = s.mount(body); if (r?.update) live.push(r); } catch (e) { console.error('[ui] card section', e); } }
     if (s.lead && s.text) body.append(leadMore(s.text, s.lead));
     else if (s.text) body.append(...paras(s.text));
     if (s.items?.length) {
       body.append(h('ul.mk-list.mk-card__items', s.items.map((it) => {
-        const t = typeof it === 'string' ? it : tx(it.text) || tx(it.title);
+        const txt = typeof it === 'string' ? it : tx(it.text) || tx(it.title);
         const r = it.ref ? (typeof it.ref === 'string' ? it.ref : refStr(it.ref)) : null;
-        return h('li', r ? h('button.mk-linkbtn', { type: 'button', on: { click: () => app.card(r) } }, t, ' ›') : t, it.sources?.length ? sourcesEl(it.sources) : null);
+        return h('li', lg(it.text || it.title || it), r ? h('button.mk-linkbtn', { type: 'button', on: { click: () => app.card(r) } }, txt) : txt, it.sources?.length && !simple ? sourcesEl(it.sources) : null);
       })));
     }
     if (s.refs?.length) {
       body.append(h('div.mk-chips', s.refs.map((r0) => {
         const r = typeof r0 === 'string' ? r0 : refStr(r0.ref ? parseRef(r0.ref) : r0);
-        return h('button.mk-chip3.mk-chip3--btn', { type: 'button', on: { click: () => app.card(r) } }, app.titleOf(r) || r, ' ›');
+        return h('button.mk-chip3.mk-chip3--btn', { type: 'button', on: { click: () => app.card(r) } }, app.titleOf(r) || r);
       })));
     }
-    if (s.sources?.length) body.append(sourcesEl(s.sources));
+    if (s.sources?.length && !simple) body.append(sourcesEl(s.sources));
     if (!body.childNodes.length) return;
-    const title = tx(s.title);
+    const title = typeof s.title === 'string' ? s.title : s.title?.he && isHe() ? s.title.he : t(en(s.title));
     if (!title) { secEls.push(h('div.mk-card__sec', { 'data-sec': s.id || '' }, body)); return; }
     const d = h('details.mk-card__sec', { 'data-sec': s.id || '' }, h('summary.mk-card__sech', title), body);
-    if (i === 0 || s.open || (secEls.length === 0)) d.open = true;
+    if (s.open || (!simple && !secEls.length)) d.open = true;
     secEls.push(d);
   });
-  const related = card.related?.length ? h('div.mk-card__blk', h('span.mk-card__k', 'Related'),
-    h('div.mk-chips', card.related.map((r) => h('button.mk-chip3.mk-chip3--btn', { type: 'button', on: { click: () => app.card(r.ref) } }, tx(r.title), ' ›')))) : null;
+  const related = card.related?.length ? h('div.mk-card__blk', h('h4.mk-card__k', t('Related')),
+    h('div.mk-chips', card.related.map((r) => h('button.mk-chip3.mk-chip3--btn', { type: 'button', on: { click: () => app.card(r.ref) } }, /^(zone|event)/.test(refStr(parseRef(r.ref))) ? app.titleOf(r.ref) : tx(r.title))))) : null;
 
   // ---------------- sources + confidence ----------------
   const srcs = card.sources?.length ? sourcesEl(card.sources) : null;
@@ -228,54 +226,50 @@ function buildCard(app, card, opts = {}) {
     srcBtn = h('button.mk-linkbtn.mk-card__srcbtn', {
       type: 'button', 'aria-expanded': opts.sourcesOpen ? 'true' : 'false',
       on: { click: () => { const on = srcList.hidden; srcList.hidden = !on; srcBtn.setAttribute('aria-expanded', on ? 'true' : 'false'); } },
-    }, `Sources ${n} ›`);
+    }, tn(n, '1 source', '{n} sources'));
   }
   const confTxt = kind === 'event' ? CONF_EVENT[card.confidence] : CONF[card.confidence]?.[0];
-  const conf = confTxt ? h(`span.mk-badge.${CONF[card.confidence]?.[1] || 'x'}`, { title: card.confidenceNote || '' }, confTxt) : null;
+  const conf = confTxt && !simple ? h(`span.mk-badge.${CONF[card.confidence]?.[1] || 'x'}`, { title: card.confidenceNote || '' }, t(confTxt)) : null;
   const foot = srcBtn || conf ? h('div.mk-card__foot', srcBtn, conf) : null;
 
   // ---------------- actions ----------------
   const acts = h('div.mk-card__acts');
-  const actNote = h('p.mk-card__actnote.mk-muted', { hidden: true });
   function buildActions(c) {
     clear(acts);
     const list = [...(c.actions || [])];
-    const order = { 'see-in-action': 0, follow: 1, go: 2, time: 3, map: 4, learn: 5 };
+    const order = { 'see-in-action': 0, go: 1, follow: 2, time: 3, map: 4, learn: 5 };
     list.sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9));
-    let shown = 0, note = '', primary = false;
+    let shown = 0, primary = false;
     for (const a of list) {
+      const run = () => app.travel.runAction(a, c);
       if (a.kind === 'see-in-action') {
-        if (!ctx.inspect?.seeInAction || shown >= 2) continue;
+        if (!ctx.inspect?.seeInAction || shown >= (simple ? 1 : 2)) continue;
         shown++;
-        // "This stops your walk": a show cancels the trip under way
-        if (!note && tx(a.note)) note = tx(a.note);
-        const s = showWords(a, c, kind, ctx.time);
-        // one verb everywhere, the timing under it; a clock jump of more than an hour is never the gold primary
-        const gold = !primary && !s.long;
-        if (gold) primary = true;
-        acts.append(h(`button.mk-btn.mk-btn--show2${gold ? '.mk-btn--primary' : ''}`, {
-          type: 'button', 'data-act': 'show', 'data-when': s.mode, 'aria-label': `${s.main}, ${s.sub}`, on: { click: () => app.travel.runAction(a, c) },
-        }, ico('show'), h('span.mk-btn__two', h('span.mk-btn__main', s.main), h('span.mk-btn__sub', s.sub))));
+        const s = showWords(a, c, kind, ctx.time, simple);
+        const gold = !primary;
+        primary = true;
+        acts.append(h(`button.mk-btn.mk-btn--two${gold ? '.mk-btn--primary' : ''}`, { type: 'button', 'data-act': 'show', 'data-when': s.mode, on: { click: run } },
+          ico(kind === 'event' ? 'go' : 'show'), h('span.mk-btn__two', h('span.mk-btn__main', s.main), s.sub ? h('span.mk-btn__sub', s.sub) : null)));
       } else if (a.kind === 'follow') {
         if (!ctx.inspect?.follow) continue;
-        acts.append(h('button.mk-btn', { type: 'button', 'data-act': 'follow', on: { click: () => app.travel.runAction(a, c) } }, ico('follow'), actLabel(a.label) || 'Follow'));
+        acts.append(h('button.mk-btn', { type: 'button', 'data-act': 'follow', on: { click: run } }, ico('follow'), h('span', t('Follow'))));
       } else if (a.kind === 'go') {
-        acts.append(app.travel.control(() => app.travel.runAction(a, c), { label: actLabel(a.label) && actLabel(a.label).length < 22 ? actLabel(a.label) : 'Go', primary: !primary }));
+        // (a rite's "Take me there" already goes there: the walk is the Scholar level's second way)
+        if (kind === 'event' && simple && primary) continue;
+        acts.append(app.travel.control((how) => app.travel.runAction(a, c, how), { primary: !primary, both: kind === 'place' }));
         primary = true;
       } else if (a.kind === 'time') {
-        acts.append(h('button.mk-btn', { type: 'button', 'data-act': 'time', on: { click: () => { app.travel.runAction(a, c); update(); } } }, ico('time'), actLabel(a.label) || 'Set the clock'));
+        if (!simple) acts.append(h('button.mk-btn', { type: 'button', 'data-act': 'time', on: { click: () => { run(); update(); } } }, ico('time'), h('span', t('Set the time to its start'))));
       } else if (a.kind === 'map') {
-        acts.append(h('button.mk-btn', { type: 'button', 'data-act': 'map', on: { click: () => app.travel.runAction(a, c) } }, ico('map'), 'Map'));
-      } else if (a.kind === 'learn') {
-        acts.append(h('button.mk-btn', { type: 'button', 'data-act': 'learn', on: { click: () => app.travel.runAction(a, c) } }, ico('learn'), tx(a.label) || 'Learn ›'));
+        acts.append(h('button.mk-btn', { type: 'button', 'data-act': 'map', on: { click: run } }, ico('map'), h('span', t('On the map'))));
+      } else if (a.kind === 'learn' && !simple) {
+        acts.append(h('button.mk-btn', { type: 'button', 'data-act': 'learn', on: { click: run } }, ico('learn'), h('span', t('Learn'))));
       }
     }
     for (const a of app.modules.cardActions(c)) {
-      acts.append(h('button.mk-btn', { type: 'button', 'data-act': `module-${a.id}`, on: { click: () => { try { a.run(); } catch (e) { console.error('[ui] module action', e); } } } }, a.icon ? ico(a.icon) : null, tx(a.label)));
+      acts.append(h('button.mk-btn', { type: 'button', 'data-act': `module-${a.id}`, on: { click: () => { try { a.run(); } catch (e) { console.error('[ui] module action', e); } } } }, a.icon ? ico(a.icon) : null, h('span', tx(a.label))));
     }
     acts.hidden = !acts.childNodes.length;
-    setText(actNote, note);
-    actNote.hidden = !note;
     actKey = actionsKey(c);
   }
   /** what the see-in-action buttons say and do: when it changes (the moment passed, a step ended) the row is rebuilt */
@@ -284,15 +278,25 @@ function buildCard(app, card, opts = {}) {
   buildActions(card);
 
   const el = h(`article.mk-card.mk-card--${kind || 'x'}`, { 'aria-labelledby': titleId, 'data-ref': ref },
-    h('div.mk-card__head', typeChip, h('span.mk-card__hbtns', headBtns)),
-    titleEl, sub, nowEl, acts, actNote, ...(opts.sectionsFirst ? [...secEls, ...blocks] : [...blocks, holding, measures, ...secEls]), opts.sectionsFirst ? holding : null, opts.sectionsFirst ? measures : null, related, foot, srcList);
+    typeChip, titleEl, sub, nowEl, lead, acts, ...blocks, holding, measures, ...secEls, related, foot, srcList);
 
   // ---------------- live NOW ----------------
-  let cur = card, lastNow = '', lastP = '', fresh = null;
+  let cur = card, lastNow = '', lastP = null, fresh = null;
   function paintNow(now) {
-    const t = tx(now?.text);
-    if (t !== lastNow) { lastNow = t; setText(nowTxt, t); nowEl.hidden = !t; }
-    const p = Number.isFinite(now?.progress) && now.progress > 0 ? `scaleX(${Math.min(1, now.progress).toFixed(3)})` : '';
+    // a rite says when in the row's own words; the other subjects what they are doing
+    const ev = ev0;
+    let s = ev || kind === 'place' ? '' : tx(now?.text);
+    if (kind === 'place') {
+      const top = app.data.at(id0, ctx.time?.t, { dynamic: false }).sort((a, b) => (b.importance || 1) - (a.importance || 1))[0];
+      s = top ? `${t('Now')}: ${app.eventName(top)}` : t('Quiet here just now');
+      nowEl.classList.toggle('is-quiet', !top); // (a plain line, no bar)
+    }
+    if (ev) {
+      const r = app.data.times(ev), at = ctx.time?.t;
+      if (r) s = app.data.isActive(ev, at) ? (simple ? t('Happening now') : t('Now · {time} left', { time: duration((r.t1 - at + 1440) % 1440) })) : simple ? t('in {time}', { time: duration((r.t0 - at + 1440) % 1440) }) : `≈ ${clock(r.t0)}–${clock(r.t1)}`;
+    }
+    if (s !== lastNow) { lastNow = s; setText(nowTxt, s); nowEl.hidden = !s; }
+    const p = kind !== 'place' && Number.isFinite(now?.progress) && now.progress > 0 ? `scaleX(${Math.min(1, now.progress).toFixed(3)})` : '';
     if (p !== lastP) { lastP = p; nowBar.style.transform = p || 'scaleX(0)'; nowBar.parentElement.hidden = !p; }
   }
   if (opts.now !== false) paintNow(card.now);

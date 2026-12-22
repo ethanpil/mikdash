@@ -2,7 +2,7 @@
 // 'mikdash.<key>' (raw strings, so core/quality.js and core/units.js can read 'mikdash.quality' / 'mikdash.amah'
 // themselves). Emits bus 'settings:change' { key, value }. Values are cached: other systems call get() per mouse event.
 // In screenshot mode (shot=1) stored values are ignored so renders stay deterministic.
-// Module settings (console §5) are declared with define({ key: 'module.<id>.<key>', type, values?, min?, max?, default }).
+// Module settings (docs/interface-core.md §5) are declared with define({ key: 'module.<id>.<key>', type, values?, min?, max?, default }).
 
 const mq = (q) => { try { return globalThis.matchMedia?.(q).matches || false; } catch { return false; } };
 
@@ -20,22 +20,29 @@ export const SETTING_DEFS = {
   saver: { type: 'bool', def: false },
   fov: { type: 'number', min: 40, max: 95, def: 62 },
   headBob: { type: 'bool', def: (s) => !s.get('reducedMotion') },
-  /** shown as "Activity markers" (console §3.6) */
-  labels: { type: 'bool', def: true },
+  /** signs over what is happening, in the view; off: the view stays clean, the Now panel and the map show it */
+  labels: { type: 'bool', def: false },
   aggadah: { type: 'bool', def: true },
   reducedMotion: { type: 'bool', def: () => mq('(prefers-reduced-motion: reduce)') },
-  travelWay: { type: 'enum', values: ['instant', 'walk', 'run'], def: 'walk' },
+  travelWay: { type: 'enum', values: ['walk', 'run'], def: 'walk' },
   travelPace: { type: 'enum-num', values: PACES, def: 1 },
-  /** read by the player: 'drag' never requests pointer lock */
-  lookMode: { type: 'enum', values: ['lock', 'drag'], def: () => (mq('(pointer: fine)') ? 'lock' : 'drag') },
-  quickChips: { type: 'enum', values: ['wake', 'always'], def: 'wake' },
-  areaNames: { type: 'enum', values: ['always', 'travel', 'off'], def: 'always' },
+  /** read by the player: 'drag' never captures the mouse; 'lock' (pointer lock) is an option */
+  lookMode: { type: 'enum', values: ['drag', 'lock'], def: 'drag' },
+  /** a thumb stick on touch screens; without it a finger anywhere looks round and a tap on the ground walks there */
+  joystick: { type: 'bool', def: false },
   restrictedNotices: { type: 'bool', def: true },
+  /** the look: 'auto' follows the scene's own hour (light by day, dark by night) */
+  theme: { type: 'enum', values: ['light', 'dark', 'auto'], def: 'light' },
+  textSize: { type: 'enum-num', values: [100, 115, 130, 150], def: 100 },
+  contrast: { type: 'bool', def: () => mq('(prefers-contrast: more)') },
+  language: { type: 'enum', values: ['en', 'he'], def: () => (/^(he|iw)\b/i.test(globalThis.navigator?.language || '') ? 'he' : 'en') },
+  /** 'simple': plain words; 'scholar': the terms, sources, measures and confidence of the research */
+  level: { type: 'enum', values: ['simple', 'scholar'], def: 'simple' },
 };
 
-/** travelSpeed (before the console) → travelWay + travelPace (console §4.3) */
+/** travelSpeed, an old key → travelWay + travelPace */
 const SPEED_MIGRATION = {
-  instant: ['instant', 1], slow: ['walk', 0.5], walk: ['walk', 1], fast: ['walk', 2], run: ['run', 1],
+  instant: ['walk', 1], slow: ['walk', 0.5], walk: ['walk', 1], fast: ['walk', 2], run: ['run', 1],
 };
 
 function coerce(def, v) {

@@ -1,18 +1,18 @@
-// Travel (console §3.3.7, §4.3): the one Go control (way Walk | Run | Instant, pace ½× 1× 2× 5× 10×; the choice becomes
-// the default), the travel bar (label, distance, time left, pace, way, Skip, Stop), and the action runner for cards
-// (go / see-in-action / follow / map / learn / time).
-// Trips run on the player's travel API (goTo(target, { way, pace, label }), setPace, setWay, finishTrip) and its bus
-// travel:* events (distance, progress, ETA, pace; docs/decisions/console-travel.md).
+// Travel: going to a place or a rite, on foot along the planned route or at once; the travel bar (where to, how far, "Go
+// now", "Stop"); turning to what you came for on arrival; and the action runner for cards (go / see-in-action / follow /
+// map / learn / time). Trips run on the player's travel API (goTo(target, { way, pace, label }), setPace, setWay,
+// finishTrip) and its bus travel:* events (docs/decisions/console-travel.md).
 import { h, setText } from '../dom.js';
 import { ico } from './icons.js';
 import { w2m, m2w } from '../../core/units.js';
 import { showAction } from './eventrow.js';
+import { clock } from '../format.js';
 import { PACES } from '../settings.js';
+import { t, L, N } from '../i18n/index.js';
+import { placeName, placeView } from '../plain.js';
 
-const WAYS = [['walk', 'Walk'], ['run', 'Run'], ['instant', 'Instant']];
-const PACE_LABEL = { 0.5: '½×', 1: '1×', 2: '2×', 5: '5×', 10: '10×' };
-const VERB = { walk: 'Walking', run: 'Running', instant: 'Moving' };
-const midSentence = (name) => String(name || 'that spot').replace(/^The /, 'the ');
+const GOING = { walk: [N('Walking there'), N('Walking to: {name}')], run: [N('Running there'), N('Running to: {name}')], instant: ['', ''] };
+const going = (way, label) => (label ? t((GOING[way] || GOING.walk)[1], { name: label }) : t((GOING[way] || GOING.walk)[0]));
 
 export function createTravel(app) {
   const { ctx } = app;
@@ -24,7 +24,6 @@ export function createTravel(app) {
     if (way) S.set('travelWay', way);
     if (pace) S.set('travelPace', pace);
   }
-  const wayLabel = (way, pace) => (way === 'instant' ? 'Instant' : `${way === 'run' ? 'Run' : 'Walk'} · ${PACE_LABEL[pace] || `${pace}×`}`);
 
   // ---------------- the trip ----------------
   let trip = null; // { key, label, way, pace, to, event, distance, remaining, eta, pathSite, cid }
@@ -41,8 +40,7 @@ export function createTravel(app) {
     const way = opts.way || d.way;
     const pace = opts.pace || d.pace;
     const evTitle = opts.event || null;
-    // "Walking to the chavitin bakers at work" (the old "Walking to watch: The …" read oddly; ux-audit finding 12)
-    const label = evTitle ? midSentence(evTitle) : midSentence(opts.label);
+    const label = evTitle || opts.label || '';
     const my = ++token;
     const at = Array.isArray(target?.at) ? target.at : null;
     trip = { key: my, label, place: opts.label || null, way, pace, to: at, eventId: opts.eventId || null, evTitle, distance: null, remaining: null, eta: null, pathSite: null, effectivePace: pace };
@@ -50,19 +48,16 @@ export function createTravel(app) {
     if (way !== 'instant') {
       showBar(true);
       // announced once the distance is known (travel:start)
-      setTimeout(() => { if (trip?.key === my) say(`${VERB[way]} to ${label}${trip.distance ? `, ${Math.round(trip.distance)} metres` : ''}`); }, 350);
+      setTimeout(() => { if (trip?.key === my) say(`${going(way, label)}${trip.distance ? `, ${t('{n} metres', { n: Math.round(trip.distance) })}` : ''}`); }, 350);
     }
-    return new Promise((res) => res(P().goTo(target, { way, pace, label: { en: label } }))).then((ok) => {
+    return new Promise((res) => res(P().goTo(target, { way, pace, label: { en: label || 'that spot' } }))).then((ok) => {
       if (my !== token) return ok;
       const done = trip;
       trip = null;
       showBar(false);
       if (ok) {
         faceOnArrival(opts);
-        // ARRIVED is the banner's (from travel:zone final / travel:end, with this trip's event and place as context);
-        // only a travel core that reports no trip (no travel:start) leaves it to us
-        if (done?.cid == null) app.banner?.arrive({ eventTitle: evTitle, label: opts.label, zone: app.data.currentZoneId(), eventId: done?.eventId });
-        if (way !== 'instant') say(evTitle ? `In place to watch: ${evTitle}` : `Arrived at ${label}`);
+        if (way !== 'instant') say(label ? t('You have arrived: {name}', { name: label }) : t('You have arrived'));
       }
       app.onTripEnd?.(ok);
       return ok;
@@ -70,8 +65,8 @@ export function createTravel(app) {
   }
   function goEvent(ev, opts = {}) {
     const target = app.data.viewTarget(ev);
-    if (!target) { app.toast('No viewing place is given for this event'); return Promise.resolve(false); }
-    return start(target, { ...opts, event: ev.title?.en || ev.id, eventId: ev.id, face: { event: ev } });
+    if (!target) { app.toast(t('This cannot be reached now')); return Promise.resolve(false); }
+    return start(target, { ...opts, event: app.eventName(ev), eventId: ev.id, face: { event: ev } });
   }
 
   // ---------------- arriving: face what you came for (ux-audit F) ----------------
@@ -90,7 +85,9 @@ export function createTravel(app) {
     const yawOff = (Math.atan((((f.l - f.r) / 2) / (W / 2)) * tanH) * 180) / Math.PI;
     const pitchOff = (Math.atan((((f.t - f.b) / 2) / (H / 2)) * tanV) * 180) / Math.PI;
     const bearing = ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360;
-    return { flat, heading: (bearing - yawOff + 360) % 360, pitch: Math.max(-25, Math.min(10, (Math.atan2(dy, flat) * 180) / Math.PI + pitchOff)) };
+    const up = (Math.atan2(dy, flat) * 180) / Math.PI + pitchOff;
+    // pitch: kept near the level (an arrival); up: the full angle (a tour's chosen view)
+    return { flat, heading: (bearing - yawOff + 360) % 360, pitch: Math.max(-25, Math.min(10, up)), up };
   }
   /** the level heading (deg) with the longest view before a wall (ctx.physics.raycast, 16 rays, once), or null */
   function openHeading() {
@@ -137,10 +134,13 @@ export function createTravel(app) {
           const a = showAction(app, `event:${f.event.id}`);
           if (a && ctx.inspect?.frame) { ctx.inspect.frame(a)?.catch?.(() => {}); return; }
           const q = app.data.eventPos(f.event);
-          if (q) { const t = lookAtWorld(m2w(q[0], q[1], (Number.isFinite(q[2]) ? q[2] : w2m(P().position).Z) + 1.3)); if (t && t.flat > 1.5) turnTo(t.heading, t.pitch); }
+          if (q) { const t = lookAtWorld(m2w(q[0], q[1], (Number.isFinite(q[2]) ? q[2] : w2m(P().position).Z) + 1.3)); if (t && t.flat > 1.5) turnTo(t.heading, t.pitch, 700); }
           return;
         }
         if (f.zone) {
+          // the place's own best view, when it has one (src/data/plain.js)
+          const v = placeView(ctx, f.zone);
+          if (v) { const q = lookAtWorld(m2w(v[0], v[1], v[2])); if (q) { turnTo(q.heading, q.pitch, 900); return; } }
           const m = app.mapModel?.()?.get(f.zone);
           const c = m?.main ? [(m.main[0][0] + m.main[1][0]) / 2, (m.main[0][1] + m.main[1][1]) / 2] : m?.anchor;
           if (!c) return;
@@ -157,12 +157,12 @@ export function createTravel(app) {
   }
   function goZone(id, opts = {}) {
     const z = app.data.zone(id) || {};
-    if (z.stand === null) { app.toast(`${(z.name?.en || id).split(' — ')[0]} has no floor to stand on; it is seen from the places around it.`); return Promise.resolve(false); }
+    if (z.stand === null) { app.toast(t('There is nowhere to stand in this place. It is seen from around it.')); return Promise.resolve(false); }
     let p = app.data.point(z.stand);
     const m = app.mapModel?.()?.get(id);
     if (!p && m) p = [m.anchor?.[0] ?? (m.main[0][0] + m.main[1][0]) / 2, m.anchor?.[1] ?? (m.main[0][1] + m.main[1][1]) / 2, m.floorZ];
     if (!p) return Promise.resolve(false);
-    return start(Number.isFinite(p[2]) ? { at: [p[0], p[1], p[2]] } : { at: [p[0], p[1]] }, { ...opts, label: z.name?.en?.split(' — ')[0] || id, face: { zone: id } });
+    return start(Number.isFinite(p[2]) ? { at: [p[0], p[1], p[2]] } : { at: [p[0], p[1]] }, { ...opts, label: placeName(app, id), face: { zone: id } });
   }
 
   // ---------------- travel core events ----------------
@@ -193,7 +193,7 @@ export function createTravel(app) {
     trip.pace = Number.isFinite(v) ? v : p;
     if (PACES.includes(trip.pace)) S.set('travelPace', trip.pace);
     paint(true);
-    say(`Pace ${PACE_LABEL[trip.pace] || `${trip.pace}×`}`);
+    say(t('Speed {n}×', { n: trip.pace }));
   }
   const step = (d) => {
     if (!trip) return false;
@@ -215,22 +215,10 @@ export function createTravel(app) {
   // ---------------- the bar ----------------
   const icoBox = h('span.mk-travel__ico');
   const txt = h('span.mk-travel__txt');
-  const paceSeg = h('div.mk-seg.mk-travel__pace', { role: 'group', 'aria-label': 'Pace' }, PACES.map((p) => h('button', {
-    type: 'button', 'data-pace': p, 'aria-pressed': 'false', on: { click: () => setPace(p) },
-  }, PACE_LABEL[p])));
-  const slower = h('button.mk-hbtn.mk-travel__step', { type: 'button', 'aria-label': 'Slower', on: { click: () => step(-1) } }, ico('minus'), h('span.mk-travel__lbl', 'Slower'), h('span.mk-kbd.mk-chipcap', { 'data-cap': 'slower' }));
-  const faster = h('button.mk-hbtn.mk-travel__step', { type: 'button', 'aria-label': 'Faster', on: { click: () => step(1) } }, ico('plus'), h('span.mk-travel__lbl', 'Faster'), h('span.mk-kbd.mk-chipcap', { 'data-cap': 'faster' }));
-  // fine pointers: Slower / Faster around the pace they set (the five pills did the same thing twice; ux-audit I); touch
-  // keeps the pills (its Slower / Faster are hidden)
-  const paceNow = h('span.mk-travel__pacenow.num', { 'aria-live': 'off' });
-  const waySeg = h('div.mk-seg.mk-travel__way', { role: 'group', 'aria-label': 'Way' },
-    h('button', { type: 'button', 'data-way': 'walk', on: { click: () => setWay('walk') } }, 'Walk'),
-    h('button', { type: 'button', 'data-way': 'run', on: { click: () => setWay('run') } }, 'Run'));
-  const skipBtn = h('button.mk-hbtn', { type: 'button', on: { click: skip }, title: 'Arrive at once' }, ico('skip'), h('span', 'Skip'));
-  const stopBtn = h('button.mk-hbtn.mk-travel__stop', { type: 'button', on: { click: stop } }, ico('stop'), h('span', 'Stop'));
-  const bar = h('div.mk-travel.mk-glass.mk-live', { hidden: true, role: 'group', 'aria-label': 'Travelling' },
-    h('div.mk-travel__line', icoBox, txt),
-    h('div.mk-travel__ctl', paceSeg, h('div.mk-travel__steps', slower, paceNow, faster), waySeg, skipBtn, stopBtn), live);
+  const skipBtn = h('button.mk-btn', { type: 'button', on: { click: skip } }, ico('skip'), h('span', t('Go now')));
+  const stopBtn = h('button.mk-btn.mk-travel__stop', { type: 'button', on: { click: stop } }, ico('stop'), h('span', t('Stop')));
+  const bar = h('div.mk-hud.mk-travel.mk-live', { hidden: true, role: 'group', 'aria-label': t('On the way') },
+    h('div.mk-travel__line', icoBox, txt), h('div.mk-hud__acts', skipBtn, stopBtn), live);
   const vignette = h('div.mk-vignette', { 'aria-hidden': 'true' });
 
   function showBar(on) {
@@ -246,18 +234,13 @@ export function createTravel(app) {
     if (force || key !== lastKey) {
       lastKey = key;
       icoBox.replaceChildren(ico(trip.way === 'run' ? 'run' : 'walk'));
-      for (const b of paceSeg.children) b.setAttribute('aria-pressed', +b.dataset.pace === trip.pace ? 'true' : 'false');
-      setText(paceNow, PACE_LABEL[trip.pace] || `${trip.pace}×`);
-      for (const b of waySeg.children) b.setAttribute('aria-pressed', b.dataset.way === trip.way ? 'true' : 'false');
       vignette.classList.toggle('on', (trip.effectivePace || trip.pace) >= 5 && trip.way !== 'instant');
     }
-    const parts = [`${VERB[trip.way] || 'Walking'} to ${trip.label}`];
-    if (Number.isFinite(trip.remaining)) parts.push(`${Math.max(1, Math.round(trip.remaining))} m`);
-    if (Number.isFinite(trip.eta)) parts.push(`~${fmtEta(trip.eta)}`);
+    const parts = [going(trip.way, trip.label)];
+    if (Number.isFinite(trip.remaining)) parts.push(t('{n} m', { n: Math.max(1, Math.round(trip.remaining)) }));
     const s = parts.join(' · ');
     if (s !== lastTxt) { lastTxt = s; setText(txt, s); }
   }
-  const fmtEta = (s) => (s < 60 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`);
 
   // the planned path in site amot (the route line on the minimap and the map)
   function pathSite() {
@@ -277,105 +260,25 @@ export function createTravel(app) {
   }
 
   // ---------------- the Go control ----------------
-  // one shared popover for every Go control (only one is open at a time)
-  const wayRadios = h('div.mk-seg.mk-gomenu__way', { role: 'radiogroup', 'aria-label': 'How' }, WAYS.map(([v, l]) => h('button', {
-    type: 'button', role: 'radio', 'data-way': v, 'aria-checked': 'false', on: { click: () => { setDefaults(v, null); paintMenu(); } },
-  }, ico(v === 'instant' ? 'instant' : v), l)));
-  const paceRow = h('div.mk-seg.mk-gomenu__pace', { role: 'radiogroup', 'aria-label': 'Pace' }, PACES.map((p) => h('button', {
-    type: 'button', role: 'radio', 'data-pace': p, 'aria-checked': 'false', on: { click: () => { setDefaults(null, p); paintMenu(); } },
-  }, PACE_LABEL[p])));
-  const goNow = h('button.mk-btn.mk-btn--primary.mk-gomenu__go', { type: 'button', on: { click: () => { const fn = menuFor?.run; closeMenu(); fn?.(); } } }, ico('go'), 'Go');
-  const menu = h('div.mk-pop.mk-gomenu.mk-live', { hidden: true, role: 'dialog', 'aria-label': 'How to go' },
-    h('div.mk-gomenu__row', h('span.mk-gomenu__k', 'How'), wayRadios),
-    h('div.mk-gomenu__row.mk-gomenu__pacerow', h('span.mk-gomenu__k', 'Pace'), paceRow),
-    h('p.mk-gomenu__note', 'These become your defaults.'), goNow);
-  let menuFor = null;
-  function paintMenu() {
-    const d = defaults();
-    for (const b of wayRadios.children) b.setAttribute('aria-checked', b.dataset.way === d.way ? 'true' : 'false');
-    for (const b of paceRow.children) { b.setAttribute('aria-checked', +b.dataset.pace === d.pace ? 'true' : 'false'); b.disabled = d.way === 'instant'; }
-    repaintControls();
-  }
-  function openMenu(anchor, run) {
-    if (menuFor?.anchor === anchor && !menu.hidden) { closeMenu(); return; }
-    menuFor = { anchor, run };
-    paintMenu();
-    menu.hidden = false;
-    const r = anchor.getBoundingClientRect();
-    const w = Math.min(320, innerWidth - 16);
-    menu.style.width = `${w}px`;
-    const left = Math.max(8, Math.min(innerWidth - w - 8, r.left));
-    const below = r.bottom + 6 + 170 < innerHeight;
-    menu.style.left = `${left}px`;
-    menu.style.top = below ? `${r.bottom + 6}px` : '';
-    menu.style.bottom = below ? '' : `${innerHeight - r.top + 6}px`;
-    anchor.setAttribute('aria-expanded', 'true');
-    wayRadios.querySelector('[aria-checked=true]')?.focus();
-  }
-  function closeMenu() {
-    if (menu.hidden) return;
-    menu.hidden = true;
-    menuFor?.anchor?.setAttribute('aria-expanded', 'false');
-    menuFor = null;
-  }
-  document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('.mk-go__more')) closeMenu(); }, true);
-  menu.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const a = menuFor?.anchor; closeMenu(); a?.focus(); }
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      const g = e.target.closest('[role=radiogroup]');
-      if (!g) return;
-      const bs = [...g.querySelectorAll('button:not([disabled])')];
-      const i = bs.indexOf(e.target);
-      const n = bs[(i + (e.key === 'ArrowRight' ? 1 : -1) + bs.length) % bs.length];
-      e.preventDefault();
-      n.click();
-      n.focus();
-    }
-  });
-  // live Go controls are found in the page when they need a repaint (a way / pace / input change): nothing keeps a
-  // detached card, event row or search result alive (a module-level set of them held every one ever made)
-  const repaintControls = () => {
-    for (const el of document.querySelectorAll('.mk-go')) { try { el._mkPaint?.(); } catch { /* ignore */ } }
-  };
-
   /**
-   * A Go split button. run(): starts the trip with the defaults. opts: { label = 'Go', primary = true, small }.
-   * Returns the element; it repaints its "Walk · 2×" when the defaults change.
+   * Going somewhere: "Walk there" (the route is walked) and "Go now" (there at once). run(opts): starts the trip with
+   * { way }. opts: { label, primary = true, both = true } → an element with one or two buttons.
    */
   function control(run, opts = {}) {
-    const sub = h('span.mk-go__sub');
-    const main = h(`button.mk-btn${opts.primary === false ? '' : '.mk-btn--primary'}${opts.small ? '.mk-btn--sm' : ''}.mk-go__main`, {
-      type: 'button', 'data-act': 'go', on: { click: () => { closeMenu(); run(); } },
-    }, ico('go'), h('span.mk-go__lbl', opts.label || 'Go'), h('span.mk-kbd.mk-chipcap', { 'data-cap': 'go' }));
-    const more = h(`button.mk-btn${opts.small ? '.mk-btn--sm' : ''}.mk-go__more`, {
-      type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', title: 'How to go: walk, run or at once; pace',
-      on: { click: (e) => { e.stopPropagation(); openMenu(more, run); } },
-    }, sub, ico('down'));
-    // menu: false — a lone Go with the defaults (an event row: the pace lives in the travel bar; ux-audit E)
-    if (opts.menu === false) main.classList.add('mk-go__main--solo');
-    const el = h('span.mk-go', main, opts.menu === false ? null : more);
-    const paintOne = () => {
-      const d = defaults();
-      const t = wayLabel(d.way, d.pace);
-      if (sub.textContent !== t) { setText(sub, t); more.setAttribute('aria-label', `How to go: ${t}. Change`); main.setAttribute('aria-label', `${opts.label || 'Go'}: ${t}`); main.title = `${opts.label || 'Go'} there: ${t}`; }
-      for (const k of el.querySelectorAll('[data-cap]')) { const v = app.input.cap(k.dataset.cap); setText(k, v || ''); k.hidden = !v; }
-    };
-    el._mkPaint = paintOne;
-    paintOne();
-    return el;
+    const walk = h(`button.mk-btn${opts.primary === false ? '' : '.mk-btn--primary'}`, { type: 'button', 'data-act': 'go', on: { click: () => run({ way: defaults().way }) } }, ico('walk'), h('span', opts.label || t('Walk there')));
+    if (opts.both === false) return h('span.mk-go', walk);
+    return h('span.mk-go', walk, h('button.mk-btn', { type: 'button', 'data-act': 'gonow', on: { click: () => run({ way: 'instant' }) } }, ico('skip'), h('span', t('Go now'))));
   }
-  ctx.bus.on('settings:change', (e) => { if (e?.key === 'travelWay' || e?.key === 'travelPace') { repaintControls(); if (!menu.hidden) paintMenu(); } });
-  app.input.on(() => { repaintControls(); for (const k of bar.querySelectorAll('[data-cap]')) { const v = app.input.cap(k.dataset.cap); setText(k, v || ''); k.hidden = !v; } });
 
   // ---------------- card actions ----------------
-  function runAction(a, card) {
+  function runAction(a, card, how = {}) {
     if (!a) return;
     try {
       switch (a.kind) {
         case 'go': {
-          if (a.target) return start(a.target, { label: a.goLabel?.en || card?.title?.en, event: a.eventId ? (a.goLabel?.en || card?.title?.en) : null, eventId: a.eventId });
-          if (a.eventId) { const ev = ctx.schedule?.byId?.(a.eventId); if (ev) return goEvent(ev); }
-          if (a.zone) return goZone(a.zone);
+          if (a.target) return start(a.target, { ...how, label: L(card?.title), event: a.eventId ? L(card?.title) : null, eventId: a.eventId, face: a.zone ? { zone: a.zone } : null });
+          if (a.eventId) { const ev = ctx.schedule?.byId?.(a.eventId); if (ev) return goEvent(ev, how); }
+          if (a.zone) return goZone(a.zone, how);
           return null;
         }
         case 'see-in-action': {
@@ -391,7 +294,7 @@ export function createTravel(app) {
           if (!ctx.time || !Number.isFinite(a.tSet)) return null;
           if (a.date && a.date !== ctx.time.dateString) ctx.time.setDate(a.date);
           ctx.time.set(a.tSet);
-          app.announce?.(`Clock set to about ${String(Math.floor(a.tSet / 60)).padStart(2, '0')}:${String(Math.round(a.tSet % 60) % 60).padStart(2, '0')}`);
+          app.announce?.(t('The time is now about {time}', { time: clock(a.tSet) }));
           return true;
         }
         default:
@@ -402,12 +305,12 @@ export function createTravel(app) {
   }
 
   return {
-    bar, vignette, menu,
-    defaults, setDefaults, wayLabel,
+    bar, vignette, lookAtWorld, turnTo,
+    defaults, setDefaults,
     start, goEvent, goZone, stop, skip, setPace, setWay,
     faster: () => step(1), slower: () => step(-1),
     get trip() { return trip; },
-    control, closeMenu, runAction,
+    control, runAction,
     /** the trip's route in site amot (minimap, map), or null */
     routeSite() {
       if (!trip || trip.way === 'instant') return null;

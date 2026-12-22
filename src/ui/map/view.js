@@ -1,14 +1,18 @@
 // Map view: centre (site amot) + scale k (css px per amah), north up. Continuous zoom about the pointer (wheel,
-// trackpad pinch, touch pinch), drag to pan with a light fling, animated fits; taps and double taps are reported
-// to the caller. Respects reduced motion (no easing, no fling).
+// trackpad pinch, touch pinch), a double tap comes one step closer (two fingers, or Shift, one step back), drag to pan
+// with a light fling, animated fits; taps are reported to the caller. Respects reduced motion (no easing, no fling).
+// The handlers only change numbers: no layout is read in them (the element's place on the page is taken when a pointer
+// enters or goes down), nothing is drawn (the caller draws once a frame).
 
+const STEP = 2; // one step closer or farther
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = (u) => 1 - (1 - u) ** 3;
 
 /**
- * opts: { el, root (el's container with the overlays: claims late second taps), size() -> {W, H},
- *         insets() -> {l, t, r, b} (px covered by overlays), extent [[x0,y0],[x1,y1]],
- *         kMax, reduced() -> bool, onChange(), onTap(px, py, e), onDoubleTap(px, py, e), onHover(px, py, e), onLeave() }
+ * opts: { el, size() -> {W, H},
+ *         insets() -> {l, t, r, b} (px covered by overlays), bounds() -> [[x0,y0],[x1,y1]] the middle of the view stays in,
+ *         home() -> the rectangle whose fit, a little smaller, is the farthest zoom,
+ *         kMax, reduced() -> bool, onChange(), onTap(px, py, e), onZoomTap(), onHover(px, py, e), onLeave() }
  */
 export function createView(opts) {
   const { el } = opts;
@@ -18,11 +22,11 @@ export function createView(opts) {
 
   function kMin() {
     const { W, H } = opts.size();
-    const [[x0, y0], [x1, y1]] = opts.extent;
-    return Math.min(W / (x1 - x0), H / (y1 - y0)) * 0.92 || 0.05;
+    const [[x0, y0], [x1, y1]] = opts.home();
+    return Math.min(W / (x1 - x0), H / (y1 - y0)) * 0.7 || 0.05;
   }
   function clampView(s) {
-    const [[x0, y0], [x1, y1]] = opts.extent;
+    const [[x0, y0], [x1, y1]] = opts.bounds();
     s.k = clamp(s.k, kMin(), kMax);
     s.cx = clamp(s.cx, x0, x1);
     s.cy = clamp(s.cy, y0, y1);
@@ -121,10 +125,12 @@ export function createView(opts) {
 
   // ---------------- gestures ----------------
   const ptrs = new Map(); // pointerId -> { x, y, x0, y0, t0, type }
-  let drag = null, pinch = null, lastTap = null, samples = [];
-  const local = (e) => { const r = el.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-  // when the input happened, not when it was handled: the first tap's work (opening the card) must not delay the
-  // second past the double-tap window on a slow device
+  let drag = null, pinch = null, two = null, lastTap = null, samples = [];
+  let ox = 0, oy = 0; // where the element stands on the page
+  const place = () => { const r = el.getBoundingClientRect(); ox = r.left; oy = r.top; };
+  const local = (e) => ({ x: e.clientX - ox, y: e.clientY - oy });
+  el.addEventListener('pointerenter', place);
+  // when the input happened, not when it was handled: a slow device must not lose the second tap of two
   const stamp = (e) => (e.timeStamp > 0 ? e.timeStamp : performance.now());
   const slop = (type) => (type === 'mouse' ? 5 : 10);
 
@@ -133,23 +139,11 @@ export function createView(opts) {
 
   el.addEventListener('pointerdown', (e) => {
     if (e.button > 0) return;
-    if (e.target.closest('button, input, select, a, [data-nodrag]')) return;
+    if (e.target.closest('button')) return;
     down(e);
   });
-  // The second tap of a double tap belongs to the map even if what the first tap opened (the card, a control sliding
-  // aside) is under it by the time the event is handled: mappanel's tap guard lasts 380 ms from the first tap's handling,
-  // and an event delivered late by a busy page or machine is hit-tested after that. Decided by the event's own time.
-  opts.root?.addEventListener('pointerdown', (e) => {
-    if (e.button > 0 || ptrs.size || el.contains(e.target) || !pairs(local(e), stamp(e))) return;
-    e.preventDefault();
-    e.stopPropagation();
-    down(e);
-    // the click that follows still targets what was under the finger (a speed button, Go): it is not one
-    const swallow = (c) => { c.preventDefault(); c.stopPropagation(); };
-    opts.root.addEventListener('click', swallow, { capture: true, once: true });
-    setTimeout(() => opts.root.removeEventListener('click', swallow, true), 700);
-  }, true);
   function down(e) {
+    place();
     const p = local(e);
     ptrs.set(e.pointerId, { ...p, x0: p.x, y0: p.y, t0: stamp(e), type: e.pointerType });
     try { el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
@@ -160,6 +154,7 @@ export function createView(opts) {
       const t = tf();
       pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, k0: v.k, X: t.X(m.x), Y: t.Y(m.y) };
       drag = null;
+      two = { t: performance.now(), x: m.x, y: m.y, k: v.k };
     } else if (ptrs.size === 1) {
       drag = { moved: false, x: p.x, y: p.y };
       samples = [{ x: p.x, y: p.y, t: performance.now() }];
@@ -175,6 +170,7 @@ export function createView(opts) {
       const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       const k = clamp(pinch.k0 * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0, kMin(), kMax);
       const { W, H } = opts.size();
+      if (two && (Math.abs(k / two.k - 1) > 0.06 || Math.hypot(m.x - two.x, m.y - two.y) > 12)) two = null;
       v.k = k; v.cx = pinch.X - (m.x - W / 2) / k; v.cy = pinch.Y + (m.y - H / 2) / k;
       clampView(v);
       changed();
@@ -197,6 +193,8 @@ export function createView(opts) {
     el.classList.remove('is-dragging');
     if (pinch) {
       if (ptrs.size < 2) pinch = null;
+      if (two && performance.now() - two.t < 320 && e.type === 'pointerup') { opts.onZoomTap?.(); zoomAt(two.x, two.y, 1 / STEP, true); }
+      two = null;
       if (ptrs.size === 1) { const r = [...ptrs.values()][0]; drag = { moved: true, x: r.x, y: r.y }; samples = []; } else drag = null;
       return;
     }
@@ -217,14 +215,12 @@ export function createView(opts) {
     const p = local(e), now = stamp(e);
     if (now - q.t0 > 650) return;
     if (pairs(p, q.t0)) {
-      // at the place the first tap named: the map may have begun to pan since (the card's reveal)
-      const { X, Y } = lastTap, t = tf();
       lastTap = null;
-      opts.onDoubleTap?.(t.x(X), t.y(Y), e);
+      opts.onZoomTap?.();
+      zoomAt(p.x, p.y, e.shiftKey ? 1 / STEP : STEP, true);
       return;
     }
-    const t = tf();
-    lastTap = { x: p.x, y: p.y, t: now, X: t.X(p.x), Y: t.Y(p.y) };
+    lastTap = { x: p.x, y: p.y, t: now };
     opts.onTap?.(p.x, p.y, e);
   };
   el.addEventListener('pointerup', end);
@@ -245,11 +241,13 @@ export function createView(opts) {
   return {
     get state() { return { ...v }; },
     get target() { return { ...(anim ? anim.to : v) }; },
-    get moving() { return !!anim || !!fling || ptrs.size > 0; },
+    /** moving by itself (a glide, a fling) */
+    get gliding() { return !!anim || !!fling; },
+    get held() { return !!pinch || !!drag?.moved; },
+    STEP,
     get kMin() { return kMin(); },
     kMax,
     tf, visible, set, zoomAt, panBy, centerOn, fit, ensureVisible, step,
     clamp() { clampView(v); },
-    setExtent(ext) { opts.extent = ext; },
   };
 }

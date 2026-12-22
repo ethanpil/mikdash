@@ -478,95 +478,59 @@ audio-2-fix additions (second review: verse-by-verse sections, one level per sec
 - Internals: engine.fetchSection(opts, { priority, hold, first }) → Promise<AudioBuffer>[] (a section's verse chunks, in order); engine.playSection / schedulePart / scheduleLoop / endSection / sectionParts / fetchParts / activateSection / chain(v, when, fadeIn) / occlusionFloor; engine.onPart(v, part, when, offset) test hook; renderer.estimate(id, seconds), renderer.musicRate. synth: chant.js melodyChunks(events, length, sizes), CHUNK_PRE (0.35), CHUNK_TAIL (2); voice.js buildSegments notes may carry ghost: true (shapes the note before, not sung); music.js renderPsalm opts chunk, stringsGain and result { chunk, voicePeak, stringsPeak }, choirCalibration(o, fresh), calConfig, calKey, gatedLoudness, REF_TEXT; synth/index.js CHOIR_REF_DB (−21), TIER_CHOIR exported; a cue render may return channels with .gain (a fixed gain, still capped at −1 dBFS peak). songs.js songId accepts opts.date.
 - Dev: songs-test.mjs also checks the chunk layout, renders each picked section verse by verse against the whole, checks tempo and the week default, and the calibration table (--write-cal regenerates it, --check-cal all checks all 24 entries). song-live.js adds E (a cold section joins after one verse) and F (a cold 'choir' loop asked for mid-section).
 
-## ui (the Luach console; docs/console-design.md, docs/decisions/console-ui.md)
+## ui (docs/console-design.md, docs/interface-core.md)
 
 ### ui: ctx.ui (src/ui/app.js)
 
-All the old calls keep working.
-
 ```js
 ctx.ui = {
-  toast(msg | { en, he }, ms = 3200, { id }?),      // a notice: max 2, top centre of the free area
-  fade(to 0..1, ms) | fade(ms) -> Promise,          // the veil (player / director contract unchanged); a fade
-                                                    //   superseded by a newer one resolves at once
+  toast(msg | { en, he }, ms = 3200, { id }?),  // a notice: at most 2, at the top of the free area; id replaces its like
+  fade(to 0..1, ms) | fade(ms) -> Promise,      // the veil; a fade superseded by a newer one resolves at once
   open(name, opts?) -> boolean,
-  //   names: 'here' | 'happening' | 'map' | 'time' | 'learn' | 'listen' | 'settings' | 'help' | a module's section id
-  //   legacy: 'info' → here ({ zone } → pinned), 'about' → learn ({ section: 'controls' } → help)
-  //   opts: here { zone, pinned, passedAt, scrollTo: 'about' }; happening { filter: 'all'|'here'|'near'|'aggadah' };
-  //         map { zone, event, centerMe }; time { focusEvent }; learn { section }; help { topic }
-  close(), toggle(name), get panel(),              // panel = the current section id | null
-  hints(on),                                        // no-op (the hint bar is gone)
-  enter(),                                          // dismiss the Welcome
-  enabled, map,                                     // map = the map's test handle (see below)
-  card(ref | hit, opts?) -> boolean,                // 'kind:id' | { kind, id } | an inspect Hit; zone refs open Here pinned
-                                                    //   (pushed over a search or a card); opts.fromWorld: picked in the
-                                                    //   world — with the dock closed the card is the Menu's only level
-  search(q?, { scope }?),                           // the Menu with the search focused (and filled); without a scope
-                                                    //   it follows the section it opens over (Places over the Map)
-  banner(zoneId | { en, he }, { kind: 'enter'|'arrive'|'restricted' }?),
-  modules,                                          // the registry (§5)
-  announce(text),                                   // a polite live-region line
-  console: {
-    state() -> { open, layout: 'dock'|'sheet-portrait'|'sheet-landscape', view: { type, id }, section, detent, welcome, stack },
-    results() -> Result[], card() -> Card | null, beacon() -> { name, expanded, rect }, banners() -> [{ zone, kind, text, t, via }],
-    pick(x, y) -> Hit | null, markers() -> [{ id, vis, label }], free() -> { l, r, t, b },
-    stats() -> { tickMs, tickMax, n, parts: { [name]: { ema, max } } }, travel() -> trip | null, input() -> 'mouse'|'touch'|'keyboard'|'pad',
-  },
+  //   names: explore | now | map | more | tours | places | nearby | order | moments | time | listen | learn | settings |
+  //          help | about | a module's section id; older names are mapped (LEGACY in app.js); 'info' + { zone } → its card
+  //   opts: map { zone, event, centerMe }; learn { section }; help { topic }
+  close(), toggle(name), get panel(),           // panel = the open page's id | null
+  enter(),                                      // leave the first screen
+  card(ref | hit, opts?) -> boolean,            // 'kind:id' | { kind, id } | an inspect Hit
+  search(q?, { scope }?),
+  banner(zoneId),                               // show a place on the strip
+  tour(id), moment(id),                         // src/tours/index.js, moments.js
+  setLanguage('en' | 'he'), setLevel('simple' | 'scholar'),   // mounts again in place
+  modules, announce(text), hints(),             // hints: nothing, kept for callers
+  map,                                          // the map's test handle | null
+  console: { state(), results(), card(), place(), pick(x, y), tap(x, y), birdseye(), welcome(), tours, markers(),
+             free() -> { l, r, t, b }, stats(), arrive(zoneId), travel() -> trip | null, input() },   // tests and tools
 };
 ```
 
-`ctx.ui.map` (unchanged from the map task, plus): `places(on)`, `key(on)`. The map section's instance also has
-`viewRect()` (the visible plan, for the header's overview disc) and `selectPlace(id)`.
-
 ### ui: Bus
 
-Emits `ui:card { ref, card }` when a card opens and `ui:menu { open, section }`. Consumes `caption` (with optional
-`source: 'audio'|'sim'|'narration'`), `zone:change`, `time:date`, `settings:change`, `quality:change`, `firstFrame`,
-`travel:start | progress | pace | zone | end` (C), `player:tap | inspect | intent` (C), `inspect:show` (B), and
-main.js's `warmup:issued` (the boot has settled: the Welcome's panel and the UI's idle work start then).
+Emits `ui:card { ref, card }` when a card opens and `ui:menu { open, section }`. Consumes `caption`, `zone:change`,
+`time:date`, `settings:change`, `quality:change`, `firstFrame`, `travel:start | progress | pace | zone | end`,
+`player:tap | inspect | intent`, `inspect:show`, and main.js's `warmup:issued` (the interface's idle work starts then).
 
 ### ui: ctx.settings (src/ui/settings.js)
 
-New keys: `travelWay` (instant | walk | run; default walk), `travelPace` (0.5 | 1 | 2 | 5 | 10; default 1), `lookMode`
-(lock | drag; default lock on a fine pointer, read by the player), `quickChips` (wake | always), `areaNames` (always |
-travel | off), `restrictedNotices` (bool, default true). `labels` is shown as "Activity markers". `travelSpeed` is
-migrated once (instant → instant; slow → walk ½×; walk → walk 1×; fast → walk 2×; run → run 1×) and removed.
-`ctx.settings.define({ key, type: 'bool'|'number'|'enum'|'select', values?, min?, max?, default, group?, label? })`
-declares a setting (modules: `module.<id>.<key>`) and returns an undefine function (the stored value is kept).
-After a quality / amah reload, `sessionStorage mikdash.resumeMenu = 'settings'` reopens the Menu at Settings.
+`theme` (light | dark | auto), `textSize` (100 | 115 | 130 | 150), `contrast`, `language` (en | he; default from the
+browser), `level` (simple | scholar), `reducedMotion`, `travelWay` (walk | run), `travelPace` (0.5 to 10), `lookMode`
+(drag | lock; default drag), `joystick` (default off), `mouseSensitivity`, `invertY`, `fov`, `headBob`, `labels` (signs
+over what is happening; default off), `aggadah`, `restrictedNotices`, `quality`, `amah`, `volume`, `captions`,
+`musicStyle`, `saver`. `ctx.settings.define({ key, type: 'bool'|'number'|'enum'|'select', values?, min?, max?, default, group?,
+label? })` declares one (modules: `module.<id>.<key>`) and returns an undefine function. After a quality or amah reload,
+`sessionStorage mikdash.resumeMenu = 'settings'` opens Settings again.
 
 ### ui: ctx.ui.modules (src/ui/console/modules.js)
 
-As §5 of the design: `register(def) -> off`, `unregister(id)`, `has(id)`, `get(id)`. A def may carry `section`
-(`{ id, label, icon, order, key?, badge?(ctx), fullDetent?, mount(el, api) -> { show(opts), hide(), update(), tick?(dt), state?()
-(what Back restores: kept on the view's stack entry when another level covers it and passed back as show({ back, state })),
-onEscape?() -> bool, focusTarget?(), dispose() } }`), `listen` (`{ order, mount(el, api) -> { update, dispose } }`),
-`cardActions(card, api) -> [{ id, label, icon?, run }]`, `cardSections(card, api) -> [{ id, title, mount(el) | text | items | refs }]`,
-`search: { kind, label, docs(ctx) -> Doc[] }` (a live source), `commands: [{ id, title, keywords?, key?, run(api) }]`,
-`settings: [{ key, group, type, label, values?, default }]`, `banner(zoneId, api) -> { action: { label, run } } | null`,
-`status(ctx) -> { label, action? } | null` (the header's one chip), `on: { [busEvent]: (e, api) => {} }`.
-`api = { ctx, open, card, close, caption(text, ms), notice(text, ms), settings: { get, set }, h, t }`. A hook that
-throws is logged once and disables its module. The eight built-in sections register through it (orders 10…80).
+`register(def) -> off`, `unregister(id)`, `has(id)`, `get(id)`; the def is in docs/interface-core.md §5. A module's
+`section` appears at the end of More; its `listen` block on the Sound page. A hook that throws is logged once and
+disables its module. The built-in pages register through it too.
 
 ### ui: Card data the renderer accepts (src/ui/console/card.js)
 
-B's `Card` (§6.2). Section objects may carry `text`, `lead` (+ `text`: the lead with "more ›"), `items` (strings or
-`{ text, ref?, sources? }`), `refs` (chips that open cards), `sources`, `open`, or `mount(el) -> { update(t) }` (live).
-The first section is open; the rest collapse. Actions render in the order see-in-action (≤ 2), follow, go (the Go
-control), time ("Set clock to start", `tSet`), map, learn, then module actions.
-
-### ui: Files
-
-`src/ui/console/`: console.js (the Menu, views, history, detents), layout.js, header.js, minimap.js, beacon.js,
-card.js, describe.js (cards when the inspect core is absent, `?inspect=0`; `parseRef`, `refStr`, `ROLE_NAMES`), eventrow.js (`eventRow`, `dynGroup`,
-`stageTitle`, `showAction`, `runShow`), go.js (travel), showbar.js (`dayText(fromDate, toDate)`), banner.js, search.js (`createSearchEngine`, `createSearchUI`),
-commands.js (`COMMANDS`, `sectionCommands(app)`), captions.js, markers.js, pickui.js, inputmode.js, gamepad.js, welcome.js (`UI_VERSION`, `WHATS_NEW`),
-modules.js, content.js, icons.js, console.css, sections/{here,happening,map,time,learn,listen,settings,help,widgets}.js.
-Kept and adapted: timepanel.js (`createTimeControl(app, { onArc })`, `packLanes`), mappanel.js (the Map section's
-view), map/card.js, map/places.js (a browse list; no input), map/plan.js (`renderPlan(ctx, model, { …, cpu })`: cpu → a
-software canvas). Retired: hud.js, intro.js, infopanel.js, aboutpanel.js,
-settingspanel.js, events.js, panel.js, and the tests dev/uitest.mjs and dev/maptest.mjs (every check ported to consoletest.mjs). `ABOUT_SOURCES` now comes from `console/sections/learn.js`.
-Dev: `src/ui/dev/consoletest.mjs`, `src/ui/dev/demo-module.js`, `uishots.mjs` (`--touch`, `print` steps).
+The inspect core's `Card` (docs/interface-core.md §6.2). Section objects may carry `text`, `lead`, `items` (strings or
+`{ text, ref?, sources? }`), `refs`, `sources`, `open`, or `mount(el) -> { update(t) }` (live). At the Simple level a
+card shows the plain text of `src/data/plain.js` first and folds the rest.
 
 ## search (src/search/; docs/decisions/console-travel.md)
 

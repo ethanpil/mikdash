@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Search acceptance in node (docs/console-design.md §6.3.2): builds the documents from the data modules (the weekday's
+// Search acceptance in node (docs/interface-core.md §6.3.2): builds the documents from the data modules (the weekday's
 // events as the schedule; A's UI documents from the fixture), then runs dev/queries.js: the first 40 must rank an
 // expected document first, the rest in the top 3. Reports the build time and the query time (median, p95).
 //   node src/search/dev/searchtest.mjs [--verbose] [--q "query"]

@@ -1,8 +1,10 @@
-// Module registry (console §5), exposed as ctx.ui.modules. The eight built-in sections register through it too.
-//   register(def) -> off()     def: { id, title, section?, listen?, cardActions?, cardSections?, search?, commands?,
+// Module registry, exposed as ctx.ui.modules. The built-in panels and pages register through it too; a module's own
+// section is listed on the More panel (and opened by ctx.ui.open(id)), its Listen block on the Sound page.
+//   register(def) -> off()     def: { id, title, section? { id, label, icon, order, mount(el, api) }, listen?, cardActions?, cardSections?, search?, commands?,
 //                                     settings?, banner?, status?, on? }
 // A hook that throws is logged once and its module is disabled: it never breaks the Menu.
 import { h } from '../dom.js';
+import { L } from '../i18n/index.js';
 
 const ID = /^[a-z][a-z0-9-]*$/;
 
@@ -10,7 +12,7 @@ export function createModules(app) {
   const mods = new Map(); // id -> { def, off: [fn], disabled }
   const subs = new Set();
   const changed = () => { for (const f of subs) { try { f(); } catch (e) { console.error('[ui] modules change', e); } } };
-  const t = (o) => (o == null ? '' : typeof o === 'string' ? o : (o.en ?? ''));
+  const t = L;
 
   function apiFor(id) {
     return {
@@ -70,6 +72,8 @@ export function createModules(app) {
     },
     has: (id) => mods.has(id),
     get: (id) => mods.get(id)?.def || null,
+    /** the definitions registered from outside (they move to the next mount when the language changes) */
+    external: () => [...mods.values()].filter((m) => !m.def.builtin).map((m) => m.def),
     /** live records (internal) */
     records: () => [...mods.values()].filter((m) => !m.disabled),
     /** Menu sections, by order */

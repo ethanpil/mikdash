@@ -8,7 +8,8 @@ import { EVENTS } from '../../data/schedule.js';
 import { ZONE_CONTENT } from '../../data/zones-content.js';
 import * as OFFERINGS from '../../data/offerings.js';
 import { LADDER_SOURCES } from '../data.js';
-import { ABOUT_SOURCES } from '../console/sections/learn.js';
+import { ABOUT_SOURCES } from '../pages/learn.js';
+import { TOURS } from '../../tours/index.js';
 
 const S = 'https://www.sefaria.org/';
 /** kinds of citation that stay plain text, and why (keep in step with the comment at the top of sources.js) */
@@ -71,7 +72,7 @@ for (const [text, want] of CASES) {
 }
 console.log(`cases: ${CASES.length}`);
 
-// every sources array the UI can show: events, zones, offerings (types and steps), the ladder, the About panel
+// every sources array the UI can show: events, zones, offerings (types and steps), the tours' stops, the ladder, Learn's page on the sources
 const all = [];
 const walk = (o, depth = 0) => {
   if (!o || typeof o !== 'object' || depth > 10) return;
@@ -81,6 +82,7 @@ const walk = (o, depth = 0) => {
     else walk(v, depth + 1);
   }
 };
+walk(await Promise.all(TOURS.map((r) => r.load())).then((l) => l.map((m) => m.default)));
 walk(EVENTS); walk(ZONE_CONTENT); walk(Object.values(OFFERINGS));
 all.push(...parseSources(LADDER_SOURCES), ...parseSources(ABOUT_SOURCES));
 const unlinked = new Map();

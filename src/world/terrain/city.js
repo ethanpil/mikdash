@@ -355,7 +355,11 @@ export function buildCity(ctx, T, kit, detail) {
     if (!kept.has(c.unit) || rand() > 0.45) continue;
     courtTrees.push([c.c[0] + (rand() - 0.5) * m(2.5), c.c[1] + (rand() - 0.5) * m(2.5)]);
   }
-  return { courtTrees, houses: list.length, fronts, windows, yards: Math.min(yards.length, Math.round(max * 0.25)), compounds: courts.filter((c) => kept.has(c.unit)).length, smokes: smokes.map((c) => c.c.map((v) => +v.toFixed(1))), smokeState };
+  // the houses near the Mount as seen from above (x0 y0 … x3 y3, site amot): the visitor's map draws them (ui/map/plan.js)
+  const seen = list.filter((h) => T.footDist(h.corners[0][0], h.corners[0][1]) * A < 220);
+  const quads = new Float32Array(seen.length * 8);
+  seen.forEach((h, i) => { for (let k = 0; k < 4; k++) { quads[i * 8 + k * 2] = h.corners[k][0]; quads[i * 8 + k * 2 + 1] = h.corners[k][1]; } });
+  return { quads, courtTrees, houses: list.length, fronts, windows, yards: Math.min(yards.length, Math.round(max * 0.25)), compounds: courts.filter((c) => kept.has(c.unit)).length, smokes: smokes.map((c) => c.c.map((v) => +v.toFixed(1))), smokeState };
 }
 
 /**

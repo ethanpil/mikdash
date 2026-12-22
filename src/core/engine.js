@@ -48,6 +48,7 @@ export class Engine {
     this.running = false;
     this.pixelRatio = 1;
     this.frameCap = 0; // most frames a second, 0 the screen's own (core/saver.js)
+    this.passingCap = 0; // a lower cap for a moment (the map while it is dragged beside the view), 0 none
     this.lastTs = 0;
     this.rafTs = 0;
     this.rafMs = 1000 / 60;
@@ -103,12 +104,13 @@ export class Engine {
   tick(ts) {
     // the cap: every 2nd (3rd …) refresh, evenly, as long as that still gives the cap: 60 of a 120 Hz screen's, 30 of a
     // 60 Hz one's; a 90 Hz screen under a cap of 60 draws all 90 (every other one would be 45)
-    if (this.frameCap) {
+    const cap = this.passingCap && (!this.frameCap || this.passingCap < this.frameCap) ? this.passingCap : this.frameCap;
+    if (cap) {
       const d = ts - this.rafTs;
       this.rafTs = ts;
       // the screen's refresh: the shortest interval lately (a slow frame's is longer), easing up if the screen slows down
       if (d > 3 && d < 100) this.rafMs = Math.min(d, this.rafMs * 1.002);
-      const every = Math.max(1, Math.floor(1000 / this.frameCap / this.rafMs + 0.15));
+      const every = Math.max(1, Math.floor(1000 / cap / this.rafMs + 0.15));
       if (ts - this.lastTs < (every - 0.5) * this.rafMs) return;
     }
     this.lastTs = ts;

@@ -13,7 +13,7 @@
 //                 of the way (goto.js ARRIVAL); findPath crosses climbs (nav/climbs.js: the cedar posts, Middot 4:5).
 // URL: ?pos=X,Y,Z (eye, site amot; X,Y alone = at) · ?at=X,Y[,Z] (Z picks the floor on any level) ·
 //      ?look=heading,pitch · ?fly=1 · default anchor 'start'.
-// Trips (docs/console-design.md §4.3, §6.3.1): goTo(target, { way, pace, label }) walks at a pace multiplier by
+// Trips (docs/interface-core.md §4.3, §6.3.1): goTo(target, { way, pace, label }) walks at a pace multiplier by
 // sub-stepping the walker and the controller (never a higher m/s: collisions, stairs and nav corners stay as stable as
 // at 1×); looking around during a trip offsets the view without steering (it eases back 2.5 s after the last look);
 // only movement and flight input stop a trip. Bus: travel:* (goto.js), player:tap | inspect | intent (input.js).
