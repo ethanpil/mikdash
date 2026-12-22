@@ -46,7 +46,7 @@ export default [
     title: { en: 'Red turns to white', he: 'מאדום ללבן' },
     text: { en: 'A strip of red wool hangs at the door. How will they know that the goat has reached the desert? Watchmen along the road wave cloths to one another, all the way back. And Rabbi Yishmael says: the wool turned white.', he: 'לשון של צמר אדום תלויה בפתח. כיצד יידעו שהגיע השעיר למדבר? שומרים לאורך הדרך מניפים בסודרים מזה לזה, עד ירושלים. ורבי ישמעאל אומר: הלשון הייתה מלבינה.' },
     sources: ['Yoma 6:8', 'Yeshayahu 1:18'] },
-  { event: 'yk-reading', t: 'sunrise+261.3', stay: 30, at: [306, 326, 6], look: [299.6, 330.5, 8.4],
+  { event: 'yk-reading', t: 'sunrise+261.3', stay: 30, at: [315, 330, 6], look: [299.6, 330.8, 8.6],
     title: { en: 'He reads to everyone', he: 'קורא לפני העם' },
     text: { en: 'In the women’s court a Torah scroll passes from hand to hand until it reaches the High Priest. He stands and reads the story of this day. The last part he says by heart, so that the people need not wait while the scroll is rolled.', he: 'בעזרת הנשים עובר ספר התורה מיד ליד עד שהוא מגיע לכהן הגדול. הוא קורא בעמידה את פרשת היום. את החלק האחרון הוא אומר בעל פה, כדי שלא ימתין הקהל בזמן שגוללים את הספר.' },
     sources: ['Yoma 7:1', 'Yoma 70a'] },
