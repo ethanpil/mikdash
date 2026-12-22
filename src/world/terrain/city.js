@@ -19,6 +19,7 @@ export function buildCity(ctx, T, kit, detail) {
   // the houses' rubble walls and rolled-earth roofs (world-4: they borrowed terrain_rock and ash)
   const has = (k) => ctx.mats?.has?.(k);
   const RUBBLE = has('house_rubble') ? 'house_rubble' : 'terrain_rock', EARTH = has('roof_earth') ? 'roof_earth' : 'ash';
+  const WINDOW = has('timber_charred') ? 'timber_charred' : 'cedar_v';   // (the dark of the room)
   const { plan, fp } = T;
   const rand = rng((ctx.params?.seed ?? 5786) * 13 + 1);
   const R = (ctx.quality?.drawDistance || 4000) / A;
@@ -41,8 +42,43 @@ export function buildCity(ctx, T, kit, detail) {
   // streets 35 % dressed stone, 20 % lime, 25 % earth plaster, 20 % rubble; behind them 45 % rubble, 25 % earth,
   // 20 % dressed, 10 % lime ⚙
   const wallOf = (v, street) => (street
-    ? (v < 0.35 ? 'ashlar_plain' : v < 0.55 ? 'plaster' : v < 0.8 ? EARTH : RUBBLE)
-    : (v < 0.45 ? RUBBLE : v < 0.7 ? EARTH : v < 0.9 ? 'ashlar_plain' : 'plaster'));
+    ? (v < 0.5 ? 'ashlar_plain' : v < 0.65 ? 'plaster' : v < 0.75 ? EARTH : RUBBLE)
+    : (v < 0.5 ? RUBBLE : v < 0.62 ? EARTH : v < 0.92 ? 'ashlar_plain' : 'plaster'));
+  // small high windows and a door on every other house within WIN_R (m) of the Mount: one dark quad each, a few cm proud of
+  // the wall (two triangles; a cut and recessed opening costs thirty), too far off for the difference to show. A window is
+  // a lattice in the dark of a room, high in the wall, its sill above a man's head on the ground floor (hezek re'iyah,
+  // Bava Batra 3:7) ⚙. No balconies or awnings: nothing projects over Jerusalem's public ways (Bava Kamma 82b)
+  const WIN_R = [400, 650, 900, 1100][Math.max(0, Math.min(3, detail))];
+  let windows = 0;
+  const wr = rng((ctx.params?.seed ?? 5786) * 17 + 5);      // (its own stream: the houses stay where they were)
+  const openings = (h, zTop, skip) => {
+    const o = { collide: false, castShadow: false }, pr = m(0.05);
+    for (let k = 0; k < 4; k++) {
+      if (k === skip) continue;
+      const a = h.corners[k], b = h.corners[(k + 1) % 4], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const tx = (b[0] - a[0]) / L, ty = (b[1] - a[1]) / L, nx = ty, ny = -tx;
+      const put = (s, w, z0, z1, key) => {
+        const P = (d) => [a[0] + tx * d + nx * pr, a[1] + ty * d + ny * pr];
+        const p = P(s), q = P(s + w);
+        kit.quad([[...p, z0], [...q, z0], [...q, z1], [...p, z1]], [nx, ny, 0], key, o);
+        windows++;
+      };
+      if (L < m(3)) continue;
+      const door = wr() < 0.3, ds = m(0.6) + (L - m(2.2)) * wr();
+      if (door) { const zg = T.heightZ(a[0] + tx * ds, a[1] + ty * ds); put(ds, m(1), zg, zg + m(2), 'cedar_v'); }
+      const n = Math.max(1, Math.round(L * A / 3.4));
+      for (let f = 0; f < h.storeys; f++) {
+        const z = h.zMax + m(2.25 + 3 * f);
+        if (z + m(0.7) > zTop - m(0.3)) break;
+        for (let i = 0; i < n; i++) {
+          if (wr() < 0.38) continue;
+          const w = m(0.45 + 0.2 * wr()), s = L * (i + 0.5) / n - w / 2 + m(0.5) * (wr() - 0.5);
+          if (door && f === 0 && s < ds + m(1.2) && s + w > ds - m(0.2)) continue;
+          put(s, w, z, z + m(0.8), WINDOW);
+        }
+      }
+    }
+  };
   const flatOk = (corners) => {
     if (corners.some(([X, Y]) => blocked(X, Y))) return null;
     const zs = corners.map(([X, Y]) => T.heightZ(X, Y));
@@ -239,6 +275,7 @@ export function buildCity(ctx, T, kit, detail) {
     const wallKey = wallOf(h.wall, onStreet);
     const roofKey = h.roof < 0.8 ? EARTH : 'roof_tile';                // rolled earth roofs, some limed ⚙
     prism(kit, h.corners, z0, wallTop, wallKey, detail, false, holes);
+    if (T.footDist(h.corners[0][0], h.corners[0][1]) * A < WIN_R) openings(h, zTop, frontSide);
     kit.quad(h.corners.map(([X, Y]) => [X, Y, zTop]), [0, 0, 1], roofKey, { castShadow: false });
     if (parapet) {
       const inner = inset(h.corners, m(0.3));
@@ -318,7 +355,7 @@ export function buildCity(ctx, T, kit, detail) {
     if (!kept.has(c.unit) || rand() > 0.45) continue;
     courtTrees.push([c.c[0] + (rand() - 0.5) * m(2.5), c.c[1] + (rand() - 0.5) * m(2.5)]);
   }
-  return { courtTrees, houses: list.length, fronts, yards: Math.min(yards.length, Math.round(max * 0.25)), compounds: courts.filter((c) => kept.has(c.unit)).length, smokes: smokes.map((c) => c.c.map((v) => +v.toFixed(1))), smokeState };
+  return { courtTrees, houses: list.length, fronts, windows, yards: Math.min(yards.length, Math.round(max * 0.25)), compounds: courts.filter((c) => kept.has(c.unit)).length, smokes: smokes.map((c) => c.c.map((v) => +v.toFixed(1))), smokeState };
 }
 
 /**

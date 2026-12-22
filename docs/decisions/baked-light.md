@@ -32,3 +32,13 @@ Format: **choice**: why; what was considered instead.
 ## Meshes
 - Box meshes are welded at T-junctions and thin ledges get a leaning normal on the FXAA tier (`world/gridmesh.js`): the
   sparkling white specks along walls and crowns on low were cracks and ledges thinner than a pixel.
+
+## The city and the hills
+- **Every house within 400 to 1100 m of the Mount (by tier) has small high windows, and some a door**: one dark quad each, 5 cm
+  proud of the wall; a cut opening costs fifteen times as much and cannot be told apart at that distance. The houses on the
+  walkable streets keep their real, recessed openings.
+- **Walls are mostly limestone** (dressed or rubble) in place of about 60 % dark rubble and roof earth, still a value step
+  below the Temple's marble.
+- **Groves only outside the city**: in Jerusalem "no gardens or orchards are made" (Bava Kamma 82b). The same baraita
+  forbids projections and balconies over the public way, so there are none, and no awnings.
+- Low: about +10 % triangles in the Azarah view (511 k before; the added trees were cut back for it). Not measured on a GPU.

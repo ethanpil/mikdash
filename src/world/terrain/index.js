@@ -82,6 +82,10 @@ export async function build(ctx) {
     const u = (X - fp.x1) * A;
     const bed = X > fp.x1 ? 1 - smooth(2.5, 6, Math.abs(X - T.thalwegX(Y)) * A) : 0;
     const green = X > fp.x1 ? Math.max(smooth(100, 140, u) * (1 - smooth(280, 320, u)) * 0.7, smooth(300, 380, u) * (1 - smooth(1000, 1300, u)) * 0.45) : 0;
+    // the open hillsides: dry grass and low scrub in patches, thicker where the slope faces north and keeps its damp ⚙
+    const nz = -nor[v * 3 + 2];
+    const scrub = (1 - bed) * 0.75 * smooth(-0.15, 0.3, T.noise.fbm(X * A / 120 + 21, Y * A / 120 - 13, 3) - 0.35 * nz);
+    const veg = Math.max(green, scrub, X > fp.x1 ? 0 : 0.95 * T.grove(X, Y));
     // limestone strata outcropping along the contours (every ~7.5 m of height, in patches) on moderate slopes — the
     // banded look of the Judean hills; faded out far away where the cells cannot carry it ⚙
     const hm = pos[v * 3 + 1] + 3 * T.noise.fbm(X * A / 60 - 7, Y * A / 60 + 2, 2);
@@ -99,7 +103,7 @@ export async function build(ctx) {
       rock = Math.max(rock, (0.22 + 0.1 * fine) * (1 - smooth(pp.half * 0.3, pp.half * 1.1, dp)));
     }
     if (mode === 'blend') {
-      col.set([rock, (1 - rock) * (1 - green), (1 - rock) * green], v * 3);
+      col.set([rock, (1 - rock) * (1 - veg), (1 - rock) * veg], v * 3);
     } else {
       const soil = TINT.soil.map((c, k) => c + (TINT.green[k] - c) * green * (0.6 + 0.4 * fine));
       for (let k = 0; k < 3; k++) {

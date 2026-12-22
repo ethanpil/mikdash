@@ -468,11 +468,11 @@ export const SPEC = {
     info: { en: 'Olive leaf-cluster card (alpha-tested sprays) for near crowns', sources: ['regional vegetation'], confidence: 'reconstruction' },
   },
   roof_earth: {
-    set: 'roof_earth', outdoor: true, macro: MAC.earth, detail: DET.stone, flat: ['#8a7c6b', 0.95, 0],
+    set: 'roof_earth', outdoor: true, macro: MAC.earth, detail: DET.stone, flat: ['#a89984', 0.95, 0],
     info: { en: 'City house roofs of rolled earth with lime worked in (rolled flat, straw flecks, shrinkage cracks)', sources: ['period building practice'], confidence: 'reconstruction' },
   },
   house_rubble: {
-    set: 'rubble', outdoor: true, macro: MAC.wall, detail: DET.stone, flat: ['#a59d8e', 0.92, 0],
+    set: 'rubble', outdoor: true, macro: MAC.wall, detail: DET.stone, flat: ['#b9ae99', 0.92, 0],
     info: { en: 'City house walls of roughly coursed field-stone rubble in mud-lime mortar (rounded stones standing proud, mortar raked back)', sources: ['period building practice'], confidence: 'reconstruction' },
   },
   terracotta: {

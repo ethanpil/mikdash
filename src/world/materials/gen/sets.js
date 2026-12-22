@@ -322,11 +322,11 @@ export const SETS = {
   tb_soil: {
     kind: 'grass', tile: [6, 6], px: [640, 640], seed: 223, scan: ['soil', 3, 0.6, 0.015], pack: 'blend',
     // gate-world-materials: the terra rossa warmer and lighter (#6d5d4e read as dark wet mud under the dawn sky)
-    u: { uP0: [0.35, 0.35, 0.12, 0.1], uP1: [0.02, 0.04, 0.5, 0], uC0: '#977d66', uC1: '#bcae8c', uC2: '#8b7964', uC3: '#857f6e', uC4: '#b3a690', uC5: '#6f7b4b' },
+    u: { uP0: [0.35, 0.35, 0.12, 0.1], uP1: [0.02, 0.04, 0.5, 0], uC0: '#94806a', uC1: '#c0b387', uC2: '#8b7c62', uC3: '#7f7f66', uC4: '#b3a690', uC5: '#6f7b4b' },
   },
   tb_veg: {
     kind: 'grass', tile: [6, 6], px: [640, 640], seed: 227, pack: 'blend',
-    u: { uP0: [0.25, 0.12, 0.0, 0.25], uP1: [0.03, 0.02, 0.5, 0.3], uC0: '#8e735e', uC1: '#bcae8c', uC2: '#8a7a62', uC3: '#7a7461', uC4: '#b0a492', uC5: '#6c7a48' },
+    u: { uP0: [0.25, 0.12, 0.0, 0.25], uP1: [0.03, 0.02, 0.5, 0.3], uC0: '#7d7355', uC1: '#aba878', uC2: '#7c7855', uC3: '#6d7050', uC4: '#a59f86', uC5: '#5f7040' },
   },
   // olive leaves: dark grey-green and glossy above, a little paler and matte below; in sprays with dark gaps
   olive_leaves: {
@@ -340,13 +340,13 @@ export const SETS = {
   // city houses: rolled-earth roofs and field-stone rubble walls
   roof_earth: {
     kind: 'soil', tile: [6, 6], px: [512, 512], seed: 287,
-    u: { uP0: [0.001, 0.025, 0.7, 0.008], uP1: [1, 0.5, 0.3, 0.004], uC0: '#857866', uC1: '#6d6052', uC2: '#ada393', uC3: '#968a77', uC4: '#c8bfab' },
+    u: { uP0: [0.001, 0.025, 0.7, 0.008], uP1: [1, 0.5, 0.3, 0.004], uC0: '#a89984', uC1: '#8d7e6a', uC2: '#c4b9a5', uC3: '#b3a58e', uC4: '#d2c8b2' },
   },
   // gate-world-materials: ~10 % darker — the terrace walls' sunlit tops read as white dashes across the olive slopes, and
   // the city's rubble walls a value step further below the Temple's marble
   rubble: {
     kind: 'rubble', tile: [4, 4], px: [512, 512], seed: 241,
-    u: { uP0: [0.34, 0.2, 0.03, 0.045], uP1: [0.45, 0.025, 0.6, 0], uC0: '#958f83', uC1: '#9e917a', uC2: '#8c8474', uC3: '#807e6b', uC4: '#797364' },
+    u: { uP0: [0.34, 0.2, 0.03, 0.045], uP1: [0.45, 0.025, 0.6, 0], uC0: '#b9ae99', uC1: '#c2b190', uC2: '#a89c86', uC3: '#8f8c74', uC4: '#978c76' },
   },
   terracotta: {
     kind: 'clay', tile: [0.5, 0.5], px: [512, 512], seed: 281, minPx: 256,
