@@ -780,7 +780,7 @@ function scriptAnimal(P, job, lane) {
   K2.holdFor(Math.max(0.4, dR * 0.2), { pose: 'carry', h: S.medFace?.[lane] ?? 180, prop: 'entrails_bazach' });
   K2.walk(G, L.tableStand, { speed: SPEED.kohen, pose: 'carry_walk', prop: 'entrails_bazach' });
   if (K2.t < tR0 + dR) K2.hold(tR0 + dR, { pose: 'flay', h: 180 });
-  else K2.holdFor(0.15, { pose: 'carry', h: 180, prop: 'entrails_bazach' });
+  else K2.holdFor(0.2, { pose: 'flay', h: 180 });      // (set down on the table)
   mark(B, 'hadachah', tR0, K2.t, { zone: 'slaughter-zone', view: view(L.flayView) });
   B.res.table = [tTable - 0.2, 0];
   t = K2.t;
