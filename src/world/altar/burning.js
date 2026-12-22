@@ -15,7 +15,7 @@
 import {
   InstancedMesh, InstancedBufferAttribute, MeshStandardMaterial, BufferGeometry, Matrix4, Vector3, DynamicDrawUsage, Group,
 } from 'three';
-import { BurnPlan, AMAH, shapeOf, burnState, burnsFor, pileField, incenseField } from './burn-plan.js';
+import { BurnPlan, AMAH, shapeOf, burnState, burnsFor, FLIGHT, LEFTOVER, pileField, incenseField } from './burn-plan.js';
 import { burnGeometry, burnName, lieOf } from './burn-shapes.js';
 import { fromParams } from './pile-shape.js';
 
@@ -170,6 +170,8 @@ export function createBurning(A) {
       for (const it of all.slice()) if (!it.night && it.t >= 0 && it.t + (it.burn ?? burnsFor(it.name) * (it.pace ?? 1)) > 1440) all.push({ ...it, t: it.t - 1440, turns: it.turns?.map((q) => q - 1440), key: `${it.key}y`, i: -1 - it.i });
       const asides = all.filter((it) => it.tag && moves.has(it.tag));
       for (const it of asides) it.aside = moves.get(it.tag);
+      // (the same part before midnight, `<tag>~`: it burns at the pace it will have after it)
+      for (const it of all) { const S = it.tag?.endsWith('~') && moves.get(it.tag.slice(0, -1)); if (S) it.burn = (S.off + 1440 - it.t - FLIGHT) / LEFTOVER; }
       plan.set(all);
     }
     if (!licks && ctx.fx?.licks) { licks = ctx.fx.licks(LICKS); last = NaN; }

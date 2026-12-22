@@ -41,7 +41,7 @@ const FALLBACK_P = 3e-5;
 // altar-fire: the glow round a simulated fire is what its own light does in the smoky air by it, a breath; at the old
 // noise cards' share it was a white ball that swallowed the flames, the wood and what lay on it
 // (a torch or a lamp stand's bowl keeps more of it: far off at night its glare is what is seen of it)
-const SIM_HALO = 0.05, SIM_HALO_SMALL = 0.35;
+const SIM_HALO = 0.08, SIM_HALO_SMALL = 0.5;
 const EMISSION_CAP = { low: 0.75, post: 3 };
 // Local eye adaptation to firelight. env meters sun/moon/sky only; a fire's own light and emission are scaled
 // by how far firelight at the viewer raises adaptation: a = (La / (La + La_fire))^SLOPE. Keeps half-float

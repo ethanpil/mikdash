@@ -98,7 +98,7 @@ function prepare(ctx, state, P, sim) {
   // hadeshen's at dawn. The small hours show the evening before as this evening goes
   const small = T.nightTurn || P.T.fats, wake = Number.isFinite(mu?.t0) && mu.t0 < 720 ? mu.t0 : 300;
   const burnOf = (p) => (p.persist ? (p.persist < LEFT.length ? Math.min(wake - 2, 80 * p.persist + (T.nightTurn ? 60 : 0)) : wake + 110) + 1440 - p.t : undefined);
-  const laid = A.pile.map((p, i) => ({ name: p.name, t: p.t, from: p.from, h: p.h, near: p.near, burn: burnOf(p), seed: 0x6a00 + i, night: true, persist: p.persist }));
+  const laid = A.pile.map((p, i) => ({ name: p.name, t: p.t, from: p.from, h: p.h, near: p.near, burn: burnOf(p), seed: 0x6a00 + i, night: true, persist: p.persist, tag: p.persist === LEFT.length ? `${LAST_LIMB}~` : undefined }));
   const kept = laid.filter((p) => p.persist);
   // each visit turns one of them, in turn
   A.turns.slice().sort((a, b) => a - b).forEach((t, i) => { if (kept.length) (kept[i % kept.length].turns ||= []).push(t >= 720 ? t : t + 1440); });

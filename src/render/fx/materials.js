@@ -82,7 +82,7 @@ const LOW_CORE_CAP = 1.2;
 const LOW_CORE_GAIN = 0.55; // …and its share of the core emission (the rest of it saturated to a white blob by day)
 
 // altar-fire: the simulated flames' brightest, as a share of the display cap (uCap: 3 on the post tiers, 0.75 on low)
-const SIM_CAP = '0.3';
+const SIM_CAP = 'SIM_CAP_V';
 
 const OUTPUT = /* glsl */`
 #include <tonemapping_fragment>
@@ -113,7 +113,9 @@ function setBlend(m, kind, low) {
   // and at night the bloom keeps its glare for the emitters, not for the surfaces they light (post-effects.js)
   m.blendEquationAlpha = AddEquation;
   m.blendSrcAlpha = ZeroFactor;
-  m.blendDstAlpha = kind === 'smoke' || kind === 'bed' || kind === 'spill' ? OneFactor : OneMinusSrcAlphaFactor;
+  // (on low there is no such buffer: the target is the page's canvas, whose alpha must stay 1. A flame that lowered it let
+  // the white page behind the canvas through: every fire was a white blur, whatever its colour)
+  m.blendDstAlpha = low || kind === 'smoke' || kind === 'bed' || kind === 'spill' ? OneFactor : OneMinusSrcAlphaFactor;
   // the bed is a box: a decal drawn by its far faces on the post tiers (the camera may stand inside it), flattened into
   // a disc seen from above on low
   if (kind === 'bed') m.side = low ? FrontSide : BackSide;
@@ -236,10 +238,15 @@ vec3 oilFlame(vec2 uv, float t, float seed, out float cover) {
 // white blur), its colour goes with its temperature from yellow at the foot through orange to the dull red of the tips, and
 // in full sunlight, no brighter than the stone behind it, it is a clear orange veil.
 const float FPS = 25.0;
+#ifdef LOW_Q
+#define SIM_CAP_V 1.0
+#else
+#define SIM_CAP_V 0.36
+#endif
 vec3 woodFire(float T) {
-  vec3 c = mix(vec3(0.62, 0.055, 0.004), vec3(1.0, 0.2, 0.012), smoothstep(0.0, 0.3, T));
-  c = mix(c, vec3(1.0, 0.36, 0.035), smoothstep(0.25, 0.6, T));
-  c = mix(c, vec3(1.0, 0.54, 0.11), smoothstep(0.55, 0.95, T));
+  vec3 c = mix(vec3(0.6, 0.04, 0.003), vec3(1.0, 0.16, 0.009), smoothstep(0.0, 0.3, T));
+  c = mix(c, vec3(1.0, 0.31, 0.022), smoothstep(0.25, 0.6, T));
+  c = mix(c, vec3(1.0, 0.52, 0.09), smoothstep(0.55, 0.95, T));
   return c;
 }
 void main() {
@@ -255,7 +262,8 @@ void main() {
     float kL = inten * vEmit * uP * uFireGain, fadeL = (1.0 - fogAmount()) * vGraze * min(inten, 1.0);
     vec3 colL = capEmission(oc * kL) * fadeL;
 #ifdef LOW_Q
-    gl_FragColor = vec4(colL, 1.0);
+    // (a small bright flame over the dark: above low's cap, which the white page behind the canvas used to make up for)
+    gl_FragColor = vec4(colL * 3.0, 1.0);
     ${OUTPUT}
     gl_FragColor.a = 0.0;
 #else
@@ -323,7 +331,7 @@ void main() {
     float fadeL = (1.0 - fogAmount()) * vGraze * min(inten, 1.0);
     vec3 colL = capEmission(oc * kL) * fadeL;
 #ifdef LOW_Q
-    gl_FragColor = vec4(colL, 1.0);
+    gl_FragColor = vec4(colL * 3.0, 1.0);
     ${OUTPUT}
     gl_FragColor = vec4(gl_FragColor.rgb, 0.0);
 #else

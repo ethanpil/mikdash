@@ -74,7 +74,8 @@ export function shapeOf(p, idx, lie = [0]) {
  *         2:1), moved about there, back on the fire where it lay at `on` (2:5; null: it is not put back), gone at `end` }
  * Off the fire it does not burn on: it is two thirds gone when it is drawn aside, and burns away between `on` and `end`.
  */
-const LEFTOVER = 0.6, _st = {};
+export const LEFTOVER = 0.6;
+const _st = {};
 export class BurnPlan {
   constructor(area, shapes) {
     this.area = area; this.shapes = shapes;          // shapes(name) → shapeOf(…)
@@ -120,7 +121,7 @@ export class BurnPlan {
     let near = it.near;
     if (!near) {
       const f = it.from || [heart[0], y0 - 1.1], dx = heart[0] - f[0], dy = heart[1] - f[1], d = Math.hypot(dx, dy) || 1;
-      const reach = Math.min(d, 2.5 + 0.9 * rnd());
+      const reach = Math.min(d, 2.3 + 2.1 * rnd());
       near = [f[0] + dx / d * reach * 0.6 + (rnd() - 0.5) * 0.9, f[1] + dy / d * reach + (rnd() - 0.5) * 0.4];
     }
     const act = [];
@@ -197,7 +198,7 @@ export class BurnPlan {
       const e = restPose(F0, underside(shape(0.7), 0.1), X, Y, max);
       g = it.lean[now] = { x: q.sx, y: q.sy, ex: e.sx, ey: e.sy };
     }
-    const w = sm(0.05, 0.8, (t - t0) / (this.end(it) - t0));
+    const w = sm(0.05, 0.8, (this.burnt(it, t) - this.burnt(it, t0)) / (it.burn - this.burnt(it, t0)));
     out.X = X; out.Y = Y; out.sx = g.x + (g.ex - g.x) * w; out.sy = g.y + (g.ey - g.y) * w;
     const p = tilted(v, out, X, Y, 0);
     let gap = Infinity;

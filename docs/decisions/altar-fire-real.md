@@ -15,7 +15,10 @@ The offerings' parts hung in the air over the pile, uncooked; the flames were a 
 ## The flames
 - 48 frames of a simulated wood fire (`flame.cpp`, on the smoke's solver) in one array texture: how much a flame covers and how
   hot it is. The colour follows the temperature. A flame COVERS as much as it adds, so tongues in front of tongues converge to a
-  flame's colour. They used to be summed, which made white. The cap is applied to the colour's brightness, not per channel.
+  flame's colour. The cap is applied to the colour's brightness, not per channel.
+- The white blur itself, on low (every fire, for as long as low has drawn into the canvas): the flames' blending lowered the target's
+  alpha, which is the emitter mask of the post tiers' buffer but on low the page canvas's own alpha, so the white page showed
+  through. On low the alpha is now left alone (`setBlend`). Look there first when something glows white whatever its colour.
 - The additive halo round a fire was the white ball itself. Round a big simulated fire it is 5 % of what it was, taken after the
   cap (before it, the cap brought it back to white), round a torch a third (`SIM_HALO`).
 - Oil lamps keep their own drawn flame. `?flames=0` brings the noise flames back.
