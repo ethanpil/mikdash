@@ -4,6 +4,13 @@
 //            own viewpoint, and "More about this"), at?: [X, Y, Z] site amot, heading?, pitch?, look?: [X, Y, Z],
 //            walk?: true (walk here from the last stop; otherwise a short fade) }
 //            stay?: the least seconds to stand here (what happens takes that long: arrive just before it starts)
+//            act?: 'pose:throw' | 'cue:gevini' | 'door:heichal.gate.great': what the text says happens. The stop has to
+//            arrive before it begins (dev/tourcheck.mjs --live proves it; dev/daylog.mjs tells when it begins)
+//            find?: for an action whose minute depends on the date or the season (./find.js)
+//            day?: another kind of day than the tour's (the eve: 'friday'), when?: { en, he } the hour's name on the card
+//   group: 'day' (parts of a weekday) | 'special' (Shabbat, festivals) | 'topic'
+//   day: the kind of day it is shown on: 'weekday' (default) | 'friday' | 'shabbat' | an occasion of the calendar
+//   minutes: the time it takes to read and see (dev/tourcheck.mjs says what it should be)
 //   cover: the stop that is the tour's picture (tools/bake/ui-pictures.mjs; the first when missing)
 export const TOURS = [
   { id: 'full-day', group: 'day', minutes: 11, stops: 26, cover: 0, load: () => import('./data/full-day.js'),
@@ -33,7 +40,7 @@ export const TOURS = [
   { id: 'first-walk', group: 'topic', minutes: 3, stops: 9, cover: 2, load: () => import('./data/first-walk.js'),
     title: { en: 'A first walk through the Temple', he: 'סיור ראשון במקדש' },
     lead: { en: 'From the eastern gate, court after court, to the golden Menorah.', he: 'משער המזרח, עזרה אחר עזרה, ועד מנורת הזהב.' } },
-  { id: 'menorah', group: 'topic', minutes: 1, stops: 6, cover: 4, load: () => import('./data/menorah.js'),
+  { id: 'menorah', group: 'topic', minutes: 2, stops: 6, cover: 4, load: () => import('./data/menorah.js'),
     title: { en: 'The Menorah and the incense', he: 'המנורה והקטורת' },
     lead: { en: 'How the incense was made and burned, and how the lamps were lit for the night.', he: 'איך הוכנה הקטורת ואיך הוקטרה, ואיך הודלקו הנרות לקראת הלילה.' } },
   { id: 'offering', group: 'topic', minutes: 2, stops: 7, cover: 2, load: () => import('./data/offering.js'),

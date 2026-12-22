@@ -3,7 +3,7 @@
 //   node src/tours/dev/tourcheck.mjs [tour id …]            the data alone (a second, no browser)
 //   node src/tours/dev/tourcheck.mjs --live [tour id …]     and every stop visited in the running app
 //       --sheet DIR    a picture of each stop and one contact sheet per tour (DIR/<tour>.jpg)
-//       --stops 3,7    only these stops (counted from 1)
+//       --stops 3,7    only these stops (counted from 1); or by tour: `--live morning:3,7 night:1`
 //       --q low|medium|high|ultra   (default low)    --size 480x270    --lang he   the sheet's captions in Hebrew
 //       --from 2027-06-20   the kinds of day are looked for from this date on (default 2 November 2026)
 //       --quick        no action check (see below)
@@ -34,12 +34,12 @@ import { parseCitation } from '../../ui/sources.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const args = process.argv.slice(2);
 const VALUED = new Set(['--sheet', '--stops', '--q', '--size', '--lang', '--at', '--port', '--from']);
-const opt = {}, ids = [];
+const opt = {}, ids = [], picked = new Map(); // picked: tour id → '3,7'
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (VALUED.has(a)) opt[a.slice(2)] = args[++i];
   else if (a === '--serve') { opt.serve = true; if (/^\d+$/.test(args[i + 1] || '')) opt.port = args[++i]; } else if (a.startsWith('--')) opt[a.slice(2)] = true;
-  else ids.push(a);
+  else { const [id, n] = a.split(':'); ids.push(id); if (n) picked.set(id, n); }
 }
 const PORT = +(opt.port || 9333);
 const FPS_READ = { words: 2.3, look: 4, min: 9 }; // the reading time of a stop, as tours/engine.js counts it
@@ -110,7 +110,7 @@ async function checkTour(def) {
     if (s.act && !/^(pose|cue|door):[\w.~-]+$/.test(s.act)) errors.push(`${at}: act "${s.act}"`);
     if (s.act && !(s.stay >= 6)) errors.push(`${at}: names an action but has no stay`);
     if (!s.act && s.stay) notes.push(`${at}: a stay without an act: nothing checks what it waits for`);
-    if (s.find && !(s.find.in && s.find.pose) && !(s.find.event && Number.isFinite(s.find.min))) errors.push(`${at}: find ${JSON.stringify(s.find)}`);
+    if (s.find && !(s.find.in && (s.find.pose || s.find.cue)) && !(s.find.event && Number.isFinite(s.find.min))) errors.push(`${at}: find ${JSON.stringify(s.find)}`);
     if (!Array.isArray(s.sources) || !s.sources.length) errors.push(`${at}: no source`);
     for (const r of s.sources || []) {
       if (typeof r !== 'string' || !/\d/.test(r)) errors.push(`${at}: source "${r}" names no place in its book`);
@@ -186,6 +186,10 @@ async function visit({ stop: raw, kind, prev, frames, from }) {
   const stop = { ...settle(ctx, raw), find: null };
   await tours.placeAt(stop);
   T.pause(true);
+  // (a new date's plans are made in slices, a few a frame: on a software renderer that takes many seconds)
+  ctx.engine.drawing = false;
+  for (let i = 0; i < 1500 && ctx.schedule.runtime.plans && !ctx.schedule.runtime.plans.done; i++) await new Promise((r) => { requestAnimationFrame(() => r()); });
+  ctx.engine.drawing = true;
   const tStop = T.resolve(stop.t);
   T.set(tStop); // (the seconds of the fade given back: the check starts at the stop's own minute)
   const t0 = performance.now();
@@ -220,13 +224,14 @@ async function visit({ stop: raw, kind, prev, frames, from }) {
 async function action({ stop, t }) {
   const ctx = globalThis.__mikdash, T = ctx.time, R = ctx.schedule.runtime, [, how, what] = stop.act.match(/^(\w+):(.*)$/);
   const A = 0.48, eye = ctx.player.position, h = ctx.player.heading * Math.PI / 180;
-  const inView = (p) => { const dx = p.x - eye.x, dz = p.z - eye.z, d = Math.hypot(dx, dz); return d < 60 && (d < 2 || (dx * Math.sin(h) - dz * Math.cos(h)) / d > 0.55); };
+  const inView = (p) => { const dx = p.x - eye.x, dz = p.z - eye.z, d = Math.hypot(dx, dz); return d < 25 && (d < 2 || (dx * Math.sin(h) - dz * Math.cos(h)) / d > 0.55); };
   const doing = () => {
     const s = new Set();
     for (const e of R.entries) {
       e.nextAt = 0;
       if (!e.relevant) continue;
       e.pools.forEach((pool, p) => pool.slots.forEach((f, i) => { f._dueAt = 0; if (f.want && f.placed && f._pose === what && inView(f.pos)) s.add(`${e.id}/${p}.${i}`); }));
+      e.crowds.forEach((c, i) => { if (c.want && (c._pose || c.poseName || c.crowd?.poseName) === what && (!c.pos || inView(c.pos))) s.add(`${e.id}/crowd${i}`); });
     }
     return s;
   };
@@ -267,9 +272,9 @@ async function live(list) {
   const app = (await attach()) || (await boot());
   const dir = opt.sheet && path.resolve(opt.sheet);
   if (dir) fs.mkdirSync(dir, { recursive: true });
-  const only = opt.stops ? new Set(opt.stops.split(',').map((n) => +n - 1)) : null;
   let from = FROM;
   for (const { def, stops } of list) {
+    const pick = picked.get(def.id) || opt.stops, only = pick ? new Set(pick.split(',').map((n) => +n - 1)) : null;
     const shots = [];
     let prev = null;
     console.log(`\n${def.id}`);
@@ -286,7 +291,10 @@ async function live(list) {
       if (i && r.walk == null) notes.push(`${at}: no way on foot from the stop before`);
       console.log(`${String(i + 1).padStart(3)}  ${kind.padEnd(9)} ${r.clock}  at ${r.at.join(',').padEnd(18)} h ${String(Math.round(r.heading)).padStart(3)} p ${String(Math.round(r.pitch)).padStart(3)}  ahead ${r.ahead ?? '∞'} m  event ${r.event.n}/${r.event.of} (${r.event.frac}%)  people ${r.people.n}/${r.people.of}  walk ${r.walk ?? '–'} m  ${s.title.en}`);
       if (r.waits === false) errors.push(`${at}: find ${JSON.stringify(s.find)} finds nothing on ${r.date}`);
-      const shoot = async (cap) => { if (dir) shots.push({ png: (await app.page.screenshot({ timeout: 90000 })).toString('base64'), cap }); };
+      const shoot = async (cap) => {
+        if (!dir) return;
+        for (let n = 0; ; n++) try { shots.push({ png: (await app.page.screenshot({ timeout: 45000 })).toString('base64'), cap }); return; } catch (e) { if (n > 3) throw e; } // (a busy machine)
+      };
       await shoot(`${i + 1}  ${r.clock}  ${s.title[opt.lang === 'he' ? 'he' : 'en']}`);
       if (s.act && !opt.quick) {
         const a = await app.page.evaluate(action, { stop: s, t: r.t });
@@ -316,7 +324,7 @@ async function live(list) {
         let s = ''; for (const b of buf) s += String.fromCharCode(b);
         return btoa(s);
       }, shots);
-      const file = path.join(dir, `${def.id}${only ? `-${opt.stops.replace(/,/g, '_')}` : ''}${opt.q && opt.q !== 'low' ? `-${opt.q}` : ''}.jpg`);
+      const file = path.join(dir, `${def.id}${only ? `-${pick.replace(/,/g, '_')}` : ''}${opt.q && opt.q !== 'low' ? `-${opt.q}` : ''}.jpg`);
       fs.writeFileSync(file, Buffer.from(jpg, 'base64'));
       console.log(`  ${file}`);
     }

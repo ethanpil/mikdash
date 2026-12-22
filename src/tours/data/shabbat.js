@@ -11,7 +11,7 @@ export default [
     sources: ['Middot 3:4'] },
   { event: 'friday-blasts-work', day: 'friday', t: 'sunset-39.62', stay: 30, act: 'pose:blow_trumpet',
     title: { en: 'Put down your work', he: 'להבטיל את העם ממלאכה' },
-    text: { en: 'Three blasts from the roof, out over the city. On every other day the trumpets sound for the gates and the offerings. These are for the people at their work: it is time to stop.', he: 'שלוש תקיעות מן הגג, אל העיר. בכל יום תוקעים בחצוצרות לשערים ולקרבנות. התקיעות האלה הן לאנשים שבמלאכתם: הגיעה השעה להפסיק.' },
+    text: { en: 'Three blasts go out over the city. On every other day the trumpets sound for the gates and the offerings. These are for the people at their work: it is time to stop.', he: 'שלוש תקיעות נשמעות על פני העיר. בכל יום תוקעים בחצוצרות לשערים ולקרבנות. התקיעות האלה הן לאנשים שבמלאכתם: הגיעה השעה להפסיק.' },
     sources: ['Sukkah 5:5', 'Shabbat 35b'] },
   { event: 'friday-blasts-holy', day: 'friday', t: 'sunset-3.62', stay: 30, act: 'pose:blow_trumpet', at: [213, 266, 36], look: [221, 262, 38.5],
     title: { en: 'Between weekday and holy', he: 'להבדיל בין קודש לחול' },

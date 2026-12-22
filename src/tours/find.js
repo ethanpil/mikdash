@@ -7,6 +7,8 @@
 // `look` at the place. The rites of the afternoon run in plain minutes from the start of their event, while a seasonal
 // hour is 47 minutes in winter and 71 in summer, so "d8.555" meets the throwing of the blood on one date only. There:
 //   find: { event: 'tamid-afternoon', min: 3.13, lead?: 6 }     → t = the event's start + min minutes − lead seconds
+// A module that plans captions but no open tracks (g4's chambers) is asked for one of those by the start of its key:
+//   find: { in: 'chambers-daily', cue: 'naz-hair', lead?: 20 }
 // The stop's own `t` is right for the first of November (dev/tourcheck.mjs) and is used when nothing is found.
 const list = (x) => (x == null ? null : Array.isArray(x) ? x : [x]);
 
@@ -14,6 +16,10 @@ const list = (x) => (x == null ? null : Array.isArray(x) ? x : [x]);
 export function nextPose(ctx, f, t) {
   let P = null;
   try { P = ctx.schedule?.runtime?.planOf?.(f.in); } catch { P = null; }
+  if (f.cue) {
+    const q = (P?.cues || []).filter((c) => String(c.key).startsWith(f.cue) && c.at >= t).sort((a, b) => a.at - b.at)[0];
+    return q ? { t0: q.at, t1: q.at, at: q.pos || null } : null;
+  }
   const tracks = P?.tracks || P?.sets?.flatMap((s) => s.tracks || []) || [];
   const poses = list(f.pose), types = list(f.type), kinds = list(f.species);
   let best = null;
@@ -33,6 +39,9 @@ export function nextPose(ctx, f, t) {
 
 /** the stop as it is on the date that ctx.time shows (call it after the date is set) */
 export function settle(ctx, stop) {
+  // a new date's plans (who comes, with what, when) are made in slices between frames: finish them now, under the veil,
+  // or the courts are empty for the first seconds and there is nothing to find
+  ctx.schedule?.runtime?.plans?.flush?.();
   const f = stop?.find;
   if (!f) return stop;
   const lead = (f.lead ?? 6) / 60;
@@ -42,5 +51,5 @@ export function settle(ctx, stop) {
   }
   const t = ctx.time.resolve(stop.t), m = nextPose(ctx, f, t + lead);
   if (!m) return stop;
-  return { ...stop, t: m.t0 - lead, look: stop.look || [m.at[0], m.at[1], m.at[2] + (f.up ?? 2)], found: m };
+  return { ...stop, t: m.t0 - lead, look: stop.look || (m.at && [m.at[0], m.at[1], m.at[2] + (f.up ?? 2)]), found: m };
 }
