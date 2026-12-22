@@ -1,4 +1,4 @@
-// Sound: on / off, volume, captions, how the Levites' music is voiced, the last captions (tap one to see it again), and
+// Sound: on / off, volume, the background's own volume, captions, how the Levites' music is voiced, the last captions (tap one to see it again), and
 // the place where audio modules (a narration, a guide) mount their controls.
 import { h, he } from '../dom.js';
 import { t, isHe } from '../i18n/index.js';
@@ -25,6 +25,8 @@ export function soundSection(app) {
           block(null,
             w.row(null, t('Sound'), null, snd),
             w.row('volume', t('Volume'), null, w.range('volume', t('Volume'), { min: 0, max: 1, step: 0.01, fmt: (v) => `${Math.round(v * 100)}%` }), true),
+            w.row('ambienceVolume', t('Background sounds'), t('The people, the birds, the wind and the fire. Lower them to hear mostly the service itself.'),
+              w.range('ambienceVolume', t('Background sounds'), { min: 0, max: 1, step: 0.01, fmt: (v) => `${Math.round(v * 100)}%` }), true),
             w.row('captions', t('Captions'), t('The calls and the songs, written on the screen'), w.toggle('captions', t('Captions'))),
             w.row('musicStyle', t('Music'), t('How the Levites’ song is played. The tunes themselves are not known; these are made for this walk.'),
               w.seg('musicStyle', t('Music'), [['mishnah', t('As in the Mishnah')], ['sg1612', t('A later reading')]]), true)),

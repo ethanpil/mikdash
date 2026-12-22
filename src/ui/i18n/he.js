@@ -454,6 +454,8 @@ export const HE = {
   'Sound and captions': 'קול וכתוביות',
   'Your choices are kept on this device only.': 'הבחירות שלכם נשמרות במכשיר הזה בלבד.',
   'Volume': 'עוצמה',
+  'Background sounds': 'קולות הרקע',
+  'The people, the birds, the wind and the fire. Lower them to hear mostly the service itself.': 'האנשים, הציפורים, הרוח והאש. אפשר להנמיך אותם כדי לשמוע בעיקר את העבודה עצמה.',
   'Captions': 'כתוביות',
   'The calls and the songs, written on the screen': 'הקריאות והשירים, כתובים על המסך',
   'Music': 'מוזיקה',
