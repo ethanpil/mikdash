@@ -66,7 +66,7 @@ export function dayInputs(ctx) {
   const tm = ctx.time;
   const wd = tm?.weekday ?? 1;
   const prevDayType = wd === 0 ? 'shabbat' : wd === 6 ? 'friday' : 'weekday';
-  return { dateString: tm?.dateString || '', dayType: tm?.dayType || 'weekday', zmanim: tm?.zmanim, hebrew: tm?.hebrew, prevDayType,
+  return { dateString: tm?.dateString || '', dayType: tm?.dayType || 'weekday', zmanim: tm?.zmanim, hebrew: tm?.hebrew, prevDayType, occasions: tm?.occasions || [],
     dayH: (h) => (tm?.zmanim ? tm.zmanim.sunrise + h * (tm.zmanim.shaahDay ?? (tm.zmanim.sunset - tm.zmanim.sunrise) / 12) : NaN) };
 }
 
@@ -102,9 +102,9 @@ export function* buildPlanSteps(ctx, G, ev) {
       { id: 'salt', c: G.S.saltE, r: 1.6, z: [16.5, 21.5], book: new Book() }],
   };
   if (!D.zmanim || D.dayType === 'shabbat') return P;
-  const W = offeringWindows(D.dayType, D.zmanim, { prevDayType: D.prevDayType, hebrew: D.hebrew });
+  const W = offeringWindows(D.dayType, D.zmanim, { prevDayType: D.prevDayType, hebrew: D.hebrew, occasions: D.occasions });
   const ind = W.find((w) => w.id === 'individual');
-  if (!ind) return P;
+  if (!ind || (D.occasions.length && !ev('private-offerings'))) return P;
   const evT = (id, k, fb) => { const e = ev(id); return e && Number.isFinite(e[k]) ? e[k] : fb; };
   const a = evT('private-offerings', 't0', ind.t0);
   P.win = {
@@ -126,8 +126,12 @@ export function* buildPlanSteps(ctx, G, ev) {
   const F = OFFERING_RULES.frequency;
   const q = P.q = rand(P.seed, 'q');
   const count = (id, lo, hi) => { const x = lo + q * (hi - lo); const n = Math.floor(x) + (rand(P.seed, 'round', id) < x - Math.floor(x) ? 1 : 0); P.counts[id] = n; return n; };
-  const alone = (id) => (F.alone[id] ? count(id, F.alone[id][0], F.alone[id][1]) : 0);
-  const set = (id) => { const f = OFFERING_TYPES[id]?.frequency; return f ? count(id, f.lo, f.hi) : 0; };
+  // a festival brings only what belongs to it (data/offerings.js offeringWindows), and more of it: every man of Israel
+  // owes his olah and shelamim. How many the model stages is what its lanes hold ⚙
+  const festive = D.occasions.length > 0, reg = D.occasions.includes('regel') ? 1.6 : 1;
+  const may = (id) => !festive || ind.offerings.includes(id);
+  const alone = (id) => (F.alone[id] && may(id) ? (reg > 1 && (id === 'olah' || id === 'shelamim') ? count(id, F.alone[id][0] * reg, F.alone[id][1] * reg) : count(id, F.alone[id][0], F.alone[id][1])) : 0);
+  const set = (id) => { const f = OFFERING_TYPES[id]?.frequency; return f && (!D.occasions.includes('yom-tov')) ? count(id, f.lo, f.hi) : 0; };
 
   const animalJobs = [];
   const pick = (type, i) => { const w = SPECIES[type]; let r = rand(P.seed, 'sp', type, i); for (const [k, p] of w) { if (r < p) return k; r -= p; } return w[0][0]; };

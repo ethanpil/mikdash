@@ -444,6 +444,18 @@ export const HUMAN_CLIPS = {
       breathe(P, ph, 1.8);
     },
   },
+  play_chalil: { // the reed pipe held down and away from the lips, the hands one below the other (Arachin 2:3)
+    frames: 32, loop: true, rate: 0.25, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, sway = Math.sin(ph * 2 * Math.PI);
+      stance(P, r, { lean: 2 + 1.2 * sway, chest: 2, neck: 2, head: 5 + 1.5 * sway });
+      const mp = lips(r).add(V(0, -0.004, 0.0));
+      const el = -46 * Math.PI / 180, dir = V(0, sin(el), -cos(el));
+      fist(P, r, 'r', mp.clone().addScaledVector(dir, 0.115 * k), dir.clone().negate(), V(-1, -0.3, 0), { elbow: [0.5, -1, 0.1] });
+      fist(P, r, 'l', mp.clone().addScaledVector(dir, 0.25 * k), dir.clone().negate(), V(1, -0.3, 0), { elbow: [0.5, -1, 0.05] });
+      breathe(P, ph, 1.8);
+    },
+  },
   raise_hands: { // Birkat Kohanim in the Mikdash: hands above the head (Tamid 7:2)
     frames: 16, loop: true, rate: 0.2,
     fn(P, r, ph) {

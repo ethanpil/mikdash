@@ -19,7 +19,8 @@ import { add, cue, SRV } from './day.js';
 import { spreadTimeline, psalmOfDay, CUE_LEAD, MAX_WALK_S, D_SET, GAP_S } from './plan.js';
 import { musafConcert } from '../g6/musaf.js';
 import { rcConcert } from '../g7/concert.js';
-import { concertClock } from '../g6/common.js';
+import { festConcert } from '../g7/festival.js';
+import { concertClock, laterMusaf } from '../g6/common.js';
 import { rand } from '../../lib/core.js';
 
 const SEED = 0x6735;
@@ -331,7 +332,8 @@ function musafTimeline(ctx, sim) {
   let mc = null;
   // Rosh Chodesh (g7/concert.js): its musaf's song — on Shabbat too, the only musaf song of the day (Rambam TuM 6:10;
   // Sukkah 55a, Rashi: one song after both libations — g6/musaf.js publishes none then)
-  try { mc = (ctx.time?.roshChodesh ? rcConcert(ctx, sim) : null) || musafConcert(ctx, sim); } catch (e) { console.warn('[sim:g3] musaf concert unavailable', e); }
+  // a festival's (g7/festival.js) in the same way, after all the musafim of the day
+  try { mc = (ctx.time?.roshChodesh ? rcConcert(ctx, sim) : null) || festConcert(ctx, sim) || musafConcert(ctx, sim); } catch (e) { console.warn('[sim:g3] musaf concert unavailable', e); }
   if (!mc || !Number.isFinite(mc.L0) || !mc.song) return null;
   const t1 = Number.isFinite(mc.t1) && mc.t1 > mc.L0 + 4 ? mc.t1 : mc.L0 + 8;
   const T = songTimeline(ctx, mc.L0, { song: mc.song }, 'mishnah', mc.walkS, Math.min(t1 - 1.0, mc.L0 + 14));
@@ -363,7 +365,7 @@ export function buildSongs(ctx, P, W, D, m, sim) {
   }];
   cue(D, 'song-day', W.SG[0] + CUE_LEAD, { caption: TEXT.song(psalm), at: [du.X, ax, du.Z1], range: 140, id: 'song-day' });
   let musaf = null;
-  if ((sab || ctx.time?.roshChodesh) && sim) {
+  if ((sab || laterMusaf(ctx)) && sim) {
     musaf = musafTimeline(ctx, sim);
     if (musaf && musaf.T.L0 > amT.end + 2) {
       const mc = musaf.mc;

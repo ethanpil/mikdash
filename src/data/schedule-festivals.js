@@ -355,8 +355,8 @@ const LIST = [
     title: { en: 'The shofar, between two silver trumpets', he: 'שופר מאריך וחצוצרות מקצרות' },
     ...SR(222, 236),
     timing: { confidence: 'reconstruction', note: 'The commandment of the day is the shofar (Rosh Hashana 3:3–4). When in the day it was blown in the Mikdash is not recorded: it is shown after the musaf and its song.' },
-    zone: 'nikanor', pos: [257, 330.5, 13.5], view: { at: [284, 330.5, 6], heading: 270 },
-    summary: 'In the great eastern gate stands the one who blows the shofar, its mouth covered with gold, and at his two sides two men with trumpets. The shofar sounds long, the trumpets short.',
+    zone: 'fifteen-steps', pos: [268, 330.5, 13.5], view: { at: [286, 330.5, 6], heading: 270 },
+    summary: 'At the head of the fifteen steps, before the great eastern gate, stands the one who blows the shofar, its mouth covered with gold, and at his two sides two men with trumpets. The shofar sounds long, the trumpets short.',
     description: '"The shofar of Rosh Hashana was of an ibex, straight, and its mouth was covered with gold, with two trumpets at its sides. The shofar sounds long and the trumpets short, for the commandment of the day is the shofar" (Rosh Hashana 3:3). Rabbi Yehudah says that on Rosh Hashana they blow the horns of rams, which are bent (3:5), and so the Rambam rules (Rambam Shofar 1:1). The model shows the bent horn of a ram. The gold is not where the lips touch (Rosh Hashana 27a).\n\nTrumpets together with the shofar were heard only in the Mikdash: "with trumpets and the sound of the shofar, shout before the King, the Lord" (Tehillim 98:6; Rosh Hashana 27a). Rabbi Chalafta held to this practice in Tzippori, and the Sages said that it belongs only to the eastern gates and the Temple Mount (Rosh Hashana 27a). When the day fell on Shabbat they blew in the Mikdash and not in the rest of the land (Rosh Hashana 4:1).',
     participants: [K(1, 'the shofar'), K(2, 'the trumpets'), K(50, 'the people in the women\'s court', 'israelite'), K(20, 'staging', 'woman')],
     sources: ['Rosh Hashana 3:3–5', 'Rosh Hashana 4:1', 'Rosh Hashana 27a', 'Tehillim 98:6', 'Rambam Shofar 1:1–2'], sounds: ['trumpet-tekiah', 'trumpet-teruah'],
@@ -768,7 +768,7 @@ export const DAY_CHANGES = {
       'shabbat-altar-day': { when: W(sunrise(221), dayH(8.3)), title: { en: 'The festival\'s offerings on the fire', he: 'אברי המוספים על המערכה' }, summary: 'The limbs of the two musafim burn on the great pile. Now and then a kohen turns them with a fork.', description: 'On Rosh Hashana no individual brings an offering of his own, so after the musafim the court grows quiet. The limbs of the tamid and of two musafim are burning on the great pile, and kohanim turn them with forks, as they do through the night (Tamid 2:1; Rambam TuM 1:6).\n\nWho tended the fire by day, and how often, is not recorded. The model shows one or two kohanim now and then.' },
       'fest-musaf-slaughter': { ...SR(158, 174), title: { en: 'The musaf of Rosh Hashana: a bull, a ram and seven lambs', he: 'מוסף ראש השנה' }, summary: 'After the new moon\'s offerings come the offerings of the day itself: a bull, a ram, seven lambs and a goat.',
         description: 'Rosh Hashana is also the first of a month. So there are two musafim, first that of the new moon and then that of the day: a bull, a ram and seven lambs as burnt offerings and a goat as a chatat (Bamidbar 29:1–6; Rambam TuM 9:1–2). When it falls on Shabbat there are three, Shabbat\'s first, for what is more frequent comes first (Zevachim 10:1; Rambam TuM 9:2).', sources: ['Bamidbar 29:1–6', 'Zevachim 10:1', 'Rambam TuM 9:1–2'] },
-      'fest-musaf-goat': SR(170, 180), 'fest-musaf-flaying': SR(160, 200), 'fest-musaf-limbs': SR(169, 206),
+      'fest-musaf-goat': SR(170, 180), 'fest-musaf-flaying': SR(160, 200), 'fest-musaf-limbs': SR(170, 206),
       'fest-musaf-song': { ...SR(208, 220), title: { en: 'The song of Rosh Hashana: "Blow the shofar at the new moon"', he: 'שיר של ראש השנה: תקעו בחודש שופר' }, summary: 'At the musaf the Levites sing Psalm 81: "Blow the shofar at the new moon, at the covering, for our festival day."',
         description: 'On Rosh Hashana the song of the musaf is Psalm 81, "Sing for joy to God our strength … blow the shofar at the new moon". If the day is a Thursday, when that is already the psalm of the morning, they begin at the musaf from "I removed the burden from his shoulder" (Rambam TuM 6:9; Rosh Hashana 30b). In the afternoon they sing Psalm 29, "The voice of the Lord shakes the wilderness" (Rosh Hashana 30b; Rambam TuM 6:9).\n\nNine more blasts are blown for the musaf (Sukkah 5:5). Two musafim on one day bring only nine: the Gemara rejects the view that each has its own (Sukkah 55a).', sources: ['Rosh Hashana 30b', 'Sukkah 5:5', 'Sukkah 55a', 'Rambam TuM 6:9', 'Tehillim 81:4'] },
       'afternoon-song': { summary: 'With the wine of the afternoon offering the Levites sing. On Rosh Hashana it was Psalm 29; the model still sings the psalm of the day here.', description: 'On Rosh Hashana the afternoon song was "The voice of the Lord shakes the wilderness" (Tehillim 29:8; Rosh Hashana 30b; Rambam TuM 6:9). That psalm has not been recorded for the model yet, so what is heard is the psalm of the weekday, as on an ordinary afternoon.' },
@@ -838,10 +838,11 @@ function musafAt(d) {
 /** Sukkot's longer musaf: more bulls, more rounds. `end` minutes after sunrise the animals are all offered */
 function sukkotMusaf(en, he, summary, of = 'sukkot', len = 132) {
   const e = 118 + len;
-  const description = 'On the first day of Sukkot there were thirteen bulls, two rams and a goat, and fourteen lambs. On the first day sixteen watches of kohanim offered the bulls, the rams and the goat, one animal each, and the other eight shared the fourteen lambs (Sukkah 5:6). Every day the bulls are one fewer (Bamidbar 29:12–34). The order is bulls, rams, lambs, goat (Rambam TuM 9:7).\n\nSeventy bulls in all, for the seventy nations of the world. Rabbi Yochanan said: "Woe to the nations, who have lost and do not know what they have lost: while the Temple stood the altar atoned for them" (Sukkah 55b).';
+  const description = `On the first day of Sukkot there were thirteen bulls, two rams and a goat, and fourteen lambs. On the first day sixteen watches of kohanim offered the bulls, the rams and the goat, one animal each, and the other eight shared the fourteen lambs (Sukkah 5:6). Every day the bulls are one fewer (Bamidbar 29:12–34). The order is bulls, rams, lambs, goat (Rambam TuM 9:7).\n\nSeventy bulls in all, for the seventy nations of the world. Rabbi Yochanan said: "Woe to the nations, who have lost and do not know what they have lost: while the Temple stood the altar atoned for them" (Sukkah 55b). The model shows ${len > 100 ? 'six' : 'four'} of the bulls from start to finish, and all the rams and lambs.`;
   return {
     'fest-musaf-slaughter': { ...SR(118, e - 28), title: { en, he }, summary, description, sources: ['Bamidbar 29:12–34', 'Sukkah 5:6', 'Sukkah 55b', 'Rambam TuM 9:7', 'Rambam TuM 10:3–5'] },
-    'fest-musaf-goat': SR(e - 30, e - 20), 'fest-musaf-flaying': SR(120, e - 5), 'fest-musaf-limbs': SR(130, e),
+    'fest-musaf-goat': len > 100 ? SR(207.8, 218) : SR(169.5, 180),   // when the last round's goat is reached (g7/rounds.js)
+    'fest-musaf-flaying': SR(120, e - 5), 'fest-musaf-limbs': SR(130, e),
     'fest-musaf-song': { ...SR(e, e + 12), sources: ['Sukkah 5:5', 'Sukkah 55a', 'Rambam TuM 6:5–9', 'Rambam TuM 10:11'],
       description: of === 'sukkot' && en.startsWith('Thirteen')
         ? 'Every day at least twenty-one blasts were blown in the Mikdash, and for a musaf nine more. On the Friday of Sukkot it came to forty-eight, the most there ever were (Sukkah 5:5).\n\nWhich psalm was sung for the musaf of the first day is not recorded. The model sings Psalm 81, "Blow the shofar at the new moon", as a stand-in.'
@@ -864,10 +865,10 @@ export const FESTIVAL_EVENTS = LIST.map(({ plain, ...e }) => e);
 export const FESTIVAL_ACTIONS = {
   'fest-court-fills': [[0.3, 60, 'the first people come through the Nikanor gate; the stream goes on until the court is full']],
   'fest-hallel': [[0.5, 9, 'the flute begins and the choir stands to sing']],
-  'fest-musaf-slaughter': [[1, 3, 'the first bull is slaughtered at the ring'], [3, 2, 'its blood is thrown at the corners']],
-  'fest-musaf-goat': [[4, 4, 'the kohen on the ledge puts the blood on the four horns']],
+  'fest-musaf-slaughter': [[1.6, 13, 'the first bull is slaughtered at the ring, then one animal after another'], [3, 11, 'the blood is thrown at the corners']],
+  'fest-musaf-goat': [[2.8, 3, 'the kohen on the ledge puts the blood on the four horns']],
   'fest-musaf-flaying': [[4, 20, 'the hides come off, on the ground and at the hooks']],
-  'fest-musaf-limbs': [[2, 6, 'the file of the first bull starts up the ramp']],
+  'fest-musaf-limbs': [[2.2, 28, 'the first file lays the limbs of a lamb on the ramp, then takes them up; the others follow, the bulls last']],
   'fest-musaf-song': [[0.5, 11, 'the first three blasts, then the song']],
   'fest-table-shown': [[1, 4, 'the table is carried out to the opening of the Ulam and lifted'], [5, 8, 'it is held up before the people, then carried back']],
   'ep-two-loaves': [[dayH(4), 1, 'the first loaf is taken down'], [dayH(5), 1, 'the second loaf is taken down']],
@@ -932,6 +933,15 @@ export const FESTIVAL_ACTIONS = {
 };
 /** the actions of an event as clock minutes on time's date: [{ t, lasts, what }] (ev: resolved, with t0) */
 export const actionTimes = (time, ev) => (FESTIVAL_ACTIONS[ev?.id] || []).map(([a, lasts, what]) => ({ t: typeof a === 'number' ? ((ev.t0 + a) % 1440 + 1440) % 1440 : time.resolve(a), lasts, what }));
+
+/**
+ * The nights of the water-drawing rejoicing: these gates stay open (the people are in Ezrat Nashim, and at cockcrow they go
+ * out by the eastern gate: Sukkah 5:4), from the evening of an 'sbh-evening' date to the morning of an 'sbh-night' date.
+ * Which gates stayed open is not recorded ⚙. sim/choreo/gates.js and night-watch.js read it.
+ */
+export const OPEN_ALL_NIGHT = ['azarah.gate.nikanor', 'azarah.gate.mayim', 'mount.gate.shushan', 'mount.gate.chuldah-e', 'mount.gate.chuldah-w'];
+/** the court's gates shut on each group of the Pesach (Pesachim 5:5): event → minutes after its start [shut, open again] */
+export const COURT_SHUT = { 'ep-group-1': [1.5, 30], 'ep-group-2': [1.5, 28], 'ep-group-3': [1.5, 19] };
 
 /** every tag the schedule data may be hung on (occasionsOf), 'rosh-chodesh' apart */
 export const FESTIVAL_OCCASIONS = ['erev-pesach', 'erev-pesach-friday', 'pesach', 'omer', 'chol-hamoed-pesach', 'pesach-last', 'shavuot', 'rosh-hashana', 'erev-yom-kippur', 'yom-kippur', 'sukkot',
