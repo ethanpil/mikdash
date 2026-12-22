@@ -193,7 +193,7 @@ export function buildService(C, T, K) {
   K.until(Math.max(K.now(), t4 - 0.3), { pose: 'stand', heading: 200, props: null });
   const kUp = reach(K, ['kaf:incense/0.9', null], { heading: 200 });
   C.prop('kaf:incense/0.9', f1, kUp, kafR.at, kafR.h);
-  K.act(0.06, { pose: 'stand', heading: 90, props: [null, 'kaf:incense/0.9'] });
+  K.act(0.06, { pose: 'hold_pan_2', heading: 90, props: [null, 'kaf:incense/0.9'] });
   const pUp = reach(K, [`${PAN}:coals/0.85`, 'kaf:incense/0.9'], { heading: 90 });
   C.prop(`${PAN}:coals/0.85`, pDown, pUp, panR.at, panR.h);
   { // the kohen takes the vessel of incense away
