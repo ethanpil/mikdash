@@ -1,7 +1,7 @@
 // "Night in the Temple": from the officer's first round to his knock before dawn. The clock of a date begins at midnight,
 // so the small hours shown are those of the same date: the night of an ordinary weekday on both sides.
 export default [
-  { event: 'ish-har-habayit', t: 'tzeit+30.38', stay: 38, act: 'cue:shalom-call', at: [167.5, 12, -27.1], look: [165, -1, -24.5],
+  { event: 'ish-har-habayit', t: 'tzeit+30.38', stay: 30, act: 'cue:shalom-call', at: [167.3, 3.6, -27.1], look: [165.6, -1.5, -25.2],
     title: { en: '“Peace be upon you!”', he: '״שלום עליך!״' },
     text: { en: 'The officer of the Temple Mount goes round all the posts, all night long, with torches burning before him. The guard must stand and greet him: “Peace be upon you, officer of the Temple Mount!”', he: 'איש הר הבית מחזר על כל המשמרות כל הלילה, ואבוקות דולקות לפניו. השומר צריך לעמוד ולומר לו: ״איש הר הבית, שלום עליך!״' },
     sources: ['Middot 1:2', 'Rambam Beit HaBechirah 8:10'] },
@@ -13,7 +13,7 @@ export default [
     title: { en: 'Washing up', he: 'מריקה ושטיפה' },
     text: { en: 'Even the pots have their law. A copper pot in which an offering was cooked is scoured with hot water and rinsed with cold. A clay pot has taken in the taste and cannot be used again, so it is broken, here in the court.', he: 'גם לסירים יש הלכה. כלי נחושת שהתבשל בו קרבן מורקים בחמין ושוטפים בצונן. כלי חרס בלע את הטעם ואין לו תקנה, ולכן שוברים אותו כאן, בעזרה.' },
     sources: ['Vayikra 6:21', 'Zevachim 11:7'] },
-  { event: 'evening-altar', t: 'midnight-10', at: [218.6, 314.6, 25], look: [225.6, 317.8, 26.8],
+  { event: 'evening-altar', t: 'midnight-10', at: [217.5, 316.9, 25], look: [223, 317.1, 26.9],
     title: { en: 'Until midnight', he: 'עד חצות' },
     text: { en: 'If a piece springs off the fire before midnight, it is put back. After midnight it is not: it has done its work. The Sages said that rain never put this fire out, and that no wind ever bent its smoke.', he: 'אבר שפקע מעל האש קודם חצות, מחזירים אותו. אחרי חצות אין מחזירים: כבר נעשתה מצוותו. אמרו חכמים: מעולם לא כיבו הגשמים את האש הזאת, ולא ניצחה הרוח את עמוד העשן.' },
     sources: ['Zevachim 9:6', 'Avot 5:5', 'Yoma 21a'] },
@@ -29,7 +29,7 @@ export default [
     title: { en: 'Caught asleep', he: 'ישן על משמרתו' },
     text: { en: 'This guard did not stand up. The officer strikes him with his staff, and he may even burn his cloak. “What is that noise in the court?” people would ask. “A Levite is being beaten because he slept.” Rabbi Eliezer ben Yaakov remembered that it once happened to his own uncle.', he: 'השומר הזה לא עמד. איש הר הבית חובטו במקלו, ורשות לו לשרוף את כסותו. ״מה קול בעזרה?״ היו שואלים. ״קול בן לוי לוקה, שישן לו על משמרו״. רבי אליעזר בן יעקב סיפר שפעם אחת כך עשו לאחי אמו.' },
     sources: ['Middot 1:2', 'Rambam Beit HaBechirah 8:10'] },
-  { event: 'night-turning', t: 'alot-100', at: [218.6, 314.6, 25], look: [225.6, 317.8, 26.8],
+  { event: 'night-turning', t: 'alot-100', at: [218.2, 314.4, 25], look: [223.6, 314.6, 26.9],
     title: { en: 'Alone with the fire', he: 'לבד עם האש' },
     text: { en: 'In the small hours the court is empty. Nothing new is put on the altar now, but the pieces already there may be turned until morning. “All night, until the morning,” says the Torah.', he: 'בשעות הקטנות העזרה ריקה. אין מעלים עוד דבר על המזבח, אבל את האברים שכבר שם מותר להפוך עד הבוקר. ״כל הלילה עד הבוקר״, אומרת התורה.' },
     sources: ['Vayikra 6:2', 'Rambam Temidin uMusafin 1:6', 'Rambam Maaseh HaKorbanot 4:2'] },
@@ -37,7 +37,7 @@ export default [
     title: { en: 'The crier', he: 'גביני כרוז' },
     text: { en: 'Gevini the crier calls into the dark: “Arise, priests, to your service; Levites, to your platform; Israel, to your places!” King Agrippa once heard him from three parasangs away, more than ten kilometres, and sent him gifts.', he: 'גביני כרוז קורא אל החושך: ״עמדו כהנים לעבודתכם, ולוויים לדוכנכם, וישראל למעמדכם!״ פעם שמע אותו אגריפס המלך ממרחק שלוש פרסאות, יותר מעשרה קילומטרים, ושלח לו מתנות.' },
     sources: ['Shekalim 5:1', 'Yoma 20b'] },
-  { event: 'memuneh-knock', t: 'alot-69.62', stay: 42, act: 'door:azarah.moked.door-chel', at: [213.6, 409.9, 16], look: [211, 414.2, 17.6],   // (his knock is heard first)
+  { event: 'memuneh-knock', t: 'alot-69.62', stay: 42, act: 'door:azarah.moked.door-chel', at: [210.8, 402.8, 16], look: [210.8, 411.5, 18],   // (his knock is heard first)
     title: { en: 'A knock at the door', he: 'דפיקה בדלת' },
     text: { en: 'The officer knocks, and the priests get up and open. He does not come at the same hour every night, so whoever wants to serve has already been to the bath. “Whoever has immersed, come and draw lots!” A new day begins.', he: 'הממונה דופק, והכהנים קמים ופותחים לו. לא בכל הלילות הוא בא באותה שעה, ולכן מי שרוצה לעבוד כבר טבל. ״מי שטבל יבוא ויפיס!״ יום חדש מתחיל.' },
     sources: ['Tamid 1:2'] },
