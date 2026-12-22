@@ -4,7 +4,7 @@
 //
 // Site amot, absolute minutes (unwrapped near sunrise). ⚙ = staging.
 import { Script, headingOf, setProps, walkPhaseFn, evalScript } from '../../g3/script.js';
-import { setLead, ahead, landMin } from '../../g2/lib.js';
+import { setLead, ahead, landMin, evalScript as evalG2, phaseFn, applyFigure } from '../../g2/lib.js';
 import { places as g2places } from '../../g2/places.js';
 import { places as g3places } from '../../g3/places.js';
 import { g6places } from '../../g6/common.js';
@@ -32,8 +32,10 @@ const POOLS = {
   men: { role: 'kohen', count: 23, seed: SEEDS.morning, importance: 3 },
   elders: { role: 'elder', count: 8, seed: 0x9322, importance: 3 },
   levites: { role: 'levi', count: 2, seed: 0x9323, importance: 2 },
+  people: { role: 'israelite', count: 24, seed: 0x9324, importance: 1 },      // those who walk him home
+  women: { role: 'woman', count: 4, seed: 0x9325, importance: 1 },
 };
-const BEASTS = { bull: ['bull', 4, 0x9330], goat: ['goat', 3, 0x9331], ram: ['ram', 4, 0x9332], lamb: ['lamb', 8, 0x9333], tamid: ['lamb', 1, SEEDS.lambs] };
+const BEASTS = { bull: ['bull', 3, 0x9330], goat: ['goat', 2, 0x9331], ram: ['ram', 3, 0x9332], lamb: ['lamb', 7, 0x9333], tamid: ['lamb', 2, SEEDS.lambs] };
 
 export class Cast {
   constructor(ctx, sim) {
@@ -51,6 +53,8 @@ export class Cast {
   /** a figure's timeline; several of one slot must not overlap */
   put(pool, slot, S) { const k = `${pool}:${slot}`; (this.L[k] ||= { pool, slot, list: [] }).list.push(S); return S; }
   start(pool, slot, t0, pos, h = 0, props = null) { return this.put(pool, slot, Script.from(t0, pos, h, `${pool}${slot}`, props)); }
+  /** a timeline of the tamid's or the musaf's own kind (g2/lib.js Script), seen only from `from` to `to` */
+  other(pool, slot, S, from = S.t0, to = S.tEnd) { return this.put(pool, slot, { g2: S, t0: from, to, now: () => to, steps: [], warn: S.warn }); }
   /** a thing lying free from t0 to t1; its name may say what it holds */
   prop(name, t0, t1, at, h = 0) { const it = { name, show: [t0, t1], keys: [{ t: t0, X: at[0], Y: at[1], Z: at[2], h }] }; this.items.push(it); return it; }
   marks(list) { this.items.push(...list); }
@@ -58,7 +62,7 @@ export class Cast {
   cue(key, t, at, text, o = {}) { this.cues.push({ key, t, at, text, ...o }); }
   /**
    * Men with a beast between them on poles (Zevachim 12:6): S the middle's own timeline (Script, 'stand' and 'carry' steps), men
-   * [[slot, metres ahead, metres to the right]], beast [kind, slot], prop the poles. It is lifted over the first 0.12 minutes.
+   * [[slot, metres ahead, metres to the right]], beast [kind, slot], prop the poles. It is lifted over the first 0.12 minutes. flip: it lies head to the rear.
    */
   gang(o) { this.gangs.push(o); return o; }
   /** the whole court falls on its face at these minutes */
@@ -84,6 +88,14 @@ export class Cast {
       const s = (beast || this.pools[pool]).slot(slot);
       const fn = this.fns[key] || (this.fns[key] = walkPhaseFn(ctx, s));
       for (let j = 0; j < list.length; j++) {
+        const q = list[j];
+        if (q.g2) {
+          if (!within(t, wrap(q.t0), wrap(q.to))) continue;
+          evalG2(q.g2, t, out, (q.fn ||= phaseFn(ctx, s)));
+          if (!out.vis) continue;
+          if (beast) s.place(out.X, out.Y, out.Z).heading(out.h).pose(out.pose, out.ph).show(true); else applyFigure(s, out);
+          break;
+        }
         evalScript(list[j], t, out, fn, beast ? null : floor);
         if (!out.vis) continue;
         s.place(out.X, out.Y, beast ? (out.pose === 'bound' ? out.Z : floor(out.X, out.Y, out.Z)) : out.Z).heading(out.h).pose(out.pose, out.ph);
@@ -123,7 +135,7 @@ Cast.prototype._gang = function gang(g, t) {
     s.show(true);
   });
   const b = this.beasts[g.beast[0]].slot(g.beast[1]), z = g.z ? g.z(Y, out.Z) : out.Z;
-  b.place(X, Y, z + (up * g.lift) / AMAH).heading(h).pose('bound', 0).show(true);
+  b.place(X, Y, z + (up * g.lift) / AMAH).heading(g.flip ? h + 180 : h).pose('bound', 0).show(true);
   g.a?.setSite(X, Y, z - (1 - up) * 0.9); g.a?.setHeading(h);
 };
 

@@ -16,7 +16,7 @@
 //   free     — standing/lying on its own (no bone).
 //   palm / pour / rims — hand classes like fist with their own seating: on the open palm; upright for tipping over the
 //              lip (pour_low); a basket held by its rims (wave_basket). A prop without one falls back to its fist grip.
-import { festivalProps } from './festival-props.js';
+import { festivalProps } from './yk-props.js';
 import { Vector3, Matrix4, Euler, Quaternion, Color } from 'three';
 import { MeshBuilder, PAT, CLS, envelope } from './builder.js';
 import { contentProps, markProps, INSIDE } from './contents.js';

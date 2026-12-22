@@ -235,8 +235,34 @@ export function buildService(C, T, K) {
   C.prop(`${PAN}:incense/0.9`, burn + (laid - burn) * 0.55, burn + 24, panAt, 270);
   const paOut = T('yk-pan-out');
   // the ladle and the pan stay until the end of the day (Yoma 7:4)
-  C.prop(PAN, burn + 24, paOut + 1.6, panAt, 270);
-  C.prop('kaf', full + 0.08, paOut + 2.0, kR.at, kR.h);
+  const left = [C.prop(PAN, burn + 24, paOut + 1.6, panAt, 270), C.prop('kaf', full + 0.08, paOut + 2.0, kR.at, kR.h)];
+  // "he went in to bring out the ladle and the pan" (Yoma 7:4), late in the day: k2 his timeline then, from the court
+  res.fetch = (k2, t) => {
+    const was = K;
+    K = k2;
+    K.walk([N.SW, N.AS, [201.4, 326, Z], [201.2, 330.5, Z], ...W.steps, W.top], { speed: 1.25 });
+    if (K.now() > t + 0.6) C.warn.push(`to bring out the pan ${(K.now() - t).toFixed(1)} late`);
+    K.until(t, { pose: 'stand', heading: 270 });
+    enter(1.15);
+    K.walk([...W.inside, [102, 332.4, ZH], kIn], { speed: 0.9 });
+    K.act(0.05, { pose: 'stand', heading: 350 });
+    left[1].show[1] = reach(K, ['kaf', null], { heading: 350 });
+    K.act(0.05, { pose: 'stand', heading: 270, props: [null, 'kaf'] });
+    left[0].show[1] = reach(K, [PAN, 'kaf'], { heading: 270 });
+    leave();
+    K.walk([[123, 327.6, ZH], [137, 329.4, ZH], [144, 330.3, ZH], ...W.out.slice(0, 3), W.top, ...[...W.steps].reverse()], { speed: 1.2 });
+    // two take them from him at the foot of the steps
+    const foot = [201.4, 330.5, Z], a = C.start('men', M.PAN, K.now() - 2, [201.2, 343, Z], 180), b = C.start('men', M.STIR, K.now() - 2, [202.2, 343.4, Z], 180);
+    a.walk([facing(foot, 20)]); b.walk([[203.6, 336, Z], facing(foot, 75)]);
+    K.walk([foot], { speed: 1 });
+    give(K, a, [null, 'kaf'], [PAN, null]);
+    K.act(0.04, { pose: 'stand', props: ['kaf', null] });
+    give(K, b, null, ['kaf', null]);
+    a.walk([[201.2, 343.4, Z], [186, 384, Z]]); b.walk([[202.2, 343.4, Z], [187, 384, Z]]);
+    const end = K.now();
+    K = was;
+    return { taken: left[0].show[1], end };
+  };
   res.smoke.push({ t0: burn, full: burn + 3.2, t1: t7 + 12, at: [panAt[0], panAt[1], sZ + 0.2] });
   res.pan = { at: panAt, kaf: kR, stand: kIn };
   K.until(t4 + 5.6, { pose: 'stand', heading: 270, props: null });
@@ -400,7 +426,8 @@ export function buildService(C, T, K) {
   give(K, dish, null, ['entrails_bazach', null]);
   dish.walk([[199.4, 352, Z], N.NW, N.N1, [221, 372, Z]], { speed: 1 });
   const dD = reach(dish, null, { table: true, face: [219, 373.4] });
-  C.prop('entrails_bazach', dD, T('yk-rams-altar') + 66, [219.4, 373.3, Z + 1.5], 90);
+  res.bullLies = BULL;
+  res.dish = C.prop('entrails_bazach', dD, T('yk-rams-altar') + 66, [219.4, 373.3, Z + 1.5], 90);
   Fk.walk([[197.6, 351.5, Z]]); Fk.until(t9 + 11, { pose: 'stand', face: BULL });
   K.act(0.1, { pose: 'stand', heading: 90 });
 

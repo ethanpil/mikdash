@@ -129,10 +129,12 @@ function plan(ctx, sim, state) {
   const W = windows(ctx, sim);
   const D = newDay(W);
   try {
-    D.m = buildMorning(ctx, P, W, D);
-    D.a = buildAfternoon(ctx, P, W, D, D.m);
+    // Yom Kippur: the ashes, the lamps and the incense are the High Priest's own (g9/yk/heichal.js); the wine and the song stay here
+    const alone = !!ctx.time?.occasions?.includes('yom-kippur');
+    D.m = alone ? { alone, mg: W.LB[0] - 7.5, after: [] } : buildMorning(ctx, P, W, D);
+    D.a = alone ? null : buildAfternoon(ctx, P, W, D, D.m);
     D.s = buildSongs(ctx, P, W, D, D.m, sim);
-    ctx.__ykHeichal?.(D);                    // Yom Kippur: the High Priest's own incense and lamps (g9/yk/heichal.js)
+    if (alone) ctx.__ykHeichal?.(D);
     finish(D);
   } catch (e) {
     console.error('[sim:g3] plan failed', e);

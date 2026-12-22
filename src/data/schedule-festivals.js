@@ -420,7 +420,7 @@ const LIST = [
       'On every other day thirteen kohanim share the morning service by lot. On this day it is all done by one man, the High Priest (Yoma 3:4; Rambam AYK 1:2). "They brought him the tamid. He cut, and another completed the slaughter for him. He received the blood and threw it" (Yoma 3:4).\n\nHe wears the eight golden garments: tunic, breeches, mitre and belt, and the robe with bells, the ephod, the breastplate and the golden plate (Yoma 7:5).',
       [K(1, null, 'kohen_gadol'), K(1, 'the segan at his side', 'segan'), K(3, 'holding the lamb, and the one who finishes')], ['Yoma 3:4', 'Yoma 7:5', 'Rambam AYK 1:2', 'Rambam AYK 4:1'], ['bells'], 3,
       { name: 'The High Priest offers the morning lamb', en: 'On other days many priests share the work. Today one man does it all: the High Priest, dressed in gold, with small bells on the hem of his robe.', he: 'בכל יום מתחלקים בעבודה כהנים רבים. היום עושה הכול אדם אחד, הכהן הגדול, בבגדי זהב ופעמונים בשולי מעילו.' }],
-    ['yk-incense-morning', 12, 26, 'sunrise', 'heichal', [133.5, 330.5, 22], [146, 337.5, 22], 245,
+    ['yk-incense-morning', 8, 20, 'sunrise', 'heichal', [133.5, 330.5, 22], [146, 337.5, 22], 245,
       'He goes in to burn the morning incense and tend the lamps', 'נכנס להקטיר קטורת של שחר ולהיטיב את הנרות',
       'The High Priest goes into the Sanctuary in his golden garments. The bells of his robe are heard as he goes.',
       '"He went in to burn the morning incense and to trim the lamps, and to offer the head and the limbs, the griddle cakes and the wine" (Yoma 3:4). "Its sound shall be heard when he comes into the holy place before the Lord" (Shemot 28:35).\n\nThis is the everyday incense on the golden altar. The incense of the day itself comes later, further in.',
