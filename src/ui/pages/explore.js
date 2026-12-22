@@ -81,7 +81,7 @@ export function toursSection(app) {
         const row = (r, icon) => h('button.mk-tourrow', { type: 'button', 'data-tour': r.id, on: { click: () => app.startTour(r.id) } },
           picture(`tour-${r.id}`, 'mk-tourrow__pic') || h('span.mk-tourrow__pic.mk-tourrow__none', ico(icon)),
           h('span.mk-tourrow__b', h('span.mk-tourrow__t', L(r.title)), h('span.mk-tourrow__l', L(r.lead)),
-            h('span.mk-tourrow__m', ico('play'), h('span', `${tn(r.minutes, 'About one minute', 'About {n} minutes')} · ${tn(r.stops, 'One stop', '{n} stops')}`))));
+            h('span.mk-tourrow__m', ico('play'), h('span', [tn(r.minutes, 'About one minute', 'About {n} minutes'), tn(r.stops, 'One stop', '{n} stops')].map((x) => x.replace(/ /g, '\u00a0')).join('\u00a0· ')))));
         const groups = TOUR_GROUPS.map(([g, label, icon]) => [label, icon, TOURS.filter((r) => groupOf(r) === g)]).filter(([, , list]) => list.length);
         el.append(h('p.mk-p.mk-muted', t('Each tour takes you from place to place. You can look round, pause, or leave whenever you like.')),
           ...groups.map(([label, icon, list]) => block(groups.length > 1 ? t(label) : null, h('div.mk-tourrows', list.map((r) => row(r, icon))))));

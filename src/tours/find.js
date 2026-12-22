@@ -7,13 +7,17 @@
 // `look` at the place. The rites of the afternoon run in plain minutes from the start of their event, while a seasonal
 // hour is 47 minutes in winter and 71 in summer, so "d8.555" meets the throwing of the blood on one date only. There:
 //   find: { event: 'tamid-afternoon', min: 3.13, lead?: 6 }     → t = the event's start + min minutes − lead seconds
+//   (of: 0.04 adds that share of the event's length, for a scene that is stretched to its window)
 // A module that plans captions but no open tracks (g4's chambers) is asked for one of those by the start of its key:
-//   find: { in: 'chambers-daily', cue: 'naz-hair', lead?: 20 }
+//   find: { in: 'chambers-daily', cue: 'naz-hair', lead?: 20, maybe?: true (on some dates there is none) }
 // or for a moment of a list in its plan (the buyers of the libations):
 //   find: { in: 'chambers-daily', moment: 'sealsDay.buyers.mark', lead: 80 }
-// The moon stands elsewhere every month:   find: { sky: 'moon' }     → `look` towards it at the stop's own hour
+//   (of: 'woman' takes only the entries that have this)
+// The moon stands elsewhere every month:   find: { sky: 'moon' }     → `look` towards it at the stop's own hour;
+//   wait: 18, high: 8 lets the sky darken up to 18 minutes more while the moon keeps 8° of height
 // The stop's own `t` is right for the first of November (dev/tourcheck.mjs) and is used when nothing is found.
 import { moonPosition } from '../time/astro.js';
+import { localMidnightUTC } from '../time/zmanim.js';
 
 const list = (x) => (x == null ? null : Array.isArray(x) ? x : [x]);
 
@@ -26,7 +30,7 @@ export function nextPose(ctx, f, t) {
     return q ? { t0: q.at, t1: q.at, at: q.pos || null } : null;
   }
   if (f.moment) {
-    const keys = f.moment.split('.'), k = keys.pop(), at = (keys.reduce((o, x) => o?.[x], P) || []).map((x) => x[k]).filter((x) => x >= t).sort((a, b) => a - b)[0];
+    const keys = f.moment.split('.'), k = keys.pop(), at = (keys.reduce((o, x) => o?.[x], P) || []).filter((x) => !f.of || x[f.of]).map((x) => x[k]).filter((x) => x >= t).sort((a, b) => a - b)[0];
     return Number.isFinite(at) ? { t0: at, t1: at, at: null } : null;
   }
   const tracks = P?.tracks || P?.sets?.flatMap((s) => s.tracks || []) || [];
@@ -56,12 +60,16 @@ export function settle(ctx, stop) {
   const lead = (f.lead ?? 6) / 60;
   if (f.event) {
     const e = ctx.schedule?.byId?.(f.event);
-    return Number.isFinite(e?.t0) ? { ...stop, t: e.t0 + f.min - lead, found: { t0: e.t0 + f.min } } : stop;
+    if (!Number.isFinite(e?.t0)) return stop;
+    const m = e.t0 + f.min + (f.of || 0) * (((e.t1 - e.t0) % 1440 + 1440) % 1440);
+    return { ...stop, t: m - lead, found: { t0: m } };
   }
-  const t = ctx.time.resolve(stop.t);
+  let t = ctx.time.resolve(stop.t);
   if (f.sky === 'moon') {
-    const T = ctx.time, m = moonPosition(T.ms + (t - T.t) * 60000, T.geo.lat, T.geo.lon), z = m.azimuth * Math.PI / 180, [x, y, h] = stop.at;
-    return { ...stop, look: [x + 300 * Math.sin(z), y + 300 * Math.cos(z), h + 3 + 300 * Math.tan(m.altitude * Math.PI / 180)], found: { t0: t } };
+    const T = ctx.time, moon = (x) => moonPosition(localMidnightUTC(T.date, T.geo.tzMinutes) + x * 60000, T.geo.lat, T.geo.lon);
+    for (let k = 0; k < (f.wait || 0) && moon(t + 1).altitude >= (f.high ?? 8); k++) t++;
+    const m = moon(t), z = m.azimuth * Math.PI / 180, [x, y, h] = stop.at;
+    return { ...stop, t, look: [x + 300 * Math.sin(z), y + 300 * Math.cos(z), h + 3 + 300 * Math.tan(m.altitude * Math.PI / 180)], found: { t0: t } };
   }
   const m = nextPose(ctx, f, t + lead);
   if (!m) return stop;

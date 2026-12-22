@@ -1,7 +1,7 @@
 // "Night in the Temple": from the officer's first round to his knock before dawn. The clock of a date begins at midnight,
 // so the small hours shown are those of the same date: the night of an ordinary weekday on both sides.
 export default [
-  { event: 'ish-har-habayit', t: 'tzeit+64.1', stay: 26, act: 'cue:shalom-call', at: [489, 325, 0], look: [495, 331, 2.5],
+  { event: 'ish-har-habayit', t: 'tzeit+30.38', stay: 38, act: 'cue:shalom-call', at: [167.5, 12, -27.1], look: [165, -1, -24.5],
     title: { en: '“Peace be upon you!”', he: '״שלום עליך!״' },
     text: { en: 'The officer of the Temple Mount goes round all the posts, all night long, with torches burning before him. The guard must stand and greet him: “Peace be upon you, officer of the Temple Mount!”', he: 'איש הר הבית מחזר על כל המשמרות כל הלילה, ואבוקות דולקות לפניו. השומר צריך לעמוד ולומר לו: ״איש הר הבית, שלום עליך!״' },
     sources: ['Middot 1:2', 'Rambam Beit HaBechirah 8:10'] },
@@ -25,11 +25,11 @@ export default [
     title: { en: 'Everyone asleep', he: 'כולם ישנים' },
     text: { en: 'The elders on the ledges, the young ones on the floor, and one man on top of the keys. No priest sleeps in his holy garments; they lie folded by his head. Outside the locked door a Levite sleeps too.', he: 'הזקנים על הרובדים, הצעירים על הרצפה, ואיש אחד על גבי המפתחות. שום כהן אינו ישן בבגדי קודש; הם מקופלים אצל ראשו. מחוץ לדלת הנעולה ישן גם בן לוי.' },
     sources: ['Tamid 1:1', 'Middot 1:8–9', 'Yoma 69a'] },
-  { event: 'sleeping-guard', t: 'n7.51', stay: 40, act: 'pose:strike', at: [250.5, 254.4, 0], look: [257.6, 255.3, 1.6], find: { event: 'sleeping-guard', min: 0.92, lead: 8 },
+  { event: 'sleeping-guard', t: 'n7.51', stay: 40, act: 'pose:strike', at: [250.5, 254.4, 0], look: [257.6, 255.3, 1.6], find: { event: 'sleeping-guard', min: 0.53, of: 0.04, lead: 7 },
     title: { en: 'Caught asleep', he: 'ישן על משמרתו' },
     text: { en: 'This guard did not stand up. The officer strikes him with his staff, and he may even burn his cloak. “What is that noise in the court?” people would ask. “A Levite is being beaten because he slept.” Rabbi Eliezer ben Yaakov remembered that it once happened to his own uncle.', he: 'השומר הזה לא עמד. איש הר הבית חובטו במקלו, ורשות לו לשרוף את כסותו. ״מה קול בעזרה?״ היו שואלים. ״קול בן לוי לוקה, שישן לו על משמרו״. רבי אליעזר בן יעקב סיפר שפעם אחת כך עשו לאחי אמו.' },
     sources: ['Middot 1:2', 'Rambam Beit HaBechirah 8:10'] },
-  { event: 'night-turning', t: 'n9.5', at: [217, 303, 23.7], heading: 20, pitch: 4,
+  { event: 'night-turning', t: 'alot-100', at: [217, 303, 23.7], heading: 20, pitch: 4,
     title: { en: 'Alone with the fire', he: 'לבד עם האש' },
     text: { en: 'In the small hours the court is empty. Nothing new is put on the altar now, but the pieces already there may be turned until morning. “All night, until the morning,” says the Torah.', he: 'בשעות הקטנות העזרה ריקה. אין מעלים עוד דבר על המזבח, אבל את האברים שכבר שם מותר להפוך עד הבוקר. ״כל הלילה עד הבוקר״, אומרת התורה.' },
     sources: ['Vayikra 6:2', 'Rambam Temidin uMusafin 1:6', 'Rambam Maaseh HaKorbanot 4:2'] },

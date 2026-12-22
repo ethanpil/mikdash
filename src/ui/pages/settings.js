@@ -9,7 +9,7 @@ import { reloadHere } from '../../core/resume.js';
 import { createWidgets } from './widgets.js';
 import { block, link } from './parts.js';
 
-const LISTEN_KEYS = new Set(['volume', 'captions', 'musicStyle']);
+const LISTEN_KEYS = new Set(['volume', 'ambienceVolume', 'captions', 'musicStyle']);
 /** every setting: its name and words that find it in the search */
 const LABELS = {
   language: [N('Language'), ['english', 'hebrew', 'עברית', 'שפה']],
@@ -32,6 +32,7 @@ const LABELS = {
   quality: [N('Picture quality'), ['quality', 'graphics', 'performance', 'low', 'high', 'ultra']],
   amah: [N('Length of the amah'), ['amah', 'cubit', 'measure', 'scale', 'naeh', 'chazon ish', 'feinstein']],
   volume: [N('Volume'), ['volume', 'sound', 'audio', 'loud']],
+  ambienceVolume: [N('Background sounds'), ['background', 'ambience', 'birds', 'wind', 'crowd', 'people', 'noise']],
   captions: [N('Captions'), ['subtitles', 'captions', 'hearing']],
   musicStyle: [N('Music'), ['music', 'levites', 'song', 'instruments', 'shiltei hagiborim']],
 };

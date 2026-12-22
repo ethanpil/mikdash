@@ -12,6 +12,8 @@ export const SETTING_DEFS = {
   quality: { type: 'enum', values: ['auto', 'low', 'medium', 'high', 'ultra'], def: 'auto', reload: true },
   amah: { type: 'enum', values: ['naeh', 'feinstein', 'chazonish'], def: 'naeh', reload: true },
   volume: { type: 'number', min: 0, max: 1, def: 0.8 },
+  /** the background (people, birds, wind, fire) against the service's own sounds; the default is the mixer's own balance */
+  ambienceVolume: { type: 'number', min: 0, max: 1, def: 0.6 },
   captions: { type: 'bool', def: true },
   musicStyle: { type: 'enum', values: ['mishnah', 'sg1612'], def: 'mishnah' },
   mouseSensitivity: { type: 'number', min: 0.2, max: 3, def: 1 },

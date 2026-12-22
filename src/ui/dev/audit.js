@@ -46,7 +46,7 @@ export function audit({ touch = false } = {}) {
       }
       if (cs.overflowX === 'hidden' && el.scrollWidth > el.clientWidth + 1) say('cut off', el);
     }
-    if ((r.left < -1 || r.right > W + 1) && !el.closest('.mk-markers, .mk-picklayer, .mk-goal, .mk-mapv__stage') && cs.position !== 'fixed') say('outside the screen', el, `${Math.round(r.left)}..${Math.round(r.right)} of ${W}`);
+    if ((r.left < -1 || r.right > W + 1) && !el.closest('.mk-markers, .mk-picklayer, .mk-goal, .mk-mapv__stage, .mk-tmap__stage') && cs.position !== 'fixed') say('outside the screen', el, `${Math.round(r.left)}..${Math.round(r.right)} of ${W}`);
     if (!el.matches(CONTROL) || el.closest('.mk-dial__events') || el.classList.contains('mk-dial__ring') || cs.pointerEvents === 'none') continue;
     const name = el.getAttribute('aria-label') || (el.getAttribute('aria-labelledby') || '').split(/\s+/).map((i) => document.getElementById(i)?.textContent || '').join('') || el.textContent.trim() || el.getAttribute('title');
     if (!name) say('no name', el);

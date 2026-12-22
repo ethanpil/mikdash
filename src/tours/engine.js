@@ -105,7 +105,7 @@ export function createTours(app) {
   const map = createInset(app, { onTap: () => sizeMap(S.get('tourMap') === 'large' ? 'small' : 'large') });
   const mapIco = h('span.mk-ib');
   const bSize = h('button.mk-tmap__size', { type: 'button', on: { click: () => sizeMap(S.get('tourMap') === 'large' ? 'small' : 'large') } }, mapIco);
-  const bMap = h('button.mk-panel__btn.mk-tour__map', { type: 'button', on: { click: () => sizeMap(S.get('tourMap') === 'off' ? 'small' : 'off') } }, ico('map'), h('span', t('Map')));
+  const bMap = h('button.mk-panel__btn.mk-tour__map', { type: 'button', 'aria-label': t('Map'), on: { click: () => sizeMap(S.get('tourMap') === 'off' ? 'small' : 'off') } }, ico('map'), h('span', t('Map')));
   const drone = createDrone(app);
   const bDrone = h('button.mk-panel__btn.mk-tour__drone', { type: 'button', hidden: !drone, on: { click: () => { S.set('tourDrone', !S.get('tourDrone')); veiledFly(S.get('tourDrone')); } } }, ico('fly'), h('span', t('Drone')));
   bDrone.title = t('Follow the action from the air. The wheel or two fingers bring you nearer.');
@@ -191,7 +191,7 @@ export function createTours(app) {
   const bStop = btn('stop', t('Stop here'), () => halt());
   const bFast = btn('fwd', t('Faster'), () => faster());
   const bOn = btn('walk', t('Walk on'), () => go(tour.i, { walk: true }), '.mk-btn--primary');
-  const bThere = btn('skip', t('Go straight there'), () => go(tour.i, { walk: false }));
+  const bThere = btn('skip', t('Go straight there'), () => go(tour.i, { walk: false }), '.mk-tour__there');
   const bEnd = h('button.mk-panel__btn.mk-tour__end', { type: 'button', on: { click: () => end() } }, h('span', t('End tour')), ico('close'));
   const acts = h('div.mk-tour__acts');
   // (nothing on the card uses the arrow keys: they go on walking)
@@ -274,7 +274,7 @@ export function createTours(app) {
     setText(text, moved ? t('You are still in the Temple, on the day of the tour. Walk on from here, or take another tour.') : t('You are still in the Temple. Walk on from here, or take another tour.'));
     src.hidden = true;
     bar.style.transform = 'scaleX(1)';
-    setActs(...[btn(null, t('Another tour'), () => { end(); app.open('tours', { from: 'nav' }); }),
+    setActs(...[btn('show', t('Another tour'), () => { end(); app.open('tours', { from: 'nav' }); }),
       moved ? btn('cal', t('Back to the day you came from'), () => backToDay()) : null,
       btn('walk', t('Walk freely'), () => end({ quiet: true }), '.mk-btn--primary')].filter(Boolean));
     paintState();
