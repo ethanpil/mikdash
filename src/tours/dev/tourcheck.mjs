@@ -168,7 +168,7 @@ async function stage(list) {
       for (let i = 0; i < stops.length; i++) {
         const s0 = stops[i], at = `${def.id} ${i + 1} (${s0.title?.en}) on ${from}`;
         if (!s0.act || (only && !only.has(i))) continue;
-        if (!X.toKind(s0.day || def.day || 'weekday')) continue;
+        if (!(await X.toKind(s0.day || def.day || 'weekday'))) continue;
         const s = X.settle(s0), t = T.resolve(s.t), ev = s.event && EVENTS.find((e) => e.id === s.event);
         if (s0.find && !s.found) { if (s0.find.maybe) notes.push(`${at}: nobody for it`); else errors.push(`${at}: find ${JSON.stringify(s0.find)} finds nothing`); continue; }
         const place = s.at ? pt(s.at) : pt(ev?.view?.at) || ZONE_CONTENT[ev?.zone]?.stand;

@@ -12,7 +12,7 @@ const args = process.argv.slice(2), opt = {};
 for (let i = 0; i < args.length; i++) if (args[i].startsWith('--')) { opt[args[i].slice(2)] = args[i + 1]; args.splice(i--, 2); }
 const [kind = 'weekday', file = 'daylog.tsv', from = '00:00', to = '23:59'] = args;
 const X = await openStage(opt.date), T = X.ctx.time;
-if (!X.toKind(kind)) throw new Error(`no ${kind}`);
+if (!(await X.toKind(kind))) throw new Error(`no ${kind}`);
 const a = T.resolve(from), len = wrap(T.resolve(to) - a), step = +(opt.step || 2) / 60;
 const last = new Map(), rows = [];
 for (let u = 0; u <= len; u += step) {

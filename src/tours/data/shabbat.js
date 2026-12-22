@@ -1,7 +1,7 @@
 // "Shabbat in the Temple": from the baking on Friday to the Song at the Sea on Shabbat afternoon. The Shabbat shown is a
 // changing of the watch (every Shabbat is one, Sukkah 5:8). The small hours after Friday belong to the date of Shabbat.
 export default [
-  { event: 'beit-garmu', day: 'friday', t: 'd3.6', at: [215, 400, 16], look: [214.9, 405.1, 17],
+  { event: 'beit-garmu', day: 'friday', t: 'd3.6', at: [216.2, 398.9, 16], look: [219.6, 395.6, 17.6],
     title: { en: 'Twelve loaves for Shabbat', he: 'שנים עשר לחמים לשבת' },
     text: { en: 'It is Friday, and the family of Garmu bakes the twelve loaves for the golden table. They keep the secret of getting them out of the oven whole. And so that nobody can say they eat of it, no child of theirs was ever seen with fine white bread.', he: 'יום שישי, ובני בית גרמו אופים שנים עשר לחמים לשולחן הזהב. סוד הרדייה מן התנור בלי שיישברו שמור אצלם. וכדי שלא יאמרו שהם נהנים מלחם הפנים, מעולם לא נמצאה פת נקייה ביד בניהם.' },
     sources: ['Vayikra 24:5–6', 'Shekalim 5:1', 'Yoma 38a'] },
@@ -9,11 +9,11 @@ export default [
     title: { en: 'Cleaning for Shabbat', he: 'מנקים לכבוד שבת' },
     text: { en: 'As in every house, there is cleaning on Friday. Priests wipe the stones of the altar with cloths. Nothing of iron may touch them: iron was made to shorten life, and the altar to lengthen it.', he: 'כמו בכל בית, גם כאן מנקים ביום שישי. כהנים מנגבים במפה את אבני המזבח. ברזל לא יגע בהן: הברזל נברא לקצר ימיו של אדם, והמזבח נברא להאריך ימיו של אדם.' },
     sources: ['Middot 3:4'] },
-  { event: 'friday-blasts-work', day: 'friday', t: 'sunset-39.62', stay: 30, act: 'pose:blow_trumpet', at: [213.2, 261.2, 36], look: [220, 262.2, 38.4],
+  { event: 'friday-blasts-work', day: 'friday', t: 'sunset-39.62', stay: 30, act: 'pose:blow_trumpet', at: [215.6, 261.2, 36], look: [220.6, 262, 38.2],
     title: { en: 'Put down your work', he: 'להבטיל את העם ממלאכה' },
     text: { en: 'Three blasts go out over the city. On every other day the trumpets sound for the gates and the offerings. These are for the people at their work: it is time to stop.', he: 'שלוש תקיעות נשמעות על פני העיר. בכל יום תוקעים בחצוצרות לשערים ולקרבנות. התקיעות האלה הן לאנשים שבמלאכתם: הגיעה השעה להפסיק.' },
     sources: ['Sukkah 5:5', 'Shabbat 35b'] },
-  { event: 'friday-blasts-holy', day: 'friday', t: 'sunset-3.62', stay: 30, act: 'pose:blow_trumpet', at: [213.2, 261.2, 36], look: [220, 262.2, 38.4],
+  { event: 'friday-blasts-holy', day: 'friday', t: 'sunset-3.62', stay: 30, act: 'pose:blow_trumpet', at: [215.6, 261.2, 36], look: [220.6, 262, 38.2],
     title: { en: 'Between weekday and holy', he: 'להבדיל בין קודש לחול' },
     text: { en: 'The sun is almost down, and three more blasts mark the line between weekday and holy day. They are the last of the week’s work: on the altar too, only what was laid on by day goes on burning.', he: 'השמש כמעט שקעה, ושלוש תקיעות נוספות מבדילות בין קודש לחול. בזה נגמר השבוע: גם על המזבח ממשיך לבעור רק מה שהונח עליו מבעוד יום.' },
     sources: ['Sukkah 5:5', 'Rambam Temidin uMusafin 1:7'] },

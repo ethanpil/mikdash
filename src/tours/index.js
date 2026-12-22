@@ -28,7 +28,7 @@ export const TOURS = [
   { id: 'evening', group: 'day', minutes: 4, stops: 10, cover: 5, load: () => import('./data/evening.js'),
     title: { en: 'Evening in the Temple', he: 'ערב במקדש' },
     lead: { en: 'Supper, accounts, heavy doors and hidden keys: how the Temple settled down for the night.', he: 'סעודה, חשבונות, דלתות כבדות ומפתחות נסתרים: כך נערך המקדש ללילה.' } },
-  { id: 'night', group: 'day', minutes: 4, stops: 10, cover: 0, load: () => import('./data/night.js'),
+  { id: 'night', group: 'day', minutes: 5, stops: 10, cover: 0, load: () => import('./data/night.js'),
     title: { en: 'Night in the Temple', he: 'לילה במקדש' },
     lead: { en: 'Guards and torches, sleeping priests, a fire that is never out, and a knock at the door before dawn.', he: 'שומרים ואבוקות, כהנים ישנים, אש שאינה כבה, ודפיקה בדלת לפני עלות השחר.' } },
   { id: 'shabbat', group: 'special', day: 'shabbat', minutes: 7, stops: 16, cover: 9, load: () => import('./data/shabbat.js'),

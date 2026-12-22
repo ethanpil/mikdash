@@ -78,7 +78,7 @@ if (process.argv[1]?.endsWith('viewfind.mjs')) {
   if (opt.jobs) {
     // [{ name, day, t, len, who: 'owner/pool#i' } or { …, find: { in, pose, … } }]: many men in one start
     for (const j of JSON.parse(fs.readFileSync(opt.jobs, 'utf8'))) {
-      X.toKind(j.day || 'weekday');
+      await X.toKind(j.day || 'weekday');
       let t0 = T.resolve(j.t || '0');
       if (j.find) { const s = X.settle({ t: j.t || 'sunrise', find: { lead: 0, ...j.find } }); if (!s.found?.t0) { console.log(`${j.name}: ${JSON.stringify(j.find)} finds nothing`); continue; } t0 = s.found.t0; }
       X.go(t0 + 0.02);
@@ -94,7 +94,7 @@ if (process.argv[1]?.endsWith('viewfind.mjs')) {
       show(`${j.name} (${f.owner}/${f.pool}#${f.i} ${f.pose} h${Math.round(f.h)}, ${clockName(X, t0)})`, f.slot, t0, j.len || 8, { t: j.t || t0, day: j.day }, j);
     }
   } else if (opt.who) {
-    X.toKind(opt.day || 'weekday');
+    await X.toKind(opt.day || 'weekday');
     const t0 = T.resolve(opt.t); X.go(t0);
     const f = X.figures().find((g) => `${g.owner}/${g.pool}#${g.i}` === opt.who);
     if (!f) throw new Error(`${opt.who} is not there`);
@@ -104,7 +104,7 @@ if (process.argv[1]?.endsWith('viewfind.mjs')) {
     for (let i = 0; i < stops.length; i++) {
       if (pick && !pick.split(',').includes(String(i + 1))) continue;
       const day = stops[i].day || def.day || 'weekday';
-      X.toKind(day);
+      await X.toKind(day);
       const s = X.settle(stops[i]), t = T.resolve(s.t);
       if (!s.act?.startsWith('pose:') || !s.at) { console.log(`${tour} ${i + 1}: ${s.act || 'no action'}${s.at ? '' : ', no place of its own'}`); continue; }
       const b = begins(X, s.act, t - 0.2, eyeOf({ ...s, pitch: s.pitch }), 120);

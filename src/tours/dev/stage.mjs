@@ -30,11 +30,13 @@ export async function openStage(date = '2026-11-02') {
   const X = {
     S, ctx, heard, start: date,
     /** the first plain day of a kind from the start date on; true when there is one */
-    toKind(kind) {
-      const is = () => (BASIC.includes(kind) ? T.dayType === kind && !T.occasions.length : T.occasions.includes(kind));
+    async toKind(kind) {
+      const is = () => (BASIC.includes(kind) ? T.dayType === kind && !T.occasions.length : T.occasions.includes(kind) && T.dayType !== 'shabbat');
       if (T.dateString !== date || !is()) {
         T.setDate(date);
-        if (BASIC.includes(kind)) for (let i = 1; i < 40 && !is(); i++) T.setDate(plus(date, i)); else if (!is()) { const d = T.nextOccasion?.(kind); if (d) T.setDate(d); }
+        if (BASIC.includes(kind)) for (let i = 1; i < 40 && !is(); i++) T.setDate(plus(date, i)); else if (!is()) { const d = T.nextOccasion?.(kind, undefined, { notShabbat: true }); if (d) T.setDate(d); }
+        S.at(T.t);
+        await Promise.all(rt.entries.map((e) => e.loading).filter(Boolean)); // (a festival's own module comes on its first date)
         rt.plans?.flush?.();
         S.at(T.t);
       }
