@@ -1,4 +1,5 @@
 // Boot: engine -> context -> world -> subsystems -> loop.
+import { createSaver } from './core/saver.js';
 import { Engine } from './core/engine.js';
 import { readParams } from './core/params.js';
 import { resolveTier } from './core/quality.js';
@@ -364,6 +365,7 @@ async function boot() {
   mark('firstFrame');
   markFirstImage(engine.renderer);
   document.body.classList.add('booted');
+  ctx.saver = createSaver(ctx); // frame cap, battery saver
   ctx.bus.emit('firstFrame', ctx);
   // gate-core: the deferred world materials, each shown once linked (render/warmup.js compileLater), queued ahead of the
   // people's variants, which 'warmup:issued' starts (people/index.js). In play, SETTLE_MS after the first frame: the

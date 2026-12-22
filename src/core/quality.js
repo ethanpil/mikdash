@@ -63,6 +63,16 @@ export const PHONE = {
   ultra: null,
 };
 
+/** what a phone short of memory gives up first: the sharpest shadows, and the picture's size over 1:1 */
+const LEAN = { shadowMapSize: 2048, pixelRatioCap: 1.25, textureSize: 512, anisotropy: 2 };
+
+/** little memory (the browser tells: Chromium), or the graphics memory ran out in this tab within the hour (main.js) */
+function lean() {
+  if (!isMobile()) return false;
+  if ((globalThis.navigator?.deviceMemory || 8) <= 3) return true;
+  try { return Date.now() - (+globalThis.sessionStorage?.getItem('mikdash.gfxReset') || 0) < 3600e3; } catch { return false; }
+}
+
 export const TIER_ORDER = ['low', 'medium', 'high', 'ultra'];
 
 /** do figures (people, animals, their props) cast into the key light's shadow map? Not with 'static' maps */
@@ -98,5 +108,5 @@ export function resolveTier(requested, renderer) {
     try { key = globalThis.localStorage?.getItem('mikdash.quality') || 'auto'; } catch { key = 'auto'; }
   }
   if (!TIERS[key]) key = autoDetect(renderer);
-  return { ...TIERS[key], ...(isMobile() ? PHONE[key] : null) };
+  return { ...TIERS[key], ...(isMobile() ? PHONE[key] : null), ...(lean() ? LEAN : null) };
 }

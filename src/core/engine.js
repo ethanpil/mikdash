@@ -47,6 +47,8 @@ export class Engine {
     this.fps = 60;
     this.running = false;
     this.pixelRatio = 1;
+    this.frameCap = 0; // most frames a second, 0 the screen's own (core/saver.js)
+    this.lastTs = 0;
 
     this._onResize = () => this.resize();
     globalThis.addEventListener?.('resize', this._onResize);
@@ -97,6 +99,9 @@ export class Engine {
   }
 
   tick(ts) {
+    // every 2nd (3rd …) refresh, evenly: 60 of a 120 Hz screen's, 30 of a 60 Hz one's
+    if (this.frameCap && ts - this.lastTs < 1000 / this.frameCap - 3) return;
+    this.lastTs = ts;
     this.timer.update(ts);
     const dt = Math.max(0, Math.min(this.timer.getDelta(), 0.1)); // Timer can return a negative first delta
     this.fps = this.fps * 0.95 + (dt > 0 ? 1 / dt : 60) * 0.05;

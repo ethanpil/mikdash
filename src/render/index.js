@@ -88,6 +88,12 @@ export async function init(ctx) {
   let hiddenWarm = null;
   ctx.bus.on('firstFrame', () => { if (!hiddenWarm && ctx.params?.raw?.get?.('warmhidden') !== '0') hiddenWarm = warmHidden(ctx); });
   ctx.bus.on('time:jump', () => fx.snap());
+  // battery saver (core/saver.js): 30 frames a second is the goal then, and the picture starts smaller
+  const goal = adaptive.target;
+  ctx.bus.on('saver:change', ({ active }) => {
+    adaptive.target = active ? 23 : goal;
+    if (adaptive.enabled) adaptive.set(active ? Math.min(adaptive.scale, 0.8) : adaptive.scale);
+  });
   ctx.bus.on('quality:change', () => {
     if (engine.quality !== ctx.quality) engine.configure(ctx.quality);
     building = building.then(() => configure(ctx.quality));

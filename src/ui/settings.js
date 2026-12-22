@@ -16,6 +16,8 @@ export const SETTING_DEFS = {
   musicStyle: { type: 'enum', values: ['mishnah', 'sg1612'], def: 'mishnah' },
   mouseSensitivity: { type: 'number', min: 0.2, max: 3, def: 1 },
   invertY: { type: 'bool', def: false },
+  /** the battery saver: 30 frames a second, a little less sharp (core/saver.js) */
+  saver: { type: 'bool', def: false },
   fov: { type: 'number', min: 40, max: 95, def: 62 },
   headBob: { type: 'bool', def: (s) => !s.get('reducedMotion') },
   /** shown as "Activity markers" (console §3.6) */
