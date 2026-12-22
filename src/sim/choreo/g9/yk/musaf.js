@@ -57,7 +57,7 @@ function soloOf(C, K, F, B) {
         B.walk([facing(wait, 320)], { speed: 0.9 });
         give(K, B, null, [VESSEL, null]);
       } else K.walk([[a.lane + 0.2, 343.6, Z], wait], { speed: 1 });
-      const q = slaughter(C, { K, F, B, pos: a.spot, kind: a.kind, at: min, vessel: VESSEL });
+      const q = slaughter(C, { K, F, B, pos: a.spot, kind: a.kind, at: min, vessel: VESSEL, fh: a.kind === 'ram' ? 100 : 60 });
       let blood, end;
       if (a.kind === 'goat') { K.walk([[a.lane, K.cur[1], Z]], { speed: 1 }); blood = bloodHorns(C, K, a); end = K.now(); }
       else { K.walk([[a.lane - 0.4, K.cur[1], Z], [a.lane - 0.4, 344, Z]], { speed: 1.1 }); const b = bloodOlah(C, K, VESSEL, 0.8, { gone: 600 }); blood = [b.ne, b.sw]; }

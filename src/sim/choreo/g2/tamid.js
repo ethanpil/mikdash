@@ -852,7 +852,8 @@ export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
   const sg = Script.from(u0 + 0.002, [apron[0], apron[1] + 1.2, Z], 180, 'segan').exact();
   const way = [[P.apronX, 321, Z], ...P.way.westDown];
   kg.walkBy(u0 + 1.3, [...way, [RE - 0.3, R.foot - 1.4, Z]], { speed: 0.8 });
-  sg.walkBy(u0 + 1.3, [[P.apronX, 322.2, Z], ...P.way.westDown.map((p) => [p[0] + 0.45, p[1] - 0.9, p[2]]), [RE + 1.1, R.foot - 1.6, Z]]);
+  sg.until(u0 + 0.06, { pose: 'stand', heading: 180 });    // a pace behind him ⚙
+  sg.walkBy(u0 + 1.38, [[P.apronX, 322.2, Z], ...P.way.westDown.map((p) => [p[0] + 0.45, p[1] - 0.9, p[2]]), [RE + 1.1, R.foot - 1.6, Z]]);
   // up to the middle of the ramp, the segan at his right (Tamid 7:3)
   const mid = R.halfY;
   kg.walkBy(u0 + 1.95, [[RE - 0.3, R.foot, R.z(R.foot)], at(RE - 0.3, R.foot + 0.6), at(RE - 0.3, mid)]);
@@ -923,7 +924,7 @@ export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
   }
   sg.until(tH[N - 1] + 0.75, { pose: 'stand', face: kgAt, sway: 6, seed: 0x78 });
   if (o.down) {                                            // the wine waits (the afternoon of Yom Kippur): down again by the way he came
-    for (const [S, dx] of [[kg, -0.3], [sg, 1.1]]) { S.until(tH[N - 1] + 1, { pose: 'stand', heading: 180 }); S.walk([at(RE + dx, mid), at(RE + dx, R.foot + 0.6), [RE + dx, R.foot - 1.4, Z], ...P.way.westUp, [P.apronX, 321 - dx, Z]], { speed: 1 }); }
+    for (const [S, dx] of [[kg, -0.3], [sg, 1.1]]) { S.until(tH[N - 1] + (dx > 0 ? 1.08 : 1), { pose: 'stand', heading: 180 }); S.walk([at(RE + dx, mid), at(RE + dx, R.foot + 0.6), [RE + dx, R.foot - 1.4, Z], ...P.way.westUp, [P.apronX, 321 - dx, Z]], { speed: 1 }); }
     return { kg, segan: sg, up: { picks, tossAt }, cue: {}, swAt: null };
   }
   // round the altar: SE, NE, NW, SW (Tamid 7:3); the segan with him

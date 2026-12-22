@@ -495,7 +495,7 @@ const LIST = [
       'He comes to the bull and the goat whose blood was brought inside, opens them and lays the parts for the altar in a bowl.',
       '"He came to the bull and the goat that are to be burned, tore them open and took out their inner parts, put them in a dish and burned them on the altar" (Yoma 6:7). The Rambam has him set them in a vessel now, and burn them later with his own ram and the people\'s, when he is dressed in gold again (Rambam AYK 3:7, 4:2).',
       [K(1, null, 'kohen_gadol_white'), K(3, 'helping him')], ['Vayikra 16:25', 'Yoma 6:7', 'Rambam AYK 3:7', 'Rambam AYK 4:2'], [], 1, { name: 'Setting aside the parts for the altar' }],
-    ['yk-bodies-out', 204, 208, 'sunrise', 'azarah', [183, 386, 16], [173, 375.5, 16], 42,
+    ['yk-bodies-out', 204, 208, 'sunrise', 'bein-haulam-lamizbeach', [183, 386, 16], [194, 391, 16], 246,
       'Four men carry the bull and the goat out on poles', 'קלען במקלעות והוציאן לבית השרפה',
       'The rest of the bull and the goat is tied across two poles and carried out of the court, to be burned outside the city.',
       '"He tied them across poles and sent them out to the place of burning" (Yoma 6:7). They are not flayed but cut up in their hides (Rambam AYK 3:7). They were carried by four men on two poles. When the first pair had gone out of the wall of the court and the second had not, the first already made their garments impure and the second did not (Zevachim 12:6; Yoma 6:7).\n\nThey were burned outside the three camps: to the north of Jerusalem, or, as Rabbi Yosei HaGelili says, at the place of the ashes (Zevachim 12:5; 106a). So the model shows them going out by the north. The burning itself is out of sight from here.',

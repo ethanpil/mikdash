@@ -43,8 +43,8 @@ export class Cast {
     this.g2 = g2places(ctx); this.g3 = g3places(ctx); this.g6 = g6places(ctx);
     this.pools = {}; this.beasts = {}; this.fns = {};
     for (const [k, s] of Object.entries(POOLS)) this.pools[k] = sim.pool({ name: `yk-${k}`, ...s });
-    // (the bulls at scale 1: their flayed carcass, a free prop, takes the figure's place exactly)
-    for (const [k, [animal, count, seed]] of Object.entries(BEASTS)) this.beasts[k] = sim.pool({ name: `yk-${k}`, animal, count, seed, importance: 3, ...(k === 'bull' ? { scale: 1 } : {}) });
+    // (the two goats alike in look and in height: Yoma 6:1; the bulls at scale 1: their flayed carcass, a free prop, takes the figure's place exactly)
+    for (const [k, [animal, count, seed]] of Object.entries(BEASTS)) this.beasts[k] = sim.pool({ name: `yk-${k}`, animal, count, seed, importance: 3, ...(k === 'bull' ? { scale: 1 } : k === 'goat' ? { scale: 1, coat: 0 } : {}) });
     this.props = new SharedProps(ctx);
     this.out = {};
     this.begin();
@@ -208,10 +208,10 @@ const KNEEL = {
  *   beast: Script of the animal; hold: the Scripts of those who hold it
  * Returns { cut, got }; K has the vessel full in his right hand.
  */
-export function slaughter(C, { K, F, B, beast, hold = [], pos, kind, at, vessel = 'mizrak_gold', fill = 0.8 }) {
+export function slaughter(C, { K, F, B, beast, hold = [], pos, kind, at, vessel = 'mizrak_gold', fill = 0.8, fh = 60 }) {
   const th = THROAT[kind], ct = CUTTER[kind];
   const neck = [pos[0] - th[0], pos[1] - th[1], Z + th[2]];
-  const kAt = [neck[0] + ct[0], neck[1] - ct[1], Z], fAt = facing(kAt, 60), recvH = 62;
+  const kAt = [neck[0] + ct[0], neck[1] - ct[1], Z], fAt = facing(kAt, fh), recvH = 62;
   const rAt = ahead([neck[0] - 0.36, neck[1] - 0.2, Z], recvH + 180, 0.44, 0, Z), bAt = facing(rAt, 215);
   const south = [neck[0] + 0.9, neck[1] - 2.3, Z];
   F.walk([fAt], { speed: 0.9, props: ['knife', null] });

@@ -247,7 +247,7 @@ export function buildService(C, T, K) {
     K.walk([...W.inside, [102, 332.4, ZH], kIn], { speed: 0.9 });
     K.act(0.05, { pose: 'stand', heading: 350 });
     left[1].show[1] = reach(K, ['kaf', null], { heading: 350 });
-    K.act(0.05, { pose: 'stand', heading: 270, props: [null, 'kaf'] });
+    K.act(0.05, { pose: 'hold_pan_l', heading: 270, props: [null, 'kaf'] });
     left[0].show[1] = reach(K, [PAN, 'kaf'], { heading: 270 });
     leave();
     K.walk([[123, 327.6, ZH], [137, 329.4, ZH], [144, 330.3, ZH], ...W.out.slice(0, 3), W.top, ...[...W.steps].reverse()], { speed: 1.2 });

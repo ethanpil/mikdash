@@ -47,33 +47,45 @@ export function goatWay(C, away) {
   for (let i = 0; i < 6; i++) {
     const y = i % 2 ? 0.85 : -0.85, back = 5 + 2.1 * (i >> 1) + (i % 2) * 0.6;
     const E = C.start('elders', i, steps - 3 + 0.2 * i, [283 + (i >> 1) * 1.6, AX + y * 5.2, 6], i % 2 ? 200 : 340, i === 0 ? ['staff', null] : null);
-    E.until(steps + (back * AMAH) / (W * 60), { pose: 'stand', face: [274, AX], sway: 8, seed: i });
-    E.walk([[287 + (i >> 1), AX + y, 6], [394, AX + y, 6], [D0, AX + y, 6], [D1, AX + y, 6], [D2, AX + y, 0], [509, AX + y, 0], [534, AX + y, -3]], { speed: W * 1.0 });
+    E.until(steps + (back * AMAH) / (W * 60), { pose: i ? 'stand' : 'staff', face: [274, AX], sway: 8, seed: i });
+    E.walk([[287 + (i >> 1), AX + y, 6], [394, AX + y, 6], [D0, AX + y, 6], [D1, AX + y, 6], [D2, AX + y, 0], [509, AX + y, 0], [534, AX + y, -3]], { speed: W, ...(i ? {} : { pose: 'staff_walk' }) });
   }
   return { steps, deck, slope: at(D1), gate, end: S.now() };
+}
+
+/** corners taken wide, as those must who carry a long pole between them: each corner a curve that begins r amot before it */
+function wide(pts, r = 5) {
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]], la = Math.hypot(b[0] - a[0], b[1] - a[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]), k = Math.min(r, la * 0.48, lc * 0.48);
+    const p = b.map((v, j) => v + ((a[j] - v) * k) / la), q = b.map((v, j) => v + ((c[j] - v) * k) / lc);
+    for (let n = 0; n <= 6; n++) { const t = n / 6; out.push(b.map((v, j) => (1 - t) ** 2 * p[j] + 2 * t * (1 - t) * v + t * t * q[j])); }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
 }
 
 const korbanZ = (y) => (y <= 403 ? 16 : y >= 419 ? 0 : (16 * (419 - y)) / 16);
 /** the bull and the goat on poles between four men, and between two, out by the north (they are burned north of the city: Zevachim 106a) */
 export function bodiesOut(C, t0, bull, goat) {
   const k = C.g6.korban, x = k.x, z = (y) => korbanZ(y);
-  const out = [[182, 388.2, Z], [x + 4, 388.6, Z], [x, 393, Z], [x, 403, Z], [x, 419, 0], [x, 424, 0], [x - 6, 446, 0], [x - 8, 470, 0], [x - 14, 488, 0]];
-  const go = (S, t, first) => { S.until(t, { pose: 'stand' }); S.walk([...first, ...out], { speed: 0.75, pose: 'carry_shoulder_walk' }); return S; };
+  const out = [[184.5, 387.6, Z], [x, 388.4, Z], [x, 403, Z], [x, 419, 0], [x, 424, 0], [x - 6, 446, 0], [x - 8, 470, 0], [x - 14, 488, 0]];
+  const go = (S, t, first) => { S.until(t, { pose: 'stand' }); S.walk(wide([[S.cur[0], S.cur[1], Z], ...first, ...out]).slice(1), { speed: 0.75, pose: 'carry_shoulder_walk' }); return S; };
   const gather = (slot, S, fwd, right, from) => {
     const p = ahead(S.cur, S.h, fwd, right, Z), m = C.start('men', slot, S.t0 - 1.6, from, 180);
     m.walk([[k.passage[0], k.passage[1], Z], [k.inside[0] + 1, 389.4, Z], [182, 386.5, Z], [p[0] + (right > 0 ? -1.4 : 1.4), p[1] + 1, Z], p], { speed: 1 });
     m.until(S.t0, { pose: 'stand', heading: S.h });
   };
   const A = Script.from(t0 + 0.4, bull, 0, 'bull-litter'), a = 0.35, f = 1.9;
-  go(A, t0 + 0.9, [[188.6, 356, Z], [186.6, 378, Z]]);
   const men = [[M.H[2], f, a], [M.H[3], f, -a], [M.H[4], -f, a], [M.H[5], -f, -a]];
   men.forEach(([s, fw, r], i) => gather(s, A, fw, r, [x + (i % 2), 404 - 0.8 * i, Z]));
+  go(A, t0 + 0.9, [[188.6, 362, Z]]);
   C.gang({ S: A, men, beast: ['bull', 0], prop: 'litter_bull', lift: 0.95, z, flip: true });
   const B = Script.from(t0 + 1.4, goat, 0, 'goat-litter');
-  go(B, t0 + 1.9, [[209.2, goat[1] + 3, Z], [209.2, 376, Z], [201, 386.4, Z]]);
   const two = [[M.T[4], 1.35, 0], [M.T[5], -1.35, 0]];
   two.forEach(([s, fw, r], i) => gather(s, B, fw, r, [x + i, 399 - 0.8 * i, Z]));
-  C.gang({ S: B, men: two, beast: ['goat', 1], prop: 'litter_goat', lift: 0.8, z, flip: true });
+  go(B, t0 + 1.9, [[goat[0] - 0.6, goat[1] + 9, Z]]);
+  C.gang({ S: B, men: two, beast: ['goat', 0], prop: 'litter_goat', lift: 0.8, z, flip: true });
   return { end: Math.max(A.now(), B.now()) };
 }
 

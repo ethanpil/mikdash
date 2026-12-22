@@ -1,9 +1,14 @@
 // The five immersions of Yom Kippur (Yoma 3:3–6, 7:3–4; Rambam Avodat Yom HaKippurim 2:2–3): what may be seen of them. A linen sheet
 // is drawn on its poles between him and the people, those who serve him stand at its ends; he goes behind it in one set of garments
 // and comes out in the other, and washes his hands and feet from a golden jug (Yoma 4:5). He himself is never shown there. ⚙ = staging.
-import { Z, M, facing, landing } from './stage.js';
+import { Z, M, GIVE, facing, landing, once } from './stage.js';
 
 const RZ = 36;                                             // the roofs' floor (site azarah.mikveh.mayim-roof, chamber.parvah)
+/** the garments held in to him behind the sheet, and out of the man's hands */
+function reachIn(S, h) {
+  once(S, 'give', { heading: h, from: 0, to: GIVE.at });
+  once(S, 'give', { heading: h, turn: 0, from: GIVE.at, to: 1, props: null });
+}
 /** he washes his hands and feet as the water runs on them from the golden jug (Yoma 4:5) */
 function wash(K, J, h) {
   const at = K.cur;
@@ -27,8 +32,8 @@ export function parvahImmersion(C, t0, L, A, next) {
   const [a, b, g, j] = M.SHEET.map((s, i) => C.start('men', s, u(-1.6) - 0.05 * i, [stair[0] + 0.6 * i, stair[1], RZ], 270, i === 2 ? ['folded_garments', null] : i === 3 ? ['kuz', null] : null));
   a.walk([[140, 273.4, RZ], [123.6, 273.6, RZ]], { speed: 1 }); a.until(u(9), { pose: 'stand', heading: 40, sway: 8, seed: 1 });
   b.walk([[141, 273.4, RZ], [136.4, 273.7, RZ]], { speed: 1 }); b.until(u(9), { pose: 'stand', heading: 330, sway: 8, seed: 2 });
-  g.walk([[142, 271.8, RZ], [138.4, 270.4, RZ]], { speed: 0.9 }); g.until(u(5.2), { pose: 'stand', heading: 60 });
-  g.walk([[142, 272, RZ]], { speed: 0.8, props: null }); g.until(u(8.6), { pose: 'stand', heading: 290 });
+  g.walk([[142, 271.8, RZ], [138.4, 270.4, RZ]], { speed: 0.9 }); g.until(u(5.1), { pose: 'stand', heading: 60 }); reachIn(g, 60);
+  g.walk([[143.6, 270.4, RZ]], { speed: 0.8 }); g.until(u(8.6), { pose: 'stand', heading: 290 });
   j.walk([[142.4, 274, RZ], facing(front, 80)], { speed: 0.9 });
   const O = C.start(pool, 0, Math.max(u(0.6), (A?.now() ?? -Infinity) + 0.3), stair, 270);
   O.walk([[141, 272.9, RZ], front], { speed: 1 });
@@ -53,7 +58,7 @@ export function mayimImmersion(C, t0) {
   a.walk([[215.2, 262.3, RZ]]); a.until(u(8.4), { pose: 'stand', heading: 270, sway: 6, seed: 1 });
   b.walk([[222.6, 262.0, RZ]]); b.until(u(8.4), { pose: 'stand', heading: 280, sway: 6, seed: 2 });
   g.walk([[214.9, 260.2, RZ]], { speed: 0.9 }); g.until(u(4), { pose: 'stand', heading: 60 });
-  g.until(u(8.4), { pose: 'stand', heading: 60, props: null });
+  reachIn(g, 60); g.until(u(8.4), { pose: 'stand', heading: 60 });
   j.walk([facing(out, 210)], { speed: 0.9 });
   O.walk([[213, 262, RZ]], { speed: 0.8 }); O.until(u(1.8), { pose: 'stand', heading: 90 });
   O.walk([[215.8, 261.9, RZ], foot, top, in_], { speed: 0.7 });
@@ -62,6 +67,9 @@ export function mayimImmersion(C, t0) {
   N.act(0.6, { pose: 'stand', heading: 270 });
   wash(N, j, 270);
   N.act(0.8, { pose: 'stand', heading: 275, sway: 6, seed: 3 });
-  for (const S of [N, j, g, a, b]) S.walk([west], { speed: 0.9 });
+  // he goes first, they after him one by one
+  const go = N.now();
+  [N, a, j, g, b].forEach((S, i) => { S.until(Math.max(S.now(), go + 0.045 * i), { pose: 'stand' }); S.walk([west], { speed: 0.9 }); });
+
   return { sheet: [u(1), u(7)], end: N.now(), seen: u(7.4) };
 }
