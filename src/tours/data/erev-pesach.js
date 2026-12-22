@@ -22,7 +22,7 @@ export default [
     title: { en: 'Silver and gold', he: 'כסף כסף וזהב זהב' },
     text: { en: 'Each man slaughters his own lamb, and a priest catches the blood. But the altar is far, so the priests stand in rows and pass the bowls from hand to hand: a full one forward, an empty one back. One row is all silver and the other all gold, and they are never mixed.', he: 'כל אדם שוחט את פסחו, וכהן מקבל את הדם. אבל המזבח רחוק, ולכן עומדים הכהנים בשורות ומעבירים את הבזיכים מיד ליד: מקבל את המלא ומחזיר את הריקן. שורה אחת כולה כסף, ושורה אחת כולה זהב, ואין מערבבים ביניהן.' },
     sources: ['Pesachim 5:5–6', 'Pesachim 64b'] },
-  { event: 'ep-group-1', t: 'd8.81', stay: 26, act: 'pose:throw', at: [230.6, 343.6, 16], look: [224.8, 339.4, 17.4],
+  { event: 'ep-group-1', t: 'd8.81', stay: 26, act: 'pose:throw', at: [229.9, 338.6, 16], look: [225, 340.2, 17.9],
     title: { en: 'The last priest in the row', he: 'הכהן הקרוב למזבח' },
     text: { en: 'The priest nearest the altar throws the blood once, toward its base. The bowls have no flat bottom, so that no one can put one down and forget it until the blood sets.', he: 'הכהן הקרוב אצל המזבח זורק את הדם זריקה אחת כנגד היסוד. לבזיכים אין שוליים, כדי שלא יניח אותם אדם מידו ויקרש הדם.' },
     sources: ['Pesachim 5:5–6', 'Pesachim 64b'] },

@@ -50,7 +50,7 @@ function loaf(X, Y) {
   }
   g.setAttribute('color', new BufferAttribute(col, 3)); g.computeVertexNormals();
   const m = new Mesh(g.translate(p.x, p.y, p.z), new MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }));
-  m.name = 'ep.loaf'; m.castShadow = true; m.receiveShadow = true;
+  m.name = 'ep.loaf:bread'; m.castShadow = true; m.receiveShadow = true;
   return m;
 }
 const _crust = new Color('#8a5426');
@@ -502,7 +502,7 @@ export default festivalModule({
  */
 /** a mesh of its own that is shown, hidden and moved as a dated set is (festival/kit.js), with a material of its own */
 function looseSet(ctx, mesh) {
-  const group = new Group(); group.add(mesh); group.visible = false; group.matrixAutoUpdate = false; ctx.scene?.add(group);
+  const group = new Group(); group.add(mesh); group.name = mesh.name.split(':')[0]; group.visible = false; group.matrixAutoUpdate = false; ctx.scene?.add(group);
   let ready = false, want = false;
   Promise.resolve(ctx.renderer ? compileLater(ctx, group) : null).catch(() => {}).then(() => { ready = true; group.visible = want; });
   return { group, show(b = true) { want = !!b; group.visible = want && ready; return this; }, moved() { group.updateMatrix(); group.updateMatrixWorld(true); return this; } };
