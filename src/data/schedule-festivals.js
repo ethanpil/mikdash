@@ -476,7 +476,7 @@ const LIST = [
       '"They brought him the goat. He slaughtered it and received its blood in a bowl, went in to where he had gone in, stood where he had stood, and sprinkled from it once upward and seven times downward" (Yoma 5:4). It is the people\'s goat, whose blood atones for impurity in the Mikdash and its holy things (Shevuot 1:2).',
       [K(1, null, 'kohen_gadol_white'), K(2, 'holding it')], ['Vayikra 16:15', 'Yoma 5:4', 'Shevuot 1:2', 'Rambam AYK 4:1'], [], 1, { name: 'The goat that is offered' }],
     ['yk-blood-inside', 167, 179, 'sunrise', 'heichal', [134.5, 330.5, 22], [142.5, 335.5, 22], 240,
-      'The curtain and the golden altar', 'הזיה על הפרוכת ועל מזבח הזהב',
+      'The curtain and the golden altar', 'הזיה כנגד הפרוכת ועל מזבח הזהב',
       'He sprinkles before the ark\'s place, then toward the curtain, and then puts the blood on the horns of the golden altar and walks round it.',
       'After the goat\'s blood within, he sprinkles toward the curtain from the bull and then from the goat, each once upward and seven times downward. He pours the bull\'s blood into the goat\'s and mixes them (Yoma 5:4). He goes out to the altar that is before the Lord, the golden altar, and begins at the north-east horn, then the north-west, the south-west, the south-east (Yoma 5:5). He sprinkles on its clean top seven times, and pours what is left on the western base of the outer altar (Yoma 5:6).\n\nForty-three sprinklings in all: eight and eight within, eight and eight at the curtain, four on the horns and seven on top (Rambam AYK 3:5).',
       [K(1, null, 'kohen_gadol_white')], ['Vayikra 16:16–19', 'Yoma 5:4–6', 'Rambam AYK 3:5', 'Rambam AYK 4:1'], [], 2, { name: 'Before the curtain' }],

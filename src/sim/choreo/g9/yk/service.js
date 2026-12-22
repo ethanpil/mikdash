@@ -1,7 +1,7 @@
 // The service of the day (Vayikra 16; Yoma 3:8–6:7; Rambam Avodat Yom HaKippurim 4:1–2): the High Priest in white linen, from the
 // first confession over his bull until its parts are set aside. T(id) = the minute an event begins
 // (data/schedule-festivals.js); the actions fall on the minutes FESTIVAL_ACTIONS promises. ⚙ = staging.
-import { Script, Z, ZH, S1, WALK, M, headingOf, once, reach, give, facing, loopOf, rampWay, slaughter, pourBase, bringIn, korbanWay, restOf, landing, ahead, clipMin, altarCorner, PROST, fallDown } from './stage.js';
+import { Script, Z, ZH, S1, WALK, M, headingOf, once, reach, give, across, facing, loopOf, rampWay, slaughter, pourBase, bringIn, korbanWay, restOf, landing, ahead, clipMin, altarCorner, PROST, fallDown } from './stage.js';
 import { upSteps, intoKodesh, outOfKodesh } from '../../g3/places.js';
 import { markItems, thrown } from '../../g2/blood.js';
 import { landMin } from '../../g2/lib.js';
@@ -151,7 +151,8 @@ export function buildService(C, T, K) {
   K.walk([[190.4, 342.3, Z], facing(sMeet, headingOf(sMeet[0], sMeet[1], 190, 342.4))], { speed: WALK });
   give(K, Q, null, ['mizrak_gold:blood/0.85', null]);
   Q.walk([[200.9, 341, Z], [201.4, 329.4, Z], ...upSteps(P3, 327.2).slice(0, 2), stirAt], { speed: 0.8 });
-  Q.act(0.05, { pose: 'stand', heading: 90, props: [null, 'mizrak_gold:blood/0.85'] });
+  Q.act(0.05, { pose: 'stand', heading: 90 });
+  across(Q, ['mizrak_gold:blood/0.85', null], [null, 'mizrak_gold:blood/0.85']);
 
   // ---- the coals from the altar, with the gold pan (Yoma 4:3–5), up and down the middle of the ramp
   const pMeet = [215.4, 273.4, Z], pan = C.start('men', M.PAN, t3 - 6, [207.6, 283.5, Z], 180, [PAN, null]);
@@ -276,7 +277,9 @@ export function buildService(C, T, K) {
   const kSp = [100.6, 330.5, ZH], sprinkleAt = [98.6, 330.5, ZH + 0.15];
   const TAKE = 1 / HZ_SPR;
   const strew = (vessel, f, n, h, at, o = {}) => {        // n flicks of the finger, the bowl in his left hand
-    K.act(0.03, { pose: 'stand', heading: h, props: [null, `${vessel}:blood/${f}`] });
+    const full = `${vessel}:blood/${f}`;
+    K.act(0.03, { pose: 'stand', heading: h });
+    if (!o.held) across(K, [full, null], [null, full]);
     const s0 = K.now();
 // one up, seven down (Yoma 5:3–4): the first drop lands farther from him than the seven; two marks are those two places
     const up = o.marks.length > 1 ? 1 : 0, one = (k, m) => K.act(k * TAKE * S1, { pose: 'sprinkle', phase: { cycle: TAKE }, heading: h, props: [null, landing(`${vessel}:blood/${f}>${(f - 0.02).toFixed(2)}`, m.X, m.Y, m.Z)] });
@@ -297,14 +300,16 @@ export function buildService(C, T, K) {
   const kBy = facing(stirAt, 0);
   K.walk([kBy], { speed: 0.8 });
   Q.until(Math.max(K.now(), t5 - 0.1), { pose: 'stir', phase: { cycle: 1.8 }, heading: 90 });
-  Q.act(0.06, { pose: 'stand', face: kBy, props: ['mizrak_gold:blood/0.85', null] });
+  across(Q, [null, 'mizrak_gold:blood/0.85'], ['mizrak_gold:blood/0.85', null], { face: kBy });
+  Q.act(0.03, { pose: 'stand', face: kBy });
   give(Q, K, null, ['mizrak_gold:blood/0.85', null], t5 - 0.1);
   Q.walk([...upSteps(P3, 327.2).slice(0, 2).reverse(), [201.4, 336, Z], [198.6, 344.6, Z]], { speed: 0.9 }); Q.until(Q.now() + 0.4, { pose: 'stand' });
   enter(1.05);
   K.walk([...W.inside, [103.4, 332.4, ZH], kSp], { speed: 0.9 });
   const mk = (x, y, z, h = 0) => ({ X: x, Y: y, Z: z + 0.012, h });
   strew('mizrak_gold', 0.8, 8, 270, kSp, { cue: 'count-1', marks: [mk(98.6, 330.6, ZH, 20), mk(99.3, 330.4, ZH, 60)] });
-  K.act(0.05, { pose: 'stand', heading: 270, props: ['mizrak_gold:blood/0.75', null] });
+  across(K, [null, 'mizrak_gold:blood/0.75'], ['mizrak_gold:blood/0.75', null]);
+  K.act(0.03, { pose: 'stand', heading: 270 });
   leave();
   const d1 = put('mizrak_gold', stands.bull, 0.75);
   K.walk([[137, 329.4, ZH], [144, 330.3, ZH], ...W.out.slice(0, 3), W.top, ...[...W.steps].reverse(), [201.4, 334, Z], N.AN, N.NW, N.N1], { speed: 1.2 });
@@ -320,7 +325,8 @@ export function buildService(C, T, K) {
     // it is carried to where the bull lies (Yoma 6:7 "he came to the bull and the goat that are to be burned") ⚙
     const g1 = t7 + 4, gTo = [192.6, 354, Z];
     goat.name.B.until(g1, { pose: 'bound', heading: 180, phase: 0 });
-    const way = [[219, 343.6, Z], [206, 343.6, Z], [199.6, 347.5, Z], gTo], G = Script.from(g1, gSpot, 180, 'goat');
+    const way = [[218.8, 344.45, Z], [218.1, 343.5, Z], [217.15, 342.8, Z], [216, 342.6, Z], [208, 342.7, Z], [206, 343.2, Z], [204.4, 344.2, Z], [199.6, 347.5, Z], gTo],      // (round the corners: the poles swing with the turn)
+      G = Script.from(g1, gSpot, 180, 'goat');
     G.act(0.14, { pose: 'stand', heading: 180 }); G.walk(way, { speed: 0.8, pose: 'carry' }); G.act(0.14, { pose: 'stand' });
     C.gang({ S: G, men: [[M.H[4], 1.25, -0.17], [M.H[5], -1.25, -0.17]], beast: ['goat', 0], prop: 'litter_goat', lift: 0.42 });
     lead.name.until(g1 - 0.5, { pose: 'stand', face: gSpot }); h2.until(g1 - 0.5, { pose: 'stand', face: gSpot });
@@ -334,7 +340,8 @@ export function buildService(C, T, K) {
   enter(1.1);
   K.walk([...W.inside, [103.4, 332.4, ZH], kSp], { speed: 0.95 });
   strew('mizrak_silver', 0.75, 8, 270, kSp, { cue: 'count-2', marks: [mk(98.5, 330.2, ZH, 80), mk(99.2, 330.1, ZH, 110)] });
-  K.act(0.05, { pose: 'stand', heading: 270, props: ['mizrak_silver:blood/0.7', null] });
+  across(K, [null, 'mizrak_silver:blood/0.7'], ['mizrak_silver:blood/0.7', null]);
+  K.act(0.03, { pose: 'stand', heading: 270 });
   leave();
   // ---- toward the curtain, first the bull's and then the goat's; then the two are mixed (Yoma 5:4)
   const d2 = put('mizrak_silver', stands.goat, 0.7);
@@ -344,11 +351,13 @@ export function buildService(C, T, K) {
   K.walk([cur], { speed: 0.8 });
   K.until(Math.max(K.now(), t7 + 3), { pose: 'stand', heading: 270 });
   strew('mizrak_gold', 0.7, 8, 270, cur, { cue: 'count-3', marks: [mk(117.6, 330.3, ZH, 20), mk(118.1, 330.6, ZH, 70)] });
+  across(K, [null, 'mizrak_gold:blood/0.65'], ['mizrak_gold:blood/0.65', null]);
   const d3 = put('mizrak_gold', stands.bull, 0.65);
   const u2 = take('mizrak_silver', stands.goat, 0.7);
   rest('mizrak_silver', 0.7, d2, u2, stands.goat);
   K.walk([cur], { speed: 0.8 });
   strew('mizrak_silver', 0.65, 8, 270, cur, { marks: [mk(117.65, 330.8, ZH, 130), mk(118.15, 330.4, ZH, 100)] });
+  across(K, [null, 'mizrak_silver:blood/0.6'], ['mizrak_silver:blood/0.6', null]);
   const d4 = put('mizrak_silver', stands.goat, 0.6);
   const u3 = take('mizrak_gold', stands.bull, 0.65);
   rest('mizrak_gold', 0.65, d3, u3, stands.bull);
@@ -368,15 +377,17 @@ export function buildService(C, T, K) {
   const horn = (sx, sy) => { const x = hc[0] + sx * 0.42, y = hc[1] + sy * 0.42, h = headingOf(sx, sy, 0, 0); return { at: [x, y, gA.max[2]], stand: ahead([x, y, ZH], h + 180, 0.4, -0.08, ZH), h }; };
   const ways = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => horn(a, b));
   K.walk([[124.5, 332, ZH], [128, 333.6, ZH], [133.6, 333.6, ZH], ways[0].stand], { speed: 0.9 });
-  K.until(Math.max(K.now(), t7 + 6.4), { pose: 'stand', heading: ways[0].h, props: [null, 'mizrak_silver:blood/0.85'] });
+  K.until(Math.max(K.now(), t7 + 6.37), { pose: 'stand', heading: ways[0].h });
+  across(K, ['mizrak_silver:blood/0.85', null], [null, 'mizrak_silver:blood/0.85']);
   ways.forEach((q, i) => {
     if (i) { const a = ways[i - 1].stand; K.walk([[(a[0] + q.stand[0]) / 2 + (i === 2 ? -0.25 : i === 1 || i === 3 ? 0 : 0.25), (a[1] + q.stand[1]) / 2 + (i === 1 ? 0.25 : i === 3 ? -0.25 : 0), ZH], q.stand], { speed: 0.6 }); }
     const s0 = K.now();
     K.act(0.2, { pose: 'daub_horn_low', phase: [0, 1], heading: q.h, props: [null, 'mizrak_silver:blood/0.8'] });
     C.marks(markItems([{ X: q.at[0] + 0.1 * Math.sin((q.h * Math.PI) / 180 + Math.PI), Y: q.at[1] + 0.1 * Math.cos((q.h * Math.PI) / 180 + Math.PI), Z: q.at[2] - 0.25, h: (q.h + 180) % 360 }], false, s0 + 0.08, s0 + 480));
   });
-  strew('mizrak_silver', 0.75, 7, 315, [hc[0], hc[1], ZH], { marks: [{ X: hc[0], Y: hc[1], Z: gA.max[2] + 0.012, h: 0 }] });
-  K.act(0.05, { pose: 'stand', heading: 90, props: ['mizrak_silver:blood/0.7', null] });
+  strew('mizrak_silver', 0.75, 7, 315, [hc[0], hc[1], ZH], { held: true, marks: [{ X: hc[0], Y: hc[1], Z: gA.max[2] + 0.012, h: 0 }] });
+  across(K, [null, 'mizrak_silver:blood/0.7'], ['mizrak_silver:blood/0.7', null]);
+  K.act(0.03, { pose: 'stand', heading: 90 });
 
   // ---- what is left, on the western base of the outer altar
   const yb = P2.altar.yesod, west = { at: [yb.min[0] + 0.4, 322.6, Z + 1], marks: [{ X: yb.min[0] + 0.45, Y: 322.6, Z: Z + 1.012, h: 60 }] };
@@ -413,16 +424,20 @@ export function buildService(C, T, K) {
   give(Fk, K, null, ['knife', null]);
   K.until(Math.max(K.now(), t9 + 0.8), { pose: 'stand', heading: 270 });
   K.until(t9 + 5.2, { pose: 'flay_kneel', phase: { cycle: 2.9 }, heading: 270 });
-  K.act(0.1, { pose: 'stand', heading: 270, props: ['eimurim', 'knife'] });
+  // the knife goes back before he lifts the fats: they fill both his hands. Its bearer takes it round to the goat ⚙
+  give(K, Fk, null, ['knife', null]);
+  reach(K, ['eimurim', null], { heading: 270 });
   const kd1 = facing(dishAt, headingOf(dishAt[0], dishAt[1], E1[0], E1[1]));
   K.walk([kd1], { speed: 0.7 });
-  give(K, dish, [null, 'knife'], ['entrails_bazach', null]);
+  give(K, dish, null, ['entrails_bazach', null]);
   const gl = res.goatLies, E2 = [gl[0] + 1.1, gl[1] - 0.1, Z];
-  dish.walk([[gl[0] + 3.4, gl[1] + 0.6, Z]], { speed: 0.8 });
-  K.act(0.05, { pose: 'stand', props: ['knife', null] });
-  K.walk([[E2[0] + 0.8, E2[1] - 2, Z], E2], { speed: 0.8 });
+  dish.walk([[gl[0] + 3.4, gl[1] - 1.6, Z]], { speed: 0.8 });
+  Fk.walk([[196.4, 348.2, Z], [198, 352, Z], [197, 355.6, Z], facing(E2, 30)], { speed: 0.9 });
+  K.walk([[E2[0] + 0.6, E2[1] - 2, Z], E2], { speed: 0.8 });
+  give(Fk, K, null, ['knife', null]);
   K.until(t9 + 9.6, { pose: 'flay_kneel', phase: { cycle: 2.9 }, heading: 270 });
-  K.act(0.1, { pose: 'stand', heading: 90, props: ['eimurim_goat', null] });
+  give(K, Fk, null, ['knife', null]);
+  reach(K, ['eimurim_goat', null], { heading: 270 });
   dish.until(K.now(), { pose: 'stand', face: E2 });
   K.walk([facing(dish.cur, headingOf(dish.cur[0], dish.cur[1], E2[0], E2[1]))], { speed: 0.6 });
   give(K, dish, null, ['entrails_bazach', null]);
@@ -430,7 +445,7 @@ export function buildService(C, T, K) {
   const dD = reach(dish, null, { table: true, face: [219, 373.4] });
   res.bullLies = BULL;
   res.dish = C.prop('entrails_bazach', dD, T('yk-rams-altar') + 66, [219.4, 373.3, Z + 1.5], 90);
-  Fk.walk([[197.6, 351.5, Z]]); Fk.until(t9 + 11, { pose: 'stand', face: BULL });
+  Fk.walk([[196.4, 356, Z], [198, 353.6, Z]]); Fk.until(t9 + 11, { pose: 'stand', face: BULL });
   K.act(0.1, { pose: 'stand', heading: 90 });
 
   // the segan at his right hand

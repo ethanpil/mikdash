@@ -32,7 +32,7 @@ export default [
     sources: ['Vayikra 16:14', 'Yoma 5:3', 'Yoma 55a'] },
   { event: 'yk-blood-inside', t: 'sunrise+174', stay: 28, at: [138, 334.5, 22], look: [133, 330.5, 24.6],
     title: { en: 'Round the golden altar', he: 'סביב מזבח הזהב' },
-    text: { en: 'The blood of the bull and of the goat are now mixed in one bowl. He walks round the small golden altar and puts some on each of its four corners. On the curtain behind him you can see the marks of the drops he sprinkled toward it.', he: 'דם הפר ודם השעיר מעורבים עכשיו במזרק אחד. הוא מקיף את מזבח הזהב ונותן מן הדם על ארבע קרנותיו. על הפרוכת שמאחוריו נראים סימני הטיפות שהזה כנגדה.' },
+    text: { en: 'The blood of the bull and of the goat are now mixed in one bowl. He walks round the small golden altar and puts some on each of its four corners. Just before this he sprinkled toward the curtain behind him. The drops fell on the floor in front of it.', he: 'דם הפר ודם השעיר מעורבים עכשיו במזרק אחד. הוא מקיף את מזבח הזהב ונותן מן הדם על ארבע קרנותיו. רגע לפני כן הזה כנגד הפרוכת שמאחוריו, והטיפות נפלו על הרצפה שלפניה.' },
     sources: ['Vayikra 16:18', 'Yoma 5:4–6', 'Yoma 57a'] },
   { event: 'yk-scapegoat', t: 'sunrise+182.8', stay: 30, act: 'pose:prostrate', at: [243, 341, 16], look: [238.6, 346, 18],
     title: { en: 'For all the people', he: 'על כל בית ישראל' },
