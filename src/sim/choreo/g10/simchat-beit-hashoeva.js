@@ -10,6 +10,7 @@ import { places } from '../g3/places.js';
 import { D_SET } from '../g3/plan.js';
 import { addSukkotPeople } from '../../../people/sukkot.js';
 import { LADDER, CLIMB, JUGGLE, FAN } from '../../../people/sukkot-clips.js';
+import { maamadLulav } from './four-kinds.js';
 import { m2w, AMAH } from '../../../core/units.js';
 
 const Z0 = 6, TALL = 50;
@@ -277,7 +278,8 @@ export default festivalModule({
       band: sim.pool({ name: 'sbh-levites', role: 'levi', count: lean(sim) ? 9 : BAND.length, seed: 0x9430, importance: 3 }),
     };
   },
-  update({ ctx }, S) {
+  update({ ctx, sim }, S) {
+    if (S.gen !== sim.generation) { S.gen = sim.generation; const h = sim.event('fest-hallel'); if (h) maamadLulav(ctx, h.t0); }
     const occ = ctx.time.occasions || [];
     const on = occ.includes('sbh-evening') || occ.includes('sbh-night');
     S.stands.show(on); S.fires.show(on);

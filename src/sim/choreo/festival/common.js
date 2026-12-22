@@ -9,7 +9,7 @@ import { addFestivalPeople } from '../../../people/festival.js';
 import { STAFF_PAIR } from '../../../people/festival-clips.js';
 import { AMAH } from '../../../core/units.js';
 import { places } from '../g3/places.js';
-import { withLulav, WAVES, maamadLulav } from '../g10/four-kinds.js';
+import { withLulav, WAVES } from '../g10/four-kinds.js';
 
 const TEXT = {
   fills: { en: 'Before the cock crowed, the court was already full of Israel (Yoma 1:8)', he: 'לא היתה קריאת הגבר מגעת עד שהיתה עזרה מלאה מישראל' },
@@ -90,7 +90,6 @@ export default festivalModule({
           people: ['israelSouth', 'israelNorth'].map((a, i) => new CourtCrowd(sim, a, { count: 40, seed: 40 + i })),
         };
       },
-      plan: ({ ctx }, ev) => { maamadLulav(ctx, ev.t0); return null; },
       update({ ctx, say }, m, S, ev) {
         const D = S.P.duchan, on = m > 0.5 && m < 9.8;
         for (let i = 0; i < 12; i++) {

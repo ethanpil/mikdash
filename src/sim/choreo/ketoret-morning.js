@@ -100,6 +100,7 @@ export default {
   },
 
   release(ctx, state) {
+    state.hold?.lay(NaN, false);
     state.props.hideAll();
     stopChoir(state); state.choirKey = '';
   },
@@ -287,15 +288,16 @@ const PH_Q = 240;
 
 function crowds(ctx, S, D, t, sim) {
   const pd = PROSTRATE_S / 60;
+  let there = false;
   for (const { w } of D.crowdWins) {
     const t0 = w[0], t1 = w[1];
     for (let j = 0; j < S.crowds.length; j++) {
       const c = S.crowds[j];
       if (!within(t, wrap(t0 - 3 + 1.2 * j), wrap(t1 + 0.4 + 1.2 * j))) continue;
-      c.show(true);
+      c.show(true); there = true;
       let ph = NaN;
       for (let i = 0; i < D.prost.length; i++) { const p = prostPhase(t, D.prost[i] + BAND_LAG[j], pd); if (p === p) { ph = p; break; } }
-      const H = S.hold && ph !== ph ? S.hold(t) : null; // (Sukkot: the lulav and the etrog in their hands, g10/four-kinds.js)
+      const H = S.hold && ph !== ph ? S.hold.now(t) : null; // (Sukkot: the lulav and the etrog in their hands, g10/four-kinds.js)
       if (S.hold) c.props(H?.props?.[0] || null, H?.props?.[1] || null);
       if (ph === ph) c.pose('prostrate', Math.round(ph * PH_Q) / PH_Q); else if (H) c.pose(H.pose, H.phase); else c.pose('stand');
     }
@@ -305,6 +307,7 @@ function crowds(ctx, S, D, t, sim) {
       cueAt(S, `maamad:${Math.round(t0 * 10)}`, t0 + CUE_LEAD, () => { if (near(ctx, [250, 360, 13.5], 45)) sim.caption(TEXT.maamad, { id: 'maamad', duration: 7 }); });
     }
   }
+  S.hold?.lay(t, there);
 }
 
 // ------------------------------------------------------------------------------------------------ sound and captions
