@@ -1,8 +1,15 @@
 // The rejoicing of the water drawing (Sukkah 5:1–4). An example of a structure that stands on certain dates only, with
-// fires of its own: the four golden lampstands of the women's court, fifty amot high (Sukkah 52b), four bowls each. The
-// ladders, the lighting, the dance and the procession at cockcrow are still to be staged (docs/decisions/festivals.md).
-import { CylinderGeometry, SphereGeometry, Matrix4, MathUtils } from 'three';
-import { festivalModule, datedSet, datedFires } from '../festival/kit.js';
+// fires of its own: the four golden lampstands of the women's court, fifty amot high (Sukkah 52b), four bowls each, and
+// their ladders. By night: the young kohanim on the ladders, the wicks, the dance and the eight torches, the Levites on the
+// fifteen steps, the women on the galleries and the men below, the trumpets at cockcrow (docs/decisions/festivals.md).
+import { CylinderGeometry, SphereGeometry, Matrix4, MathUtils, Vector3, Quaternion, Euler } from 'three';
+import { festivalModule, datedSet, datedFires, CourtCrowd } from '../festival/kit.js';
+import { Script, runScripts, FreeProps, ahead, clipMin, headingOf } from '../g2/lib.js';
+import { landing } from '../../../people/contents.js';
+import { places } from '../g3/places.js';
+import { D_SET } from '../g3/plan.js';
+import { addSukkotPeople } from '../../../people/sukkot.js';
+import { LADDER, CLIMB, JUGGLE, FAN } from '../../../people/sukkot-clips.js';
 import { m2w, AMAH } from '../../../core/units.js';
 
 const Z0 = 6, TALL = 50;
@@ -28,26 +35,296 @@ function lampstand(b, X, Y) {
   }
   for (const q of BOWLS) if (LAMPSTANDS[q.lamp][0] === X && LAMPSTANDS[q.lamp][1] === Y) b.geo(at(new CylinderGeometry(0.95 * AMAH, 0.35 * AMAH, 0.9 * AMAH, 20), q.pos[0], q.pos[1], q.pos[2] - 0.45), M);
 }
+const sec = (s) => s / 60, frac = (x) => x - Math.floor(x), lean = (sim) => (sim.crowdScale ?? 1) < 0.5;
+const SET = sec(D_SET);
+const TEXT = {
+  jars: { en: 'Four boys of the young kohanim to a lampstand, a ladder each, with jars of thirty log of oil (Sukkah 5:2; 52b)', he: 'וְאַרְבָּעָה יְלָדִים מִפִּרְחֵי כְהֻנָּה, וּבִידֵיהֶם כַּדֵּי שֶׁמֶן' },
+  wicks: { en: 'From the worn trousers of the kohanim and their belts they tear wicks (Sukkah 5:3)', he: 'מִבְּלָאֵי מִכְנְסֵי כֹהֲנִים וּמֵהֶמְיָנֵיהֶן מֵהֶן הָיוּ מַפְקִיעִין' },
+  light: { en: 'There was no courtyard in Jerusalem that was not lit by this light (Sukkah 5:3)', he: 'וְלֹא הָיְתָה חָצֵר בִּירוּשָׁלַיִם שֶׁאֵינָהּ מְאִירָה מֵאוֹר בֵּית הַשּׁוֹאֵבָה' },
+  dance: { en: 'Pious men and men of good deeds dance before them with burning torches (Sukkah 5:4)', he: 'חֲסִידִים וְאַנְשֵׁי מַעֲשֶׂה הָיוּ מְרַקְּדִים בִּפְנֵיהֶם בַּאֲבוּקוֹת שֶׁל אוֹר שֶׁבִּידֵיהֶן' },
+  steps: { en: 'The Levites play on the fifteen steps, as many as the songs of ascents in Tehillim (Sukkah 5:4)', he: 'וְהַלְוִיִּם בְּכִנּוֹרוֹת וּבִנְבָלִים וּבִמְצִלְתַּיִם וּבַחֲצוֹצְרוֹת, עַל חֲמֵשׁ עֶשְׂרֵה מַעֲלוֹת' },
+  eight: { en: 'Eight torches of fire: he throws one and catches one, and none touches another. So Rabban Shimon ben Gamliel would do (Sukkah 53a)', he: 'הָיָה נוֹטֵל שְׁמוֹנֶה אֲבוּקוֹת שֶׁל אוּר, וְזוֹרֵק אַחַת וְנוֹטֵל אַחַת, וְאֵין נוֹגְעוֹת זוֹ בָּזוֹ' },
+  crow: { en: 'The cock has crowed: a long blast, a broken one and a long one (Sukkah 5:4)', he: 'קָרָא הַגֶּבֶר, תָּקְעוּ וְהֵרִיעוּ וְתָקְעוּ' },
+  tenth: { en: 'They have come to the tenth step: they blow again (Sukkah 5:4)', he: 'הִגִּיעוּ לְמַעֲלָה עֲשִׂירִית, תָּקְעוּ וְהֵרִיעוּ וְתָקְעוּ' },
+  court: { en: 'They have come to the court: they blow again, and go on blowing to the gate that leads out to the east (Sukkah 5:4)', he: 'הִגִּיעוּ לָעֲזָרָה, תָּקְעוּ וְהֵרִיעוּ וְתָקְעוּ. הָיוּ תוֹקְעִין וְהוֹלְכִין עַד שֶׁמַּגִּיעִין לַשַּׁעַר הַיּוֹצֵא מִזְרָח' },
+  west: { en: '"Our fathers who were in this place stood with their backs to the Temple. But we: our eyes are to God" (Sukkah 5:4)', he: 'אֲבוֹתֵינוּ שֶׁהָיוּ בַמָּקוֹם הַזֶּה אֲחוֹרֵיהֶם אֶל הֵיכַל ה׳... וְאָנוּ לְיָהּ עֵינֵינוּ' },
+};
+
+// ------------------------------------------------------------------------------------------------ the ladders
+// Four to a lampstand, one to a bowl (Sukkah 5:2), very steep (52b). A climber is a youth of scale YOUNG; the rungs are his clip's.
+const YOUNG = 0.94, RUNG = (LADDER.rung * YOUNG) / AMAH, STEP = (CLIMB * YOUNG) / AMAH;     // amot
+const TURNS = 41, TOP_Z = Z0 + TURNS * STEP, RIM = Z0 + TALL, UP_MIN = (TURNS * LADDER.sec) / 60 * 0.95;
+const REST = BOWL + 0.95 + 0.12;                                      // the ladder rests on the bowl's rim: amot from the shaft
+const lineR = (z) => REST + (RIM - z) * LADDER.slope;                 // the rungs' line at a height
+const footR = (z) => lineR(z) - (LADDER.z * YOUNG) / AMAH;            // where the climber's feet are, whose rungs are before him
+const DIAG = [45, 135, 225, 315].map(MathUtils.degToRad);
+const onLadder = (q, z) => { const [X, Y] = LAMPSTANDS[q.lamp], a = DIAG[q.k]; return [X + footR(z) * Math.cos(a), Y + footR(z) * Math.sin(a), z]; };
+const facing = (q) => headingOf(Math.cos(DIAG[q.k]), Math.sin(DIAG[q.k]), 0, 0);
+BOWLS.forEach((q, i) => { q.k = i % 4; });
+
+function ladders(b) {
+  const UPV = new Vector3(0, 1, 0), v = new Vector3(), M = new Matrix4(), Q = new Quaternion(), one = new Vector3(1, 1, 1);
+  const bar = (A, B, r, n = 5) => { const a = m2w(...A, new Vector3()), c = m2w(...B, new Vector3()), L = v.subVectors(c, a).length(); const g = new CylinderGeometry(r, r, L, n, 1, true); Q.setFromUnitVectors(UPV, v.normalize()); return g.applyMatrix4(M.compose(a.add(c).multiplyScalar(0.5), Q, one)); };
+  const w = (LADDER.wide * 0.5) / AMAH, zt = RIM + 0.75;
+  for (const q of BOWLS) {
+    const [X, Y] = LAMPSTANDS[q.lamp], a = DIAG[q.k], at = (z, s) => [X + lineR(z) * Math.cos(a) - s * w * Math.sin(a), Y + lineR(z) * Math.sin(a) + s * w * Math.cos(a), z];
+    for (const s of [-1, 1]) b.geo(bar(at(Z0, s), at(zt, s), 0.028, 7), 'cedar');
+    for (let z = Z0 + RUNG; z < zt; z += RUNG) b.geo(bar(at(z, -1), at(z, 1), 0.018), 'cedar');
+  }
+}
+
 const LIT = 8, EACH = 6 / BOWLS.length;           // minutes into sbh-lighting (FESTIVAL_ACTIONS): one bowl after another
+const OIL_DOOR = [280, 306.2, Z0];                // the chamber of oils (Middot 2:5): the jars come from there
+/** the man with the burning torch by each lampstand, from whose flame the climbers light theirs ⚙ */
+const LIGHTER = LAMPSTANDS.map(([X, Y]) => [X + 6.2, Y, Z0]);
+
+function planLighting(k, ev, S) {
+  const e = ev.t0, props = [], K = AMAH, climb = (S0, q, up, pose, pr) => {
+    const t = S0.now(), a = up ? Z0 : TOP_Z, b = up ? TOP_Z : Z0;
+    S0.shift(onLadder(q, b), UP_MIN, { pose, props: pr, heading: facing(q), phase: (now) => { const u = Math.min(1, Math.max(0, (((now - t) % 1440) + 1440) % 1440 / UP_MIN)); return frac((up ? u : 1 - u) * TURNS + 1e-7); } });
+  };
+  const men = BOWLS.map((q, i) => {
+    const foot = onLadder(q, Z0), h = facing(q), [LX, LY] = LAMPSTANDS[q.lamp], out = (d, s = 0) => { const a = DIAG[q.k], r = footR(Z0) + d; return [LX + r * Math.cos(a) - s * Math.sin(a), LY + r * Math.sin(a) + s * Math.cos(a), Z0]; };
+    const order = [2, 1, 3, 0].indexOf(q.k) + 4 * [1, 0, 3, 2].indexOf(q.lamp), M = Script.from(e - 0.3 + 0.055 * order, [OIL_DOOR[0], 302.5, Z0], 0, 'climber').exact();
+    const J = 'oil_jar:oil/0.9', jar = [J, null];
+    M.walk([OIL_DOOR, [300, LY < 330 ? 311 : 350, Z0], out(2.2), foot], { props: jar, speed: 1.15 });
+    climb(M, q, true, 'climb_jar', jar);
+    const d = clipMin('tip_jar'), R = BOWL + 0.35;
+    M.act(d, { pose: 'tip_jar', phase: [0, 1], heading: h, props: [landing('oil_jar:oil/0.9>0', LX + R * Math.cos(DIAG[q.k]), LY + R * Math.sin(DIAG[q.k]), RIM), null] });
+    climb(M, q, false, 'climb_jar', ['oil_jar:none', null]);
+    // the jar set down behind the ladder's foot, the unlit torch taken up there
+    const spot = out(1.6, 1.3), rd = clipMin('reach_down'), put = ahead(spot, h + 90, 0.42, 0.1, Z0), take = ahead(spot, h + 90, 0.42, 0.13, Z0);
+    M.walk([spot], { props: ['oil_jar:none', null], speed: 0.8 });
+    const t1 = M.now() + rd * 0.5;
+    M.act(rd * 0.5, { pose: 'reach_down', phase: [0, 0.5], heading: h + 90, props: ['oil_jar:none', null] }).act(rd * 0.5, { pose: 'reach_down', phase: [0.5, 1], props: null });
+    props.push({ name: 'oil_jar', show: [t1, S.until], keys: [{ t: t1, X: put[0], Y: put[1], Z: Z0, h }] });
+    const lit = e + LIT + i * EACH, burn = lit - UP_MIN - 0.32, L = LIGHTER[q.lamp], side = q.k === 0 || q.k === 3 ? 0 : 180;
+    const by = ahead(L, side, 0.86, 0.36, Z0), go = burn - 0.06 - (Math.hypot(by[0] - spot[0], by[1] - spot[1]) * K) / 72;
+    M.until(go - rd, { pose: 'stand', heading: h, sway: 5, seed: i });
+    const t2 = M.now() + rd * 0.45;
+    M.act(rd * 0.45, { pose: 'reach_down', phase: [0, 0.45], heading: h + 90 }).act(rd * 0.55, { pose: 'reach_down', phase: [0.45, 1], props: ['torch_unlit', null] });
+    props.push({ name: 'torch_unlit', show: [e - 3, t2], keys: [{ t: e - 3, X: take[0], Y: take[1], Z: Z0, h: h + 40 }] });
+    M.walkBy(burn, [by], { pose: 'torch_walk', props: ['torch_unlit', null] });
+    M.act(sec(2.6), { pose: 'kindle', heading: side + 180, props: ['torch_unlit', null] }).act(sec(1), { pose: 'kindle', props: ['torch', null] });
+    M.walkBy(lit - UP_MIN - 0.03, [out(1.4), foot], { pose: 'torch_walk', props: ['torch', null] });
+    climb(M, q, true, 'climb_torch', ['torch', null]);
+    M.until(lit + 0.1, { pose: 'light_high', heading: h, props: ['torch', null] });
+    climb(M, q, false, 'climb_torch', ['torch', null]);
+    M.walk([out(2.2), [300, LY < 330 ? 312 : 349, Z0], OIL_DOOR, [OIL_DOOR[0], 303, Z0]], { pose: 'torch_walk', props: ['torch', null], speed: 1.25 });
+    return M.hide(M.now() + 0.01);
+  });
+  const lighters = LIGHTER.map((L, i) => {
+    const t0 = e - 0.95 + 0.07 * i, go = e + LIT + (4 * i + 4) * EACH - UP_MIN + 0.2, pr = ['torch', null], M = Script.from(t0, [OIL_DOOR[0], 302.5, Z0], 0, 'lighter').exact();
+    M.walk([OIL_DOOR, [306, L[1] < 330 ? 313 : 348, Z0], L], { pose: 'torch_walk', props: pr });
+    // he turns to the side a climber comes from
+    for (let j = 0; j < 4; j++) { const s = j === 0 || j === 3 ? 0 : 180; M.until(e + LIT + (4 * i + j) * EACH - UP_MIN - 0.32 + sec(4), { pose: 'torch', heading: s, props: pr }); }
+    M.until(Math.max(go, M.now()), { pose: 'torch', heading: 270, props: pr }).walk([[306, L[1] < 330 ? 313 : 348, Z0], OIL_DOOR, [280, 303, Z0]], { pose: 'torch_walk', props: pr });
+    return M.hide(M.now() + 0.01);
+  });
+  return { e, men, lighters, props };
+}
+/** three who sit by the heap of worn linen and roll wicks (Sukkah 5:3), near the oil chamber ⚙ */
+const WICKS = { heap: [296, 317.5], men: [[294.6, 318.6, 125], [297.6, 318.8, 222], [296.2, 315.4, 355]] };
+
+// ------------------------------------------------------------------------------------------------ the dance
+const MID = [322, 330.5], RAD = 3.5 / AMAH, P_MIN = 0.4, WALK = 16, HALF = Math.PI;       // a round of the figure: 24 s, half the ring in 16 s, then in their places
+/** dancer i of n: a function of the clock that goes on through midnight (1440 minutes hold whole rings) */
+function dancer(slot, i, n, t, ctx) {
+  const c = t / P_MIN, turn = Math.floor(c), s = (c - turn) * P_MIN * 60, w = Math.min(1, s / WALK), base = (i / n) * Math.PI * 2;
+  const a = base + (turn % 2) * HALF + w * HALF, X = MID[0] + RAD * Math.cos(a), Y = MID[1] + RAD * Math.sin(a);
+  const tangent = 360 - MathUtils.radToDeg(a), rest = s - WALK, L = 24 - WALK;
+  slot.show().place(X, Y, Z0);
+  if (rest < 0) slot.heading(tangent).pose('dance_round', ctx.people.util.phaseFor(slot.ensure(), 'dance_round', (turn * HALF + w * HALF) * RAD * AMAH));
+  else {
+    const kIn = smooth01(rest / 0.9) * (1 - smooth01((rest - L + 0.9) / 0.9)), leap = (i + turn) % 3 === 0;
+    slot.heading(tangent - 90 * kIn).pose(leap ? 'dance_leap' : 'dance_step', frac(rest / (leap ? 1.3334 : 1.6) + (leap ? 0 : (i % 2) * 0.5)));
+  }
+}
+const smooth01 = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+
+/** the eight torches: every THREE minutes from the first, SHOW seconds long ⚙ */
+export const SHOWS = { first: 1, every: 3, sec: 60 };
+const _q = new Quaternion(), _q2 = new Quaternion(), _e = new Euler(), _v = new Vector3(), _w = new Vector3();
+function eightTorches(S, on, T, h) {
+  const { tau, dwell, N } = JUGGLE, n = N / 2, d = dwell / tau, stop = SHOWS.sec - n * tau * 1.5;
+  const at = m2w(MID[0], MID[1], Z0, _w), yaw = -MathUtils.degToRad(h);
+  _q2.setFromAxisAngle(_v.set(0, 1, 0), yaw);
+  for (let i = 0; i < N; i++) {
+    const a = (S.eight[i] ||= S.ctx.people.spawnProp('torch', { seed: 0x9500 + i }));
+    if (!a) continue;
+    if (a._on !== on) { a._on = on; a.setVisible(on); }
+    if (!on) continue;
+    // its round of n hand turns: caught at u = 0, thrown at u = d. Before its first throw and after its last catch it lies in the fan
+    const side = i % 2 ? 'l' : 'r', k = i >> 1, x = T / tau + (side === 'l' ? 0.5 : 0) - k, u = x - n * Math.floor(x / n), thrown = T + (d - u) * tau, round = n * tau;
+    const F = FAN(k), free = u >= d && thrown >= 0 && thrown < stop;
+    let p, lean, f = 1;
+    if (free) { const q = JUGGLE.torch(i, T); p = q.p; lean = q.a; f = 0; } else {
+      const q = JUGGLE.hand(side, frac(T / tau)); p = q.p; lean = q.lean;
+      if (u < d && thrown >= 0) {
+        if (thrown < round) f = 1 - smooth01(u / d);                                   // out of the fan to be thrown first
+        else if (thrown < stop) f = 0;
+        else if (thrown - round < stop) f = smooth01(u / d);                           // caught for the last time
+      }
+    }
+    _e.set(-MathUtils.degToRad(lean), 0, 0);
+    _q.setFromEuler(_e);
+    _v.set(F.x * f, 0, F.z * f).applyQuaternion(_q).add(p);
+    if (f > 0) _q.multiply(_qz.setFromAxisAngle(_vz, MathUtils.degToRad(F.tilt * f)));
+    _q.premultiply(_q2);
+    _v.applyQuaternion(_q2).add(at);
+    _v2.set(0, -0.3, 0).applyQuaternion(_q);                          // a free torch is drawn standing on its butt (props.js)
+    a.object3D.position.copy(_v).add(_v2); a.object3D.quaternion.copy(_q);
+    a.object3D.userData.posed = true;
+    if (a._placed) a._placed(); else a.object3D.updateMatrix();
+  }
+}
+const _qz = new Quaternion(), _vz = new Vector3(0, 0, 1), _v2 = new Vector3();
+
+// ------------------------------------------------------------------------------------------------ the Levites on the fifteen steps
+const C15 = [260, 330.5];
+const BAND = [['kinnor', 13.4, 24], ['kinnor', 13.4, -24], ['nevel', 13.4, 46], ['nevel', 13.4, -46], ['chalil', 13.4, 66], ['chalil', 13.4, -66], ['cymbal', 15.6, 20], ['trumpet', 15.6, -20], ['trumpet', 15.6, 36],
+  ['kinnor', 15.6, -38], ['nevel', 15.6, 54], ['kinnor', 15.6, -56], ['kinnor', 11.4, 30], ['nevel', 11.4, -30], ['kinnor', 11.4, 54], ['nevel', 11.4, -54]].map(([inst, r, a]) => { const q = MathUtils.degToRad(a); return { inst, at: [C15[0] + r * Math.cos(q), C15[1] + r * Math.sin(q)], h: 90 - a * 0.75 }; });
+const TOOT = 0.8, CLASH = 0.2;                    // minutes from one long blast to the next; between two strokes of the cymbal ⚙
+function band(k, S, ev, playing) {
+  const { sim, t, say } = k, P = S.P, n = lean(sim) ? 9 : BAND.length;
+  for (let i = 0; i < n; i++) {
+    const L = BAND[i], s = S.band.slot(i).show().place(L.at[0], L.at[1], P.steps15Z(...L.at)).heading(L.h);
+    if (L.inst === 'cymbal') s.pose(playing ? 'play_cymbal' : 'stand', playing ? frac(t / CLASH + 0.5) : undefined).prop('cymbal');
+    else if (L.inst === 'trumpet') { const u = frac(t / TOOT + (i % 2) * 0.5) * TOOT * 60; s.pose(playing && u < 3.4 ? 'blow_trumpet' : 'stand').prop('trumpet'); } else s.pose(playing ? `play_${L.inst}` : 'stand').prop(L.inst);
+  }
+  if (!playing) return;
+  const c = Math.floor(t / 0.115), at = [274, 330.5, 11];
+  // what is heard: phrases of the flute and the lyres one after another, the cymbal and a trumpet with the men who strike and blow them
+  say(`sbh-ph-${c}`, (c + 1) * 0.115, at, null, { sound: [['chalil', 'kinnor', 'nevel'][(c + 1) % 3], at] });
+  const y = Math.floor(t / CLASH) + 1; say(`sbh-cy-${y}`, y * CLASH, at, null, { sound: ['cymbal', [BAND[6].at[0], BAND[6].at[1], 12]] });
+  const z = Math.floor(t / (TOOT / 2)) + 1; say(`sbh-tr-${z}`, (z * TOOT) / 2, at, null, { sound: ['trumpet-tekiah', [BAND[8].at[0], BAND[8].at[1], 12]] });
+}
+
+// ------------------------------------------------------------------------------------------------ the people
+const at = (min, max, z = Z0, heading = { at: MID }) => ({ min, max, z, heading });
+const MEN = [at([301, 311.5], [343, 320]), at([301, 341], [343, 349.5]), at([335, 322], [350, 339])];
+const WOMEN = [at([303.5, 394.6], [351.5, 396.6], 16), at([303.5, 264.4], [351.5, 266.4], 16), at([391.8, 306], [394, 321.5], 16), at([391.8, 339.5], [394, 355], 16)];
+function people(S, m = 99) {
+  S.men.forEach((c, i) => { if (m > i * 1.5) c.show('stand'); });
+  S.women.forEach((c, i) => { if (m > i * 0.8) c.show('stand'); });
+}
+
+// ------------------------------------------------------------------------------------------------ cockcrow
+const GATE_E = 392.6;
+/** minutes into sbh-cockcrow (FESTIVAL_ACTIONS): the blasts at the gate, on the tenth step, in the court, on the way (two), the turning west */
+export const CROW = { gate: 0.6, tenth: 1.4, court: 2.2, way: [3.05, 3.9], turn: 4.85, leave: 9 };
+function planCrow(k, ev, S) {
+  const e = ev.t0, props = ['trumpet', null], T = { e, sets: [CROW.gate, CROW.tenth, CROW.court, ...CROW.way].map((x) => e + x) };
+  const st = (X, Y) => [X, Y, k.own.P.steps15Z(X, Y)];
+  T.priests = [-1, 1].map((s) => {
+    const y = 330.5 + s * 1.5, M = Script.from(e - 1.2, [251, 330.5 + s * 1.5, 13.5], 90, 'crow');
+    const tenth = 260 + 12.72, stops = [[262.5, y, 13.5], st(tenth, y), [279.5, y, Z0], [316, y, Z0], [352, y, Z0]];
+    stops.forEach((p, i) => {
+      M.walkAt(T.sets[i] - 0.05, i === 1 ? [st(270.6, y), p] : i === 2 ? [st(277.3, y), p] : [p], { props, speed: 0.95, wait: { pose: 'stand', heading: 90, props } });
+      M.until(T.sets[i], { pose: 'stand', heading: 90, props }).until(T.sets[i] + SET - sec(0.5), { pose: 'blow_trumpet', heading: 90, props }).act(sec(0.6), { pose: 'stand', heading: 90, props });
+    });
+    M.walkBy(e + CROW.turn - 0.1, [[GATE_E, y, Z0]], { props }).until(e + CROW.leave, { pose: 'stand', heading: 270, props, turn: 0.04 });
+    return M.walk([[405, y, Z0]], { props }).hide(M.now() + 0.01);
+  });
+  // the people come after them from the court; at the gate they turn too
+  const n = lean(k.sim) ? 8 : 18;
+  T.people = Array.from({ length: n }, (_, i) => {
+    const r = Math.floor(i / 3), y = 330.5 + ((i % 3) - 1) * 2.7 + (r % 2 ? 0.7 : -0.5), back = 5 + 2.7 * r, from = [297 - 2.4 * r, 330.5 + ((i % 3) - 1.02) * 8.5 + (i % 3 === 1 ? (r % 2 ? 6 : -6) : 0), Z0];
+    const M = Script.from(e - 1, from, 270, 'after').exact(), go = T.sets[2] + SET + 0.05 + ((from[0] - 279.5) * AMAH) / 57;
+    M.until(go, { pose: 'stand', heading: headingOf(from[0], from[1], 268, 330.5), sway: 6, seed: i });
+    M.walkBy(T.sets[3] + 0.02 * r, [[from[0] + 4, y, Z0], [316 - back + (r > 4 ? 1 : 0), y, Z0]], {}).until(T.sets[3] + SET + 0.03 * r, { pose: 'stand', heading: 90 });
+    M.walkBy(T.sets[4] + 0.02 * r, [[352 - back, y, Z0]], {}).until(T.sets[4] + SET + 0.03 * r, { pose: 'stand', heading: 90 });
+    M.walkBy(e + CROW.turn - 0.06 + 0.02 * r, [[GATE_E - back, y, Z0]], {}).until(e + CROW.leave + 0.08 + 0.05 * r, { pose: 'stand', heading: 270, sway: 3, seed: i, turn: 0.05 });
+    return M.walk([[405, y, Z0]], {}).hide(M.now() + 0.01);
+  });
+  return T;
+}
+
+const dancing = (late) => ({
+  lead: 0, lag: 0,
+  update(k, m, S, ev) {
+    const { sim, ctx, t, say } = k, O = k.own;
+    for (const q of BOWLS) sim.fireWant(q.id, 1);
+    people(O); band(k, O, ev, true);
+    const n = lean(sim) ? 7 : 12;
+    for (let i = 0; i < n; i++) dancer(O.dancers.slot(i).prop('torch'), i, n, t, ctx);
+    const x = (m - SHOWS.first) / SHOWS.every, j = Math.floor(x), T = (x - j) * SHOWS.every * 60, on = x >= 0 && T < SHOWS.sec, J = O.juggler.slot(0), h = 270 + 40 * Math.sin(j * 2.4);
+    J.show().place(MID[0], MID[1], Z0).heading(h).pose(on ? 'juggle' : 'juggle_hold', on ? frac(T / JUGGLE.tau) : undefined);
+    const key = on ? 'none' : 'torches_4';
+    if (J._k !== key) { J._k = key; J.ensure().setProps(...(on ? [null, null] : ['torches_4', 'torches_4'])); }
+    eightTorches(O, on, T, h);
+    if (!late) { say('sbh-dance', ev.t0 + 0.5, [322, 330.5, 7], TEXT.dance, { id: 'sbh-dance', dur: 10, range: 90 }); say('sbh-steps', ev.t0 + 2.3, [272, 330.5, 10], TEXT.steps, { id: 'sbh-steps', dur: 10, range: 90 }); }
+    if (j >= -1) say(`sbh-eight-${j + 1}`, ev.t0 + SHOWS.first + SHOWS.every * (j + 1) + 0.05, [322, 330.5, 7], (j + 1) % 4 ? null : TEXT.eight, { id: 'sbh-eight', dur: 10, range: 60 });
+  },
+  hide: (k) => eightTorches(k.own, false, 0, 0),
+});
 
 export default festivalModule({
   importance: 3,
   always: true,                                   // the lampstands stand there by day too
-  bounds: [[262, 263, 6], [395, 398, 40]],
-  init({ ctx }) {
-    return { fires: datedFires(ctx, BOWLS.map((q) => ({ id: q.id, kind: 'brazier', pos: q.pos, size: 1.3 }))), stands: datedSet(ctx, 'sbh.lampstands', (b) => { for (const [X, Y] of LAMPSTANDS) lampstand(b, X, Y); }) };
+  bounds: [[250, 263, 6], [406, 398, 40]],
+  init({ ctx, sim }) {
+    addSukkotPeople(ctx);
+    const crowd = (list, count, roles, seed) => list.map((A, i) => new CourtCrowd(sim, A, { count: count[i], roles, seed: seed + i, room: false }));
+    return {
+      ctx, P: places(ctx), eight: [],
+      fires: datedFires(ctx, BOWLS.map((q) => ({ id: q.id, kind: 'brazier', pos: q.pos, size: 1.3 }))),
+      stands: datedSet(ctx, 'sbh.lampstands', (b) => { for (const [X, Y] of LAMPSTANDS) lampstand(b, X, Y); ladders(b); }),
+      men: crowd(MEN, [42, 42, 26], { israelite: 6, elder: 2, levi: 0.6, child: 0.4 }, 70),
+      women: crowd(WOMEN, [30, 30, 10, 10], { woman: 6, child: 1 }, 80),
+      dancers: sim.pool({ name: 'sbh-dancers', role: 'elder', count: lean(sim) ? 7 : 12, seed: 0x9400, importance: 4, scale: 1 }),
+      juggler: sim.pool({ name: 'sbh-juggler', role: 'elder', count: 1, seed: 0x9420, importance: 5, scale: 1 }),
+      band: sim.pool({ name: 'sbh-levites', role: 'levi', count: lean(sim) ? 9 : BAND.length, seed: 0x9430, importance: 3 }),
+    };
   },
   update({ ctx }, S) {
     const occ = ctx.time.occasions || [];
     const on = occ.includes('sbh-evening') || occ.includes('sbh-night');
     S.stands.show(on); S.fires.show(on);
   },
+  release: (k, S) => eightTorches(S, false, 0, 0),
   parts: {
     'sbh-lighting': {
-      update({ sim }, m) { BOWLS.forEach((q, i) => sim.fireWant(q.id, m >= LIT + i * EACH ? 1 : 0)); },
+      lead: 1.2, lag: 0,
+      init: ({ ctx, sim }) => ({
+        out: {}, f: [[], []], props: new FreeProps(ctx),
+        climbers: sim.pool({ name: 'sbh-climbers', role: 'kohen', count: BOWLS.length, seed: 0x9440, importance: 4, scale: YOUNG, avnet: false }),
+        lighters: sim.pool({ name: 'sbh-lighters', role: 'kohen', count: LIGHTER.length, seed: 0x9460, importance: 3, scale: 1, avnet: false }),
+        wicks: sim.pool({ name: 'sbh-wicks', role: 'kohen', count: 3, seed: 0x9470, importance: 3, avnet: false }),
+      }),
+      plan(k, ev, S) { S.until = ev.t1; const T = planLighting(k, ev, S); S.props.setPlan([...T.props, { name: 'worn_linen', show: [ev.t0 - 3, ev.t1], keys: [{ t: ev.t0 - 3, X: WICKS.heap[0], Y: WICKS.heap[1], Z: Z0, h: 20 }] }]); return T; },
+      update(k, m, S, ev) {
+        const { ctx, sim, t, say } = k, T = S.plan;
+        BOWLS.forEach((q, i) => sim.fireWant(q.id, m >= LIT + i * EACH ? 1 : 0));
+        runScripts(ctx, S.climbers, T.men, t, S.out, S.f[0]); runScripts(ctx, S.lighters, T.lighters, t, S.out, S.f[1]);
+        S.props.update(t);
+        WICKS.men.forEach(([x, y, h], i) => S.wicks.slot(i).show().place(x, y, Z0).heading(h).pose('twist_wick').prop('wick_strip'));
+        people(k.own, m); band(k, k.own, ev, false);
+        say('sbh-jars', ev.t0 + 0.2, [318, 330, 8], TEXT.jars, { id: 'sbh-jars', dur: 10, range: 90 });
+        say('sbh-wicks', ev.t0 + 3.4, [296, 317, 7], TEXT.wicks, { id: 'sbh-wicks', dur: 9, range: 40 });
+        say('sbh-light', ev.t0 + LIT + 1, [330, 330, 10], TEXT.light, { id: 'sbh-light', dur: 10, range: 100 });
+      },
+      hide: (k, S) => S.props.hideAll(),
     },
-    'sbh-dancing': { lead: 0, update({ sim }) { for (const q of BOWLS) sim.fireWant(q.id, 1); } },
-    'sbh-dancing-late': { lead: 0, update({ sim }) { for (const q of BOWLS) sim.fireWant(q.id, 1); } },
-    'sbh-cockcrow': { lead: 0, lag: 20, update({ sim }) { for (const q of BOWLS) sim.fireWant(q.id, 0.8); } },
+    'sbh-dancing': dancing(false),
+    'sbh-dancing-late': dancing(true),
+    'sbh-cockcrow': {
+      lead: 1, lag: 20,
+      init: ({ sim }) => ({
+        out: {}, f: [[], []],
+        priests: sim.pool({ name: 'sbh-trumpets', role: 'kohen', count: 2, seed: 0x9480, importance: 4 }),
+        after: sim.pool({ name: 'sbh-followers', role: 'israelite', count: lean(sim) ? 8 : 18, seed: 0x9490, importance: 3 }),
+      }),
+      plan: planCrow,
+      update(k, m, S, ev) {
+        const { ctx, sim, t, say } = k, T = S.plan;
+        for (const q of BOWLS) sim.fireWant(q.id, m > -0.01 ? 0.8 : 1);
+        if (m < 0) return;                         // (the dance is still on)
+        runScripts(ctx, S.priests, T.priests, t, S.out, S.f[0]); runScripts(ctx, S.after, T.people, t, S.out, S.f[1]);
+        if (m < CROW.leave + 1) people(k.own);
+        T.sets.forEach((x, i) => say(`sbh-crow-${i}`, x, [[262, 330.5, 15], [272, 330.5, 11], [280, 330.5, 8], [316, 330.5, 8], [352, 330.5, 8]][i], [TEXT.crow, TEXT.tenth, TEXT.court][i] || null, { id: 'sbh-crow', dur: 9, range: 110, sound: ['trumpet-set', [[262, 330.5, 16], [272, 330.5, 12], [280, 330.5, 9], [316, 330.5, 9], [352, 330.5, 9]][i]] }));
+        say('sbh-west', ev.t0 + CROW.turn + 0.1, [388, 330.5, 8], TEXT.west, { id: 'sbh-west', dur: 13, range: 110 });
+      },
+    },
   },
 });

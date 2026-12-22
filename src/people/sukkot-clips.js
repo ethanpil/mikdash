@@ -2,6 +2,7 @@
 // Sukkot scene asks for it (sukkot.js).
 //   lulav_hold / lulav_walk / lulav_wave   the bound lulav in the right hand, the etrog in the left, each the way it grows
 //               (Sukkah 37b; Rambam Lulav 7:6). lulav_wave: out, back, up and down, its tip shaken three times at each (7:9–10)
+//   flask_hold / flask_walk   the golden flask before his chest, one hand at its neck and one under it
 //   pour_high   "raise your hand" (Sukkah 4:9): the golden flask by its neck in the right hand and its base on the left,
 //               lifted over the bowl and tipped, and kept there till it is empty (contents.js RELEASE.pour_high)
 //   branch_hold / branch_walk / branch_set   a willow branch of eleven amot, upright in both fists; branch_set lifts its foot onto the altar's
@@ -9,10 +10,11 @@
 //   dance_round  one way round the ring, knees high, the torch held up; dance_step, dance_leap, dance_clap: in his place
 //               ("dancing, clapping hands and thighs, leaping": Rambam Lulav 8:13)
 //   juggle      eight torches (Sukkah 53a), four to a hand: the hands' way is JUGGLE.hand(side, phase), the torches' JUGGLE.torch(i, t)
+//   juggle_hold, juggle_walk   the same torches held, four in each fist (FAN)
+//   kindle      a torch's head held into another man's flame
 //   climb_jar / climb_torch   up a ladder by one hand, the oil jar on the right shoulder / a burning brand in the right hand
 //   tip_jar, light_high   at its head: the jar tipped over the bowl's rim; the brand held to the wicks
 //   twist_wick  a strip of worn linen rolled between the palms (Sukkah 5:3)
-//   beat_palm   a palm branch beaten on the ground (Rabbi Yochanan ben Beroka: Sukkah 4:6)
 import { Vector3 } from 'three';
 import { TAU, smooth, lerp } from './util.js';
 
@@ -23,12 +25,14 @@ const fr = (x) => x - Math.floor(x);
 
 /** the willow: m from its foot to the right fist and to the left; where its foot comes to stand before a man (scale 1), and at what
  *  height above his feet; how far the stem has leaned forward at a height */
-export const BRANCH = { grip: 0.95, low: 0.77, ahead: 0.37, up: 0.48, carry: 0.2, lean: (y) => 0.105 * y };
+export const BRANCH = { grip: 0.95, low: 0.77, ahead: 0.37, up: 0.48, carry: 0.2, lean: (y) => 0.1 * y };
 /** ladders: how steep (forward for a rise), rung to rung, the rails' distance, the line of the rungs before him at his feet (m) */
 export const LADDER = { slope: 0.13, rung: 0.3, wide: 0.42, z: -0.3, sec: 2.1 };
 /** a climber's rise for one turn of the clip */
 export const CLIMB = LADDER.rung * 2;
 
+/** four burning torches in one fist, fanned: torch k's place in it, sideways (m), and its tilt (degrees) */
+export const FAN = (k) => ({ x: (k - 1.5) * 0.017, z: k % 2 ? 0.012 : -0.012, tilt: -(k - 1.5) * 9 });
 export const JUGGLE = (() => {
   const N = 8, tau = 0.5, dwell = 0.3, flight = (N / 2) * tau - dwell, g = 9.81;
   const y0 = 1.0, z0 = -0.27, inX = 0.12, outX = 0.49;   // thrown from near his middle, caught to the side ⚙
@@ -65,6 +69,12 @@ export function sukkotClips({ stance, armHang, fist, openHand, walkBody, breathe
     fist(P, r, 'r', V((0.115 + side) * k, H * 0.615 + u, -0.29 * k - f), V(sin(side ? a : 0), cos(a), -sin(a) - 0.05), V(-1, 0, -0.25), { curl: 78, icurl: 72, thumb: 44, elbow: [0.5, -1, 0.35] });
     fist(P, r, 'l', V((-0.065 + side) * k, H * 0.6 + u, -0.29 * k - f), V(-0.05, 1, -0.12), V(1, 0.05, -0.25), { curl: 58, icurl: 52, thumb: 30, elbow: [0.5, -1, 0.35] });
   };
+  /** the flask before his chest: its neck in the right fist, its base on the left palm */
+  const flaskArms = (P, r, u = 0) => {
+    const k = K(r), c = V(0.03 * k, r.dims.H * 0.63 + u, -0.3 * k), f = V(1, 0, -0.35).normalize(), n = V(0, 1, 0);
+    fist(P, r, 'r', c, n, V(-1, 0, 0), { curl: 80, icurl: 76, thumb: 34, elbow: [0.9, -0.7, 0.25] });
+    openHand(P, 'l', V(c.x, c.y - 0.188, c.z).addScaledVector(f, -0.075).addScaledVector(n, -0.03), new Vector3().crossVectors(n, f), f, { curl: 16, icurl: 12, thumb: 18, spread: 4, elbow: [0.8, -0.8, 0.3] });
+  };
   const branchArms = (P, r, foot, z, open = 0, away = 0) => {     // both fists on the stem whose foot is at height `foot`, z ahead
     const at = (y) => V(0.02, foot + y, -z - BRANCH.lean(y));
     const g = { curl: 74 - 56 * open, icurl: 70 - 54 * open, thumb: 42 - 30 * open };
@@ -78,6 +88,13 @@ export function sukkotClips({ stance, armHang, fist, openHand, walkBody, breathe
   // ---------------------------------------------------------------- the dance
   const torchHigh = (P, r, w, y = 0.93, x = 0.27) => fist(P, r, 'r', V((x + 0.05 * w) * K(r), r.dims.H * y, -0.16 * K(r)), V(0.1 + 0.16 * w, 1, -0.1), V(-1, 0.1, -0.25), { elbow: [0.8, -1, 0.2] });
   const armOut = (P, r, w, y = 0.8) => openHand(P, 'l', V((-0.42 - 0.03 * w) * K(r), r.dims.H * y + 0.05 * w, -0.14 * K(r)), V(0.1, 0.5, -1), V(-0.7, 0.8, -0.1), { curl: 26, icurl: 18, thumb: 14, spread: 6, elbow: [0.7, -1, 0.3] });
+  const juggleFists = (P, r, ph) => {
+    for (const s of ['r', 'l']) {
+      const h = JUGGLE.hand(s, ph), a = h.lean * D2R, sg = s === 'r' ? 1 : -1, u = fr(ph + (s === 'r' ? 0 : 0.5)), dw = JUGGLE.dwell / JUGGLE.tau;
+      const open = smooth(dw - 0.04, dw + 0.06, u) * (1 - smooth(0.96, 1, u)) + (u < 0.03 ? 1 - u / 0.03 : 0) * 0.3;
+      fist(P, r, s, h.p, V(0, cos(a), -sin(a)), V(-sg, 0, 0), { curl: 80 - 48 * open, icurl: 76 - 48 * open, thumb: 40 - 26 * open, elbow: [0.6, -1, 0.35] });
+    }
+  };
   /** on the spot: right and left foot in turn come up under him and down where they were; returns the lift (0..1) of each */
   const inPlace = (P, r, ph, o = {}) => {
     const k = K(r), d = r.dims, up = (o.up ?? 0.2) * k, x = d.hipX * 1.02 + 0.03;
@@ -106,8 +123,8 @@ export function sukkotClips({ stance, armHang, fist, openHand, walkBody, breathe
     };
     foot('r', 0); foot('l', 0.5);
     // the left hand goes up two rungs at the turn's end, while both feet stand
-    const move = 0.14, u = fr(ph + 0.06), top = 5 * R - CLIMB * (move - 0.06) - 0.018, e = smooth(0, move, u);
-    const y = still ? 4 * R - 0.018 : u < move ? lerp(top - CLIMB * (1 - move), top, e) : top - CLIMB * (u - move);
+    const move = 0.14, u = fr(ph + 0.06), top = 5 * R - CLIMB * (move - 0.06), e = smooth(0, move, u);
+    const y = still ? 4 * R : u < move ? lerp(top - CLIMB * (1 - move), top, e) : top - CLIMB * (u - move);
     const z = line(y) + (still || u >= move ? 0 : 0.06 * sin(Math.PI * e));
     fist(P, r, 'l', V(-0.13 * k, y, z), V(1, 0.1, 0), V(0, 0.5, -1), { curl: still ? 78 : 78 - 40 * (u < move ? sin(Math.PI * e) : 0), icurl: 74, thumb: 40, elbow: [0.6, -1, 0.3] });
   };
@@ -133,6 +150,14 @@ export function sukkotClips({ stance, armHang, fist, openHand, walkBody, breathe
         stance(P, r, { lean: [-5, 1.5, 0, -4][i] * go, head: -3 + [0, 0, 9, -6][i] * go });
         kinds(P, r, F + 0.012 * shake / 11, U, [10, -4, 0, 8][i] * go + shake);
       },
+    },
+    flask_hold: {
+      frames: 32, loop: true, rate: 0.1, grip: 'fist', hand: 'r',
+      fn(P, r, ph) { stance(P, r, { head: -4 + 2 * sin(ph * TAU), hy: 2 * sin(ph * TAU) }); flaskArms(P, r); breathe(P, ph * 3); },
+    },
+    flask_walk: {
+      frames: 32, loop: true, stride: 'stride', grip: 'fist', hand: 'r',
+      fn(P, r, ph) { walkBody(P, r, ph, { noArms: true }); flaskArms(P, r, 0.005 * cos(2 * TAU * ph)); },
     },
     pour_high: {
       frames: 112, loop: false, rate: 1 / 16, grip: 'fist', hand: 'r',
@@ -205,12 +230,17 @@ export function sukkotClips({ stance, armHang, fist, openHand, walkBody, breathe
       fn(P, r, ph) {
         const k = K(r), w = sin(TAU * ph);
         stance(P, r, { dy: (-0.03 + 0.008 * cos(2 * TAU * ph)) * k, px: 0.008 * w, lean: 3, chest: 3, neck: 12, head: 20, rx: 0.05 * k, lx: -0.05 * k, cy: 3 * w });
-        for (const s of ['r', 'l']) {
-          const h = JUGGLE.hand(s, ph), a = h.lean * D2R, sg = s === 'r' ? 1 : -1, u = fr(ph + (s === 'r' ? 0 : 0.5)), dw = JUGGLE.dwell / JUGGLE.tau;
-          const open = smooth(dw - 0.04, dw + 0.06, u) * (1 - smooth(0.96, 1, u)) + (u < 0.03 ? 1 - u / 0.03 : 0) * 0.3;
-          fist(P, r, s, h.p, V(0, cos(a), -sin(a)), V(-sg, 0, 0), { curl: 80 - 48 * open, icurl: 76 - 48 * open, thumb: 40 - 26 * open, elbow: [0.6, -1, 0.35] });
-        }
+        juggleFists(P, r, ph);
       },
+    },
+    juggle_hold: { // the eight torches in his two fists, before and after
+      frames: 32, loop: true, rate: 0.15, grip: 'fist', hand: 'r',
+      fn(P, r, ph) { stance(P, r, { dy: -0.022 * K(r), lean: 1, head: 6, hy: 5 * sin(ph * TAU), rx: 0.05 * K(r), lx: -0.05 * K(r) }); juggleFists(P, r, 0); breathe(P, ph * 3, 0.5); },
+    },
+    juggle_walk: { frames: 32, loop: true, stride: 'stride', grip: 'fist', hand: 'r', fn(P, r, ph) { walkBody(P, r, ph, { noArms: true }); juggleFists(P, r, 0); } },
+    kindle: { // his torch's head held into another man's flame
+      frames: 32, loop: true, rate: 0.2, grip: 'fist', hand: 'r',
+      fn(P, r, ph) { const w = sin(ph * TAU), k = K(r); stance(P, r, { lean: -4, head: 8 }); armHang(P, 'l'); fist(P, r, 'r', V((0.12 + 0.012 * w) * k, r.dims.H * 0.75, -0.36 * k), V(0, 0.9, -0.42 + 0.03 * w), V(-1, 0, -0.1), { elbow: [0.5, -1, 0.4] }); },
     },
     climb_jar: { frames: 40, loop: true, rate: 1 / LADDER.sec, grip: 'shoulder', hand: 'r', fn(P, r, ph) { climbing(P, r, ph); jarOnShoulder(P, r); } },
     climb_torch: { frames: 40, loop: true, rate: 1 / LADDER.sec, grip: 'fist', hand: 'r', fn(P, r, ph) { climbing(P, r, ph); brandArm(P, r); } },
@@ -219,12 +249,12 @@ export function sukkotClips({ stance, armHang, fist, openHand, walkBody, breathe
       fn(P, r, ph) {
         const k = K(r), H = r.dims.H; climbing(P, r, 0, { still: true });
         const a = 88 * D2R * smooth(0.18, 0.4, ph) * (1 - smooth(0.82, 0.95, ph));
-        fist(P, r, 'r', V(0.16 * k, H * (0.8 + 0.06 * smooth(0.1, 0.3, ph)), -0.36 * k), V(0, -sin(a), -cos(a)), V(0, -cos(a), sin(a)), { elbow: [0.9, -0.7, 0.3] });
+        fist(P, r, 'r', V(0.16 * k, H * (0.82 + 0.11 * smooth(0.06, 0.24, ph) * (1 - smooth(0.92, 1, ph))), (-0.34 - 0.15 * smooth(0.16, 0.3, ph) * (1 - smooth(0.86, 0.96, ph))) * k), V(0, -sin(a), -cos(a)), V(0, -cos(a), sin(a)), { elbow: [0.9, -0.7, 0.3] });
       },
     },
     light_high: {
       frames: 40, loop: true, rate: 0.3, grip: 'fist', hand: 'r',
-      fn(P, r, ph) { const w = sin(ph * TAU), k = K(r); climbing(P, r, 0, { still: true }); fist(P, r, 'r', V((0.13 + 0.02 * w) * k, r.dims.H * 0.95, -0.42 * k), V(0.05, 0.35 + 0.06 * w, -1), V(-1, 0.1, 0), { elbow: [0.8, -0.9, 0.3] }); },
+      fn(P, r, ph) { const w = sin(ph * TAU), k = K(r); climbing(P, r, 0, { still: true }); fist(P, r, 'r', V((0.13 + 0.02 * w) * k, r.dims.H * 0.88, -0.44 * k), V(0.05, -0.28 + 0.06 * w, -1), V(-1, 0.1, 0), { elbow: [0.8, -0.9, 0.3] }); },
     },
     twist_wick: { // sitting back on his heels, the strip rolled between his palms
       frames: 48, loop: true, rate: 0.35, grip: 'fist', hand: 'l',
@@ -235,16 +265,6 @@ export function sukkotClips({ stance, armHang, fist, openHand, walkBody, breathe
         fist(P, r, 'l', V(-0.075 * k, y, z), V(-1, 0.1, 0), V(0, -0.3, -1), { curl: 66, icurl: 60, thumb: 44, elbow: [0.6, -1, 0.35] });
         openHand(P, 'r', V(0.1 * k, y + 0.012, z + (0.065 + 0.03 * w) * k), V(-0.5, 0.75, 0.2), V(-0.45, -0.1, -1), { curl: 30 + 9 * w, icurl: 34 + 12 * w, thumb: 30 + 6 * w, elbow: [0.6, -1, 0.35] });
         breathe(P, ph);
-      },
-    },
-    beat_palm: {
-      frames: 48, loop: true, rate: 1 / 2.2, grip: 'fist', hand: 'r',
-      fn(P, r, ph) {
-        const k = K(r), hit = smooth(0.3, 0.5, ph) * (1 - smooth(0.58, 1, ph));
-        stance(P, r, { dy: (-0.05 - 0.16 * hit) * k, pz: 0.1 * hit * k, pp: -14 - 20 * hit, lean: -8 - 20 * hit, chest: -4 * hit, neck: 6, head: -4 + 8 * hit, lz: 0.12 * k, rz: -0.14 * k });
-        const a = lerp(-10, 118, hit) * D2R;
-        fist(P, r, 'r', V(0.2 * k, 1.16 * k, -0.22 * k).lerp(V(0.13 * k, 0.5 * k, -0.52 * k), hit), V(0, cos(a), -sin(a)), V(-1, 0, 0), { elbow: [0.6, -1, 0.35] });
-        openHand(P, 'l', V(-0.15 * k, 0.72 * k, -0.2 * k).lerp(V(-0.13 * k, 0.56 * k, -0.3 * k), hit), V(1, 0.15, -0.1), V(0.1, -0.85, -0.5), { curl: 34, icurl: 26, elbow: [0.5, -0.8, 0.6] });
       },
     },
   };

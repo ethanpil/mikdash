@@ -200,6 +200,12 @@ export function buildSession(ctx, P, W, D, o) {
   if (o.run) cue(D, `${o.key}-levites`, o.arriveLevites + 0.12, { caption: TEXT.levites, at: [d.X, ax, d.Z1], range: 45, id: 'levites-run' });
 }
 
+// two silver cups stand there, the western for the water of Sukkot, the eastern for the wine (Sukkah 4:9; world/altar): amot
+// from their middle to the wine's
+export const WINE_CUP = 0.23;
+/** when the morning's wine is poured, in the libation's window [a, b]: on Sukkot the water with it (g10/sukkot.js) */
+export const morningPour = (a, b) => a + Math.min(POUR_IN_LIBATION, 0.65 * (b - a));
+
 /** one concert's kohanim — trumpeters, the pourer (or the Kohen Gadol), the segan — and its sound and captions */
 function concertKohanim(ctx, P, W, D, c) {
   const A = P.altar, R = P.ramp, AZ = P.AZ, d = P.duchan, ax = P.heichal.axisY;
@@ -211,7 +217,7 @@ function concertKohanim(ctx, P, W, D, c) {
   // cymbal sounds (its 0.32–0.5 tilt ends at cym0), held while the wine runs, righted, up ⚙ seconds
   const bendAndPour = (S) => {
     const C = A.cupsC;
-    S.act(sec(2.2), { pose: 'pour_low', phase: [0, 0.3], heading: 180, props: [landing('wine_jug:wine/0.9>0', C[0], C[1], C[2]), null] });
+    S.act(sec(2.2), { pose: 'pour_low', phase: [0, 0.3], heading: 180, props: [landing('wine_jug:wine/0.9>0', C[0] + WINE_CUP, C[1], C[2]), null] });
     S.act(sec(1.8), { pose: 'pour_low', phase: [0.3, 0.5], heading: 180 });
     S.act(sec(1.4), { pose: 'pour_low', phase: [0.5, 0.62], heading: 180 });
     S.act(sec(2.0), { pose: 'pour_low', phase: [0.62, 1], heading: 180 });
@@ -353,7 +359,7 @@ export function buildSongs(ctx, P, W, D, m, sim) {
   const du = P.duchan, ax = P.heichal.axisY;
   // morning: the first set, the walk and the pour in the libation's window; the three sections over the song's, the
   // last ending a minute before it closes, when the Levites go back to their chambers ⚙
-  const cymAm = W.LB[0] + Math.min(POUR_IN_LIBATION, 0.65 * (W.LB[1] - W.LB[0]));
+  const cymAm = morningPour(W.LB[0], W.LB[1]);
   const amT = spreadTimeline(cymAm - cymOff, psalm, style, walkS, W.SG[1] - 1.0);
   const sessions = [{
     key: 'am', arriveLevites: m.mg, run: true, leave: W.SG[1],

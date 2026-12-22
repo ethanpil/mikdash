@@ -1,10 +1,10 @@
 // The things in the hands of Sukkot (docs/decisions/festivals.md "Sukkot"): built from props.js's helpers, drawn with its
 // programs, added to PROPS when a Sukkot scene first loads (sukkot.js). Frames as in props.js: metres, y up; a 'fist' grip
 // puts its point on the fist's centre, thumb along +y, and the way he faces is then −z's ('ahead') unless the grip turns it.
-import { Vector3 } from 'three';
+import { Vector3, CatmullRomCurve3 } from 'three';
 import { PAT, CLS } from './builder.js';
 import { INSIDE, RELEASE } from './contents.js';
-import { BRANCH } from './sukkot-clips.js';
+import { BRANCH, FAN } from './sukkot-clips.js';
 import { AMAH } from '../core/units.js';
 
 const V = (x, y, z) => new Vector3(x, y, z);
@@ -69,18 +69,17 @@ export function sukkotProps({ S, vessel, rod, rodY, curve, sg, eul, ID, PROPS })
 
   /** the stem of the altar's willow at height y (amot of 11 along it): it leans in over the ledges, clears the altar's edge and bends
    *  an amah over the top (Sukkah 45a and Rashi). x across, −z toward the altar */
-  const STEM = [[0, 0], [2.4, -0.26], [4.6, -0.66], [6.2, -1.2], [7.5, -1.92], [8.45, -2.66], [8.9, -3.3], [8.86, -3.95], [8.45, -4.4]].map(([y, z]) => V(0, y * AMAH, z * AMAH * 0.86));
-  const stem = (q) => { const x = q * (STEM.length - 1), i = Math.min(STEM.length - 2, Math.floor(x)); return STEM[i].clone().lerp(STEM[i + 1], x - i); };
-  STEM[1].z = -BRANCH.lean(STEM[1].y); STEM[2].z = Math.min(STEM[2].z, -BRANCH.lean(STEM[2].y));
+  const STEM = [[0, 0], [2.5, -0.25], [5, -0.5], [6.6, -1.02], [8, -1.5], [8.7, -1.95], [9.0, -2.5], [8.85, -3.1], [8.4, -3.55]].map(([y, z]) => V(0, y * AMAH, z * AMAH));
+  const bent = new CatmullRomCurve3(STEM, false, 'centripetal'), stem = (q) => bent.getPoint(q);
   const willow = (seed) => ({
     big: true, cache: true,
     grips: { fist: { grip: [0, BRANCH.grip, -BRANCH.lean(BRANCH.grip)], rot: eul(0, 180, 0) }, free: FREE },
     build(B, lod) {
       flat(B, '#6f5a3a', 0.8);
-      curve(B, STEM, STEM.map((_, i) => 0.0165 * (1 - 0.88 * (i / (STEM.length - 1)))), sg(lod, 7, 4), { capA: 'flat' });
+      const n = lod ? 9 : 20; curve(B, Array.from({ length: n + 1 }, (_, i) => stem(i / n)), Array.from({ length: n + 1 }, (_, i) => 0.0165 * (1 - 0.88 * (i / n))), sg(lod, 7, 4), { capA: 'flat' });
       const twigs = lod ? 12 : 26;
       for (let i = 0; i < twigs; i++) {
-        const q = 0.3 + 0.7 * ((i + 0.5) / twigs), p = stem(q), o = spray(i + seed * 7), L = (0.62 - 0.3 * (q - 0.3)) * (0.75 + 0.5 * rnd(i, seed));
+        const q = 0.36 + 0.64 * ((i + 0.5) / twigs), p = stem(q), o = spray(i + seed * 7), L = (0.62 - 0.3 * (q - 0.3)) * (0.75 + 0.5 * rnd(i, seed));
         if (o.z < -0.25 && q < 0.72) o.z *= -0.5;                 // not into the altar's side
         // a willow's shoots go up and out and hang over at their ends
         const a = p.clone().addScaledVector(o, L * 0.4).add(V(0, L * 0.34, 0)), b = p.clone().addScaledVector(o, L * 0.72).add(V(0, L * 0.18, 0)), c = p.clone().addScaledVector(o, L * 0.86).add(V(0, -L * 0.16, 0));
@@ -112,11 +111,19 @@ export function sukkotProps({ S, vessel, rod, rodY, curve, sg, eul, ID, PROPS })
     etrog: { build: (B, lod) => etrog(B, lod), grips: { fist: { grip: [0, -0.004, 0.006], rot: ID() }, free: { rot: eul(0, 0, 80), pos: [0, 0.033, 0] } } },
     etrog_eaten: { build: (B, lod) => etrog(B, lod, true), grips: { fist: { grip: [0, -0.004, 0.006], rot: ID() }, free: { rot: eul(0, 0, 80), pos: [0, 0.033, 0] } } },
     willow_tall: willow(1), willow_tall_b: willow(2),
-    palm_branch: { big: true, build(B, lod) { // a leafy frond, for the ground
-      const L = 1.15, n = lod ? 14 : 34;
-      flat(B, '#9a8f4e'); curve(B, [V(0, -0.12, 0), V(0, 0.4, 0), V(0, 0.8, -0.02), V(0, L, -0.09)], [[0.012, 0.008], [0.0095, 0.006], [0.006, 0.004], [0.002, 0.002]], sg(lod, 7, 4), { capA: 'flat' });
-      for (let i = 0; i < n; i++) { const q = 0.26 + 0.74 * (i / n), sd = i % 2 ? 1 : -1; flat(B, GREEN.palm[i % 3], 0.5); leaf(B, V(0, L * q, -0.09 * q * q), V(sd * 0.75, 0.75, 0.12).normalize(), V(0, 0, 1), 0.34 * (1.1 - 0.6 * Math.abs(q - 0.55)), 0.019 * (lod ? 1.8 : 1), 0.1); }
-    }, grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: eul(90, 0, 0), pos: [0, 0.02, 0] } } },
+    torch_unlit: { big: true, build: PROPS.torch.build, grips: { free: { rot: eul(90, 0, 0), pos: [0, 0.03, 0] } } },   // until it is lit
+    torches_4: { // four in one fist
+      big: true, tip: [0, 0.49, 0], flame: { size: 0.42, intensity: 1.2, kind: 'torch' }, cache: true,
+      build(B, lod) {
+        for (let k = 0; k < 4; k++) {
+          const F = FAN(k), a = (F.tilt * Math.PI) / 180, at = (y, o = 0) => V(F.x - Math.sin(a) * y + o * Math.cos(a), Math.cos(a) * y + o * Math.sin(a), F.z), ax = V(Math.cos(a), Math.sin(a), 0);
+          const ring = (y, r) => ({ c: at(y), rx: r, rz: r, ax, az: V(0, 0, 1) });
+          S(B, 'wood'); B.tube([ring(-0.3, 0.014), ring(0.3, 0.017)], { seg: sg(lod, 8, 5), bone: 0, capA: 'flat' });
+          S(B, 'pitch'); B.tube([[0.28, 0.02], [0.33, 0.034], [0.39, 0.037], [0.44, 0.03], [0.455, 0.012]].map(([y, r]) => ring(y, r)), { seg: sg(lod, 9, 5), bone: 0, capB: 'flat' });
+        }
+      },
+      grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0.3, 0] } },
+    },
     oil_jar: { // carried up on the shoulder; emptied by its handle
       big: true, poses: { stand: 'carry_shoulder', walk: 'carry_shoulder_walk' },
       build(B, lod) {

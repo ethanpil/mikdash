@@ -24,7 +24,7 @@ import { say } from '../g6/common.js';
  *                       minutes can be used as they stand
  *     hide?(k, S)       the event is far: hide what is not a pool or a crowd (those are hidden by the runtime)
  *   } }
- * k = { ctx, sim, t, z, say }: t the clock in minutes, z today's zmanim; say(key, tCue, at, text, { id, dur, range, sound })
+ * k = { ctx, sim, t, z, say, own, parts }: own = what the module's init returned, parts = the parts' states by event id; t the clock in minutes, z today's zmanim; say(key, tCue, at, text, { id, dur, range, sound })
  * a caption and a sound once when play crosses the minute tCue (g6/common.js say; never on a jump of the clock). A part whose event does not run today does nothing.
  * bounds: [min, max] in amot, where the module's figures are (the runtime updates far ones less often).
  */
@@ -37,7 +37,8 @@ export function festivalModule({ parts, bounds = null, init, update, release, ..
       if (bounds) sim.setBounds(...bounds);
       const S = { k: null, own: {}, parts: {}, gen: -1 };
       const k = S.k = { ctx, sim, t: 0, get z() { return ctx.time.zmanim; }, say: (key, tCue, at, text, o) => say(ctx, S, sim, key, wrap(tCue), at, text, o) };
-      S.own = init?.(k) || {};
+      k.parts = S.parts;
+      S.own = k.own = init?.(k) || {};
       for (const [id, p] of P) { const s = p.init?.(k) || {}; s.on = false; s.plan = null; S.parts[id] = s; }
       return S;
     },

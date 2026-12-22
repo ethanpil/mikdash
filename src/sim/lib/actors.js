@@ -231,6 +231,12 @@ export class CrowdHandle {
     this.ensure()?.setPose(name, phase == null ? undefined : phase);
     return this;
   }
+  /** one thing in every right hand, another in every left (Crowd.setProps) */
+  props(right, left = null) {
+    const k = `${right}|${left}`;
+    if (k !== this._props && this.ensure()) { this._props = k; this.crowd.setProps?.(right, left); }
+    return this;
+  }
   /** called by the runtime's budget pass only: visible with n members (n < count when the budget is short) */
   _apply(visible, n = this.count) {
     if (visible) this.ensure();
