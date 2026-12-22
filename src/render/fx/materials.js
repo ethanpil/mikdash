@@ -108,9 +108,11 @@ function setBlend(m, kind, low) {
   // flames, embers, glows and glints multiply it by (1 − their coverage), the shader's alpha (the flame's emissivity, a
   // glow's shape); smoke and the coal-bed decal leave it. The grade pass reads it: no heat shimmer on a flame's own pixels,
   // and at night the bloom keeps its glare for the emitters, not for the surfaces they light (post-effects.js)
+  // On low the buffer is the canvas itself: its alpha stays 1, or the page's background shows through (an unlit torch's halo
+  // was a white ball by day)
   m.blendEquationAlpha = AddEquation;
   m.blendSrcAlpha = ZeroFactor;
-  m.blendDstAlpha = kind === 'smoke' || kind === 'bed' || kind === 'spill' ? OneFactor : OneMinusSrcAlphaFactor;
+  m.blendDstAlpha = low || kind === 'smoke' || kind === 'bed' || kind === 'spill' ? OneFactor : OneMinusSrcAlphaFactor;
   // the bed is a box: a decal drawn by its far faces on the post tiers (the camera may stand inside it), flattened into
   // a disc seen from above on low
   if (kind === 'bed') m.side = low ? FrontSide : BackSide;

@@ -53,7 +53,7 @@ export default [
     title: { en: 'A farmer tells a story', he: 'ארמי אובד אבי' },
     text: { en: 'With the basket on his shoulder he begins to read: “I declare today.” Then he takes it down and holds the rim, a priest puts his hands beneath, and they wave it together. The words tell of slavery in Egypt and of a good land. Some could not read, so everyone was prompted, and no one was put to shame.', he: 'הסל עודו על כתפו והוא קורא: ״הגדתי היום״. אחר כך הוא מוריד אותו ואוחז בשפתו, הכהן מניח ידו תחתיו, ושניהם מניפים יחד. הדברים מספרים על העבדות במצרים ועל ארץ טובה. היו שלא ידעו לקרוא, ולכן התקינו להקרות את כולם, שלא לבייש איש.' },
     sources: ['Bikkurim 3:6–7', 'Devarim 26:3–10'] },
-  { event: 'shavuot-bikkurim-court', t: 'd6.4124', stay: 34, act: 'pose:reach_down', at: [198.6, 304.6, 16], look: [203.6, 301.6, 17],
+  { event: 'shavuot-bikkurim-court', t: 'd6.4112', stay: 34, act: 'pose:reach_down', at: [198.6, 304.6, 16], look: [203.6, 301.6, 17],
     title: { en: 'Beside the altar', he: 'בצד המזבח' },
     text: { en: 'He sets the basket down beside the altar, bows to the ground and goes out. The fruit is for the priests, and if the basket is of willow it is theirs as well. Then comes a night in Jerusalem before the road home.', he: 'הוא מניח את הסל בצד המזבח, משתחווה ויוצא. הפירות לכהנים, ואם הסל של ערבה, גם הוא שלהם. אחר כך לנים בירושלים לילה אחד, ורק אז חוזרים הביתה.' },
     sources: ['Bikkurim 3:6', 'Bikkurim 3:8', 'Devarim 16:7'] },

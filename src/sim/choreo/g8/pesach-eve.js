@@ -7,8 +7,8 @@
 // hook, or hung from a staff on two men's shoulders, and flayed; its fats go to a marble table and from there up the ramp; the
 // lamb is wrapped in its hide and slung behind. Four places of slaughter, one lamb every 12 seconds. The same figures come
 // again as another family once they have gone back among the people.
-import { CylinderGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry } from 'three';
-import { festivalModule, datedSet, CourtCrowd } from '../festival/kit.js';
+import { BufferAttribute, Color, Group, LatheGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, Vector2 } from 'three';
+import { festivalModule, CourtCrowd } from '../festival/kit.js';
 import { m2w, AMAH } from '../../../core/units.js';
 import { compileLater } from '../../../render/warmup.js';
 import { since } from '../../lib/core.js';
@@ -38,12 +38,21 @@ const TEXT = {
   stop: { en: 'The channel is stopped up, and its water covers the floor (Pesachim 64a)', he: 'פּוֹקְקִין אוֹתָהּ' },
   open: { en: 'It is opened, and the floor is left clean as milk (Rambam KP 1:15)', he: 'פּוֹתְחִין אֶת הַמַּיִם וְהֵן יוֹצְאִין' },
 };
-/** a round flat loaf, 0.6 m across: far larger than a loaf is, so that it can be seen from the Mount ⚙ */
+/** a round loaf, 0.6 m across: far larger than a loaf is, so that it can be seen from the Mount ⚙; browner on its crown */
 function loaf(X, Y) {
-  const g = new CylinderGeometry(0.26, 0.3, 0.14, 24, 1);
-  const p = m2w(X, Y, ROOF);
-  return g.translate(p.x, p.y + 0.07, p.z);
+  const q = [[0.27, 0], [0.298, 0.03], [0.3, 0.06], [0.285, 0.095], [0.245, 0.125], [0.17, 0.146], [0.08, 0.155], [0, 0.157]].map(([r, y]) => new Vector2(r, y));
+  const g = new LatheGeometry(q, 40), P = g.attributes.position, col = new Float32Array(P.count * 3), c = new Color(), p = m2w(X, Y, ROOF);
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), r = Math.hypot(x, z) / 0.3, n = Math.sin(a * 5 + r * 7) * 0.5 + Math.sin(a * 11 - r * 13) * 0.3;
+    P.setXYZ(i, x * (1 + 0.012 * Math.sin(3 * a)), y * (1 + 0.03 * n * r), z * (1 + 0.012 * Math.cos(2 * a)));
+    c.set('#c99a5c').lerp(_crust, Math.min(1, Math.max(0, (y / 0.157) * 0.75 + 0.18 * n))).toArray(col, i * 3);
+  }
+  g.setAttribute('color', new BufferAttribute(col, 3)); g.computeVertexNormals();
+  const m = new Mesh(g.translate(p.x, p.y, p.z), new MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }));
+  m.name = 'ep.loaf'; m.castShadow = true; m.receiveShadow = true;
+  return m;
 }
+const _crust = new Color('#8a5426');
 
 // ---------------------------------------------------------------------------------------------- the groups
 /** minutes from the event's start: the first lamb, a place's next one, the last; the gates shut and open ⚙ */
@@ -328,7 +337,7 @@ export default festivalModule({
       init: ({ ctx, sim }) => {
         addFestivalPeople(ctx);
         return {
-          sets: LOAVES.map((at, i) => datedSet(ctx, `ep.loaf-${i}`, (b) => b.geo(loaf(...at), 'terrain_soil'))),
+          sets: LOAVES.map((at, i) => looseSet(ctx, loaf(...at))),
           man: sim.pool({ name: 'pesach-loaves', role: 'levi', count: 1, seed: 0x9391, importance: 3, scale: 1 }), fns: [], out: {},
         };
       },
@@ -432,6 +441,13 @@ export default festivalModule({
  * A thin, clear layer of water over FLOOR (nx × ny squares, from the channel outward): the wet stones show through it and it
  * mirrors the sky at a low angle. show(q): q(i) 0..1 how much water lies on square i; null hides it.
  */
+/** a mesh of its own that is shown, hidden and moved as a dated set is (festival/kit.js), with a material of its own */
+function looseSet(ctx, mesh) {
+  const group = new Group(); group.add(mesh); group.visible = false; group.matrixAutoUpdate = false; ctx.scene?.add(group);
+  let ready = false, want = false;
+  Promise.resolve(ctx.renderer ? compileLater(ctx, group) : null).catch(() => {}).then(() => { ready = true; group.visible = want; });
+  return { group, show(b = true) { want = !!b; group.visible = want && ready; return this; }, moved() { group.updateMatrix(); group.updateMatrixWorld(true); return this; } };
+}
 function waterFilm(ctx, nx, ny) {
   const group = new Group(), W = (FLOOR.x[1] - FLOOR.x[0]) / nx, D = (FLOOR.y[1] - FLOOR.y[0]) / ny, geo = new PlaneGeometry(W * AMAH, D * AMAH).rotateX(-Math.PI / 2);
   const parts = Array.from({ length: nx * ny }, (_, i) => {
