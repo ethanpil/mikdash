@@ -190,7 +190,7 @@ function planCourt(e) {
     S.walk([[i > 3 ? 196.4 : 203.2, 276.4, Z], [q[0], q[1] - 0.6, Z], q], { speed: 0.9, pose: 'carry_shoulder_walk', zExact: true, ...H });
     S.until(T + 0.75, { pose: 'carry_shoulder', heading: 340, sway: 3, seed: i, ...H });
     S.until(T + 0.9, { pose: 'carry', heading: 270, ...H });
-    S.until(T + 1.5, { pose: 'wave', heading: 270, phase: (t) => phaseAt(t, T + 0.9, 0.4), ...H });
+    S.until(T + 1.5, { pose: 'wave_basket', heading: 270, phase: (t) => phaseAt(t, T + 0.9, 0.4), ...H });
     S.until(e + 22 + i * 0.12, { pose: 'carry', heading: 335, sway: 3, seed: i, ...H });
     const d = DOWN(i), st = [d[0], d[1] - 0.95, Z];
     S.walk([[(q[0] + st[0]) / 2, 300 - (i % 2) * 0.4, Z], st], { speed: 0.8, pose: 'carry_walk', zExact: true, ...H });
