@@ -6,18 +6,18 @@
 //              caster or a door changes; figures keep their contact shadows) | 'cached' (static world cached, figures
 //              drawn every frame: render/shadow-cache.js) | 'cascaded' (two view-fitted sun cascades: render/shadows.js)
 //   shadowFilter 'pcf1' (one hardware 2 × 2 compare per lookup) | 'pcf5' (three's 5-tap Vogel disk): render/shadows.js
-//   aa         'none' | 'fxaa' (one pass over the finished frame: render/fxaa.js) | 'smaa' (post pipeline)
+//   aa         'none' | 'msaa' (phones: the canvas itself) | 'fxaa' (one pass over the finished frame: render/fxaa.js) | 'smaa' (post pipeline)
 //   ao         false | 'volume' (env's load-time visibility volume: env/visibility.js) | 'n8ao' (screen space, post)
 //   interiors  'volume' (room sky visibility from the visibility volume) | 'exact' (per-pixel room and aperture loop)
 //   micro      close-range surface layer on the world's materials: false | 'plain' (one fetch) | 'comb' (+ chisel strokes)
-import { detectTier } from '../render/detect.js';
+import { detectTier, isMobile } from '../render/detect.js';
 // The render/ owner may refine autoDetect() and add knobs; keep existing keys stable.
 
 export const TIERS = {
   low: {
     key: 'low', label: 'Low — phones & integrated graphics',
     pixelRatioCap: 1.0, renderScale: 0.8,
-    shadows: 'static', shadowFilter: 'pcf1', shadowMapSize: 2048, cascades: 1,
+    shadows: 'static', shadowFilter: 'pcf1', shadowMapSize: 4096, cascades: 1,
     post: false, ao: 'volume', interiors: 'volume', bloom: false, aa: 'fxaa', godrays: false,
     textureSize: 512, anisotropy: 2, detail: 0, micro: 'plain',
     maxFigures: 60, maxFireLights: 2, terrainSegments: 96, drawDistance: 2500,
@@ -46,6 +46,20 @@ export const TIERS = {
     textureSize: 2048, anisotropy: 16, detail: 3, micro: 'comb',
     maxFigures: 1200, maxFireLights: 12, terrainSegments: 512, drawDistance: 8000,
   },
+};
+
+/**
+ * Phones and tablets: the same tiers, spent differently. Their GPUs work tile by tile, so hardware 4× anti-aliasing costs
+ * next to nothing and full-screen passes cost a lot; their screens are dense, so resolution shows more than effects do.
+ * They draw straight to the canvas ('msaa': core/engine.js makes it a multisampled one) at a higher pixel ratio, which
+ * render/adaptive.js lowers when a phone cannot hold 30 fps. High and ultra are only ever a visitor's own choice.
+ */
+const DIRECT = { post: false, bloom: false, ao: 'volume', interiors: 'volume', aa: 'msaa' };
+export const PHONE = {
+  low: { ...DIRECT, pixelRatioCap: 1.5, renderScale: 1, shadowMapSize: 3072 },
+  medium: { ...DIRECT, pixelRatioCap: 2 },
+  high: null,
+  ultra: null,
 };
 
 export const TIER_ORDER = ['low', 'medium', 'high', 'ultra'];
@@ -83,5 +97,5 @@ export function resolveTier(requested, renderer) {
     try { key = globalThis.localStorage?.getItem('mikdash.quality') || 'auto'; } catch { key = 'auto'; }
   }
   if (!TIERS[key]) key = autoDetect(renderer);
-  return { ...TIERS[key] };
+  return { ...TIERS[key], ...(isMobile() ? PHONE[key] : null) };
 }

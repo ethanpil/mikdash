@@ -21,7 +21,7 @@ export const BUILDERS = [
 ];
 
 export async function buildWorld(ctx, onProgress = () => {}) {
-  setLedgeSoftness(ctx.quality.aa === 'fxaa' || ctx.quality.aa === 'none' ? 0.85 : 0);
+  setLedgeSoftness(ctx.quality.aa === 'smaa' ? 0 : 0.85);
   ctx.mats = createMaterialLibrary(ctx);
   await ctx.mats.ready();
   const world = new Group();

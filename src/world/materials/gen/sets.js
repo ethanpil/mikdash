@@ -54,7 +54,7 @@ const wood = (rings, warp, pores, knots, rough, weather, rays, figure, c0, c1, c
 export const SETS = {
   // ---------------- stone ----------------
   herodian: {
-    kind: 'herodian', tile: [13, 13.2], px: [1664, 1690], seed: 11, scan: ['hewn', 2.4, 0.8, 0.006],
+    kind: 'herodian', tile: [13, 13.2], px: [1664, 1690], seed: 11, scan: ['hewn', 2.4, 0.7, 0.0035],
     // (1664 px: 7.8 mm/texel on high — the boss's pits on 2.2–3.4 cm cells stay >= 3 texels)
     // courses 1.1 m, blocks 2–5 m (recon.); dry hairline joints (1 mm half-width, 4 mm deep, 4 mm rounded arris)
     layout: { rowH: 1.1, q: 0.5, minL: 2.0, maxL: 5.0, gap: 0.75, rowType: herodianRows },
@@ -62,19 +62,19 @@ export const SETS = {
   },
   // (qa-r1: 896 → 1280 px, 10 mm/texel on high, so the inner faces' margins, bevels and pecked bosses resolve; +9 MB on high)
   herodian_inner: {
-    kind: 'herodian', tile: [13, 13.2], px: [1280, 1300], seed: 11, scan: ['hewn', 2.4, 0.7, 0.004],
+    kind: 'herodian', tile: [13, 13.2], px: [1280, 1300], seed: 11, scan: ['dressed', 2, 1, 0.0016],
     layout: { rowH: 1.1, q: 0.5, minL: 2.0, maxL: 5.0, gap: 0.75, rowType: herodianRows },
     u: herodianInnerU,
   },
   // course-table variants (1.00–1.20 m courses): for builders that model their set-out courses from
   // ctx.mats.courseAt(key, y) (see index.js)
   herodian_c: {
-    kind: 'herodian', tile: [13, 13.2], px: [1664, 1690], seed: 13, scan: ['hewn', 2.4, 0.8, 0.006],
+    kind: 'herodian', tile: [13, 13.2], px: [1664, 1690], seed: 13, scan: ['hewn', 2.4, 0.7, 0.0035],
     layout: { rowH: 1.1, q: 0.5, minL: 2.0, maxL: 5.0, gap: 0.75, rowType: herodianRows, heights: HERODIAN_COURSES },
     u: herodianU,
   },
   herodian_inner_c: {
-    kind: 'herodian', tile: [13, 13.2], px: [1280, 1300], seed: 13, scan: ['hewn', 2.4, 0.7, 0.004],
+    kind: 'herodian', tile: [13, 13.2], px: [1280, 1300], seed: 13, scan: ['dressed', 2, 1, 0.0016],
     layout: { rowH: 1.1, q: 0.5, minL: 2.0, maxL: 5.0, gap: 0.75, rowType: herodianRows, heights: HERODIAN_COURSES },
     u: herodianInnerU,
   },

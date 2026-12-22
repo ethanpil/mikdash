@@ -1,6 +1,7 @@
 // Engine: renderer, scene, camera, and the frame loop.
 // Subsystems register per-frame work with engine.onUpdate(fn, priority). Lower priority runs first.
 // The render/ subsystem may replace the final draw with engine.setRenderFn(fn).
+import { isMobile } from '../render/detect.js';
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Timer, SRGBColorSpace, ACESFilmicToneMapping,
   PCFShadowMap,
@@ -16,7 +17,7 @@ export class Engine {
     this.params = params;
     this.renderer = new WebGLRenderer({
       canvas,
-      antialias: false, // AA is handled by the post pipeline per tier
+      antialias: isMobile(), // phones draw straight to a multisampled canvas (quality.js PHONE); elsewhere each tier has its own
       powerPreference: 'high-performance',
       preserveDrawingBuffer: !!params.shot,
       stencil: false,
