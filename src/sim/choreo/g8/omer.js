@@ -152,9 +152,9 @@ function planHandful(e, P) {
   K.until(e + 1.9, { pose: 'carry_two', heading: 25, props: [V, null] });
   const back = [CORNER[0] - 0.7, CORNER[1] - 3.4, Z];
   K.walk([back], { speed: 0.6, pose: 'carry_two_walk', props: [V, null] });
-  K.once('kemitzah', { phase: [0, 0.85], tempo: 0.6, heading: 60, props: [null, V] });
+  K.once('take_handful', { tempo: 0.6, heading: 60, props: [V, null] });
   const opens = K.now() + clipMin('lay_handful') * 0.6;
-  K.once('lay_handful', { heading: 60, props: [null, V] });         // into the vessel the other holds before him (Zevachim 6:1)
+  K.once('lay_handful', { heading: 60, props: [V, null] });         // into the vessel the other holds before him (Zevachim 6:1)
   const t1 = K.now(), tray = [back[0] + 1.9, back[1] - 0.2, Z];
   // his fellow holds the vessel it is put in, and carries it up: salted on the altar's top (Menachot 21b), then on the fire
   const L = S16(e - 0.6, [206, 279.4, Z], 330, 'second').walkAt(e + 1.9, [[204.6, 292, Z], [back[0] + 1.6, back[1] + 0.9, Z]], { speed: 0.8, props: ['mizrak_gold:none', null], wait: { pose: 'stand', heading: 330, props: ['mizrak_gold:none', null] } });

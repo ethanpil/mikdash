@@ -28,7 +28,7 @@ const POSE_VERB = {
   write: 'writing', sprinkle: 'sprinkling', sprinkle_palm: 'sprinkling the oil', anoint_ear: 'putting it on his ear', anoint_hand: 'putting it on his thumb', anoint_foot: 'putting it on his toe', anoint_head: 'putting the rest on his head', daub_horn: 'putting the blood on the horn with his finger', sleep: 'asleep', lie: 'lying down', sit: 'sitting', sit_floor: 'sitting', slaughter: 'slaughtering', sweep: 'at work',
   circle_lot: 'casting lots', point: 'pointing', semichah: 'leaning on the offering', semichah_high: 'leaning on the offering',
   hold_legs: 'holding the animal', receive: 'receiving the blood', flay: 'flaying', carry_limbs: 'carrying the parts', carry_limbs_walk: 'carrying the parts',
-  lead: 'leading an animal', lead_walk: 'leading an animal', wave: 'waving the offering', kemitzah: 'taking the handful', melikah: 'nipping the bird',
+  lead: 'leading an animal', lead_walk: 'leading an animal', wave: 'waving the offering', kemitzah: 'taking the handful', take_handful: 'taking the handful', lay_handful: 'laying the handful in the vessel', melikah: 'nipping the bird',
   stoke: 'tending the fire', toss: 'putting on the fire', salt: 'salting', call: 'calling out', knock: 'knocking', lock: 'locking', staff: 'with his staff',
   staff_walk: 'on his round', strike: 'striking', windlass: 'at the wheel', windlass_raise: 'at the wheel', crank: 'turning the wheel', kiddush: 'washing hands and feet',
   rinse: 'rinsing', carry_lamb: 'carrying a lamb', carry_lamb_walk: 'carrying a lamb', pour_low: 'pouring', wave_sudar: 'waving the flag', tend_lamp: 'dressing the lamps',

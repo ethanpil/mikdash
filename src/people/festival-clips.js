@@ -12,6 +12,7 @@
 //   wave_pair   tenufah with one thing on both palms: out and back, up and down (Menachot 61a), at an unhurried pace
 //   carry_arms / carry_arms_walk / wave_arms   a load lying across both forearms (the two living lambs: Menachot 5:6)
 //   bear_r / bear_l (+ _walk)  a pole along his way on the right / left shoulder, that hand on it (the golden table's poles)
+//   take_handful the handful of the omer (Menachot 11a) from above its vessel's rim; the vessel on the left palm
 //   lay_handful the handful let go over the vessel another holds (contents.js RELEASE.lay_handful)
 //   tip_basket  a basket held by its rims, emptied forward (contents.js RELEASE.tip_basket)
 //   sift, beat, grind, turn_pipe, spread_grain   kneeling at work on the omer's barley (Menachot 10:4)
@@ -151,6 +152,17 @@ export function festivalClips({ stance, armHang, fist, openHand, walkBody, breat
         underLoad(P, r, ARMS_LOAD.fwd * fwd, ARMS_LOAD.up * up);
       },
     },
+    take_handful: {     // kemitzah out of the omer's vessel, which is deeper than a dish: the hand comes down from above its rim
+      frames: 32, loop: false, rate: 0.3, grip: 'palm', hand: 'l',
+      fn(P, r, ph) {
+        const k = r.dims.H / 1.67, dip = smooth(0.12, 0.4, ph) * (1 - smooth(0.66, 0.95, ph)), shut = smooth(0.42, 0.62, ph);
+        stance(P, r, { lean: -8, chest: -4, head: -16 });
+        const h = palmUp('l');
+        openHand(P, 'l', V(-0.06 * k, r.dims.H * 0.56, -0.3 * k), h.thumb, h.fingers, { curl: 30, elbow: [0.6, -1, 0.5] });
+        openHand(P, 'r', V(0.02 * k, r.dims.H * (0.735 - 0.045 * dip), -0.31 * k), V(-1, 0, -0.1), V(0, -0.95, -0.3), { curl: 24 + 66 * shut, icurl: 20 + 60 * shut, thumb: 22 + 18 * shut, elbow: [0.8, -0.5, 0.3] });
+        breathe(P, ph);
+      },
+    },
     lay_handful: {      // the handful just taken (kemitzah), the hand opened over the vessel his fellow holds before him; his own on the left palm
       frames: 32, loop: false, rate: 0.3, grip: 'palm', hand: 'l',
       fn(P, r, ph) {
@@ -158,7 +170,7 @@ export function festivalClips({ stance, armHang, fist, openHand, walkBody, breat
         stance(P, r, { lean: -8 - 4 * out, chest: -4 - 3 * out, head: -16 });
         const h = palmUp('l');
         openHand(P, 'l', V(-0.06 * k, r.dims.H * 0.56, -0.3 * k), h.thumb, h.fingers, { curl: 30, elbow: [0.6, -1, 0.5] });
-        openHand(P, 'r', V((0.02 + 0.03 * out) * k, r.dims.H * (0.63 + 0.03 * out), (-0.31 - 0.25 * out) * k), V(-1, 0, -0.1), V(0, -0.9, -0.4), { curl: 90 - 70 * open, icurl: 80 - 66 * open, thumb: 40 - 20 * open, elbow: [0.6, -1, 0.3] });
+        openHand(P, 'r', V((0.02 - 0.06 * out) * k, r.dims.H * 0.735, (-0.31 - 0.17 * out) * k), V(-1, 0, -0.1), V(0, -0.95 + 0.3 * out, -0.3 - 0.4 * out), { curl: 90 - 70 * open, icurl: 80 - 66 * open, thumb: 40 - 20 * open, elbow: [0.6, -1, 0.3] });
         breathe(P, ph);
       },
     },
