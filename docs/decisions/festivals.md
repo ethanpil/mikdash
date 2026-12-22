@@ -526,7 +526,7 @@ and `tamid-morning.js` leave out the men whose part he takes.
 
 | Scene | What is seen | From the sources | Reconstruction |
 |---|---|---|---|
-| `rh-new-moon` | Two witnesses are asked one after the other, the second waiting apart; "Sanctified!" and the people's answer. | Rosh Hashana 2:6–7 | The court sits in the Chel, where it sat on festivals (Sanhedrin 88b). Beit Yaazek (2:5) was in the city |
+| `rh-new-moon` | Two witnesses are asked one after the other, the second waiting apart; "Sanctified!" and the people's answer. | Rosh Hashana 2:6–7 | The court (`sanhedrin.js`, seated from the event's start) sits in the Chel, where it sat on festivals (Sanhedrin 88b). Beit Yaazek (2:5) was in the city |
 | `rh-shofar` | One shofar with gold at its mouth between two trumpets, at the head of the fifteen steps; the shofar goes on after the trumpets stop. | Rosh Hashana 3:3, 27a | The place and the hour. The audio has no shofar yet: the trumpets are heard |
 | The night | He sits with the sages in Lishkat Parhedrin; young kohanim snap their fingers, he stands on the floor. | Yoma 1:6–7 | — |
 | Five immersions | A sheet is held up on the roof (first by the Water Gate, four times on the Parvah's roof). He goes behind it in one dress and comes out in the other; garments are handed in, water is poured from a golden jug over his hands and feet. **What is behind the sheet is never drawn.** | Yoma 3:2–6, 7:3–4, 31a | How the sheet was held |
@@ -539,6 +539,10 @@ and `tamid-morning.js` leave out the men whose part he takes.
 | The signal | People look east; the wool at the Ulam's door turns white as cloths are waved. | Yoma 6:8, 67a | The Mishnah has it at the Heichal's door and the Gemara also at the Ulam's (67a): the outer place, where it is seen |
 | The reading | The scroll from hand to hand, he reads standing, holds it to his heart, says the rest by heart, blesses. | Yoma 7:1 | — |
 | Going home | In his own clothes, with a staff, the people round him, out by the Chuldah gate. | Yoma 7:4 | The way |
+
+What is thrown on the pile is the altar's fire's from the hand on (`sim/lib/throw.js`): `yom-kippur.js` hands it every
+throw of the day, `g7/stage.js` those of a musaf's bull groups. The g3 Script does not split a toss by itself: split it
+at `LET_GO` and note it in `.thrown` (`yk/musaf.js` `take`).
 
 Between the parts he waits: the Mishnah leaves two gaps, for the goat to reach the desert (6:8) and for the hour of the
 afternoon tamid. He sits in the Gazit in the second ⚙.
