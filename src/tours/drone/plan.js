@@ -13,6 +13,7 @@ export const KEY = 3, DT = 0.25;
 const DEG = Math.PI / 180, hyp = Math.hypot;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const AZ = 16, ELEV = [[3, 14, 30, 50], [5, 16, 32, 52], [8, 22, 38, 56], [30, 42, 56]];
+const WHIRL = Math.cos(17 * DEG); // (a turn within one DT that no eye can follow)
 const TAKE = 26, LOOKED = 90; // the good places kept at a key; how many are looked at in full to find them
 const BODY = 0.24;
 const CUT = 2.8, CLOSE_BODY = 1.05, CLOSE_WALL = 0.34;
@@ -300,7 +301,7 @@ export function* planShot(S, sight, o) {
         way(g, u, p);
         if (vista) { // the ground before the visitor's feet belongs to the picture: the stop speaks of it too
           const ahead = 7 - (p[0] - S.stand.x) * fx - (p[2] - S.stand.z) * fz, below = Math.atan2(p[1] - S.stand.y, Math.max(0.5, ahead)) / DEG, up = Math.atan2(F.y - p[1], hyp(F.x - p[0], F.z - p[2])) / DEG;
-          c += (0.06 * Math.max(0, below + up - (o.fov / 2 - 3))) / LOOKS;
+          c += (0.2 * Math.max(0, below + up - (o.fov / 2 - 3))) / LOOKS;
         }
         c += full(Math.round(u * (n - 1)), p[0], p[1], p[2], 2) / LOOKS * 1.6;
         if (nearest(Math.round(u * (n - 1)), p[0], p[1], p[2]) < 1) c += 0.5;
@@ -495,7 +496,44 @@ export function* planShot(S, sight, o) {
       if (sight.gap(x, y, z) > 0.12) { p[i] = x; p[i + 1] = y; p[i + 2] = z; cut[j] = 1; ok = j; held = false; }
     }
     yield;
-    return { pos: Float32Array.from(p), aim: Float32Array.from(smooth(am, m, 3, 1.8, cut)), cut };
+    let aims = smooth(am, m, 3, 1.8, cut);
+    if (people) {
+      // a man who walks into the camera: it is already where it will be when he has passed
+      const near = (j, i) => nearest(Math.min(n - 1, Math.round((j * DT) / step)), p[i], p[i + 1], p[i + 2]);
+      for (let j = o.from ? 2 : 0; j < m; j++) {
+        if (near(j, 3 * j) >= 0.6) continue;
+        let e = j;
+        while (e < m && near(e, 3 * e) < 0.6) e++;
+        const go = e < m ? [3 * e, j ? 3 * (j - 1) : 3 * e] : j ? [3 * (j - 1)] : [];
+        let to = -1, td = 0.6;
+        for (const g of go) { let d = 9; for (let q = j; q < e; q++) d = Math.min(d, near(q, g)); if (d > td && sight.gap(p[g], p[g + 1], p[g + 2]) > 0.12) { to = g; td = d; break; } }
+        if (to < 0) { j = e; continue; }
+        const x = p[to], y = p[to + 1], z = p[to + 2], early = to === 3 * e;
+        for (let q = j; q < e; q++) { p[3 * q] = x; p[3 * q + 1] = y; p[3 * q + 2] = z; }
+        cut[early ? j : e] = 1;
+        j = e;
+      }
+      // and what would be a whirl is a cut
+      const dir = (j) => { const i = 3 * j, x = aims[i] - p[i], y = aims[i + 1] - p[i + 1], z = aims[i + 2] - p[i + 2], L = hyp(x, y, z) || 1; return [x / L, y / L, z / L]; };
+      const whirl = [];
+      for (let j = 1, A = dir(0); j < m; j++) {
+        const B = dir(j);
+        if (!cut[j] && A[0] * B[0] + A[1] * B[1] + A[2] * B[2] < WHIRL) whirl.push(j);
+        A = B;
+      }
+      // (one cut for the whole of it: the camera is at once where the turning ends)
+      for (let q = 0; q < whirl.length;) {
+        const a = whirl[q];
+        let e = a;
+        while (q < whirl.length && whirl[q] - e <= 8) e = whirl[q++];
+        for (let j = a; j < e; j++) for (let c = 0; c < 3; c++) { p[3 * j + c] = p[3 * e + c]; am[3 * j + c] = am[3 * e + c]; }
+        for (let j = a + 1; j <= e; j++) cut[j] = 0;
+        cut[a] = 1;
+      }
+      if (whirl.length) aims = smooth(am, m, 3, 1.8, cut);
+      yield;
+    }
+    return { pos: Float32Array.from(p), aim: Float32Array.from(aims), cut };
   }
   /** what a place shows at step k: 1 his head and his hands, 0.5 one of them, 0 neither */
   function view(k, x, y, z) {
