@@ -67,7 +67,7 @@ const SMOKE_GLOW_PATH = 2.5;
 //            tall as it is wide and the billows grow both ways; they ride at a speed that slows with height (two layers
 //            that drift against a rigid rise and are renewed in turn, each then on a later frame), and a coarse third
 //            read, at its own pace, thickens and thins them: three fetches, and no repeat to be seen
-//   incense  a round, soft body streaked by long fine strands of noise rising with it: two fetches
+//   incense  a soft body of thin folded sheets of noise rising with it: two fetches
 export const SMOKE_SIM = {
   rib: 1.9,                 // the ribbon reaches ± so many local radii: the tile (± 1.6 of the plume's) a little stretched
   flow: 2.4,                // s a drifting layer lives before it is renewed
@@ -1015,15 +1015,20 @@ void main() {
     sky = clamp(dot(uFitAmb, vec3(F, U, 1.0)), 0.0, 1.0);
     under = 1.0 - U;
   } else {
-    // a full, soft staff of smoke (Yoma 38a: it rose like a stick), barely wavering, long fine strands in it
-    vec4 n1 = textureLod(uNoise, vec2(vQ.x * 0.09 + seed * 0.37, (h - rise * uTime) * 0.05), vUv.y);
-    float x = vQ.x + (n1.r - 0.5) * 0.6 * smoothstep(0.05, 0.9, vPuff.z);
-    vec4 n2 = textureLod(uNoise, vec2(x * 0.22 + seed * 0.71, (h - 1.15 * rise * uTime) * 0.045), vUv.y);
-    dens = (1.0 - smoothstep(0.35, 1.35, abs(x))) * clamp(1.0 + 2.4 * (n2.b - 0.5) + 1.4 * (n1.g - 0.5), 0.15, 2.0);
+    // a soft staff of smoke (Yoma 38a: it rose like a stick): a smooth neck over the coals that opens into thin folded
+    // sheets, turning over one another as they rise (cells about four times as tall as they are wide: longer ones read as
+    // bars of light). Near-straight below, a slow waver higher up
+    float up = smoothstep(0.1, 2.6, h);
+    vec4 n1 = textureLod(uNoise, vec2(vQ.x * 0.05 + seed * 0.37, (h - rise * uTime) * 0.11), vUv.y);
+    float x = vQ.x / mix(0.5, 1.0, smoothstep(0.0, 1.6, h)) + ((n1.r - 0.5) * 1.1 + (n1.g - 0.5) * 0.6) * up;
+    vec4 n2 = textureLod(uNoise, vec2(x * 0.11 + n1.g * 0.12 + seed * 0.71, (h - 1.15 * rise * uTime) * 0.13), vUv.y);
+    float fold = 1.0 - abs(2.0 * n2.b - 1.0);
+    fold *= fold;
+    dens = (1.0 - smoothstep(0.15, 1.25, abs(x))) * mix(1.0, 0.25 + 1.35 * fold * (0.6 + 0.8 * n2.g), 0.35 + 0.65 * up);
     lit = 0.6; sky = 0.7; under = 0.5;
   }
   // forming over the first metres above the flames (hot gas, little soot yet)
-  float form = kind < 0.5 ? smoothstep(0.0, 1.0 + 0.8 * r, h) : smoothstep(0.0, 0.15, h);
+  float form = kind < 0.5 ? smoothstep(0.0, 1.0 + 0.8 * r, h) : smoothstep(0.0, 0.35, h);
   // denser low down, where it has not yet drawn the air in
   float tauP = tau * dens * form * (kind < 0.5 ? 1.0 + 0.7 * (1.0 - smoothstep(0.0, 8.0 * r, h)) : 1.0);
   float a = (1.0 - exp(-tauP)) * diss;
@@ -1094,7 +1099,7 @@ void main() {
   vec3 col = albedo * ((direct + ambD + night) * vOpen + glow);
   // indoors the incense is lit by its room (gold, lamps), the colour the eye has adapted to and more than the little sky
   // that reaches in: a pale staff, not a sky-blue one
-  vec3 room = vec3(1.05, 1.0, 0.92) * (1.0 + 0.45 * (1.0 - vOpen)) / mix(vec3(1.0), max(uWB, vec3(0.05)), 0.85);
+  vec3 room = vec3(1.13, 1.0, 0.76) * (1.0 + 0.3 * (1.0 - vOpen)) / mix(vec3(1.0), max(uWB, vec3(0.05)), 0.85);
   col = mix(col, dot(col, vec3(0.2126, 0.7152, 0.0722)) * room, kind);
   col = mix(col, uFogColor, fogAmount());
   a *= softFade(vViewZ, 1.5);
