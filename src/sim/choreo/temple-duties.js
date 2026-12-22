@@ -169,7 +169,8 @@ function build(ctx, sim) {
     const tc = Math.max(s.now() + 0.05, wc[0] + 0.6);
     s.until(tc, { pose: 'stand', heading: 90 });
     s.act(0.35, { pose: 'call', heading: 90 });
-    s.act(0.25, { pose: 'stand', heading: 90 });
+    // he stays while each one comes to his work, so that whoever comes to watch finds him ⚙
+    s.until(Math.max(s.now() + 0.25, wc[1] - 0.3), { pose: 'stand', heading: 90 });
     s.walk([inG], { speed: SPEED.slow });
     s.hide(s.now() + 0.01);
     scripts.caller[0] = s;

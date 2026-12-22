@@ -56,3 +56,12 @@ lowend-visuals (docs/decisions/lowend-visuals.md, "Found, not changed").
 - **Other night interiors** (medium, fx gain before → after): the Gazit and the Ulam unchanged; Beit HaMoked looking at its
   shut gate 0.71 → 1.0 — its view sampled the courts' firelight through the shut leaves (1.29 cd/m²); the hearth's light on
   the doors is a little brighter, nowhere near the burn-out SAME_ROOM_VIEW guards against.
+
+## The curtain at the morning incense, and the gap beside it
+
+About an hour after sunrise the low Sun shines through the great gate into the Kodesh. `skyShare` (env/probes.js) then
+gave up the fall-off of the light along the room altogether, and on medium and up the curtain read 1.7 × too bright and
+pink. Measured against photo mode's path-traced picture of the same view at sunrise + 40 and + 67, half the fall-off
+stays. The gap between the two parochot counts as the Kodesh HaKodashim, so the haze over it was lit by the whole
+outdoor sky and stood as a navy strip; the air between a roofed eye and any roofed surface now takes the sky that
+surface sees (env/fog.js). Still open: the curtain is somewhat bluer than the traced picture.

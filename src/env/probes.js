@@ -299,7 +299,9 @@ export function createProbes(ctx, { pmrem, cubeSize, tierKey, interiors, ready: 
     let Ef = 0;
     try { Ef = ctx.fx?.illuminanceAt?.(p.world) || 0; } catch { Ef = 0; }
     const sky = Esky / Math.max(Esky + Ef, 1e-9);
-    return sky * (1 - (yield* deepBeam(p, vol)));
+    // half the fall-off stays under a beam that lands beyond the probe: without any, the Kodesh's curtain read 1.7 × too
+    // bright and pink at the morning incense (sunrise + 67, against photo mode's path-traced picture of the same view)
+    return sky * (1 - 0.5 * (yield* deepBeam(p, vol)));
   }
   /** advance p's sky-share job by about `ms` (Infinity: to its end), then p.shareCap is its result */
   function stepShare(p, ms) {

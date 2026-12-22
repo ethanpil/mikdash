@@ -86,9 +86,10 @@ const PARS_FRAGMENT = /* glsl */`
       Linf *= mix( 1.0, r, smoothstep( ${HAZE_FROM.toFixed(2)} * mkFogParams.w, mkFogParams.w, d ) );
     }
     #ifdef MK_INT
-      // camera and surface in the same roofed room (interiors-glsl.js): the air between them sees the sky only
-      // through the room's openings (a view out of the door keeps the full outdoor air light)
-      if ( mkVol > 0.5 && abs( mkVol - mkIntP.y ) < 0.5 ) Linf *= mkV;
+      // camera and surface both under a roof (interiors-glsl.js): the air between them sees the sky only through the
+      // room's openings (a view out of the door keeps the full outdoor air light). Not only in one and the same room:
+      // the gap between the two parochot belongs to the Kodesh HaKodashim and stood as a navy strip beside the curtain
+      if ( mkVol > 0.5 && mkIntP.y > 0.5 ) Linf *= mkV;
     #endif
     return col * T + Linf * ( 1.0 - T );
   }

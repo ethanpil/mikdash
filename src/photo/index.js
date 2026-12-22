@@ -141,7 +141,7 @@ async function run(ctx) {
               session.ready = tracer.count > 0;    // (a dark room's picture begins once more: tracer.js adapt)
               ui.canSave(session.ready);
             }
-            if (n >= session.of) { ui.announce(S.done); return wait(); }
+            if (n >= session.of && session.ready) { ui.announce(S.done); return wait(); }
           }
           requestAnimationFrame(frame);
         } catch (e) { reject(e); }

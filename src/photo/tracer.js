@@ -393,9 +393,10 @@ export class PhotoTracer {
     // (half the difference in tint: brought all the way, a corner that only the sky's light reaches turns navy blue)
     gain.fromArray(now.c.map((c, k) => (Math.sqrt(this.walk.c[k] / c) * y) ** s));
     // what is brightened afterwards must have had its rare bright samples cut lower, or they stand as sparks along the
-    // joints: the cut follows the first measure, once, and the picture begins anew with it
-    if (!this.cut && y > 1.5) {
-      this.cut = true;
+    // joints: the first measure alone decides, or a late one would throw a long picture away; the picture begins anew
+    const first = !this.cut;
+    this.cut = true;
+    if (first && y > 1.5) {
       this.uniforms.uClamp.value /= y ** s;
       this.again = true;             // (present() begins anew once this one is drawn)
     }
