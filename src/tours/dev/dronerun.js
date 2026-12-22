@@ -62,6 +62,7 @@ export async function fly(ctx, { stop, day, from, secs = 22, fps = 12, shots = [
       if (cut && (v > 12 || a > 90)) out.cuts++; else { if (v > out.v) { out.v = v; out.vAt = i / fps; } if (a > out.w) { out.w = a; out.wAt = i / fps; } }
     }
     last.x = p.x; last.y = p.y; last.z = p.z; last.q.copy(cam.quaternion); last.has = true;
+    if (globalThis.__trace && i / fps >= __trace[0] && i / fps <= __trace[1]) { const q = 3 * j, r = 3 * k, f = (A, o) => [A[o], A[o + 1], A[o + 2]].map((x) => x.toFixed(2)).join(','); (out.trace ||= []).push(`${(i / fps).toFixed(2)} s ${D.s.toFixed(2)} j ${j}${C.plan.cut[j] ? 'C' : ''} cam ${p.toArray().map((x) => x.toFixed(2)).join(',')} plan ${f(C.plan.pos, q)} aim ${f(C.plan.aim, q)} lead ${S.tracks[S.lead[k]]?.key} chest ${f(S.chest, r)} acts ${S.act[k]}`); }
     const g = D.sight.gap(p.x, p.y, p.z);
     out.gap = Math.min(out.gap, g);
     if (ctx.physics.insideAt(p.x, p.y, p.z) || g < 0.05) { out.inside++; out.insideAt ??= i / fps; }

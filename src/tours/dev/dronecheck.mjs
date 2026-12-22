@@ -59,6 +59,7 @@ for (const def of TOURS.filter((d) => !ids.length || ids.some((x) => x[0] === d.
     console.log(line);
     if (r.kind === 'people') console.log(`      ${r.lead.join(' → ').slice(0, 300)}\n      of: ${r.who.join(', ')}`);
     if (r.seen < 0.95 * r.n) console.log(`      not seen: ${r.why.slice(0, 40).join(' ')}`);
+    for (const x of r.trace || []) console.log(`      ${x}`);
     while (logs.length) console.log(`      ! ${logs.shift()}`);
     for (const x of r.shots) pics.push({ png: x.png, cap: `${i + 1} ${s.title.en} +${x.s.toFixed(0)}s` });
     delete r.shots;
