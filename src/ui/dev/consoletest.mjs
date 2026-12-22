@@ -180,7 +180,7 @@ async function behave(page, touch) {
   if (touch) await page.touchscreen.tap(...px); else await page.mouse.click(...px);
   await sleep(page, 700);
   ok('a tap on the ground starts a walk', !!(await run(page, () => __mikdash.ui.console.travel())), JSON.stringify(await run(page, () => __mikdash.player.position)));
-  ok('the target is marked on the ground', await run(page, () => { const g = document.querySelector('.mk-goal'); return g && !g.hidden; }));
+  ok('the target is marked on the ground', await until(() => { const g = document.querySelector('.mk-goal'); return g && !g.hidden; }, null, 5000));
   await sleep(page, 1200);
   const p1 = await pos();
   ok('the visitor moves', Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 0.3, `${p0} → ${p1}`);
@@ -265,7 +265,7 @@ async function behave(page, touch) {
 
   // Shift and the side keys: sideways, at a walk; with a forward key it runs
   if (!touch) {
-    await run(page, () => { __mikdash.engine.drawing = false; __mikdash.player.teleport({ at: [250, 100] }); __mikdash.player.setLook(0, 0); document.activeElement?.blur?.(); });
+    await run(page, () => { __mikdash.player.teleport({ at: [250, 100] }); __mikdash.player.setLook(0, 0); document.activeElement?.blur?.(); });
     await sleep(page, 400);
     const move = async (...keys) => { const a = await run(page, () => [__mikdash.player.position.x, __mikdash.player.position.z, __mikdash.player.heading, 0]); for (const k of keys) await page.keyboard.down(k); await sleep(page, 1200); const b = await run(page, () => [__mikdash.player.position.x, __mikdash.player.position.z, __mikdash.player.heading]); for (const k of keys) await page.keyboard.up(k); await sleep(page, 250); return { dx: b[0] - a[0], dz: b[1] - a[1], turn: Math.abs(((b[2] - a[2] + 540) % 360) - 180) }; };
     let m = await move('Shift', 'ArrowRight');
@@ -279,7 +279,6 @@ async function behave(page, touch) {
     await run(page, () => __mikdash.player.setLook(0, 0));
     m = await move('Shift', 'ArrowUp', 'ArrowRight');
     ok('Shift with both runs at a slant', m.dx > 1.2 && m.dz < -1.2 && m.turn < 1, JSON.stringify(m));
-    await run(page, () => { __mikdash.engine.drawing = true; });
   }
 
   // moments
@@ -299,7 +298,6 @@ async function behave(page, touch) {
   let c = await card();
   ok('its card says the hour, and when that is today', /^\D.* \(\d{1,2}:\d\d[ap]m today\)$/.test(c.h), c.h);
   ok('its map shows the whole Mount first', (await st(page)).tour.map.mode === 'overview', JSON.stringify((await st(page)).tour.map));
-  await run(page, () => { __mikdash.engine.drawing = false; });
   ok('then comes to the place', await until(() => { const m = __mikdash.ui.console.state().tour.map; return m.mode === 'place' && m.still && m.k > 1; }), JSON.stringify((await st(page)).tour.map));
   ok('no more than 60 ms of drawing in a frame', (await st(page)).tour.map.longest < 60, String((await st(page)).tour.map.longest));
   await press('.mk-tmap__size');
@@ -326,7 +324,7 @@ async function behave(page, touch) {
   for (let i = 0; i < 4; i++) await run(page, () => document.querySelector('.mk-tour__acts .mk-btn:nth-child(2)').click());
   ok('it arrives', await tourIs('on', 90000), JSON.stringify((await st(page)).tour));
   ok('at the stop\'s own hour', await run(page, async () => { const s = (await (await import('/src/tours/index.js')).TOURS.find((x) => x.id === 'morning').load()).default[1]; const { settle } = await import('/src/tours/find.js'); const d = __mikdash.time.t - __mikdash.time.resolve(settle(__mikdash, s).t); return Math.abs(d) < 0.6 ? '' : d; }) === '');
-  await run(page, () => { __mikdash.engine.drawing = true; __mikdash.settings.set('tourWay', 'auto'); });
+  await run(page, () => { __mikdash.settings.set('tourWay', 'auto'); });
   await press('.mk-tour__acts .mk-btn:nth-child(1)');
   await tourIs('on');
   ok('Back goes back', (await st(page)).tour?.i === 0);
@@ -349,7 +347,7 @@ async function behave(page, touch) {
   await sleep(page, 3000);
   // Next twice in a moment, at the end: the veil does not stay
   for (let i = 0; i < 40 && (await st(page)).tour?.state !== 'end'; i++) await run(page, () => { const b = document.querySelector('.mk-tour__acts .mk-btn--primary'); b.click(); });
-  await sleep(page, 1200);
+  await until(() => +getComputedStyle(document.querySelector('.mk-veil')).opacity < 0.05, null, 10000);
   ok('hurried to its end, the tour leaves the view clear', (await st(page)).tour?.state === 'end' && await run(page, () => +getComputedStyle(document.querySelector('.mk-veil')).opacity < 0.05), JSON.stringify((await st(page)).tour));
   await press('.mk-tour__end');
   ok('End leaves the tour', !(await st(page)).tour);

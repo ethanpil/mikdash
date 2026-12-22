@@ -150,7 +150,7 @@ export function createInset(app, { onTap }) {
     }
     const bars = new Float32Array(obstacles(ctx, model, { k: v.k, ...d, x0, x1, y0, y1 }).flatMap((o) => [T.x(o[0]), T.y(o[3]), T.x(o[2]), T.y(o[1]), o[4] ? 1 : 0]));
     const px = T.x(pos.X), py = T.y(pos.Y), taken = [{ l: px - 12, r: px + 12, t: py - 14, b: py + 12, c: 3 }, { l: box.left - sr.left, r: box.right - sr.left, t: box.top - sr.top, b: box.bottom - sr.top, c: 5 }];
-    const btn = el.querySelector('.mk-tmap__size')?.getBoundingClientRect();
+    const btn = el.parentElement?.querySelector('.mk-tmap__size')?.getBoundingClientRect();
     if (btn) taken.push({ l: btn.left - sr.left, r: btn.right - sr.left, t: btn.top - sr.top, b: btn.bottom - sr.top, c: 0 });
     if (goal && !ring.hidden) { const gx = T.x(goal.X), gy = T.y(goal.Y); taken.push({ l: gx - 14, r: gx + 14, t: gy - 14, b: gy + 14, c: 3 }); }
     const open = (id, X, Y) => { const o = model.groundAt(X, Y); return id === '~temple' || !o || o === id || o === 'har-habayit' || o === 'azarah' || o === 'ezrat-nashim' || o === 'chel'; };
