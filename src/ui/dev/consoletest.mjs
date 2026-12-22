@@ -347,6 +347,7 @@ async function behave(page, touch) {
   await sleep(page, 3000);
   // Next twice in a moment, at the end: the veil does not stay
   for (let i = 0; i < 40 && (await st(page)).tour?.state !== 'end'; i++) await run(page, () => { const b = document.querySelector('.mk-tour__acts .mk-btn--primary'); b.click(); });
+  await sleep(page, 1200); // (the last fade has begun)
   await until(() => +getComputedStyle(document.querySelector('.mk-veil')).opacity < 0.05, null, 10000);
   ok('hurried to its end, the tour leaves the view clear', (await st(page)).tour?.state === 'end' && await run(page, () => +getComputedStyle(document.querySelector('.mk-veil')).opacity < 0.05), JSON.stringify((await st(page)).tour));
   await press('.mk-tour__end');

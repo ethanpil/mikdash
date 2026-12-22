@@ -150,6 +150,12 @@ html[data-theme="dark"] .mk-tmap__goal > i { border-color: var(--mk-gold-fill); 
 #ui-root .mk-tour__acts:is([data-n="4"], [data-layout^="sheet"] *) .mk-btn { flex: 1 1 4rem; flex-direction: column; justify-content: center; gap: 0; min-height: 3.2rem; padding: .25rem .3rem; font-size: .94rem; line-height: 1.15; }
 #ui-root[data-layout^="sheet"] .mk-tour__acts .mk-tour__there { flex: 1.7 1 6rem; }
 #ui-root .mk-tour__acts:is([data-n="4"], [data-layout^="sheet"] *) .mk-tour__next .ico { order: -1; }
+/* a low screen with large letters: words without their pictures, so that the text keeps its room */
+[data-layout="sheet-landscape"] :is(.mk-tour__acts, .mk-tour__head) { container-type: inline-size; }
+@container (max-width: 18rem) {
+  #ui-root[data-layout="sheet-landscape"] .mk-tour__acts .mk-btn.mk-btn { flex: 1 1 auto; min-height: 44px; padding: .1rem .4rem; }
+  #ui-root[data-layout="sheet-landscape"] .mk-tour__acts .ico, [data-layout="sheet-landscape"] .mk-tour__map > span { display: none; }
+}
 [data-layout^="sheet"] .mk-tour__mapbox { position: fixed; z-index: 7; top: calc(.6rem + var(--mk-sa-t)); inset-inline-end: calc(.6rem + max(var(--mk-sa-l), var(--mk-sa-r))); width: min(41vw, 164px); height: min(41vw, 164px); border-radius: 1rem; box-shadow: var(--mk-shadow), 0 0 0 3px var(--mk-panel); }
 [data-layout="sheet-landscape"] .mk-tour__mapbox { width: min(46dvh, 24vw, 190px); height: min(46dvh, 24vw, 190px); }
 [data-layout="sheet-portrait"] [data-map="large"] > .mk-tour__mapbox { width: calc(100vw - 1.2rem); height: min(38dvh, 100vw); }

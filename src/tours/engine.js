@@ -97,7 +97,7 @@ export function createTours(app) {
   const map = createInset(app, { onTap: () => sizeMap(S.get('tourMap') === 'large' ? 'small' : 'large') });
   const mapIco = h('span.mk-ib');
   const bSize = h('button.mk-tmap__size', { type: 'button', on: { click: () => sizeMap(S.get('tourMap') === 'large' ? 'small' : 'large') } }, mapIco);
-  const bMap = h('button.mk-panel__btn.mk-tour__map', { type: 'button', on: { click: () => sizeMap(S.get('tourMap') === 'off' ? 'small' : 'off') } }, ico('map'), h('span', t('Map')));
+  const bMap = h('button.mk-panel__btn.mk-tour__map', { type: 'button', 'aria-label': t('Map'), on: { click: () => sizeMap(S.get('tourMap') === 'off' ? 'small' : 'off') } }, ico('map'), h('span', t('Map')));
   const drone = createDrone(app);
   const bDrone = h('button.mk-panel__btn.mk-tour__drone', { type: 'button', hidden: !drone, on: { click: () => { S.set('tourDrone', !S.get('tourDrone')); fly(S.get('tourDrone')); } } }, ico('look'), h('span', t('Follow')));
   bDrone.title = t('The view follows what is happening from the air');
