@@ -542,6 +542,9 @@ give them on every step. A torch in the air is a free prop whose `object3D` is p
 crowds and the band are thinner (`lean`), never the men who act. The ma'amad's men belong to ketoret-morning: g10 hands their
 state a `hold` on the festival (`maamadLulav`), so no second crowd stands in their place and other days pay one test. Till then
 the lulav and the etrog lie beside each man, clear of him when he falls on his face.
+The willows of the west side stand before the first man of the north side begins, at the same second with few men or many: a tour's
+stop stands by the north-west corner and sees him from his side. A torch in the air (`torch_thrown`) burns larger than one in a hand,
+or eight of them do not read as fire at night. Tour stops: check with `tourcheck.mjs --world`, find places with `viewfind.mjs`.
 
 ## Rosh Hashana and Yom Kippur: what is built (g9)
 
