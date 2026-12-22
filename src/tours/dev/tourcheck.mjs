@@ -110,7 +110,7 @@ async function checkTour(def) {
     if (s.act && !/^(pose|cue|door):[\w.~-]+$/.test(s.act)) errors.push(`${at}: act "${s.act}"`);
     if (s.act && !(s.stay >= 6)) errors.push(`${at}: names an action but has no stay`);
     if (!s.act && s.stay) notes.push(`${at}: a stay without an act: nothing checks what it waits for`);
-    if (s.find && !(s.find.in && (s.find.pose || s.find.cue)) && !(s.find.event && Number.isFinite(s.find.min))) errors.push(`${at}: find ${JSON.stringify(s.find)}`);
+    if (s.find && !(s.find.in && (s.find.pose || s.find.cue || s.find.moment)) && s.find.sky !== 'moon' && !(s.find.event && Number.isFinite(s.find.min))) errors.push(`${at}: find ${JSON.stringify(s.find)}`);
     if (!Array.isArray(s.sources) || !s.sources.length) errors.push(`${at}: no source`);
     for (const r of s.sources || []) {
       if (typeof r !== 'string' || !/\d/.test(r)) errors.push(`${at}: source "${r}" names no place in its book`);
@@ -138,7 +138,7 @@ async function checkTour(def) {
     if (!from) errors.push(`${at}: nowhere to stand (no at, no event view)`);
     else if (!s.event && !(from[0] >= -60 && from[0] <= 560 && from[1] >= -60 && from[1] <= 560)) notes.push(`${at}: stands outside the Mount`);
     if (s.look && !pt(s.look)) errors.push(`${at}: look ${JSON.stringify(s.look)}`);
-    if (!s.look && s.heading == null && !ev) errors.push(`${at}: nothing to look at (no look, heading or event)`);
+    if (!s.look && s.heading == null && !ev && !s.find?.sky) errors.push(`${at}: nothing to look at (no look, heading or event)`);
     const to = s.look && pt(s.look);
     if (to && from && Math.hypot(to[0] - from[0], to[1] - from[1]) < 1) errors.push(`${at}: looks at its own feet`);
   });

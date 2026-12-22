@@ -9,7 +9,12 @@
 //   find: { event: 'tamid-afternoon', min: 3.13, lead?: 6 }     → t = the event's start + min minutes − lead seconds
 // A module that plans captions but no open tracks (g4's chambers) is asked for one of those by the start of its key:
 //   find: { in: 'chambers-daily', cue: 'naz-hair', lead?: 20 }
+// or for a moment of a list in its plan (the buyers of the libations):
+//   find: { in: 'chambers-daily', moment: 'sealsDay.buyers.mark', lead: 80 }
+// The moon stands elsewhere every month:   find: { sky: 'moon' }     → `look` towards it at the stop's own hour
 // The stop's own `t` is right for the first of November (dev/tourcheck.mjs) and is used when nothing is found.
+import { moonPosition } from '../time/astro.js';
+
 const list = (x) => (x == null ? null : Array.isArray(x) ? x : [x]);
 
 /** the first planned pose that a find asks for at or after minute t → { t0, t1, at: [X, Y, Z] } | null */
@@ -19,6 +24,10 @@ export function nextPose(ctx, f, t) {
   if (f.cue) {
     const q = (P?.cues || []).filter((c) => String(c.key).startsWith(f.cue) && c.at >= t).sort((a, b) => a.at - b.at)[0];
     return q ? { t0: q.at, t1: q.at, at: q.pos || null } : null;
+  }
+  if (f.moment) {
+    const keys = f.moment.split('.'), k = keys.pop(), at = (keys.reduce((o, x) => o?.[x], P) || []).map((x) => x[k]).filter((x) => x >= t).sort((a, b) => a - b)[0];
+    return Number.isFinite(at) ? { t0: at, t1: at, at: null } : null;
   }
   const tracks = P?.tracks || P?.sets?.flatMap((s) => s.tracks || []) || [];
   const poses = list(f.pose), types = list(f.type), kinds = list(f.species);
@@ -49,7 +58,12 @@ export function settle(ctx, stop) {
     const e = ctx.schedule?.byId?.(f.event);
     return Number.isFinite(e?.t0) ? { ...stop, t: e.t0 + f.min - lead, found: { t0: e.t0 + f.min } } : stop;
   }
-  const t = ctx.time.resolve(stop.t), m = nextPose(ctx, f, t + lead);
+  const t = ctx.time.resolve(stop.t);
+  if (f.sky === 'moon') {
+    const T = ctx.time, m = moonPosition(T.ms + (t - T.t) * 60000, T.geo.lat, T.geo.lon), z = m.azimuth * Math.PI / 180, [x, y, h] = stop.at;
+    return { ...stop, look: [x + 300 * Math.sin(z), y + 300 * Math.cos(z), h + 3 + 300 * Math.tan(m.altitude * Math.PI / 180)], found: { t0: t } };
+  }
+  const m = nextPose(ctx, f, t + lead);
   if (!m) return stop;
   return { ...stop, t: m.t0 - lead, look: stop.look || (m.at && [m.at[0], m.at[1], m.at[2] + (f.up ?? 2)]), found: m };
 }

@@ -25,7 +25,7 @@ export default [
     title: { en: 'Everyone asleep', he: 'כולם ישנים' },
     text: { en: 'The elders on the ledges, the young ones on the floor, and one man on top of the keys. No priest sleeps in his holy garments; they lie folded by his head. Outside the locked door a Levite sleeps too.', he: 'הזקנים על הרובדים, הצעירים על הרצפה, ואיש אחד על גבי המפתחות. שום כהן אינו ישן בבגדי קודש; הם מקופלים אצל ראשו. מחוץ לדלת הנעולה ישן גם בן לוי.' },
     sources: ['Tamid 1:1', 'Middot 1:8–9', 'Yoma 69a'] },
-  { event: 'sleeping-guard', t: 'n7.51', stay: 40, act: 'pose:strike', at: [263, 251, 0], look: [257.6, 255.6, 1.4], find: { event: 'sleeping-guard', min: 0.92, lead: 8 },
+  { event: 'sleeping-guard', t: 'n7.51', stay: 40, act: 'pose:strike', at: [250.5, 254.4, 0], look: [257.6, 255.3, 1.6], find: { event: 'sleeping-guard', min: 0.92, lead: 8 },
     title: { en: 'Caught asleep', he: 'ישן על משמרתו' },
     text: { en: 'This guard did not stand up. The officer strikes him with his staff, and he may even burn his cloak. “What is that noise in the court?” people would ask. “A Levite is being beaten because he slept.” Rabbi Eliezer ben Yaakov remembered that it once happened to his own uncle.', he: 'השומר הזה לא עמד. איש הר הבית חובטו במקלו, ורשות לו לשרוף את כסותו. ״מה קול בעזרה?״ היו שואלים. ״קול בן לוי לוקה, שישן לו על משמרו״. רבי אליעזר בן יעקב סיפר שפעם אחת כך עשו לאחי אמו.' },
     sources: ['Middot 1:2', 'Rambam Beit HaBechirah 8:10'] },

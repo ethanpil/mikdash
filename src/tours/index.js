@@ -43,7 +43,7 @@ export const TOURS = [
   { id: 'menorah', group: 'topic', minutes: 2, stops: 6, cover: 4, load: () => import('./data/menorah.js'),
     title: { en: 'The Menorah and the incense', he: 'המנורה והקטורת' },
     lead: { en: 'How the incense was made and burned, and how the lamps were lit for the night.', he: 'איך הוכנה הקטורת ואיך הוקטרה, ואיך הודלקו הנרות לקראת הלילה.' } },
-  { id: 'offering', group: 'topic', minutes: 2, stops: 7, cover: 2, load: () => import('./data/offering.js'),
+  { id: 'offering', group: 'topic', minutes: 3, stops: 7, cover: 2, load: () => import('./data/offering.js'),
     title: { en: 'A person brings an offering', he: 'אדם מביא קרבן' },
     lead: { en: 'What it was like to come up with an offering of thanks or of peace.', he: 'איך היה לעלות אל המקדש עם קרבן תודה או שלמים.' } },
 ];

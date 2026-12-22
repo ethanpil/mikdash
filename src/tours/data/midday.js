@@ -2,11 +2,11 @@
 // route goes in through the Court of the Women, round the inner court and ends with the judges.
 // The people's own offerings fall at other minutes on every date: those stops wait for the next one (`find`, ../find.js).
 export default [
-  { event: 'entry-circuit', t: 'd2.3', at: [290, 226, 0], look: [262, 242, 3.5],
+  { event: 'entry-circuit', t: 'd2.55', at: [302, 220, 0], look: [321, 235, 5],
     title: { en: 'Keep to the right', he: 'דרך ימין' },
     text: { en: 'Everyone who comes up goes round by the right and leaves on the left. Only a mourner walks the other way. People meet him face to face and ask him why, and they say: “May He who dwells in this House comfort you.”', he: 'כל העולים להר הבית נכנסים דרך ימין, מקיפים ויוצאים דרך שמאל. רק אבל הולך בכיוון ההפוך. הבאים פוגשים אותו פנים אל פנים, שואלים מה לו, ואומרים לו: ״השוכן בבית הזה ינחמך״.' },
     sources: ['Middot 2:2'] },
-  { event: 'women-court', t: 'd2.6', at: [299, 337, 6], look: [285.5, 348, 8],
+  { event: 'women-court', t: 'd2.7', at: [299, 337, 6], look: [285.5, 348, 8],
     title: { en: 'The chests with a trumpet’s mouth', he: 'שלושה עשר שופרות' },
     text: { en: 'The great outer court is open to women and men alike. Thirteen chests stand in the Temple with necks shaped like a horn, narrow at the top, and on each is written what its coins are for: this year’s half shekel, birds, wood, frankincense, gold.', he: 'העזרה החיצונה הגדולה פתוחה לנשים ולגברים. שלוש עשרה תיבות עומדות במקדש, וצווארן כשופר, צר מלמעלה. על כל אחת כתוב לאן הולך הכסף שבה: שקלים של השנה, קינים, עצים, לבונה, זהב.' },
     sources: ['Shekalim 6:5', 'Middot 2:5'] },
@@ -18,7 +18,8 @@ export default [
     title: { en: 'Mothers at the gate', he: 'יולדות בשער' },
     text: { en: 'A woman who has had a child comes to this gate with a pair of birds. Once the price of a pair rose to a gold coin. Rabban Shimon ben Gamliel swore he would not sleep that night until it came down, and by evening it stood at a quarter of a silver one.', he: 'אישה שילדה באה אל השער הזה עם זוג עופות. פעם עלה מחיר הזוג לדינר זהב. נשבע רבן שמעון בן גמליאל שלא ילין הלילה עד שיוזל, ובו ביום עמד המחיר על רבע דינר כסף.' },
     sources: ['Sotah 1:5', 'Vayikra 12:6–8', 'Keritot 1:7'] },
-  { event: 'seals-sale', t: 'd3.6',
+  { event: 'seals-sale', t: 'd3.6', stay: 30, act: 'pose:carry_limbs',
+    find: { in: 'chambers-daily', moment: 'sealsDay.buyers.mark', lead: 76 },
     title: { en: 'Wine for a seal', he: 'חותם תמורת יין' },
     text: { en: 'With many offerings go flour, oil and wine. The visitor pays Yochanan at one desk and gets a seal; he hands it to Achiyah at the other and gets what he needs. The day’s date is on it, so nobody can keep a seal until prices rise.', he: 'עם קרבנות רבים באים סולת, שמן ויין. הבא משלם ליוחנן שעל החותמות ומקבל חותם, ומוסר אותו לאחיה שעל הנסכים ומקבל ממנו את הנסכים. שם היום כתוב עליו, כדי שלא ישמור אדם חותם עד שיתייקר.' },
     sources: ['Shekalim 5:4–5', 'Bartenura on Shekalim 5:5'] },
