@@ -260,14 +260,14 @@ function concertKohanim(ctx, P, W, D, c) {
     S.until(c.pickJug - 0.1, { pose: 'stand', heading: 90, sway: 8, seed: SEED + 230 });
     S.act(0.06, { pose: 'reach_down', phase: [0, 0.42], heading: 85 });
     S.act(0.06, { pose: 'reach_down', phase: [0.7, 1], props: ['wine_jug:wine/0.9', null] });
-    S.shift([R.west, wineOnRamp[1] + 0.4, R.kevZ(wineOnRamp[1] + 0.4)], 0.05, { heading: 0 });
+    S.shift([R.west, wineOnRamp[1] + 0.4, R.kevZ(wineOnRamp[1] + 0.4)], 0.12, { heading: 0 });
     // up the ramp and to the left, to the SW horn — he will come back on his heel (Zevachim 6:3; Sukkah 4:9)
     S.walk([[R.west, R.head - 0.8, A.ZT], [R.west, R.head + 0.8, A.ZT], [A.wk.W + 1.9, A.wk.S + 0.2, A.ZT], c.kg ? A.wineAt : pourAt], { speed: 0.9 });
     if (c.kg) {
       S.until(T.L0 - 0.3, { pose: 'stand', face: A.pourAt, sway: 4, seed: SEED + 231 });
       S.act(0.6 / 15, { pose: 'give', phase: [0, 0.6], face: A.pourAt });
       S.act(0.4 / 15, { pose: 'give', phase: [0.6, 1], face: A.pourAt, props: null });
-      S.shift([A.wineAt[0] + 0.3, A.wineAt[1] - 0.45, A.ZT], 0.05);
+      S.shift([A.wineAt[0] + 0.3, A.wineAt[1] - 0.45, A.ZT], 0.09);
       S.until(pourDone + 0.1, { pose: 'stand', face: A.cupsC, sway: 3, seed: SEED + 232 });
     } else {
       S.until(cym0 - sec(4), { pose: 'stand', heading: 180, sway: 2, seed: SEED + 233 });

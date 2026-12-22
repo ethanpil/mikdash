@@ -10,6 +10,7 @@
 // groupSpot, facing west) at muchni.t0 − 0.8.
 //
 // Sources: Middot 1:6–9; Tamid 1:1–3; Rambam BhB 8:5–7, 8:11–12; Yoma 22a, 25a. Minutes and spots: reconstruction ⚙.
+import { nightFork, toolStand, TOOL_H, takenOut, clearOut } from './forks.js';
 import { wrap, span, rand, clamp } from '../../lib/core.js';
 import { CUE_LEAD } from '../../lib/cue.js';
 import { Track, SitePath, downHoldUp, lotHand, win, hTo, cycles, ramp } from './util.js';
@@ -1075,6 +1076,16 @@ function geviniEps(P, T, ctx) {
 }
 
 // --------------------------------------------------------------------------------------------------- the altar crew
+/** to the vessels by the ramp's west for a fork, and back to the ramp's foot */
+function forkUp(tr, i) {
+  const q = nightFork(i), at = toolStand(q);
+  tr.walk([[206.3, 274.3, 16], [203.6, 277.6, 16], [203.6, at[1], 16], at], { speed: WALK });
+  tr.hold(0.12, { h: TOOL_H, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d) });
+  tr.forkAt = tr.now();
+  tr.hold(0.1, { h: TOOL_H, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d), prop: 'fork' });
+  tr.walk([[203.6, at[1] - 0.8, 16], [203.6, 277.6, 16], [206.3, 274.3, 16]], { speed: WALK, prop: 'fork' });
+}
+
 /**
  * The altar through the evening and the night (altar-night): who is on the altar when; where each hands over to the
  * Moked. Weekday: four kohanim until midnight bring up the last limbs and fats and tend the pile with forks (Tamid 2:1;
@@ -1092,11 +1103,17 @@ function altarPlan(P, T, M, A, altarAtNight) {
   const toMokedGate = [...round, [M.cx + 1.4, 384, Z16], [M.cx + 1.4, M.pish[1] + 3, M.Z]];
   const st = A.stations;
   const R = (k0, k1, k2) => rand(0x6a17, k0, k1, k2);
+  clearOut();
+  let dryRun = null;
+  const wrapMin = (t) => ((t % DAY) + DAY) % DAY;
   const forkDown = (tr, i = 0) => {
     tr.walk([A.downTop, A.downFoot], { speed: WALK, prop: 'fork' });
-    tr.walk([[A.forkRest[0] + 0.6 * (i - 1.5) + 1.1, A.forkRest[1] + 0.2, Z16]], { speed: WALK, prop: 'fork' });
-    tr.hold(0.12, { h: 270, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d), prop: 'fork' });   // the fork laid with the vessels ⚙
-    tr.hold(0.08, { h: 270, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d) });
+    const q = nightFork(i), at = toolStand(q);
+    tr.walk([[206.3, 274.3, Z16], [203.6, 277.6, Z16], [203.6, at[1], Z16], at], { speed: WALK, prop: 'fork' });
+    tr.hold(0.12, { h: TOOL_H, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d), prop: 'fork' });   // the fork laid with the vessels ⚙
+    if (tr !== dryRun) takenOut(q, wrapMin(tr.forkAt ?? 0), wrapMin(tr.now()));
+    tr.hold(0.08, { h: TOOL_H, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d) });
+    tr.walk([[203.6, at[1] - 0.8, Z16], [203.6, 277.6, Z16], [206.3, 274.3, Z16]], { speed: WALK });
   };
 
   // ---------- the evening (weekday / Friday / Shabbat)
@@ -1133,10 +1150,8 @@ function altarPlan(P, T, M, A, altarAtNight) {
       // out of Beit HaMoked by its gate (open by day), round the altar's east to the vessels by the ramp's west foot for
       // a fork, then up the ramp's east half (Zevachim 6:3: up on the right) to a station by the pile ⚙
       const tr = new Track(E0 - CREW_LEAD + 0.3 * i, [GI[0] - 0.6 + 0.4 * i, GI[1] + 0.4, M.Z], 180, 'altar', 'k');
-      const rest = [A.forkRest[0] + 0.6 * (i - 1.5), A.forkRest[1] + 0.2, Z16];
-      tr.walk([[GO[0] - 0.6 + 0.4 * i, GO[1], Z16], ...[...round].reverse().slice(0, -1), [A.xW + 1.2, A.yFoot - 1.6, Z16], [rest[0] + 1.1, rest[1], Z16]], { speed: WALK });
-      tr.hold(0.12, { h: 270, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d) });
-      tr.hold(0.1, { h: 270, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d), prop: 'fork' });
+      tr.walk([[GO[0] - 0.6 + 0.4 * i, GO[1], Z16], ...[...round].reverse().slice(0, -1), [A.xW + 1.2, A.yFoot - 1.6, Z16]], { speed: WALK });
+      forkUp(tr, i);
       tr.walk([[x, A.yFoot - 1.8 - 0.5 * i, Z16], [x, A.yFoot + 0.6, A.rampZ(A.yFoot + 0.6)], [x, A.yHead + 0.8, A.Zt]], { speed: WALK, prop: 'fork' });
       const home = [0, 2, 1, 3][i] ?? 0;
       let sIdx = pick([home, ...near(home)], tr.now(), tr.now() + 2.5) ?? home;
@@ -1204,6 +1219,7 @@ function altarPlan(P, T, M, A, altarAtNight) {
         tr.until(T.late[0], { pose: 'stand', prop: 'fork' });
         leave();
         visits(tr, A, DAY);
+        takenOut(nightFork(0), wrapMin(tr.forkAt), DAY);      // (his round goes on past midnight: the small hours' track lays it by)
         out.episodes[key] = [tr.episode()];
         return;
       }
@@ -1223,7 +1239,7 @@ function altarPlan(P, T, M, A, altarAtNight) {
   // the altar so as to reach the Beit HaTevilah at his place in the immersions (P.immArrive.y0)
   if (altarAtNight) {
     const dry = new Track(0, A.waitAt, 0, 'altar', 'k');
-    forkDown(dry, 0);
+    dryRun = dry; forkDown(dry, 0);
     dry.walk(toWicket, { speed: WALK });
     const toWicketMin = dry.now();
     const leave = P.immArrive.y0 - toWicketMin - P.descentFromWicket;
@@ -1273,10 +1289,8 @@ function shabbatDay(T, M, A, out, round, forkDown) {
     who.forEach((key, i) => {
       // out of the hall by the Moked gate, round the altar's east to the vessels by the ramp's west foot for a fork
       const tr = new Track(t + 0.3 * i, [M.cx + 0.6 - 1.2 * i, GI[1] + 1.6, M.Z], 180, 'altar', 'k');
-      const rest = [A.forkRest[0] + 0.6 * (i - 1.5), A.forkRest[1] + 0.2, Z16];
-      tr.walk([...fromMoked, [A.xW + 1.2, A.yFoot - 1.6, Z16], [rest[0] + 1.1, rest[1], Z16]], { speed: WALK });
-      tr.hold(0.12, { h: 270, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d) });
-      tr.hold(0.1, { h: 270, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d), prop: 'fork' });
+      tr.walk([...fromMoked, [A.xW + 1.2, A.yFoot - 1.6, Z16]], { speed: WALK });
+      forkUp(tr, i);
       const x = A.xE + (i % 2 ? 1.2 : -1.2);
       tr.walk([[x, A.yFoot - 1.8 - 0.5 * i, Z16], [x, A.yFoot + 0.6, A.rampZ(A.yFoot + 0.6)], [x, A.yHead + 0.8, A.Zt]], { speed: WALK, prop: 'fork' });
       // at the pile: its south side first (seen from the ramp's top), the second man at its east

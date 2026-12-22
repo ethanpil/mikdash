@@ -337,7 +337,7 @@ export class FreeProps {
     }
     return list[i];
   }
-  /** replace the plan: items [{ name, show, keys }] */
+  /** replace the plan: items [{ name, show, keys, unless? (t) → true while it is not there }] */
   setPlan(items) {
     const count = new Map();
     this.items = items.map((it) => {
@@ -353,7 +353,7 @@ export class FreeProps {
     for (let i = 0; i < this.items.length; i++) {
       const it = this.items[i], s = it.slot;
       if (!s.a) continue;
-      const on = it.show ? within(t, it.show[0], it.show[1]) : true;
+      const on = (it.show ? within(t, it.show[0], it.show[1]) : true) && !it.unless?.(t);
       if (on) {
         const k = keyAt(it.keys, t, it.show ? it.show[0] : it.keys[0].t);
         if (k) this._place(s, k);

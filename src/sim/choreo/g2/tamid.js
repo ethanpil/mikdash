@@ -558,6 +558,8 @@ export function buildTamid(ctx, P, cfg) {
       const [x, y] = restOf(nm, [sp[0], sp[1], 0], 270, 0, false, names.length > 1 ? (j ? -1 : 1) : 0).at;
       items.push({ name: nm, show: [tLaid[k], null], keys: [{ t: tLaid[k], X: x, Y: y, Z: R.kevZ(y) + 0.02, h: 270 + jit(SEED, 5, 'ph', k * 2 + j) }], part: k });
     });
+    // he steps back and stands behind what he laid; the row is free for the two who salt it
+    if (k !== 6 && k !== 7) { s.walk([[sp[0] + 1.75, sp[1] + 0.1, R.kevZ(sp[1] + 0.1)]], { speed: 0.6 }); s.act(0.03, { pose: 'stand', heading: 270 }); }
   }
   // and salted them (Tamid 4:3 "and they salted them"): everything that goes on the altar is salted except the wine of
   // the libations, the blood and the wood (Rambam Isurei Mizbeach 5:11; Menachot 20b) — the limbs, the innards, the
@@ -566,15 +568,15 @@ export function buildTamid(ctx, P, cfg) {
   let tSalted = 0;
   for (const k of [6, 7]) {
     const s = crew[slotOf(k)];
-    const ys = saltAt[1] + 0.9;
-    s.walk([[spot(k)[0], ys, R.kevZ(ys)]], { speed: SPEED.slow });
+    const ys = saltAt[1] + (k === 6 ? 1.2 : -0.1);
+    s.walk([[spot(k)[0], ys, R.kevZ(ys)], [saltAt[0] + 1.0, ys, R.kevZ(ys)]], { speed: SPEED.slow });
     s.act(0.1, { pose: 'bow', phase: [0, 0.4], face: saltAt });
     s.act(0.08, { pose: 'bow', phase: [0.7, 1], face: saltAt, props: [null, 'salt'] });
     const qs = k === 6 ? [3, 2, 1, 0] : [7, 6, 5, 4];
     for (const q of qs) {
       const sp = spot(q);
       s.walk([[sp[0], sp[1], R.kevZ(sp[1])]], { speed: SPEED.slow, props: [null, 'salt'] });
-      s.act(0.1, { pose: 'salt', heading: 270, props: [null, 'salt'] });
+      s.act(0.1, { pose: 'salt', heading: 270, turn: 0.02, props: [null, 'salt'] });
     }
     tSalted = Math.max(tSalted, s.now());
   }
@@ -588,7 +590,7 @@ export function buildTamid(ctx, P, cfg) {
   };
   for (let k = 0; k < 9; k++) {
     const s = crew[slotOf(k)];
-    s.until(Math.max(s.now(), tSalted + 0.05 + 0.06 * k), { pose: 'stand', heading: 90, sway: 8, seed: SEED + 110 + k });
+    s.until(Math.max(s.now(), tSalted + 0.05 + 0.06 * k), { pose: 'stand', heading: 270, sway: 8, seed: SEED + 110 + k });
     s.walk([[R.west + 2.4, s.cur[1] - 1.0, R.kevZ(s.cur[1] - 1.0)], [R.west + 2.4, R.foot, R.z(R.foot)], [R.west + 1.8, R.foot - 1.4, Z]], { speed: SPEED.walk });
     if (cfg.after === 'gazit') s.walk([...P.way.westUp, [P.apronX, 321, Z], ...[...P.way.gazitToNW].reverse(), gz.door, gz.inside], { speed: SPEED.walk });
     else {

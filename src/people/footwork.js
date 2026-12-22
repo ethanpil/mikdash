@@ -20,6 +20,9 @@ const _pb = new Map();
 const builder = (rig) => { const k = rig.key || rig.type; let P = _pb.get(k); if (!P || P.rig !== rig) _pb.set(k, (P = new PoseBuilder(rig))); return P; };
 const yawOf = (q) => { _k.set(0, 0, -1).applyQuaternion(q); return Math.atan2(-_k.x, -_k.z); };
 
+// (where he is drawn: a man who gives way stands a little aside of his script's place — giveway.js)
+const _pl = new Vector3();
+const placeOf = (a) => { _pl.copy(a.object3D.position); _pl.x += a.gx || 0; _pl.z += a.gz || 0; return _pl; };
 const foot = () => ({ x: 0, z: 0, yaw: 0, sx: 0, sz: 0, syaw: 0, k: -1, y0: 0, lx: 0, lz: 0, lyaw: 0, T: 0.4 });
 
 /**
@@ -30,7 +33,7 @@ const foot = () => ({ x: 0, z: 0, yaw: 0, sx: 0, sz: 0, syaw: 0, k: -1, y0: 0, l
 export function stridePhase(a, clip, phase, S, dt) {
   const w = a._fw;
   if (!w) return phase;
-  const p = a.object3D.position, yaw = a.object3D.rotation.y, dx = p.x - w.x, dz = p.z - w.z, d = Math.hypot(dx, dz);
+  const p = placeOf(a), yaw = a.object3D.rotation.y, dx = p.x - w.x, dz = p.z - w.z, d = Math.hypot(dx, dz);
   if (w.clip !== clip || dt <= 0 || d > JUMP || d > (isRun(clip) ? 4.5 : 2.6) * dt + 0.02) { w.clip = clip; w.sp = phase; w.dp = 0; return phase; }
   w.dp += (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / S - (phase - w.sp - Math.round(phase - w.sp));
   w.sp = phase;
@@ -44,7 +47,7 @@ export function stridePhase(a, clip, phase, S, dt) {
  * placeFeet with the pose). dt: real seconds.
  */
 export function watchFeet(a, loco, run, dt) {
-  const o = a.object3D, p = o.position, yaw = o.rotation.y;
+  const o = a.object3D, p = placeOf(a), yaw = o.rotation.y;
   let w = a._fw;
   if (!w) { a._fw = w = { x: p.x, y: p.y, z: p.z, yaw, on: false, still: 0, w: 1, vx: 0, vz: 0, r: 0, L: foot(), R: foot(), px: p.x, pz: p.z, pyaw: yaw, fresh: false, clip: null, sp: 0, dp: 0, loco, run, halt: 0 }; return false; }
   const dx = p.x - w.x, dz = p.z - w.z, dyaw = wrapPi(yaw - w.yaw);

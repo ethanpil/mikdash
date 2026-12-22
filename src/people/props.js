@@ -2871,11 +2871,11 @@ for (const [poses, names] of [
   [held('hold_blade'), ['knife', 'knife_flay', 'razor']],
   [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'taper', 'sudar', 'cymbal', 'lot']],
   [held('hold_over'), ['magrefah', 'fork']],
-  [held('hold_tool'), ['keys', 'bird_cage', 'bird_cage_pigeons']],
+  [held('hold_tool'), ['keys', 'migbaat', 'bird_cage', 'bird_cage_pigeons']],
   [held('hold_palm'), ['salt', 'coins', 'bread_piece', 'wipe_cloth']],
   [held('torch'), ['torch']],
   [held('carry_limb'), ['dove_held', 'measure']],
-  [held('carry'), ['scroll', 'migbaat', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'lamb_carcass', 'lamb_dead']],
+  [held('carry'), ['scroll', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'lamb_carcass', 'lamb_dead']],
   [held('carry_shoulder'), ['log', 'hide', 'hide_goat']],
 ]) for (const k of names) PROPS[k].poses = { ...poses, ...PROPS[k].poses };
 

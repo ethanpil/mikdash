@@ -7,7 +7,7 @@ import { SITE } from '../../data/site.js';
 import { clamp } from './core.js';
 
 const LIMB = /^(limb|entrails|eimurim|solet$|chavitin$)/, LONG = /^(log|gizrin|branch|fork|magrefah|torch|shovel)/;
-const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : '');
+const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|fork)$/.test(n || '') ? '_tool' : '');
 const isReach = (st) => /^(reach_(down|table)|give)$/.test(st.pose || '');
 /** a part of a bow is no bow: it is a man bending to set down or take up (a whole one, [0, 1] or left to itself, is) */
 const PART = (ph) => typeof ph === 'number' || (Array.isArray(ph) && Math.abs(ph[1] - ph[0]) < 0.75);
@@ -21,7 +21,7 @@ export const handPose = (pose, phase, tz) => (pose === 'bow' && PART(phase) ? (t
  */
 /** gestures of the hands: played at a man's own pace */
 export const isGesture = (pose) => GESTURE.has(pose);
-const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_pan', 'strike', 'lay_heavy', 'toss_heavy', 'give', 'give_limb', 'give_limbs', 'give_out', ...['down', 'table'].flatMap((w) => ['', '_pan', '_kaf', '_limb', '_limbs'].map((s) => `reach_${w}${s}`))]);
+const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_pan', 'strike', 'lay_heavy', 'toss_heavy', 'give', 'give_limb', 'give_limbs', 'give_out', ...['down', 'table'].flatMap((w) => ['', '_pan', '_kaf', '_limb', '_limbs', '_tool', '_tool_by'].map((s) => `reach_${w}${s}`))]);
 export function gesturePhase(pose, a, b, elMin, dMin) {
   const even = a + (b - a) * (dMin > 1e-9 ? clamp(elMin / dMin) : 1);
   if (!GESTURE.has(pose)) return even;
@@ -42,6 +42,7 @@ export function fitReaches(steps) {
     let sfx = '';
     for (let q = i; q <= j && !sfx; q++) { const p = steps[q].props; if (p) sfx = SUFFIX(baseProp(p[0]), baseProp(p[1])); }
     if (steps[i].pose === 'give' && !/^_limb/.test(sfx)) sfx = '';
+    if (sfx === '_tool' && steps[i].props?.some((n) => SUFFIX(baseProp(n)) === '_tool')) sfx = '_tool_by';      // laid by, not taken up
     if (sfx) for (let q = i; q <= j; q++) steps[q].pose += sfx;
     i = j;
   }
@@ -109,11 +110,12 @@ export function fitVessels(views, alt = SITE.elements['altar.yesod'].box) {
 
 /**
  * Where a thing lies when a man at pos [X, Y, Z] facing heading (deg) sets it down or takes it up with reach_down or
- * reach_table: { at: [X, Y, Z], h } — a basin straight before him, a pan and the ladle with their handles to his hand.
+ * reach_table: { at: [X, Y, Z], h } — a basin straight before him, a pan and the ladle with their handles to his hand, a
+ * long shovel or fork across before him with its head to his right.
  * z: the height it stands on (his own floor by default). side: 1 / -1 = the one of two limbs in his right / left hand.
  */
 export function restOf(prop, pos, heading, z = pos[2], table = false, side = 0) {
-  const s = SUFFIX(baseProp(prop)), fwd = (table ? 0.15 : 0) + (s === '_pan' ? 0.555 : s === '_kaf' ? 0.57 : s === '_limb' ? 0.47 : 0.41), right = side ? 0.17 * side : s === '_pan' || s === '_kaf' ? 0.1 : 0;
+  const s = SUFFIX(baseProp(prop)), fwd = (table ? 0.15 : 0) + (s === '_pan' ? 0.555 : s === '_kaf' ? 0.57 : s === '_limb' ? 0.47 : s === '_tool' ? 0.36 - (table ? 0.01 : 0) : 0.41), right = side ? 0.17 * side : s === '_pan' || s === '_kaf' || s === '_tool' ? 0.1 : 0;
   const a = (heading * Math.PI) / 180, sn = Math.sin(a), cs = Math.cos(a);
   return { at: [pos[0] + (sn * fwd + cs * right) / AMAH_M, pos[1] + (cs * fwd - sn * right) / AMAH_M, z], h: heading };
 }

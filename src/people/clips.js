@@ -1490,6 +1490,23 @@ for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36
     };
   }
 }
+// '_tool': a long shovel or fork, which lies across before him, its head to his right: the fist over the end of its shaft,
+// and up over his shoulder (hold_over); '_tool_by': down from his shoulder, laid by, and up with his hand empty
+for (const by of [false, true]) for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.05, -0.55, -38, -34, -22, 0.2, -0.36], ['reach_table', 0.8, -0.06, -14, -18, -9, 0.05, -0.5]]) {
+  SERVICE_CLIPS[`${name}_tool${by ? '_by' : ''}`] = {
+    frames: 32, loop: false, rate: 1 / 4, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, e = smooth(0, 0.38, ph) * (1 - smooth(0.68, 0.98, ph)), d = smooth(0, 0.8, e);
+      stance(P, r, { noLegs: true, dy: dy * k * e, pz: pz * k * e, pp: pp * e, lean: ln * e, chest: ch * e, cy: 6 * e, neck: 8 * e, head: -6 * e });
+      for (const [s, sg] of [['r', 1], ['l', -1]]) { const w = r.dims.hipX * 1.02 + 0.012; P.leg(s, V(sg * (w + 0.05 * e * (dy < -0.2) * k), r.dims.ankleY, -0.03 * e * k), { yaw: 7, knee: [sg * 0.35 * e, 0.3 * e, -1] }); }
+      // his hand empty at his side at one end of it, at his shoulder with the shaft at the other
+      const bare = by ? ph > 0.55 : ph < 0.55, at = V(0.1 * k, y * k, z * k);
+      if (bare) fist(P, r, 'r', V(0.215 * k, r.dims.H * 0.46, -0.05 * k).lerp(at, e), V(-0.25, 0, -1).lerp(V(-1, 0, -0.05), d), V(-0.15, -1, 0).lerp(V(0, -0.45, -1), d), { curl: 44 + 41 * e, icurl: 38 + 42 * e, thumb: 26 + 14 * e, elbow: [0.45, -0.8, 0.35] });
+      else fist(P, r, 'r', V(0.175 * k, r.dims.H * 0.735, -0.27 * k).lerp(at, e), V(0, -0.72, -0.7).lerp(V(-1, 0, -0.05), d), V(-0.35, 0.7, -0.62).lerp(V(0, -0.45, -1), d), { elbow: [0.45, -0.8, 0.35] });
+      armHang(P, 'l', { flex: 6 + 34 * e, elbow: 16 + 26 * e });
+    },
+  };
+}
 // '_limbs': one on each palm, the hands worked under them; '_limb': one on both (the carrier's grips, Tamid 4:3)
 for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.055, -0.55, -38, -34, -22, 0.2, -0.36], ['reach_table', 0.82, -0.04, -12, -16, -8, 0.05, -0.5]]) {
   for (const one of [false, true]) SERVICE_CLIPS[name + (one ? '_limb' : '_limbs')] = {

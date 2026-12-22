@@ -24,6 +24,7 @@ import { Script, runScripts, FreeProps, movableCall, playerNear, win, walkMin, j
   since, within, wrap, smooth } from './g2/lib.js';
 import { places, rampUp, rampDown, circuit } from './g2/places.js';
 import { pmLogs } from './g2/tamid.js';
+import { toolStand, toolRest, TOOL_H, isOut } from './g1/forks.js';
 import { cueAt, crossed, CUE_LEAD } from '../lib/cue.js';
 import { rand } from '../lib/core.js';
 import { followView, bearingTo } from '../lib/watch.js';
@@ -180,7 +181,7 @@ function plan(ctx, sim, state) {
   const shabbat = ctx.time?.dayType === 'shabbat';
   const tap = A.tap.center;
   const tWheel = MU[0] + CUE_LEAD;        // the creak: the event's headline moment (CUE_LEAD after its start)
-  const tools = toolSpots(P);
+  const tools = toolSpots();
   const stack = stackSpots();
   const limbs = leftoverLimbs(A);
   const limbKeys = limbs.map((l) => [{ t: MU[0] - 2.5, ...l.pile }]);
@@ -363,7 +364,7 @@ function plan(ctx, sim, state) {
       // the logs (Tamid 2:3)
       const c = CARRIERS.indexOf(i);
       for (let k = 0; k < TRIPS; k++) {
-        s.until(GP[0] + 0.15 + c * 0.32 + k * 2.6, { pose: fork ? 'stoke' : 'sweep', face: tap, props: k === 0 ? TOOL : null });
+        s.until(GP[0] + 0.15 + c * 0.32 + k * 2.6, { pose: k ? 'stand' : fork ? 'stoke' : 'sweep', face: tap, props: k === 0 ? TOOL : null });
         s.walk(toHeadW(s.cur), { speed: SPEED.walk, props: k === 0 ? TOOL : null });
         const dx = R.west + jit(SEED, 0.5, 'dx', i * 3 + k);
         s.walk(rampDown(P, dx), { speed: 1.1, props: k === 0 ? TOOL : null });
@@ -387,16 +388,18 @@ function plan(ctx, sim, state) {
         s.walk(rampUp(P, lx), { speed: SPEED.ramp, pose: 'carry_shoulder_walk', props: LOG });
         if (FIG.includes(i) && k === TRIPS - 1) {
           // "they chose fine fig wood from there for the second pile, for the incense" (Tamid 2:5)
-          s.walk([[A.wk.E, A.wk.S, ZT], ...circuit(P, 'ne', 'sw'), [A.incenseAt[0], A.wk.S, ZT], A.incenseAt], { speed: SPEED.walk, pose: 'carry_shoulder_walk', props: LOG });
+          const e = 0.9 * FIG.indexOf(i), inc = [A.incenseAt[0] + e, A.incenseAt[1] - e, ZT];      // the two of them side by side
+          s.walk([[A.wk.E, A.wk.S, ZT], ...circuit(P, 'ne', 'sw'), [A.incenseAt[0], A.wk.S, ZT], inc], { speed: SPEED.walk, pose: 'carry_shoulder_walk', props: LOG });
           s.act(0.15, { pose: 'toss', phase: [0, 1], heading: 225, props: LOG });
           lay.push([s.now(), 'incense']);
-          s.act(0.5, { pose: 'stoke', heading: 225 });
+          s.act(0.5, { pose: 'stand', heading: 225 });
         } else {
           const face = [A.wk.E - 0.5, A.great.min[1] + 0.8 + ((c * 2 + k) % 6) * 1.25, ZT];
           s.walk([[A.wk.E, A.wk.S, ZT], face], { speed: SPEED.slow, pose: 'carry_shoulder_walk', props: LOG });
           s.act(0.15, { pose: 'toss', phase: [0, 1], heading: 270, props: LOG });
           lay.push([s.now(), 'great']);
-          s.walk(circuit(P, 'ne', 'sw'), { speed: SPEED.walk });
+          // (each to his own place on the south walkway, till it is his turn to go down again)
+          s.walk([...circuit(P, 'ne', 'sw'), [A.wk.W + 1.3 * c, A.wk.S, ZT]], { speed: SPEED.walk });
         }
       }
       s.walk([[A.wk.W, s.cur[1], ZT], [A.wk.W, A.wk.N, ZT], waitSpot(c)], { speed: SPEED.walk });
@@ -508,7 +511,7 @@ function plan(ctx, sim, state) {
   });
   for (const tool of tools) {
     const rest = tool.drop ?? SP[1] + 2;
-    items.push({ name: tool.name, show: [wrap(rest), wrap(tool.pick ?? MU[0])], keys: [{ t: wrap(rest), X: tool.at[0], Y: tool.at[1], Z: tool.at[2], h: tool.h }] });
+    items.push({ name: tool.name, unless: tool.name === 'fork' ? (t) => isOut(tool.i, t) : null, show: [wrap(rest), wrap(tool.pick ?? MU[0])], keys: [{ t: wrap(rest), X: tool.at[0], Y: tool.at[1], Z: tool.at[2], h: tool.h }] });
   }
   const limbEnd = shabbat ? (ctx.time?.zmanim?.sunset ?? 1020) + SHABBAT_LIMB_END : null;
   limbs.forEach((l, j) => {
@@ -573,29 +576,23 @@ function sanctify(s, heading, min = 0.55) {
 
 function pickTool(s, tool) {
   s.walk([tool.stand], { speed: SPEED.walk });
-  s.act(0.1, { pose: 'bow', phase: [0, 0.45], heading: 270 });
+  s.act(0.1, { pose: 'bow', phase: [0, 0.45], heading: 180 });
   tool.pick = s.now();
-  s.act(0.08, { pose: 'bow', phase: [0.7, 1], heading: 270, props: [tool.name, null] });
+  s.act(0.08, { pose: 'bow', phase: [0.7, 1], heading: 180, props: [tool.name, null] });
 }
 
 function dropTool(s, tool) {
-  s.act(0.1, { pose: 'bow', phase: [0, 0.45], heading: 270, props: [tool.name, null] });
+  s.act(0.1, { pose: 'bow', phase: [0, 0.45], heading: 180, props: [tool.name, null] });
   tool.drop = s.now();
-  s.act(0.08, { pose: 'bow', phase: [0.7, 1], heading: 270 });
+  s.act(0.08, { pose: 'bow', phase: [0.7, 1], heading: 180 });
 }
 
-/** the shovels and forks lying side by side on the pavement west of the tables and of the way past them, east of the
- *  amah's open channel — with the service vessels (Shekalim 6:4) ⚙; each taken up from the east */
-function toolSpots(P) {
-  const t = P.tables.silver;
-  const out = [];
-  const x0 = Math.max(200.8, t.min[0] - 4.05), y = t.max[1] + 0.6;
-  for (let i = 0; i <= NB; i++) {
+/** the shovels and forks where they are kept (g1/forks.js, with those the night's men take) */
+function toolSpots() {
+  return Array.from({ length: NB + 1 }, (_, i) => {
     const name = i === NB || i % 2 === 1 ? 'fork' : 'magrefah';
-    const X = x0 + 0.19 * i;
-    out.push({ name, at: [X, y, 16.02], h: jit(SEED, 4, 'th', i), stand: [203.3, y - 1.4 + 0.35 * i, 16], pick: null, drop: null });
-  }
-  return out;
+    return { i, name, at: toolRest(i, name), h: TOOL_H + jit(SEED, 3, 'th', i), stand: toolStand(i), pick: null, drop: null };
+  });
 }
 
 /**
@@ -613,12 +610,12 @@ function stackSpots() {
     const pile = j % 2, level = per - 1 - Math.floor(j / 2);     // taken from the top
     const X = 230.9 + jit(SEED, 0.06, 'sx', j), Y0 = 276.7 + pile * 2.15 + jit(SEED, 0.06, 'sy', j);
     if (j >= nb) {
-      out.push({ name: 'log', X, Y: Y0, Z: 16 + BOARD * level, h: 90 + jit(SEED, 7, 'sh', j), stand: [X - 1.3, Y0, 16], pick: null });
+      out.push({ name: 'log', X, Y: Y0, Z: 16 + BOARD * level, h: 90 + jit(SEED, 7, 'sh', j), stand: [X - 1.3, Y0 + (Math.floor(j / 2) % 2 ? 0.55 : -0.55), 16], pick: null });
       continue;
     }
     const q = level - 2, layer = Math.floor(q / 3), pos = q % 3;   // above the two boards
     const Y = Y0 + (pos - 1) * 0.27 + (layer ? 0.135 : 0);
-    out.push({ name: BRANCH, X, Y, Z: 16 + 2 * BOARD + layer * BR * 0.8, h: 90 + jit(SEED, 7, 'sh', j), stand: [X - 1.3, Y0, 16], pick: null });
+    out.push({ name: BRANCH, X, Y, Z: 16 + 2 * BOARD + layer * BR * 0.8, h: 90 + jit(SEED, 7, 'sh', j), stand: [X - 1.3, Y0 + (Math.floor(j / 2) % 2 ? 0.55 : -0.55), 16], pick: null });
   }
   return out;
 }

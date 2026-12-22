@@ -172,8 +172,6 @@ export function altarPlaces(ctx) {
   // the one kohen's place between his turnings after midnight: on the altar top south of the pile, back from its heat,
   // facing it with his fork (in the ramp-top view) ⚙
   A.waitAt = [gx - 0.4, g.min[1] - 4.6, Zt];
-  // the forks are kept with the vessels by the ramp's west foot (terumat-hadeshen's tools; Tamid 2:1) ⚙
-  A.forkRest = [xW - 1.4, yFoot - 0.6, zFoot];
   return A;
 }
 

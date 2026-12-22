@@ -32,8 +32,10 @@ const place = (f, p) => { const a = (-f.h * Math.PI) / 180, c = Math.cos(a), s =
 const pose = (f) => { const P = pb(f.rig); P.reset(); f.C.fn(P, f.rig, Number.isNaN(f.phase) ? 0 : f.phase); return P; };
 const palm = (f, s) => { const P = pose(f), w = P.world(P.i(`hand_${s}`)); return place(f, new Vector3(0, -0.08, 0).applyQuaternion(w.q).add(w.p)); };
 const STEPS = await S.load('/src/people/footwork.js').then(() => true, () => false);   // footwork.js: he steps round where he stands
+const GW = await S.load('/src/people/giveway.js').catch(() => null);                                // giveway.js: they give way to each other
 const wrapd = (x) => x - Math.round(x), angd = (a) => ((a + 540) % 360) - 180;
 const TOOL = /^(knife|razor|fork|torch|trumpet|magrefah|taper|staff|key)/;
+const later = [], HANDS = /reach|toss|give|receive|scoop|lift_mitre|hold_legs|lay_|flay|rinse|throw|cup_hands|kneel/;
 const seen = new Set(), prev = new Map(), tick = new Map();
 let samples = 0;
 const t0 = Date.now();
@@ -74,15 +76,27 @@ for (let t = T0; t < T1; t += STEP) {
       const near = (L) => L.some((p) => p.name.replace(/_open|_l$/, '') === name.replace(/_open|_l$/, '') && Math.hypot(p.x - w.x, p.y - w.y, p.z - w.z) < 0.75);
       const hands = (L) => L.some((g) => g.slot !== f.slot && !g.animal && (g.prop?.name === name || g.prop2?.name === name) && Math.hypot(g.x - f.x, g.z - f.z) < 1.7);
       if (near(FP) || near(tick.get('fp') || []) || hands(A) || hands(tick.get('A') || [])) continue;
-      flag(/reach|toss|give|receive|scoop|lift_mitre|hold_legs|lay_/.test(q.f.clip + f.clip) ? 'unseen' : 'appears', { ...f, clip: `${q.f.clip}>${f.clip}`, prop: { name: a || '-' }, prop2: { name: c || '-' } }, t, 1);
+      later.push([{ ...f, slot: f.slot, clip: `${q.f.clip}>${f.clip}`, prop: { name: a || '-' }, prop2: { name: c || '-' } }, q.t, t]);
     }
     prev.set(f.slot, { t, f });
   }
   tick.set('fp', FP); tick.set('A', A);
+  if (GW) {
+    GW.begin();
+    for (const f of people) f._gi = GW.add(f.x, f.y, f.z, (-f.h * Math.PI) / 180, GW.yields({ stride: f.C.stride, name: f.clip }));
+    GW.giveWay();
+    for (const f of people) { f.x += GW.OX[f._gi]; f.z += GW.OZ[f._gi]; }
+  }
   for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
     const a = people[i], b = people[j], d = Math.hypot(a.x - b.x, a.z - b.z);
     if (d < 0.3 && Math.abs(a.y - b.y) < 1) flag('through', a, t, 0.3 - d, `${b.owner}|${b.pool}|${b.i}`);
   }
+}
+// the moments a thing changed hands, looked at again closely: was there a gesture of the hands between the two samples?
+for (const [f, t0, t1] of later) {
+  let how = f.clip;
+  for (let t = t0; t <= t1 && !HANDS.test(how); t += 0.012) { S.at(t); const g = S.figures().find((x) => x.slot === f.slot); if (g) how += ' ' + g.clip; }
+  flag(HANDS.test(how) ? 'unseen' : 'appears', f, t1, 1);
 }
 void seen;
 console.log(`${arg('date', '2026-12-22')} ${S.ctx.time.dayType} ${S.ctx.time.occasions}: ${samples} figure samples, ${((Date.now() - t0) / 1000).toFixed(0)} s`);

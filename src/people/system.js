@@ -15,6 +15,7 @@ import { halterPoint } from './animals.js';
 import { gripOffset } from './clips.js';
 import { PROPS, HELD_VESSELS, buildPropGeometry, propAttach, propTip, propPlacement } from './props.js';
 import { LYRES, sounding, stringAt } from './lyres.js';
+import * as GW from './giveway.js';
 import { isRun, stridePhase, watchFeet, poseFor, placeFeet } from './footwork.js';
 import { parseProp, baseProp, CONTENTS, INSIDE, surface, fillAt, flow, flowing, releasePhase } from './contents.js';
 import { createPeopleMaterial, createPeopleDepthMaterials, HUMAN_RIG_ID, EMBER } from './material.js';
@@ -445,6 +446,7 @@ export class Actor {
     this.fade = 0;
     this.scratch = -1;
     this.scratchEpoch = -1;
+    this.gx = 0; this.gz = 0; this._gi = -1;      // how far he has given way (giveway.js), m
     this.prop = null;
     this.prop2 = null;
     this.leader = null;
@@ -1365,6 +1367,7 @@ export class PeopleSystem {
     const me = a.object3D.matrixWorld.elements;
     for (let q = 0; q < 16; q++) e16[q] = me[q];
     if (a.scale !== 1) for (let q = 0; q < 12; q++) if ((q & 3) !== 3) e16[q] *= a.scale;
+    if (a.gx || a.gz) { e16[12] += a.gx; e16[14] += a.gz; }     // he has given way (giveway.js)
     return e16;
   }
 
@@ -1454,6 +1457,26 @@ export class PeopleSystem {
         C.d[n] = Math.sqrt(dx * dx + dy * dy + dz * dz);
         C.owner[n] = c; C.idx[n] = i; n++;
       }
+    }
+    // ---- those near the eye give way to each other (giveway.js)
+    GW.begin();
+    for (let q = 0; q < n; q++) {
+      const a = C.owner[q];
+      if (C.idx[q] !== -1 || !a.arch || a.arch.isAnimal) continue;
+      a._gi = -1;
+      if (C.d[q] + 1e5 > GW.GIVE_M) continue;
+      const p = a.object3D.position;
+      a._gi = GW.add(p.x, p.y, p.z, a.object3D.rotation.y, GW.yields(a.clip));
+    }
+    GW.giveWay();
+    const ease = snap || dt <= 0 ? 1 : Math.min(1, dt * 7);
+    for (let q = 0; q < n; q++) {
+      const a = C.owner[q];
+      if (C.idx[q] !== -1 || !a.arch || a.arch.isAnimal) continue;
+      const tx = a._gi >= 0 ? GW.OX[a._gi] : 0, tz = a._gi >= 0 ? GW.OZ[a._gi] : 0;
+      if (tx === 0 && tz === 0 && a.gx === 0 && a.gz === 0) continue;
+      a.gx += (tx - a.gx) * ease; a.gz += (tz - a.gz) * ease;
+      if (tx === 0 && tz === 0 && Math.abs(a.gx) + Math.abs(a.gz) < 1e-3) a.gx = a.gz = 0;
     }
     // ---- budget: nearest first (actors first); LOD0–2 up to maxFigures, then LOD3 up to the far cap
     let order = null;
