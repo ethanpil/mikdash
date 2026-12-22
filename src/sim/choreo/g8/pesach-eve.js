@@ -74,6 +74,17 @@ const LANE = 370.9, HANG = 377.2, EAST = 236.2;    // the ways: south of the mar
 const waitAt = (n) => [246.3 + (n % 2) * 3.4, 352.5 + (n >> 1) * 3.3, EY];
 const S16 = (t0, p, h, name) => Script.from(t0, p, h, name).exact();
 
+/** minutes he takes to bend to a thing on the floor, and to come up with it; his hands are at it at BEND of the gesture */
+const DN = 0.045, UP = 0.035, BEND = 0.55;
+/** takes up or lays down a thing on the floor before him at heading h → the minute it changes places */
+function floor(S, h, before, after, pose = 'reach_down') {
+  S.act(DN, { pose, phase: [0, BEND], heading: h, props: before });
+  const t = S.now();
+  S.act(UP, { pose, phase: [BEND, 1], heading: h, props: after });
+  return t;
+}
+const lie = (name, pos, h, a, b) => { const q = restOf(name, pos, h, Z); return { name, show: [a, b], keys: [{ t: a, X: q.at[0], Y: q.at[1], Z: Z + 0.02, h: q.h }] }; };
+
 /** one family's lamb: scripts for the owner (O), his companion (H), the lamb (L), the receiver's part, and the free props */
 function visit(P, s, k, T, t0, tEnd) {
   const St = STATIONS[s], slot = s * TEAMS + (k % TEAMS), [rx, ry] = St.ring;
@@ -87,9 +98,14 @@ function visit(P, s, k, T, t0, tEnd) {
   const near = [rx + 2.3, ry + 2.6, Z];
   O.walkAt(T - 0.16, [...tin, near, oAt], { speed: 1.05, pose: 'lead_walk', zExact: false, wait: { pose: 'lead', heading: 270, zExact: false } });
   const tGo = O.steps[O.steps.length - 1].u0 + start;
-  O.until(T - 0.02, { pose: 'hold_legs', heading: 270 });
+  // the knife lies ready by the ring ⚙; he takes it up, and lays it back for the next man
+  O.until(T - 0.1, { pose: 'lead', heading: 250 });
+  const knife = [floor(O, 180, null, ['knife', null])];
   O.act(0.2, { pose: 'slaughter', heading: 270, props: ['knife', null] });
-  O.until(T + 0.42, { pose: 'stand', heading: 270, props: ['knife', null] });
+  O.until(T + 0.24, { pose: 'stand', heading: 270, props: ['knife', null] });
+  knife.push(floor(O, 180, ['knife', null], null));
+  O.until(T + 0.43 - DN, { pose: 'stand', heading: 270 });
+  floor(O, 270, null, ['lamb_slain', null]);
   // ---- his companion holds it
   const H = S16(start, [W[0] + 1.5, W[1] + 0.85, EY], 270, 'companion');
   H.walkAt(T - 0.12, [[EAST + 5.6, 362 + (slot % 5) * 0.7, Z], ...(west ? [[EAST - 0.8, 361.8, Z], [rx + 8.2, 361.6, Z], [rx + 7, ry + 1.8, Z]] : [[EAST + 1, LANE, Z]]), [hAt[0] + 1, hAt[1] + 0.6, Z], hAt], { speed: 1.1, zExact: false, wait: { pose: 'stand', heading: 270, sway: 8, seed: slot, zExact: false } });
@@ -105,36 +121,64 @@ function visit(P, s, k, T, t0, tEnd) {
   // ---- "they hang it and flay it" (Pesachim 5:9)
   const round = ry < 365 ? [[rx + 4.1, ry + 3, Z], [rx + 4.3, ry + 5.6, Z]] : [];   // past the next ring, where another is busy
   const props = third ? null : ['knife_flay', null];
-  let tDown, hang;
+  let tDown, hang, flayAt, flay, staff = null, knives;      // flayAt: his place and the way he turns to the flaying knife on the floor
   if (!third) {
     const p = St.hooks[k % 3], hk = P.slaughter.hook(p), at = [hk[0], hk[1] - 1.35, Z], gx = tableGap(P, hk[0], rx);
     O.walk([[oAt[0] + 0.6, oAt[1] + 1.4, Z], ...round, [gx, LANE, Z], [gx, HANG - 1.2, Z], at], { speed: 1.15, pose: 'carry_shoulder_walk', props: ['lamb_slain', null] });
-    O.act(0.05, { pose: 'carry_shoulder', heading: 0, props: ['lamb_slain', null] });
+    O.act(DN, { pose: 'reach_table', phase: [0, BEND], heading: 0, props: ['lamb_slain', null] });
     hang = O.now();
+    O.act(UP, { pose: 'reach_table', phase: [BEND, 1], heading: 0 });
+    flayAt = [at, 90]; flay = `h${p}`;
+    knives = [floor(O, 90, null, props)];
     O.until(T + 1.95, { pose: 'flay', heading: 0, props });
+    knives.push(floor(O, 90, props, null));
     H.walk([...round.map((q) => [q[0] + 1.2, q[1], Z]), [hAt[0] + (ry < 365 ? 3 : 0.4), LANE + 0.2, Z], [gx + 0.6, LANE + 0.6, Z], [gx + 0.6, HANG - 1.6, Z], [at[0] + 2, at[1] - 0.4, Z]], { speed: 1.05 });
     H.until(T + 1.9, { pose: 'stand', face: [hk[0], hk[1]], sway: 6, seed: slot + 9 });
-    tDown = T + 2.5;
+    // off the hook and into its hide on the floor, and tied (Pesachim 65b) ⚙ how
+    O.until(T + 2.15, { pose: 'stand', heading: 0 });
+    O.act(DN, { pose: 'reach_table', phase: [0, BEND], heading: 0 });
+    tDown = O.now();
+    O.act(DN, { pose: 'reach_down', phase: [0, 0.5], heading: 270 });
+    items.push(lie('pesach_pack', at, 270, tDown + 0.02, T + 2.5));
+    O.until(T + 2.5, { pose: 'reach_down', phase: 0.5, heading: 270 });
     for (const [name, a, b] of [['lamb_hung', hang, T + 1.05], ['carcass_flaying', T + 1.05, T + 1.75], ['carcass_hung', T + 1.75, tDown]]) items.push({ name, show: [a, b], keys: [{ t: a, X: hk[0], Y: hk[1], Z: hk[2], h: 0 }] });
     items.push({ name: 'hide', show: [T + 1.75, tDown], keys: [{ t: T + 1.75, X: at[0] - 1.5, Y: at[1] + 0.3, Z: Z + 0.02, h: 30 }] });
   } else {
     // no hook is free: the staff on his shoulder and on his fellow's
     const [cx, cy] = St.staff, d = STAFF_PAIR.apart / 2 / AMAH, x = cx - STAFF_PAIR.side / AMAH;
     O.walk([[oAt[0] + 0.8, oAt[1] + 1.6, Z], [EAST - 1, LANE, Z], [EAST, cy - d - 1, Z], [x, cy - d, Z]], { speed: 1.15, pose: 'carry_shoulder_walk', props: ['lamb_slain', null] });
-    O.act(0.05, { pose: 'carry_shoulder', heading: 0, props: ['lamb_slain', null] });
-    hang = O.now();
-    H.walk([[hAt[0] + 1, LANE + 0.4, Z], [EAST - 0.6, LANE + 0.6, Z], [EAST + 0.4, cy + d + 0.6, Z], [x, cy + d, Z]], { until: hang - 0.05 });
-    H.until(hang, { pose: 'stand', heading: 180 });
+    // the lamb is laid down by the staff; the two lift the staff to their shoulders with it, and lay it down again after ⚙
+    const laid = floor(O, 0, ['lamb_slain', null], null), O2 = [x, cy - d, Z], H2 = [x, cy + d, Z];
+    H.walk([[hAt[0] + 1, LANE + 0.4, Z], [EAST - 0.6, LANE + 0.6, Z], [EAST + 0.4, cy + d + 0.6, Z], H2], { until: O.now() + 0.01 });
+    const KF = ['knife_flay', null];
+    knives = [floor(H, 270, null, KF)];
+    H.act(0.03, { pose: 'stand', heading: 180, props: KF });
+    O.until(H.now(), { pose: 'stand', heading: 0 });
+    O.act(DN, { pose: 'reach_down', phase: [0, BEND], heading: 0 }); H.act(DN, { pose: 'reach_down', phase: [0, BEND], heading: 180, props: KF });
+    const lift = O.now();
+    hang = lift + 0.03;
     O.until(T + 1.95, { pose: 'staff_bear', heading: 0 });
-    H.until(T + 1.95, { pose: 'staff_flay', heading: 180, props: ['knife_flay', null] });
-    tDown = T + 1.95;
+    H.until(T + 1.95, { pose: 'staff_flay', heading: 180, props: KF });
+    O.act(DN, { pose: 'reach_down', phase: [0, 0.5], heading: 0 }); H.act(DN, { pose: 'reach_down', phase: [0, BEND], heading: 180, props: KF });
+    tDown = T + 1.95 + 0.02;
+    flayAt = [H2, 270]; flay = `s${s}`;
+    items.push({ ...lie('lamb_slain', O2, 0, laid, hang), keys: [lie('lamb_slain', O2, 0, laid, hang).keys[0], { ...lie('lamb_slain', O2, 0, laid, hang).keys[0], t: lift, Z: Z + 1.1, lerp: true, dur: 0.03 }] });
+    items.push(lie('pesach_pack', O2, 0, tDown, T + 2.4));
+    O.until(T + 2.4, { pose: 'reach_down', phase: 0.5, heading: 0 });
+    staff = { lift, down: T + 1.95 };
+    H.act(UP, { pose: 'reach_down', phase: [BEND, 1], heading: 180, props: KF });
+    knives.push(floor(H, 270, KF, null));
+    // the fats taken out of it lie before him
+    const f = lie('eimurim', H2, 180, tDown, 0);
+    f.show[1] = floor(H, 180, null, ['eimurim', null], 'reach_down');
+    items.push(f);
     const zs = Z + STAFF_PAIR.y / AMAH + 0.03;
-    for (const [name, a, b] of [['staff_smooth', hang, tDown], ['lamb_hung', hang, T + 1.05], ['carcass_flaying', T + 1.05, T + 1.75], ['carcass_hung', T + 1.75, tDown]]) items.push({ name, show: [a, b], keys: [{ t: a, X: cx, Y: cy, Z: name === 'staff_smooth' ? zs : zs - 0.03, h: 90 }] });
+    for (const [name, a, b] of [['lamb_hung', hang, T + 1.05], ['carcass_flaying', T + 1.05, T + 1.75], ['carcass_hung', T + 1.75, tDown]]) items.push({ name, show: [a, b], keys: [{ t: a, X: cx, Y: cy, Z: zs - 0.03, h: 90 }] });
   }
   // ---- its fats: to the marble table, where the kohen takes them for the altar (KP 1:14: "takes out its fats")
   const tb = P.slaughter.tables[[2, 6, 3, 5][s]], tx = tb ? (tb.min[0] + tb.max[0]) / 2 : rx, tz = tb?.max[2] ?? 17.5;
   const stand = [tx, (tb?.max[1] ?? 374.25) + 0.75, Z], E = ['eimurim', null];
-  H.act(0.04, { pose: 'carry', heading: H.h, props: E });
+  if (!third) H.act(0.04, { pose: 'carry', heading: H.h, props: E });
   H.walk([[stand[0] + (third ? 3 : 0), HANG - 1.4, Z], stand], { speed: 0.95, pose: 'carry_walk', props: E });
   const ph = 0.4, c = clipMin('reach_table');
   H.act(c * ph, { pose: 'reach_table', phase: [0, ph], heading: 180, props: E });
@@ -142,13 +186,13 @@ function visit(P, s, k, T, t0, tEnd) {
   H.act(c * (1 - ph), { pose: 'reach_table', phase: [0.7, 1], heading: 180 });
   items.push({ name: 'eimurim', show: [tLaid, null], keys: [{ t: tLaid, X: rest.at[0], Y: rest.at[1], Z: tz, h: 90 }] });
   // ---- wrapped in its hide and slung behind him (Pesachim 65b), and back among the people
-  O.until(tDown, { pose: 'stand', heading: 0 });
   const PK = { props: ['pesach_pack', null] };
+  O.act(UP, { pose: 'reach_down', phase: [0.5, 1], heading: O.h, ...PK });
   O.act(0.06, { pose: 'carry_shoulder', heading: O.h, ...PK });
   const home = [[EAST + 0.8, Math.min(O.cur[1], HANG), Z], [EAST + 4.6, 364.5 + (slot % 4) * 0.8, Z], [252.5, 366 + (slot % 8) * 2, EY]];
   O.walk(home, { speed: 1.2, pose: 'carry_shoulder_walk', zExact: false, ...PK });
   H.walk([[EAST + 1.8, HANG - 1, Z], [EAST + 5.4, 365.3 + (slot % 4) * 0.8, Z], [253.6, 367.4 + (slot % 8) * 2, EY]], { speed: 1.25, zExact: false });
-  return { s, k, T, slot, O, H, L, items, tGo, tLaid, table: s, tEnd: Math.min(tEnd, Math.max(O.now(), H.now())), lead: [k < TEAMS ? t0 : start, T - 0.1] };
+  return { s, k, T, slot, O, H, L, items, knife, knives, flay, flayAt, staff, oAt, tGo, tLaid, table: s, tEnd: Math.min(tEnd, Math.max(O.now(), H.now())), lead: [k < TEAMS ? t0 : start, T - 0.1] };
 }
 /** the gap between two of the marble tables, on the way from x0 to the hook at hx */
 function tableGap(P, hx, x0) {
@@ -228,6 +272,16 @@ function planGroup(P, id, t0) {
     items.push(it);
   }
   for (const r of rows) items.push(...r.items(t0 + 200));
+  // what lies ready at its place between one family and the next: the knives, and the smooth staffs (Pesachim 5:9)
+  const idle = (name, pos, h, uses) => { let a = at0; for (const [x, y] of uses) { items.push(lie(name, pos, h, a, x)); a = y; } items.push(lie(name, pos, h, a, tEnd)); };
+  STATIONS.forEach((St, s) => {
+    const V = visits.filter((v) => v.s === s);
+    if (!V.length) return;
+    idle('knife', V[0].oAt, 180, V.map((v) => v.knife));
+    for (const f of new Set(V.map((v) => v.flay))) { const W = V.filter((v) => v.flay === f); idle('knife_flay', ...W[0].flayAt, W.map((v) => v.knives)); }
+    const [cx, cy] = St.staff, low = Z + 0.05, high = Z + STAFF_PAIR.y / AMAH + 0.03, key = (t, z) => ({ t, X: cx, Y: cy, Z: z, h: 90, lerp: true, dur: 0.045 });
+    items.push({ name: 'staff_smooth', show: [at0, tEnd], keys: [key(at0, low), ...V.filter((v) => v.staff).flatMap((v) => [key(v.staff.lift, high), key(v.staff.down, low)])] });
+  });
   return { G, t0, rows, visits, recv, trips, items };
 }
 
