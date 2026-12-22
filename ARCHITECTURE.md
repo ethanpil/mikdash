@@ -51,6 +51,7 @@ Kalya orev is an iron blade, NOT gold spikes). (3) Never use non-traditional or 
 | `src/people/**` | people |
 | `src/sim/**` | sim |
 | `src/audio/**` | audio |
+| `src/photo/**` | photo |
 | `src/ui/**` | ui |
 | `docs/decisions/<task>.md` | each task its own file |
 
@@ -160,7 +161,10 @@ Default date **2026-11-02** (Monday, 22 Cheshvan — ordinary weekday, psalm 48)
   on ultra. **FX**: `ctx.fx` turns `ctx.fires` into flames/glow/smoke + a budgeted set of real lights
   (`quality.maxFireLights`, nearest to camera win); also `ctx.fx.attachTorch(object3D) -> handle`,
   `ctx.fx.smokeColumn({pos, …})` (altar & incense smoke rise **straight up** — Avot 5:5),
-  `ctx.fx.setFire(id, intensity)`. Optional **Photo mode** (path-traced still) may be added later.
+  `ctx.fx.setFire(id, intensity)`.
+* **photo** (`src/photo/`, loaded when opened): `ctx.photo.open()` stops the loop and path-traces the present view into the
+  live post chain; `ctx.photo.available` follows `quality.photo`. It reads the scene as drawn, through the interface
+  stated at the head of `photo/snapshot.js`: a new kind of lit mesh must keep to it (docs/decisions/photo-mode.md).
 * **Lights and the depth pre-pass**: every scene light is made through `prepassLight` (render/prepass.js) so it is on
   the pre-pass's layer too; otherwise three re-keys every lit material each frame. Warm-ups of the pre-pass and of shadow
   depth programs pass `ctx.scene` as the light scene (render/warmup.js).
