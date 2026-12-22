@@ -1571,6 +1571,24 @@ for (const [name, x, y, z, low, fx, fy] of [['ear', -0.2, 0.9, -0.44, 0, 0.12, 0
     openHand(P, 'r', V(0.2 * k, r.dims.H * 0.53, -0.13 * k).lerp(overPalm(r, d), dip).lerp(V(x * k + rub, y * r.dims.H, z * k), e), V(-0.3, 0, -1).lerp(DIP[0], dip).lerp(V(-1, 0.3, 0.1), e).normalize(), V(-0.05, -1, -0.15).lerp(DIP[1], dip).lerp(V(fx, fy, -0.9), e).normalize(), name === 'head' ? { curl: 14 + 50 * dip, icurl: 8, thumb: 20, elbow: [0.6, -0.9, 0.3] } : { ...POINT, curl: 30 + 48 * Math.max(dip, e) });
   },
 };
+// a scribe at his standing desk (Sanhedrin 4:3; the desk as built, courts/chambers.js: its slope rises away from him): line
+// after line from right to left, the reed dipped at the end of each; the left hand holds the sheet down ⚙ manner
+export const DESK = { z: -0.475, y: 1.052, tilt: 25.3 };
+const onDesk = (u, v, up = 0) => { const a = DESK.tilt * D2R; return V(u, DESK.y + v * sin(a) + up * cos(a), DESK.z - v * cos(a) + up * sin(a)); };
+SERVICE_CLIPS.write = {
+  frames: 72, loop: true, rate: 1 / 13, grip: 'fist', hand: 'r',
+  fn(P, r, ph) {
+    const k = r.dims.H / 1.67, dip = smooth(0.78, 0.85, ph) * (1 - smooth(0.92, 0.99, ph)), down = dip * (0.5 - 0.5 * cos(clamp((ph - 0.84) / 0.09) * TAU));
+    // word by word: a short run of the pen, a lift between
+    const q = clamp(ph / 0.77), word = q * 7, n = Math.min(6, Math.floor(word)), f = word - n, lift = q < 1 ? smooth(0.82, 0.9, f) * (1 - smooth(0.94, 1, f)) : 0;
+    const x = 0.125 - 0.25 * ((n + smooth(0, 1, clamp(f / 0.95)) * 0.4 + f * 0.6) / 7), jig = (1 - lift) * (1 - dip) * (q < 1 ? 1 : 0);
+    const tip = onDesk(x, 0.0195 + 0.0035 * jig * sin(ph * 26 * TAU), 0.001 + 0.007 * lift).lerp(onDesk(0.2, 0.06, 0.05 - 0.032 * down), dip);
+    if (dip > 0) tip.y += 0.035 * sin(Math.PI * dip) * (1 - down);
+    stance(P, r, { lean: -7, chest: -6, neck: -8, head: -16 + 2 * dip, cy: -2 - 3 * dip, hy: 5 - (x / 0.125) * 4 - 6 * dip });
+    openHand(P, 'l', onDesk(-0.17, -0.05, 0.035), V(0.75, 0.25, -0.6), V(0.35, 0.28, -1), { curl: 10, icurl: 8, thumb: 12, elbow: [0.8, -0.8, 0.3] });
+    tipHand(P, r, 'r', tip.add(V(0.007 * k, 0.03 * k, 0.012 * k)), V(-0.75, 0.5, -0.25), V(-0.55, -0.55, -0.62), { curl: 62, icurl: 44, thumb: 34, elbow: [0.9, -0.7, 0.3] });
+  },
+};
 SERVICE_CLIPS.scoop_pan = { // coals taken from the fire (Tamid 5:5): bent to it, he clears them "this way and that" with the
   // pan's rim, thrusts it under, lifts it level and full
   frames: 56, loop: false, rate: 1 / 8, grip: 'fist', hand: 'r',

@@ -580,7 +580,7 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
   nz.stand(0.12, 0, {});
   const tSit = tA + sy.tNazirFoot + nz.T;
   const shave = 18 + 8 * r(2);                           // offerings.js giluach: 15–30 min
-  nz.stand(shave, 0, { pose: 'sit', at: sitAt, ease: 0.012 });
+  nz.stand(shave, 0, { pose: 'sit', at: sitAt, ease: 0.045 });
   nz.done();
   const tShaved = tSit + shave;
   ep.nazir[k3].push({ t0: tA + sy.tNazirFoot, T: nz.T, it: nz });

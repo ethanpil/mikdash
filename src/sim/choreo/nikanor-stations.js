@@ -351,6 +351,11 @@ function metzora(state, P, seed, sim, ctx) {
   KA.walkTo([...TO_HOOK.slice(0, -1), [L6.flayer[0] + 1.2, L6.flayer[1] - 0.6, 16], L6.flayer], 0.85, { pose: 'carry_lamb_walk', prop: 'lamb_slain' });
   const aHang = KA.T;
   KA.stand(0.4, 0, { pose: 'raise_hands' });
+  // the flaying knife from the marble table of his lane, and back below the hook
+  KA.walkTo([L6.flayer, L6.tableStand], 0.8);
+  KA.stand(0.25, 0, { pose: 'reach_table_tool', phase: (q) => 0.5 * q });
+  KA.stand(0.1, 0, { pose: 'stand', prop: 'knife_flay' });
+  KA.walkTo([L6.tableStand, L6.flayer], 0.8, { prop: 'knife_flay' });
   const aFlay = KA.T;
   const tTake = w1 - w0 - 3.2;                     // the carcass dressed: off the hook and away
   KA.stand(Math.max(1, tTake - (T.atGate - 0.5) - aFlay + aArr), 0, { pose: 'flay', prop: 'knife_flay' });

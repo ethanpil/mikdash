@@ -367,6 +367,27 @@ export const PROPS = {
     },
     grips: { free: { rot: ID(), pos: [0, 0, 0] } },
   },
+  writing_sheet: { // the scribe's sheet on his sloped desk, half written, and his ink let into the desk's edge (at the desk's slope)
+    build(B, lod) {
+      const a = (25.3 * Math.PI) / 180, R = new Matrix4().makeRotationX(a);
+      B.transform(R);
+      S(B, 'parchment'); plateGrid(B, 0.32, 0.25, (u, v) => V(u * 0.32 - 0.16, 0.0015 + 0.004 * Math.pow(Math.abs(v - 0.5) * 2, 6), v * 0.25 - 0.125), sg(lod, 6, 2), sg(lod, 10, 3));
+      // the lines: words of uneven length from the right
+      S(B, 'fell', { color: '#2a221c' });
+      for (let l = 0; l < 7; l++) for (let x = 0.135, n = 0; x > -0.12; n++) { const w = 0.014 + 0.022 * hashN(l * 13 + n, 3); if (!(l === 6 && x < 0.13)) B.box(V(x - w / 2, 0.0026, -0.1 + l * 0.0135), [w, 0.0006, lod ? 0.0034 : 0.0028]); x -= w + 0.007; }
+      B.transform(null);
+      const y = 0.06 * Math.sin(a), z = -0.06 * Math.cos(a);
+      B.transform(new Matrix4().makeTranslation(0.2, y, z));
+      S(B, 'clay'); lathe(B, [[0.001, -0.02], [0.02, -0.018], [0.024, 0.01], [0.022, 0.028], [0.015, 0.03], [0.014, 0.012]], sg(lod, 14, 8), { capA: 'flat' });
+      S(B, 'fell', { color: '#0e0b0a' }); lathe(B, [[0.0145, 0.012], [0.001, 0.0121]], sg(lod, 12, 8), { capB: 'flat' });
+      B.transform(null);
+    },
+    grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } },
+  },
+  reed_pen: { // the kulmos: a cut reed (its point at the origin)
+    build(B, lod) { S(B, 'reed', { color: '#b8985e' }); rodY(B, 0.012, 0.185, 0.0034, 0.0038, sg(lod, 8, 5), { capB: 'flat' }); S(B, 'fell', { color: '#1c1613' }); rodY(B, 0, 0.013, 0.0009, 0.0032, sg(lod, 8, 5)); },
+    grips: { fist: { grip: [-0.0057, 0.1054, 0.0352], rot: basis([-0.0703, 0.9975, 0], [-0.9923, -0.0699, 0.1023], [0.102, 0.0072, 0.9948]) }, free: { rot: eul(0, 0, 90), pos: [0, 0.004, 0] } },
+  },
   coal_bed: { // the coals (later their ash) lying on the golden altar: no vessel, contents only
     build(B) { S(B, 'flour', { color: '#6f6862' }); B.ellipsoid(V(0, 0, 0), [0.012, 0.002, 0.012], { nu: 6, nv: 3, bone: 0 }); },
     grips: { free: { rot: ID(), pos: [0, 0, 0] } },
@@ -2882,7 +2903,7 @@ for (const k of Object.keys(PROPS)) if (/^limb(_|$)/.test(k)) {
 const held = (stand, walk = `${stand}_walk`) => ({ stand, walk });
 for (const [poses, names] of [
   [held('hold_blade'), ['knife', 'knife_flay', 'razor']],
-  [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'taper', 'taper_out', 'sudar', 'cymbal', 'lot']],
+  [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'taper', 'taper_out', 'reed_pen', 'sudar', 'cymbal', 'lot']],
   [held('hold_over'), ['magrefah', 'fork']],
   [held('hold_tool'), ['keys', 'migbaat', 'bird_cage', 'bird_cage_pigeons']],
   [held('hold_palm'), ['salt', 'coins', 'bread_piece', 'wipe_cloth', 'palm_oil', 'palm_blood']],

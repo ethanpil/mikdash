@@ -126,7 +126,7 @@ export function standFor(prop, at, heading, z = at[2], table = false) {
 }
 
 /** what he may have about him without a thing being taken up or put down where he stands */
-const ABOUT_HIM = /^(handful|palm_oil|palm_blood|lot|coins|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|wipe_cloth|scroll)$/;
+const ABOUT_HIM = /^(handful|palm_oil|palm_blood|lot|coins|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|wipe_cloth|scroll|reed_pen)$/;
 const STILL = /^(stand|stand_hold|carry|carry_limbs|carry_limb|carry_shoulder|carry_heavy|sway|torch)$/, LOW = /^(basket|bird_cage|wine_jug|kuz|teni|folded|log|wood|clay_pot|sal_)/;
 const STANDING = /^(stand|stand_hold|carry|hold_\w+)$/, PASS = 0.028;      // … and to pass a thing from hand to hand
 const PRONE = /^(prostrate|kneel)/, BUSY = /^(throw|toss|pour_out|receive|give|sprinkle|daub_horn|palm_out|sprinkle_palm|anoint_\w+|change_hands|reach|lift_mitre|lead|slaughter|lay_heavy|bow$)/;
@@ -183,6 +183,7 @@ export function dressSteps(views) {
       continue;
     }
     if (!what || [...came, ...went].every((n) => ABOUT_HIM.test(n)) || !(p.whole || !p.phase)) continue;
+    if (p.drop && !came.length && !baseProp(p.drop.r)) continue;      // (cast from his hands: nothing of it is left to lay by)
     // on the floor beside him when he bows down or kneels, his face turned from it again
     const prone = PRONE.test(v.pose) || PRONE.test(p.pose), pose = !prone && (views[i].table ?? !LOW.test(what)) ? 'reach_table' : 'reach_down';
     const long = (u) => u.still && u.d > (STILL.test(u.pose) ? 2 : 2.5) * (DOWN + UP), q = long(v) && STILL.test(v.pose) && (!p.still || STILL.test(p.pose)) ? v : long(p) && STILL.test(p.pose) ? p : long(v) && !BUSY.test(v.pose) ? v : long(p) && !BUSY.test(p.pose) ? p : null;

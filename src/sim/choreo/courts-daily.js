@@ -1279,7 +1279,8 @@ function scourAt(it, k, from, sc, P, e0, seed) {
   if (k === 0) {
     it.stand(dur, S.face, { pose: 'kneel', prop: 'bowl', phase: (q, u) => (u < 0.35 ? (u / 0.35) * 0.5 : u > dur - 0.35 ? 0.5 + ((u - dur + 0.35) / 0.35) * 0.5 : 0.5 + 0.022 * Math.sin(u * 420) * Math.max(0, Math.sin(u * 23)) ** 0.5) });      // rubbing, with pauses
   } else if (k === 1) {
-    let left = dur, n = 0;
+    let left = dur - 0.35, n = 0;
+    it.stand(0.35, S.face, { pose: 'stand', prop: 'wine_jug:water/0.85' });     // (the jug of hot water taken up from beside the hearth)
     while (left > 0.05 && n < 300) {
       const d = Math.min(left, 1.2 + 2 * rand(seed, 'sp', n)), f = Math.max(0.1, 0.85 - 0.12 * (n >> 1)), g = Math.max(0.1, f - 0.12), a = (S.face * Math.PI) / 180;
       if (n % 2 || d < 0.3) it.stand(d, S.face, { pose: 'stand', prop: `wine_jug:water/${(n % 2 ? g : f).toFixed(2)}`, turn: n === 0 });

@@ -645,20 +645,20 @@ export function scriptNazir(G, k, seed, places, back, F = null) {
   AC.step(spot.AC, { pose: 'walk_led', speed: 0.6, lead: 'C1' });
   AO.at(dt.C1, back[0], 0); AO.follow(C1.lastWalk, lagL[1], { lead: 'C1' });
   AO.step(spot.AO, { pose: 'walk_led', speed: 0.6, lead: 'C1' });
-  lead(C2, dt.C2, spot.C2, 'carry_shoulder_walk', 'loaves_todah');
+  lead(C2, dt.C2, spot.C2, 'carry_shoulder_walk', 'sal_matzot');
   let t = Math.max(O.t, C1.t, C2.t, AR.t, AC.t, AO.t) + 0.3;
   O.hold(t, { pose: 'lead', h: hRing(spot.O) }); AR.hold(t, { pose: 'stand_halter', h: 90, lead: 'O' });
   C1.hold(t, { pose: 'lead', h: hRing(spot.C1) }); AC.hold(t, { pose: 'stand_halter', h: hRing(spot.AC), lead: 'C1' }); AO.hold(t, { pose: 'stand_halter', h: hRing(spot.AO), lead: 'C1' });
-  C2.hold(t, { pose: 'carry_shoulder', h: hRing(spot.C2), prop: 'loaves_todah' });
+  C2.hold(t, { pose: 'carry_shoulder', h: hRing(spot.C2), prop: 'sal_matzot' });
   mark(B, 'arrive', 0, t, { type: 'nazir', zone: 'slaughter-zone', view: { at: G.V.korban.at, heading: G.V.korban.heading },
     label: 'The nazir comes in by Sha\'ar HaKorban with a ewe lamb, a lamb and a ram, and a basket of twenty loaves (Bamidbar 6:14–15)' });
   // the ram's rope to C2 (beside it) while the nazir leans on the lambs
   O.holdFor(0.3, { pose: 'lead', h: headTo(spot.O, spot.C2) });
   AR.hold(O.t, { pose: 'stand_halter', h: 90, lead: 'O' });
-  C2.hold(O.t, { pose: 'carry_shoulder', h: headTo(spot.C2, spot.AR), prop: 'loaves_todah' });
+  C2.hold(O.t, { pose: 'carry_shoulder', h: headTo(spot.C2, spot.AR), prop: 'sal_matzot' });
   AR.hold(O.t + 0.05, { pose: 'stand_halter', h: 90, lead: 'C2' });
   t = O.t + 0.1;
-  C2.hold(t, { pose: 'carry_shoulder', h: headTo(spot.C2, spot.AR), prop: 'loaves_todah' });
+  C2.hold(t, { pose: 'carry_shoulder', h: headTo(spot.C2, spot.AR), prop: 'sal_matzot' });
   // ---- the chatat (the ewe lamb) at ring A, C1 holding the olah's rope: the nazir leans and slaughters
   C1.hold(t, { pose: 'lead', h: hRing(spot.C1) });
   AO.hold(t, { pose: 'stand_halter', h: hRing(spot.AO), lead: 'C1' });
@@ -674,11 +674,11 @@ export function scriptNazir(G, k, seed, places, back, F = null) {
   // ---- the ram, once the olah has been lifted from the ring: C2 brings it in from the west, a step nearer first
   const tR0 = Math.max(O.t, oO.lift + 0.3);
   O.hold(tR0, { pose: 'stand', h: 270 });
-  C2.hold(tR0 - 0.4, { pose: 'carry_shoulder', h: headTo(spot.C2, spot.AR), prop: 'loaves_todah' });
+  C2.hold(tR0 - 0.4, { pose: 'carry_shoulder', h: headTo(spot.C2, spot.AR), prop: 'sal_matzot' });
   AR.hold(tR0 - 0.4, { pose: 'stand_halter', h: 90, lead: 'C2' });
-  C2.step([X - 1.7, Y + 2.1, D16], { pose: 'carry_shoulder_walk', speed: 0.6, prop: 'loaves_todah' });
+  C2.step([X - 1.7, Y + 2.1, D16], { pose: 'carry_shoulder_walk', speed: 0.6, prop: 'sal_matzot' });
   AR.hold(Math.max(tR0, C2.t), { pose: 'stand_halter', h: 90, lead: 'C2' });
-  C2.hold(Math.max(tR0, C2.t), { pose: 'carry_shoulder', h: hRing(C2.p), prop: 'loaves_todah' });
+  C2.hold(Math.max(tR0, C2.t), { pose: 'carry_shoulder', h: hRing(C2.p), prop: 'sal_matzot' });
   const oR = animal(B, G, Math.max(tR0, C2.t), { type: 'shelamim', sp: 'ram', A: AR, lead: 'C2', O, ring: ringA, hook: hR, r, roles: 'r', title: 'The nazir\'s ram (shelamim)', out: {}, medLane: 2, F });
   // the ring and the waiting places by it are the set's from its arrival until the ram is lifted
   uses(B, ringA.id, 0, oR.lift + 0.1);
@@ -688,10 +688,10 @@ export function scriptNazir(G, k, seed, places, back, F = null) {
   O.holdFor(0.1, { pose: 'stand', h: 90 });
   O.walk(G, 'STEP_FOOT', { speed: SPEED.owner, to: 'NIK_W' });
   const tC2 = Math.max(C2.t, tNazirOut + 0.05);
-  C2.hold(tC2, { pose: 'carry_shoulder', h: 90, prop: 'loaves_todah' });
+  C2.hold(tC2, { pose: 'carry_shoulder', h: 90, prop: 'sal_matzot' });
   // (out by the west corridor: eastward from his place he would pass the kohen holding the ram's legs)
   // (off the graph at the landing, not at the gate: down the steps placed by the physics — qa-r2 floors)
-  C2.walk(G, add([G.N.STEP_FOOT.X, G.N.STEP_FOOT.Y, G.N.STEP_FOOT.Z], 0, 1.6), { speed: SPEED.owner, pose: 'carry_shoulder_walk', prop: 'loaves_todah', from: 'R_W', to: 'LAND' });
+  C2.walk(G, add([G.N.STEP_FOOT.X, G.N.STEP_FOOT.Y, G.N.STEP_FOOT.Z], 0, 1.6), { speed: SPEED.owner, pose: 'carry_shoulder_walk', prop: 'sal_matzot', from: 'R_W', to: 'LAND' });
   // through Nikanor's gateway (kept clear of the metzora's rites there: nikanor-stations books them first)
   uses(B, 'gate:nikanor', gate0, Math.max(O.t, C2.t));
   // ---- the olah's limbs and the chatat's eimurim and meat, the libations of the olah and the ram
