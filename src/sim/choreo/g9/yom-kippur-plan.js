@@ -88,7 +88,7 @@ export function buildDay(C, sim) {
   res.dish.show[1] = got; res.dishUntil = got;
   D.walk([[225, 371.4, Z], [225, 345, Z], N.NE, N.E1, N.E2, N.E3, [231, 280, Z], [R.east, R.foot - 1.2, Z], [R.east, R.foot + 0.6, R.kevZ(R.foot + 0.6)], [R.east, R.head - 0.8, R.kevZ(R.head - 0.8)], [R.east, R.head + 0.6, P2.altar.ZT], [P2.altar.wk.E, P2.altar.wk.S, P2.altar.ZT], [P2.altar.wk.E - 0.2, 321, P2.altar.ZT]], { speed: 1.05 });
   res.emurim = solo.take(D, ['entrails_bazach', null], 'carry', D.now());
-  D.act(0.05, { pose: 'stand', heading: 180, props: ['bazach', null] });
+  D.act(0.05, { pose: 'stand', heading: 180, props: D.left });
   D.walk([[P2.altar.wk.E, P2.altar.wk.S, P2.altar.ZT], [R.east, R.head + 0.6, P2.altar.ZT], [R.east, R.head - 0.8, R.kevZ(R.head - 0.8)], [R.east, R.foot + 0.6, R.kevZ(R.foot + 0.6)], [R.east, R.foot - 1.2, Z], N.E4, N.E3, N.E2, N.E1, N.NE, [234, 378, Z]]);
   solo.down();
   // to his chamber to rest until the afternoon ⚙
@@ -126,7 +126,7 @@ export function buildDay(C, sim) {
   res.court = [T('yk-people') + 2, T('yk-going-home') + 3];
   // the goat's ramp stands from the morning until the goat has gone and the people with it ⚙
   res.ramp = [T('yk-people') + 2, T('yk-going-home') - 60];
-  res.crowds = { ramp: [T('yk-scapegoat') - 10, res.way.end + 6], east: [T('yk-signal') - 4, tw + 8], reading: [tr - 8, tr + 30] };
+  res.crowds = { bull: [T('yk-confession-1') - 8, T('yk-scapegoat') + 9], ramp: [T('yk-scapegoat') - 10, res.way.end + 6], east: [T('yk-signal') - 4, tw + 8], reading: [tr - 8, tr + 30] };
   return res;
 }
 

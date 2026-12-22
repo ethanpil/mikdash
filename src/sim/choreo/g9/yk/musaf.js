@@ -8,6 +8,7 @@ import { createMusafStage } from '../../g7/stage.js';
 import { Z, S1, WALK, M, headingOf, once, give, facing, loopOf, slaughter, bloodOlah, pourBase, southernYesod, landing, AMAH } from './stage.js';
 import { markItems, thrown } from '../../g2/blood.js';
 import { landMin } from '../../g2/lib.js';
+import { dishLeft } from '../../../lib/hands.js';
 
 const pick = (...keys) => keys.map((k) => ANIMALS.find((a) => a.key === k));
 const RAM = pick('ram')[0];
@@ -94,8 +95,17 @@ function soloOf(C, K, F, B) {
       K.act(0.05, { pose, heading: h });
       const a = K.now();
       once(K, 'toss', { heading: h, turn: 0, from: 0, to: 0.62 });
-      once(K, 'toss', { heading: h, turn: 0, from: 0.62, to: 1, props: null });
-      void limb;
+      once(K, 'toss', { heading: h, turn: 0, from: 0.62, to: 1, props: limb || !dishLeft(props[0]) ? null : [dishLeft(props[0]), null] });
+      // the empty dish goes back to the man who brought it
+      const dish = limb ? null : dishLeft(props[0]);
+      s.left = dish ? [dish, null] : null;
+      if (dish) {
+        s.until(K.now(), { pose: 'stand', face: at, zExact: true });
+        K.act(0.02, { pose: 'give', phase: [0.2, 0.6], face: s.cur, props: s.left });
+        s.act(0.02, { pose: 'give', phase: [0.2, 0.6], face: at, zExact: true });
+        K.act(0.012, { pose: 'give', phase: [0.6, 0.9], face: s.cur, props: null });
+        s.act(0.012, { pose: 'give', phase: [0.6, 0.9], face: at, props: s.left, zExact: true });
+      }
       return a + 0.1;
     },
     wine(s, t0) {

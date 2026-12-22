@@ -430,7 +430,7 @@ const LIST = [
       'The High Priest walks up the middle of the ramp, slowly, with the parts of the morning offering, and lays them on the great fire.',
       'On other days the kohanim go up on the east side of the ramp and come down on the west. Today the High Priest goes up in the middle and comes down in the middle, in his honour (Yoma 4:5; Rambam AYK 2:5). On this day there are four fires on the altar and not three, to honour and crown it (Yoma 4:6; Rambam AYK 2:5).',
       [K(1, null, 'kohen_gadol'), K(1, 'at his side', 'segan'), K(4, 'handing him the parts')], ['Yoma 3:4', 'Yoma 4:5–6', 'Rambam AYK 2:5', 'Rambam AYK 4:1'], ['bells'], 2, { name: 'The High Priest goes up to the altar' }],
-    ['yk-musaf', 64, 110, 'sunrise', 'slaughter-zone', [219, 359.5, 16], V.rings, 268,
+    ['yk-musaf', 63.5, 110, 'sunrise', 'slaughter-zone', [219, 359.5, 16], V.rings, 268,
       'The bull and the seven lambs of the day\'s musaf', 'פר העולה ושבעת כבשים',
       'Still in gold, the High Priest offers a bull and seven lambs, the first part of the musaf.',
       'The Torah gives Yom Kippur a musaf of its own: a bull, a ram, seven lambs and a goat (Bamidbar 29:7–11). The Sages dispute when in the day it was offered (Yoma 7:3). The Rambam puts the bull and the seven lambs right after the morning tamid, and the goat and the rams later in the day (Rambam AYK 4:1–2).\n\nFifteen animals are offered this day in all: two tamidim, a bull, two rams and seven lambs as burnt offerings, and three for atonement: a goat offered outside and eaten in the evening, and the bull and the goat whose blood is brought inside (Rambam AYK 1:1).',

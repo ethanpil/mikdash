@@ -335,7 +335,7 @@ Tags: `yom-kippur`. Checked also on 2028-09-30 (shabbat).
 | 05:39–17:08<br>sunrise … sunset−4 | `yk-people`<br>All day the people stand in the court | `ezrat-yisrael` | 60 israelite, 20 kohen | **05:40** (+1) the people standing in the court, 60 min | ordering | Yoma 1:8; Yoma 5:1; Yoma 6:2; Yoma 21a; Yoma 39b; Avot 5:5; Rambam AYK 4:2 | `yom-kippur` |
 | 05:47–05:59<br>sunrise+8 … sunrise+20 | `yk-incense-morning`<br>He goes in to burn the morning incense and tend the lamps | `heichal` | 1 kohen_gadol | **05:48** (+0.6) he goes in and clears the ashes of the golden altar, 1.8 min<br>**05:50** (+2.4) he tends the lamps, 1.9 min<br>**05:53** (+5.8) the coals, 0.6 min<br>**05:55** (+8) the incense on the golden altar, 2 min | ordering | Yoma 3:4; Shemot 28:35; Rambam AYK 4:1 | `yom-kippur` |
 | 06:07–06:23<br>sunrise+28 … sunrise+44 | `yk-tamid-altar`<br>The limbs and the flour cakes on the altar | `kevesh` | 1 kohen_gadol, 1 segan, 4 kohen | **06:12** (+5) he goes up the middle of the ramp, 1.5 min<br>**06:16** (+8.6) he throws the parts on the fire one after another, 6 min | ordering | Yoma 3:4; Yoma 4:5–6; Rambam AYK 2:5; Rambam AYK 4:1 | `yom-kippur` |
-| 06:43–07:29<br>sunrise+64 … sunrise+110 | `yk-musaf`<br>The bull and the seven lambs of the day's musaf | `slaughter-zone` | 1 kohen_gadol, 6 kohen | **06:44** (+1.2) the bull, 2 min<br>**06:47** (+3.6) the seven lambs, one after another, 15.5 min<br>**07:03** (+20) the parts thrown on the fire, and the wine, 25 min | ordering | Bamidbar 29:7–11; Yoma 7:3; Rambam AYK 1:1; Rambam AYK 4:1–2 | `yom-kippur` |
+| 06:43–07:29<br>sunrise+63.5 … sunrise+110 | `yk-musaf`<br>The bull and the seven lambs of the day's musaf | `slaughter-zone` | 1 kohen_gadol, 6 kohen | **06:44** (+1.2) the bull, 2 min<br>**06:46** (+3.6) the seven lambs, one after another, 15.5 min<br>**07:03** (+20) the parts thrown on the fire, and the wine, 25 min | ordering | Bamidbar 29:7–11; Yoma 7:3; Rambam AYK 1:1; Rambam AYK 4:1–2 | `yom-kippur` |
 | 07:29–07:39<br>sunrise+110 … sunrise+120 | `yk-immersion-2`<br>From gold to white: the second immersion | `parvah` | 1 kohen_gadol_white, 4 kohen | **07:30** (+1) the sheet is spread on the roof, 1.5 min<br>**07:36** (+7) he comes out in white, 2 min | ordering | Yoma 3:3; Yoma 3:6–7; Rosh Hashana 26a; Rambam AYK 2:3 | `yom-kippur` |
 | 07:41–07:47<br>sunrise+122 … sunrise+128 | `yk-confession-1`<br>He lays his hands on his bull and confesses | `bein-haulam-lamizbeach` | 1 kohen_gadol_white, 1 segan, 3 kohen, 50 israelite | **07:42** (+1) his hands on the bull and the confession, 3 min<br>**07:44** (+2.5) the people fall on their faces, 1 min | ordering | Yoma 3:8; Yoma 6:2; Yoma 39b; Rambam AYK 2:6–7; Rambam AYK 4:1 | `yom-kippur` |
 | 07:48–07:57<br>sunrise+129 … sunrise+138 | `yk-lots`<br>Two lots, two goats | `ezrat-kohanim` | 1 kohen_gadol_white, 1 segan, 1 kohen, 2 kohen, 40 israelite | **07:49** (+1) he shakes the box and lifts both lots, 1 min<br>**07:50** (+2) he sets them on the two goats, 1 min<br>**07:52** (+3.6) the red wool is tied, 1.2 min | ordering | Vayikra 16:7–8; Yoma 3:9; Yoma 4:1–2; Yoma 39a; Rambam AYK 3:1–4 | `yom-kippur` |
@@ -540,3 +540,40 @@ strings, the cymbal and the trumpets are.
 Lessons: a set stands only where people's paths leave it clear, for it is no collider. `Script` steps do not inherit props:
 give them on every step. A torch in the air is a free prop whose `object3D` is posed by hand (`userData.posed`). On low the
 crowds and the band are thinner (`lean`), never the men who act.
+
+## Rosh Hashana and Yom Kippur: what is built (g9)
+
+Files: `src/sim/choreo/g9/` — `rosh-hashana.js`; `yom-kippur.js` (the module), `yom-kippur-plan.js` (the whole day put
+together from the parts), `yk/stage.js` (`Cast`: both Script classes on one figure, in absolute minutes; pools, pairs, things
+that lie), `yk/tamid.js`, `musaf.js`, `heichal.js`, `roof.js` (the immersions), `service.js` (the bull to the emurim),
+`out.js` (the goat's way, the bodies, the wool, the reading, the crowds), `eve.js`. Props: `src/people/yk-props.js`.
+Nothing of it is loaded on a day that has none of its events. Tours: `rosh-hashana`, `yom-kippur` in `src/tours/data/`.
+
+The High Priest is ONE itinerary a garment: a gold one and a white one, exchanged behind the sheet. `ctx.__ykHeichal` hands
+the morning and afternoon incense and the lamps to `ketoret-morning`, which owns the Heichal's smoke and lights; `song.js`
+and `tamid-morning.js` leave out the men whose part he takes.
+
+| Scene | What is seen | From the sources | Reconstruction |
+|---|---|---|---|
+| `rh-new-moon` | Two witnesses are asked one after the other, the second waiting apart; "Sanctified!" and the people's answer. | Rosh Hashana 2:6–7 | The court sits in the Chel, where it sat on festivals (Sanhedrin 88b). Beit Yaazek (2:5) was in the city |
+| `rh-shofar` | One shofar with gold at its mouth between two trumpets, at the head of the fifteen steps; the shofar goes on after the trumpets stop. | Rosh Hashana 3:3, 27a | The place and the hour. The audio has no shofar yet: the trumpets are heard |
+| The night | He sits with the sages in Lishkat Parhedrin; young kohanim snap their fingers, he stands on the floor. | Yoma 1:6–7 | — |
+| Five immersions | A sheet is held up on the roof (first by the Water Gate, four times on the Parvah's roof). He goes behind it in one dress and comes out in the other; garments are handed in, water is poured from a golden jug over his hands and feet. **What is behind the sheet is never drawn.** | Yoma 3:2–6, 7:3–4, 31a | How the sheet was held |
+| The two temidim, the musaf | He makes the cut and another completes it; he receives, throws, goes up the middle of the ramp and casts every part; the empty dish goes back to its bearer. | Yoma 3:4, 4:5; Rambam AYK 4:1–2 | The limbs of the bull that two or three carry are lifted by them as he stands with them |
+| The bull, the lots | The bull stands head south, face west; two confessions with the falling on the face; the box, two lots of gold, the wool on the one's head and at the other's neck. The goats are alike in coat and size. | Yoma 3:8–9, 4:1–3, 6:1 | The order in which the men stand |
+| The incense | Coals with the long gold pan, two handfuls into the ladle, the way between the curtains (the outer pinned at the south, the inner at the north), the pan set on the stone, the hands filled again, the smoke staff and the room filling. He goes out backwards. | Yoma 4:3–5:2; 47b, 49b, 52b–53a | How he fills his hands again from the ladle (49b tells of it) |
+| The blood | Stirred on the fourth step; once up and seven down before the stone and toward the curtain, bull and goat; mixed; the four horns from the north-east, walking round; seven on the top; the rest on the western base. | Yoma 5:3–6 | — |
+| The goat sent away | The third confession; one man leads it down the steps and along a wooden ramp on posts to the east gate, the great men beside him. | Yoma 6:2–4 | The ramp's place, height and rails. The road and the cliff are told, not shown |
+| Emurim and bodies | The parts taken out into a dish; the bull on two poles with four men, the goat with two, out by the north. | Yoma 6:7; Zevachim 12:5–6, 106a | The gate. The burning is out of sight |
+| The signal | People look east; the wool at the Ulam's door turns white as cloths are waved. | Yoma 6:8, 67a | The Mishnah has it at the Heichal's door and the Gemara also at the Ulam's (67a): the outer place, where it is seen |
+| The reading | The scroll from hand to hand, he reads standing, holds it to his heart, says the rest by heart, blesses. | Yoma 7:1 | — |
+| Going home | In his own clothes, with a staff, the people round him, out by the Chuldah gate. | Yoma 7:4 | The way |
+
+Between the parts he waits: the Mishnah leaves two gaps, for the goat to reach the desert (6:8) and for the hour of the
+afternoon tamid. He sits in the Gazit in the second ⚙.
+
+Not staged, and told as out of sight or not told: the cliff, the booths, the burning, the feast, the Name (never sounded),
+the shofar's sound, Psalm 29 in the afternoon of Rosh Hashana.
+
+Checks: `node src/people/dev/actions-check.mjs --date 2027-10-11 --from 270 --to 1080 --step 3 --list --only yk-` runs the day
+without a browser and lists what slides, glides, appears or is poured from an empty vessel.

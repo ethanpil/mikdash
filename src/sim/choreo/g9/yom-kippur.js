@@ -71,7 +71,7 @@ export default {
     if (P.court && within(t, wrap(P.court[0]), wrap(P.court[1]))) S.people.forEach((c) => (ph === ph ? c.show('prostrate', ph) : c.show('stand')));
     for (const st of Object.values(S.stages || {})) st.update(t);
     S.ramp?.show(!!P.ramp && within(t, wrap(P.ramp[0]), wrap(P.ramp[1])));
-    for (const [k, w] of Object.entries(P.crowds || {})) if (within(t, wrap(w[0]), wrap(w[1]))) S.out[k].forEach((c) => c.show('stand'));
+    for (const [k, w] of Object.entries(P.crowds || {})) if (within(t, wrap(w[0]), wrap(w[1]))) S.out[k].forEach((c) => (k === 'bull' && ph === ph ? c.show('prostrate', ph) : c.show('stand')));
     for (const c of C.cues) say(ctx, S, sim, c.key, wrap(c.t), c.at, c.text, { id: 'yom-kippur', dur: c.dur, range: c.range, sound: c.sound || null });
   },
   release(ctx, S) { hide(ctx, S, 0); },

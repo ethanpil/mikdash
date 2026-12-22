@@ -39,7 +39,7 @@ export default {
   describe: inspectHooks.describe,
   locate: inspectHooks.locate,
   planRank: 2,        // the boot's plan job (g4/book.js ORDER)
-  lead: 40,
+  lead: 130,          // the judges come up before the session; on Rosh Hashana an hour before it (rh-new-moon)
   lag: 20,
   importance: 2,
 
@@ -99,7 +99,8 @@ function plan(ctx, state, sim) {
   const wk = win(sim, 'sanhedrin');
   let sh = win(sim, 'court-in-chel');
   // Rosh Hashana: the witnesses of the new moon come before them there first (Rosh Hashana 2:6–7; g9/rosh-hashana.js)
-  const nm = win(sim, 'rh-new-moon');
+  const nmE = ctx.schedule?.events?.find((e) => e.id === 'rh-new-moon');      // another module's event: win() reads only ours
+  const nm = nmE && Number.isFinite(nmE.t0) && Number.isFinite(nmE.t1) ? [nmE.t0, nmE.t1] : null;
   if (nm) sh = [nm[0], sh ? sh[1] : nm[1], nm[1]];
   const P = { W: wk || sh, mode: wk ? 'gazit' : sh ? 'chel' : 'none', cand: [], cues: [] };
   state.troupes = [];

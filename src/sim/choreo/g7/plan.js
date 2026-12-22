@@ -684,9 +684,9 @@ export function buildMusaf(ctx, sim, spec) {
         const slotY = wk.N - 1.6 - 1.12 * i;
         if (solo) {
           tossAt.push(solo.take(s, [c.right, c.left], c.pose, tToss0));
-          s.act(0.08, { pose: 'stand', heading: 0, zExact: true });
-          s.walk(exitTop(jit(0x7b60, 0.3, key, i)), { speed: SPEED.walk });
-          s.walk(home(R.west + 1.6 + jit(0x7b61, 0.3, key, i)), { speed: SPEED.walk });
+          s.act(0.08, { pose: 'stand', heading: 0, zExact: true, props: s.left || null });
+          s.walk(exitTop(jit(0x7b60, 0.3, key, i)), { speed: SPEED.walk, props: s.left || null });
+          s.walk(home(R.west + 1.6 + jit(0x7b61, 0.3, key, i)), { speed: SPEED.walk, props: s.left || null });
           return;
         }
         if (onRamp) {
@@ -735,10 +735,10 @@ export function buildMusaf(ctx, sim, spec) {
         s.act(0.32, { pose: 'toss', phase: [0, 1], heading: 270, props: ['solet', null], zExact: true });
       }
       tFlourEnd = Math.max(tFlourEnd, s.now());
-      s.act(0.08, { pose: 'stand', heading: 0, zExact: true });
-      s.walk(exitTop(0.2 * j), { speed: SPEED.walk });
+      s.act(0.08, { pose: 'stand', heading: 0, zExact: true, props: s.left || null });
+      s.walk(exitTop(0.2 * j), { speed: SPEED.walk, props: s.left || null });
       lastDown = Math.max(lastDown, s.now());
-      s.walk(home(R.west + 1.6 + 0.2 * j), { speed: SPEED.walk });
+      s.walk(home(R.west + 1.6 + 0.2 * j), { speed: SPEED.walk, props: s.left || null });
       setCrew(a, ci, s);
     });
     // the east walk is free when the last flour man has turned the NE corner
@@ -822,9 +822,9 @@ export function buildMusaf(ctx, sim, spec) {
       t.goatFats = s.now() + 0.15;
       s.act(0.32, { pose: 'toss', phase: [0, 1], heading: 270, props: ['eimurim_goat', null], zExact: true });
     }
-    s.act(0.08, { pose: 'stand', heading: 0, zExact: true });
-    s.walk(exitTop(0), { speed: SPEED.walk });
-    s.walk(home(R.west + 1.6), { speed: SPEED.walk });
+    s.act(0.08, { pose: 'stand', heading: 0, zExact: true, props: s.left || null });
+    s.walk(exitTop(0), { speed: SPEED.walk, props: s.left || null });
+    s.walk(home(R.west + 1.6), { speed: SPEED.walk, props: s.left || null });
     a.dressed.show[1] = Number.isFinite(until) ? until : s.now() + 8;
     eastFree = Math.max(eastFree, t.goatFats + 0.6);
   }
