@@ -80,21 +80,21 @@ export function water(sr, rng, dur) {
   return [out];
 }
 
-/** Gentle wind around stone walls: slow gusts, a faint edge-whistle. Stereo (partly decorrelated). */
+/** Gentle wind around stone walls: slow gusts (no edge-whistle: it moaned). Stereo (partly decorrelated). */
 export function wind(sr, rng, dur) {
   const n = secs(dur, sr), L = new Float32Array(n), R = new Float32Array(n);
   const gust = new Drift(rng.fork(1), 0.07, sr), gust2 = new Drift(rng.fork(2), 0.19, sr);
-  const ch = [0, 1].map((k) => ({ pk: new Pink(rng.fork(10 + k)), lp: new SVF(400, 0.6, sr), lp2: new OnePole(900, sr), wh: new SVF(900, 14, sr), cut: new Drift(rng.fork(20 + k), 0.25, sr), whf: new Drift(rng.fork(30 + k), 0.09, sr) }));
+  const ch = [0, 1].map((k) => ({ pk: new Pink(rng.fork(10 + k)), lp: new SVF(400, 0.6, sr), lp2: new OnePole(900, sr), cut: new Drift(rng.fork(20 + k), 0.25, sr) }));
   const common = new Pink(rng.fork(5));
   for (let i = 0; i < n; i++) {
     const g = clamp(0.45 + 0.4 * gust.next() + 0.15 * gust2.next(), 0.08, 1);
     const cm = common.next();
     for (let k = 0; k < 2; k++) {
       const c = ch[k];
-      if ((i & 31) === 0) { c.lp.set(260 + 520 * g + 120 * c.cut.next(), 0.6); c.wh.set(780 + 380 * c.whf.next(), 14); }
+      if ((i & 31) === 0) { c.lp.set(260 + 520 * g + 120 * c.cut.next(), 0.6); }
       const x = c.pk.next() * 0.6 + cm * 0.4;
-      c.lp.process(x); c.wh.process(x);
-      const y = c.lp2.process(c.lp.lp) * g * 0.9 + c.wh.bp * Math.pow(Math.max(0, g - 0.55) * 2.2, 2) * 0.05;
+      c.lp.process(x);
+      const y = c.lp2.process(c.lp.lp) * g * 0.9;
       (k ? R : L)[i] = y;
     }
   }

@@ -46,7 +46,8 @@ export class Ambience {
     this.engine = engine;
     this.enabled = true;
     this.population = null;   // null = automatic estimate
-    this.layers = { wind: 1, insects: 1, doves: 1, sheep: 1, crowd: 1, water: 1, fire: 1, torch: 1, steps: 1 };
+    // crowd 0: the synthesised murmur was heard as moaning; silence until recordings replace it
+    this.layers = { wind: 1, insects: 1, doves: 1, sheep: 1, crowd: 0, water: 1, fire: 1, torch: 1, steps: 1 };
     // lifelike-audio: the visitor's own bare feet (no shoes on the Mount, Berakhot 9:5) — stride state, scalars only
     this.step = { x: 0, y: 0, z: 0, on: false, acc: 0, stair: false, side: 0 };
     this.hushUntil = 0;
