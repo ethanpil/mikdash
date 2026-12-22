@@ -38,7 +38,7 @@ export default [
     title: { en: 'Who makes the month?', he: 'מי מקדש את החודש?' },
     text: { en: 'The high court decides when a month begins. Witnesses who saw the thin new moon were questioned in a courtyard in the city, out of sight from here, and given a feast so that others would gladly come. Then the head of the court said, “It is holy,” and all the people answered, “Holy, holy!”', he: 'בית הדין הגדול קובע מתי מתחיל החודש. את העדים שראו את המולד בדקו בחצר בעיר, שאינה נראית מכאן, ועשו להם סעודות גדולות כדי שיהיו רגילים לבוא. אז אמר ראש בית הדין: ״מקודש!״ וכל העם ענו אחריו: ״מקודש, מקודש!״' },
     sources: ['Rosh HaShanah 2:5–7'] },
-  { t: 'sunset+12', at: [430, 215, 0], find: { sky: 'moon' },
+  { t: 'sunset+12', at: [430, 215, 0], find: { sky: 'moon', wait: 18, high: 8 },
     title: { en: 'The new moon', he: 'הלבנה החדשה' },
     text: { en: 'Look to the west after sunset: a thin line of light. This is what the witnesses had to describe. How high was it? Which way did it lean? How wide was it? A month hangs on their answers.', he: 'הביטו מערבה אחרי השקיעה: קו דק של אור. את זה היו העדים צריכים לתאר. כמה היה גבוה? לאן היה נוטה? כמה היה רחב? חודש שלם תלוי בתשובותיהם.' },
     sources: ['Rosh HaShanah 2:6'] },

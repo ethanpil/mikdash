@@ -12,7 +12,8 @@
 //   find: { in: 'chambers-daily', cue: 'naz-hair', lead?: 20, maybe?: true (on some dates there is none) }
 // or for a moment of a list in its plan (the buyers of the libations):
 //   find: { in: 'chambers-daily', moment: 'sealsDay.buyers.mark', lead: 80 }
-// The moon stands elsewhere every month:   find: { sky: 'moon' }     → `look` towards it at the stop's own hour
+// The moon stands elsewhere every month:   find: { sky: 'moon' }     → `look` towards it at the stop's own hour;
+//   wait: 18, high: 8 lets the sky darken up to 18 minutes more while the moon keeps 8° of height
 // The stop's own `t` is right for the first of November (dev/tourcheck.mjs) and is used when nothing is found.
 import { moonPosition } from '../time/astro.js';
 import { localMidnightUTC } from '../time/zmanim.js';
@@ -64,8 +65,10 @@ export function settle(ctx, stop) {
   }
   const t = ctx.time.resolve(stop.t);
   if (f.sky === 'moon') {
-    const T = ctx.time, m = moonPosition(localMidnightUTC(T.date, T.geo.tzMinutes) + t * 60000, T.geo.lat, T.geo.lon), z = m.azimuth * Math.PI / 180, [x, y, h] = stop.at;
-    return { ...stop, look: [x + 300 * Math.sin(z), y + 300 * Math.cos(z), h + 3 + 300 * Math.tan(m.altitude * Math.PI / 180)], found: { t0: t } };
+    const T = ctx.time, moon = (x) => moonPosition(localMidnightUTC(T.date, T.geo.tzMinutes) + x * 60000, T.geo.lat, T.geo.lon);
+    for (let k = 0; k < (f.wait || 0) && moon(t + 1).altitude >= (f.high ?? 8); k++) t++;
+    const m = moon(t), z = m.azimuth * Math.PI / 180, [x, y, h] = stop.at;
+    return { ...stop, t, look: [x + 300 * Math.sin(z), y + 300 * Math.cos(z), h + 3 + 300 * Math.tan(m.altitude * Math.PI / 180)], found: { t0: t } };
   }
   const m = nextPose(ctx, f, t + lead);
   if (!m) return stop;
