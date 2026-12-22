@@ -562,6 +562,8 @@ export class Actor {
     this.leadSide = /^l/i.test(hand || '') ? 'l' : 'r';
     return this;
   }
+  /** a goat's strand of crimson wool (Yoma 4:2): 'head' for the one sent away, 'neck' for the one to be slaughtered, null */
+  setWool(where) { if (this.kind !== 'human') this.mask = where === 'head' ? 64 : where === 'neck' ? 128 : 0; return this; }
   /** the prop actually drawn: the one set, else the automatic one (the folded garments of a sleeping kohen) */
   get shownProp() {
     if (this.prop || !this.autoProp) return this.prop;

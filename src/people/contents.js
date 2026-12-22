@@ -183,6 +183,8 @@ export const RELEASE = {
   pour_pan: { at: [0.36, 0.6], kind: 'pour', fall: [0.02, 0.1] },
   scoop_ash: { at: [0.63, 0.7], kind: 'pour', fall: [0, 0.16] },
   lay_incense: { at: [0.12, 0.86], kind: 'sift', fall: [0, 0.12] },
+  lay_low: { at: [0.13, 0.87], kind: 'sift', fall: [0, 0.1] },
+  fill_hands: { at: [0.3, 0.6], kind: 'fill' },
 };
 
 /** how full a held vessel is at this phase of its clip */

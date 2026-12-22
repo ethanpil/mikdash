@@ -132,6 +132,7 @@ function plan(ctx, sim, state) {
     D.m = buildMorning(ctx, P, W, D);
     D.a = buildAfternoon(ctx, P, W, D, D.m);
     D.s = buildSongs(ctx, P, W, D, D.m, sim);
+    ctx.__ykHeichal?.(D);                    // Yom Kippur: the High Priest's own incense and lamps (g9/yk/heichal.js)
     finish(D);
   } catch (e) {
     console.error('[sim:g3] plan failed', e);

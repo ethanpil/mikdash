@@ -84,7 +84,7 @@ function follow(ctx, S, P, t) {
  * name onto as few actors as their windows allow (first fit), so the walk's limbs of ten processions need a bull's
  * worth of actors, not 150. update(t) shows each actor's item of the moment.
  */
-class SharedProps {
+export class SharedProps {
   constructor(ctx) { this.ctx = ctx; this.byName = new Map(); this.slots = []; }
   _actor(name, i) {
     let list = this.byName.get(name);

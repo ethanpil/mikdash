@@ -16,6 +16,7 @@
 //   free     — standing/lying on its own (no bone).
 //   palm / pour / rims — hand classes like fist with their own seating: on the open palm; upright for tipping over the
 //              lip (pour_low); a basket held by its rims (wave_basket). A prop without one falls back to its fist grip.
+import { festivalProps } from './festival-props.js';
 import { Vector3, Matrix4, Euler, Quaternion, Color } from 'three';
 import { MeshBuilder, PAT, CLS, envelope } from './builder.js';
 import { contentProps, markProps, INSIDE } from './contents.js';
@@ -2849,7 +2850,7 @@ PROPS._string = { cache: true, grips: { free: { rot: ID(), pos: [0, 0, 0] } }, b
   S(B, 'string');
   for (const s of [-1, 1]) B.ribbon(Array.from({ length: lod ? 5 : 9 }, (_, i, n = lod ? 4 : 8) => V(s * Math.sin((i / n) * Math.PI), i / n, 0)), 0.25, { side: V(1, 0, 0), weights: 0 });
 } };
-Object.assign(PROPS, OFFERING_PROPS, SERVICE_PROPS, PEOPLE4_PROPS, BULL_PROPS, contentProps(S, sg), markProps(S));
+Object.assign(PROPS, OFFERING_PROPS, SERVICE_PROPS, PEOPLE4_PROPS, BULL_PROPS, contentProps(S, sg), markProps(S), festivalProps({ S, sg, curve, eul }));
 for (const [poses, names] of [
   [{ stand: 'cup_hands' }, ['handful']],
   [BOWL_POSES, ['mizrak_gold', 'mizrak_silver', 'bowl', 'cup_gold', 'teni', 'bazach', 'bazach_open']],
