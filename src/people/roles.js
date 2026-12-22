@@ -149,4 +149,6 @@ export const ANIMALS = {
 };
 
 export const ROLE_NAMES = Object.keys(ROLES);
+// the ox that goes before the first fruits (Bikkurim 3:3): the bull, dressed (animals.js crown); festival scenes only
+ANIMALS.bull_crowned = { ...ANIMALS.bull, crown: true };
 export const ANIMAL_NAMES = Object.keys(ANIMALS);

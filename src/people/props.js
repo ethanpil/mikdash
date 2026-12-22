@@ -26,7 +26,7 @@ import { PoseBuilder, poseToSkin } from './pose.js';
 import { clothCage, clothSkin } from './cloth.js';
 import { RECIPES } from './human.js';
 import { MAX_BONES } from './rig.js';
-import { DEG, smooth, lerp, clamp } from './util.js';
+import { DEG, TAU, smooth, lerp, clamp } from './util.js';
 import { STAFF, handQ, RIMS_HAND, SLAIN_HANDS, HEAVY, BULL_CLIPS } from './clips.js';
 import { QUAD_CLIPS } from './animal-clips.js';
 import { AMAH } from '../core/units.js';
@@ -3044,3 +3044,5 @@ export const PROP_NAMES = Object.keys(PROPS).filter((k) => k[0] !== '_');   // (
 /** dev tools only (src/people/dev): the sleepers' bedding internals */
 export const _bedding = { sleeperField, coverHeights, sampleH, COVER };
 export { Color, Quaternion };
+/** what festival-props.js builds its things from */
+export const PROP_KIT = { S, vessel, rod, rodY, curve, sg, eul, PALM, ID };

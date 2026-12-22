@@ -36,7 +36,11 @@ export function bakeRig(rigKey) {
   // the temple-service clips (people-3) only for the men's rigs that serve; women, boys and children skip them
   // (≈ 0.5k frames each) — a missing pose falls back to 'stand' with a warning, as any unknown pose does
   const skip = (n) => rig.kind === 'human' && !SERVICE_RIGS.has(rigKey) && SERVICE_CLIPS[n] && !SERVICE_ANY.has(n);
-  const names = Object.keys(set).filter((n) => !skip(n));
+  return bakeClips(rig, set, Object.keys(set).filter((n) => !skip(n)));
+}
+/** bake these clips of a set for a rig (bakeRig's work; AnimAtlas.extend bakes a few more later) */
+function bakeClips(rig, set, names) {
+  const rigKey = rig.key;
   const total = names.reduce((s, n) => s + set[n].frames, 0);
   const master = new Float32Array(total * FLOATS_PER_FRAME);
   const locals = new Float32Array(total * LOCAL_STRIDE);
@@ -115,6 +119,27 @@ export class AnimAtlas {
     this.stats.ensureMs += ms;
     this.stats.rigs.push([rigKey, baked.frames, Math.round(ms)]);
     return entry;
+  }
+
+  /** add clips to rigs that are baked already (people/festival.js: a festival scene's own poses, on its date only) */
+  extend(rigKeys, set) {
+    for (const key of rigKeys) {
+      const entry = this.entries.get(key);
+      if (!entry) continue;                 // (baked later, from the whole set)
+      const names = Object.keys(set).filter((n) => !entry.clips[n]);
+      if (!names.length) continue;
+      const baked = bakeClips(entry.rig, set, names);
+      const start0 = this.frames, end = start0 + baked.frames;
+      this._reserve(end + SCRATCH);
+      this.master.set(baked.master, start0 * FLOATS_PER_FRAME);
+      this.master.fill(0, end * FLOATS_PER_FRAME, (end + SCRATCH) * FLOATS_PER_FRAME);
+      this.locals.set(baked.locals, start0 * LOCAL_STRIDE);
+      for (const c of baked.clips) entry.clips[c.name] = { ...c, start: c.start + start0 };
+      this.frames = end;
+      this.scratchFree = Array.from({ length: SCRATCH }, (_, i) => this.frames + i);
+      this.epoch++;
+      this._encode(start0, baked.half);
+    }
   }
 
   /** grow the CPU buffers to hold `frames` frames (keeping their contents) */

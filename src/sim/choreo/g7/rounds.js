@@ -24,7 +24,7 @@ export function roundsOf(occ, hebrew, max = MAX_ROUNDS) {
 }
 
 /** a round's spec for buildMusaf */
-function specOf(n) {
+export function specOf(n) {
   const lambs = [...ANIMALS.filter((a) => a.kind === 'lamb'), L8].slice(0, n.lambs);
   const animals = [...ANIMALS.filter((a) => a.kind === 'bull').slice(0, n.bulls), ...ANIMALS.filter((a) => a.kind === 'ram').slice(0, n.rams), ...lambs, ...ANIMALS.filter((a) => a.kind === 'goat').slice(0, n.goats)];
   const keys = new Set(animals.map((a) => a.key));

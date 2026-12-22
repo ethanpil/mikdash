@@ -92,7 +92,7 @@ Files: `src/time/zmanim.js` (`occasionsOf`), `src/time/index.js` (`nextOccasion`
 | Sukkot | the golden flask of three log (`flask` exists: check it is gold), the two silver bowls with spouts at the south-west horn | prop; the bowls are in the altar's build: check | g10 |
 | Sukkot | willow branches 11 amot high round the altar, their tops bent one amah over it | set | g10 |
 | Rejoicing | golden lampstands with four bowls each and ladders; the timber balconies of the women are already built (`en.gallery`) | set | g10 |
-| Feasts | the golden table carried out and shown (`fest-table-shown` in `choreo/festival/common.js`): the Kodesh's own table is part of the building's batches, so it stays in its place meanwhile and must not be in the same view | set, moved | g8 |
+| Feasts | the golden table carried out and shown (`fest-table-shown` in `choreo/festival/common.js`): built: a second table and a copy of the bread; the Kodesh's own table is part of the building's batches, so it stays in its place meanwhile and must not be in the same view | set, moved | g8 |
 | Rejoicing | clips: dance with torches, juggling torches, the leap of joy | clips | g10 |
 
 Sounds that do not exist yet: a shofar (Rosh Hashana now sounds `trumpet-set` alone), the words of the Hallel (the flute
@@ -133,7 +133,7 @@ numbers of `musafOf(occasions, hebrew)`. Nothing of it needs a scene helper. Yom
    `export default { id: 'yom-kippur', load: () => import('./g9/yom-kippur.js') };`
    The code is fetched and the figures made on the first date that has one of its events. An ordinary day carries
    nothing. Tests and screenshots wait for `await ctx.schedule.runtime.loads` after `ctx.time.setDate`.
-   Ids still without a registrar: `omer`, `shavuot` (g8), `yom-kippur` (g9), `sukkot` (g10).
+   Ids still without a registrar: `yom-kippur` (g9), `sukkot` (g10).
 2. **The module**, in `g8/`, `g9/` or `g10/`: `festivalModule({ importance, bounds, parts })` from `festival/kit.js`, with one
    part per event: `init(k)` makes the pools, crowds and sets; `plan(k, ev)` once a date; `update(k, m, S, ev)` with m the
    minutes since the event began, the same minutes as in FESTIVAL_ACTIONS. Everything is a pure function of the clock.
@@ -485,3 +485,29 @@ Brought in: `court-in-chel` 07:30.
 Ordinary events with another time or text: `dawn-immersion` 00:03–00:26, `memuneh-knock` 00:28–00:30, `first-lottery` 00:30–00:35, `torch-inspection` 00:35–00:48, `muchni` 00:48–00:51, `terumat-hadeshen` 00:51–00:59, `clearing-altar` 00:59–01:04, `tapuach` 01:04–01:12, `great-pile` 01:12–01:19, `second-pile` 01:19–01:28, `gates-opened` 01:30–01:33, `gates-blasts` 01:31–01:33, `private-offerings` 08:44–13:37, `altar-blood` 08:45–13:40, `private-flaying` 08:48–13:43, `altar-limbs` 08:58–13:43, `tenufah` 09:03–13:43, `fats-burning` 17:10–00:59, `moked-night` 17:51–00:28.
 
 <!-- /tables -->
+
+## Pesach, the omer, Shavuot: what is built (g8)
+
+Files: `src/sim/choreo/g8/` (`pesach-eve.js`, `rows.js` the rows of bowls, `omer.js`, `shavuot.js`, `held.js` things that
+move with the man who holds them), `choreo/festival/common.js` (`fest-table-shown`), `src/people/festival-clips.js`,
+`festival-props.js` and `festival.js`. `addFestivalPeople(ctx)` adds the poses and things to the people system the first
+time such a scene loads (`AnimAtlas.extend`): an ordinary day bakes and builds none of them. Tours: `erev-pesach`, `pesach`,
+`omer`, `shavuot` in `src/tours/data/`.
+
+| Scene | What is seen | From the sources | Reconstruction |
+|---|---|---|---|
+| `ep-group-1..3` | People stream in with lambs; the gates shut (gates.js) and three blasts sound. Four places of slaughter at the rings: the owner slaughters, a kohen receives with a bowl of silver or gold, runs it to the head of his row; eight men pass it on by hand, a full one for an empty one, and the last casts it once toward the base at the north. Hallel and the flute; hooks, and two men with a staff on their shoulders; the fats on trays to the marble tables, up the ramp and into the fire. The gates open and they go out. | Pesachim 5:5–10, 64a–65b; KP 1:9–16; Arachin 2:3 | Four places and eight men to a row, a wave every 24 s or so; the rows N–S, silver at x 217, gold at 225; which hook; a flaying told in two minutes; the trumpeters' place; the same twenty figures come again as other families |
+| `ep-washing` | The channel is stopped, a sheet of water rises over the south of the court, and runs off when it is opened. | Pesachim 5:8, 64a; KP 1:15 | The part of the floor shown; the depth |
+| `ep-going-out` | Families go down the fifteen steps, each with the Pesach in its hide on his back. | Pesachim 65b, 5:10 | — |
+| `fest-table-shown` | Four kohanim bring the table with its loaves to the opening of the Ulam, on poles on their shoulders, and hold it up. | Chagigah 26b; poles: Shemot 25:27–28 | The hour, the day, the number of men, that poles were used, how far it was brought |
+| `omer-brought`, `omer-prepared` | Three men with three baskets, the ears poured out, three beat them with reeds; the pierced pipe turned over a fire, the grain spread in the wind, the hand mill, the sifting; torches. | Menachot 10:1–4, 66a–b; TuM 7:11–12 | The place, between the altar and the platform; the number of workers; thirteen sieves are thirteen fillings of the mill with ten sieves waiting beside the sifters |
+| `omer-waving`, `omer-handful` | Oil and frankincense on the flour, the waving with both hands under the vessel, near the SW corner, the handful, salt on the altar's top (Menachot 21b), the fire; ten kohanim eat what is left. | Menachot 10:4, 61a–62a; TuM 7:12 | What is left is eaten as small loaves, at once |
+| `shavuot-loaves` | The two loaves, then two living lambs on the waver's forearms with the loaves on them; later the loaves with a breast and a thigh of each. | Menachot 5:6; TuM 8:11 | He stands east of the altar (as other wavings); two men lift the lambs to him; he waves both lambs at once (TuM allows one by one); loaves put on them |
+| `shavuot-bread-animals` | A bull, a ram, seven lambs and a goat of the bread, with the musaf's own staging. | TuM 8:1 | A musaf round holds one ram: the second is not shown. The two lambs' own slaughter is not shown |
+| `shavuot-loaves-divided` | The High Priest takes one loaf; pieces of the other are given out one by one, sixteen men for the twenty-four watches. | TuM 8:11; Sukkah 5:7 | The place |
+| `shavuot-bikkurim` | The ox with gilded horns and an olive wreath, a flute, three companies of six, baskets of willow (doves tied to the sides), silver and gold; officers come out; each lifts his basket to his shoulder. | Bikkurim 3:2–8; Rambam Bikkurim 4:16–17 | They come from the southern gates; numbers; the ox stays on the Mount |
+| `shavuot-bikkurim-court` | Levites sing Psalm 30; eight men stand with the basket on the shoulder, take it down, and wave it with the kohen's hands beneath; set beside the altar, bow, go out. | Bikkurim 3:4–6; Rambam Bikkurim 3:10–14 | The declaration is not heard, only told; where in the court they stand |
+
+Not staged, and told as out of sight or not told: the reaping in the field, the market of new grain, the seder in the city,
+the craftsmen in the streets, the baking of the two loaves on the eve, the shabbat-only waiting of the three companies on
+the Mount and the Chel (Pesachim 5:10), the festival's own shalmei simchah as such (individuals' offerings run instead).

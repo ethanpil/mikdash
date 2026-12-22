@@ -2052,3 +2052,5 @@ export const CLIP_ALIASES = {
 export const SERVICE_RIGS = new Set(['man', 'elder']);
 export const SERVICE_ANY = new Set(['sit_floor', 'warm', 'eat']);
 export { handQ, fist };
+/** what festival-clips.js builds its poses from */
+export const CLIP_KIT = { stance, armHang, fist, openHand, walkBody, breathe, glance, keyKneel, palmUp };
