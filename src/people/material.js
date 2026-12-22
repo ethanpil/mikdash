@@ -30,7 +30,7 @@ const SHADOW_BIAS = 0.02;
 // went through it. Each flagged vertex (pattern id + MANTLE_ARMS, human.js mantle; LOD0/1) is draped over
 // two segments posed by the arm's own bones, every frame (cross-fades included): the upper arm (from 30 % below the
 // shoulder joint to the elbow) and the forearm with the hand hanging from it (elbow → fingertips, tapering), each the
-// sleeve's girth + 1.5 cm (pExit). The rest joints come from this table, one row of four per human rig (pAnimB.x =
+// sleeve's girth + 2.5 cm (pExit). The rest joints come from this table, one row of four per human rig (pAnimB.x =
 // HUMAN_RIG_ID; the right arm mirrors the left).
 export const HUMAN_RIG_ID = { man: 0, elder: 1, woman: 2, boy: 3, child: 4 };
 const ARM_TABLE = (() => {
@@ -42,9 +42,9 @@ const ARM_TABLE = (() => {
     bones ||= [I.uarm_l, I.farm_l, I.uarm_r, I.farm_r];
     const sh = r.rest[I.uarm_l], el = r.rest[I.farm_l], kn = r.rest[I.fing_l], f2 = r.rest[I.fing2_l];
     const tip = f2.clone().add(f2.clone().sub(kn).multiplyScalar(0.5));      // the fingertips, the hand hanging open
-    // radii: a long sleeve over the upper arm ≈ 5.7 cm, at the elbow 5.4 (human.js armBody) + 1.5 cm; the forearm and the
+    // radii: a long sleeve over the upper arm ≈ 5.7 cm, at the elbow 5.4 (human.js armBody) + 2.5 cm (the prepared tunic's folds); the forearm and the
     // hand (posed with the forearm: a relaxed wrist) one segment to the fingertips, tapering to the hand's half-width + 1 cm
-    rows.push(f(sh.clone().lerp(el, 0.3).toArray()), f(el.toArray()), f(tip.toArray()), f([0.072 * k, 0.069 * k, 0.045 * k]));
+    rows.push(f(sh.clone().lerp(el, 0.3).toArray()), f(el.toArray()), f(tip.toArray()), f([0.082 * k, 0.08 * k, 0.045 * k]));
   }
   // a uniform array, not a GLSL const array: dynamically indexed, a const array cost the figure programs ≈ 0.1 s each to
   // compile on ANGLE/D3D11 (an indexable temp)
@@ -114,8 +114,8 @@ mat4 pSkin() {
 }
 #if defined(P_G_FIG) && !defined(P_PROP) && !defined(P_DEPTH)
 ${ARM_TABLE.glsl}
-// Keep p clear of an arm segment a → b (radius r.x at a … r.y at b) that hangs within ~20° of plumb (|axis.y| from 0.82,
-// fully from 0.94: a man standing or walking, his arms under the mantle). A raised arm (semichah, carrying, a hand held
+// Keep p clear of an arm segment a → b (radius r.x at a … r.y at b) that hangs within ~35° of plumb (|axis.y| from 0.70,
+// fully from 0.82: a man standing or walking, his arms swinging under the mantle; from 0.82 to 0.94 the swinging arm cut half through it in tatters). A raised arm (semichah, carrying, a hand held
 // out) is out in front of the cloth, which falls behind it as it did before (pushed, the panels were lifted into a box).
 // The cloth DRAPES over the arm as over a cylinder — in the plane across the arm, with s the depth along the cloth's
 // outward direction (perpendicular to the axis) and d the offset sideways, the cloth must lie at s ≥ h(d), a half-ellipse
@@ -127,7 +127,7 @@ vec3 pExit(vec3 p, vec3 o, vec3 a, vec3 b, vec2 r, inout vec3 rad) {
   vec3 ab = b - a;
   float L = max(length(ab), 1e-4);
   vec3 u = ab / L;
-  float hang = smoothstep(0.82, 0.94, abs(u.y));
+  float hang = smoothstep(0.70, 0.82, abs(u.y));
   float t0 = dot(p - a, u), t = clamp(t0, 0.0, L);
   float R = mix(r.x, r.y, t / L);
   vec3 q = p - a - u * t;
@@ -1227,7 +1227,7 @@ material.sheenRoughness = 0.6;
     }
     shader.fragmentShader = f;
   };
-  const key = `people:${defines.join(',')}:${physical ? 'phys' : 'std'}:v13`;
+  const key = `people:${defines.join(',')}:${physical ? 'phys' : 'std'}:v14`;
   mat.customProgramCacheKey = () => key;
   return mat;
 }

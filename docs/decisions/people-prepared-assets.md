@@ -42,7 +42,7 @@ some hazel, a few grey-green. Where the head is too coarse to have lids (level e
 little before the face. Sheep and goats have the level oblong pupil; cattle and birds a large, dark, round-looking one.
 
 ## Other checks
-- `src/people/dev/layercheck.mjs [--prepared low|medium|high]`: the garments stay in their order from the slightest build to the stoutest, and
+- `src/people/dev/layercheck.mjs [--prepared low|medium|high]`: the garments stay in their order from the slightest build to the stoutest, closed parts have no turned or missing face, and
   no forearm is missing (the bare trunk has the arms on, and what hides the skin under the breeches once cut them off).
 - `src/people/dev/loadcheck.mjs`: tier changes during loading, the photo pause, and the longest step on the page's own thread.
 
@@ -95,7 +95,7 @@ node images.mjs <stage> public/assets/people                      # SHARP=<dir w
   grows.
 - A fleece drawn from cells (Voronoi) looks like cracked mud. Direction is what says wool: fibres and locks along a flow field.
 - Reducing a closed thin cloth (two faces) pushes one face through the other: dark hard-edged polygons. Cloths are baked as their outer
-  face alone; `pack.mjs` reduces that, turns the faces the reduction folded over (`tidy`), then gives it thickness (`thicken`).
+  face alone; `pack.mjs` reduces that, turns the faces the reduction folded over (`tidy`), then gives it its inner face (`thicken`).
 - A reduced head must carry eased normals: the pores' own, picked up at single vertices, stand on it as facets. Its triangles are kept
   in front by weighting the normals there (`meta.face`).
 - A cloth reduced to a few flat triangles lets the head under it through at their middles. `pack.mjs` (`clear`, `meta.over`) tests the
@@ -115,9 +115,15 @@ node images.mjs <stage> public/assets/people                      # SHARP=<dir w
   between the shoulder blades and ease those more (`pack.mjs ease`), on the near levels too: the arms' push presses narrow folds through each other in play, and only broad folds stay whole. A second, turned
   face behind each slit, or none, and the shadow's bias did not help. A head cloth's free corners swing in behind the back and hang lower than its middle, which looked torn: `parts.py` brings the hem to one level. Clay views of the draped sheet alone,
   front and back, show at once what a dressed figure hides.
+- The hanging cloths (mantle, veil, head cloth, kerchief) are one sheet with two faces at one place, no thickness and no rim: with 6 mm between the faces the
+  arms' push parted them at the elbows, a millimetre of rim drew a dotted line along the opening, and an edge that turned away was a gap.
+  Their lining is nearly as light as the outside, as woven wool is; dark, every opening looked like a hole. The front edges and the
+  hem between a panel's two corners are drawn straight in `parts.py`, and stand 2.5 cm off the tunic. (Letting the edge at the side down below the
+  elbow closed nothing and opened the walking arm's side: not done.)
 - The sleeves' ends turn over in the drape: `parts.py` cuts there and lays the last centimetres round the wrist, or a flap stands off.
 - Only a hair tile has an alpha to cut by: a bird's plumage shares hair's pattern id, was cut by its painting's alpha and showed the ground
   through its back (`material.js`, `hr`).
-- `tidy` must not turn faces of a closed skin: a turned face there is a hole.
+- `tidy` turns faces only in cloth sheets and in sources whose own winding is mixed: a turned face in any other part is a hole (one triangle in each
+  bird's body was). `pack.mjs` marks the closed parts (`shut`), and `layercheck` pairs their edges at every level.
 - Hair and beard are one repeating tile of drawn strands (`hair.py strands`): the skin atlas had too few pixels for them and smeared
   like carved wood. A second, jagged card with free ends hangs below the beard's edge (`parts.py fringe`), so it never ends in a line.

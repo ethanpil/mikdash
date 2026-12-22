@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-// Checks that a figure's garments stay in their order from the slightest build to the stoutest, and that bare arms are whole.
+// Checks that a figure's garments stay in their order from the slightest build to the stoutest, that bare arms are whole, and that
+// the closed prepared parts are.
 //   node src/people/dev/layercheck.mjs [--prepared low|medium|high] [--worst]
 // Layers: every point of the inner layer the outer one covers (a level ray from the trunk's axis through it meets the outer
 // layer farther out) must still be covered, or no more than TOL outside, with the fullness morph from -0.6 (the slightest build, system.js makeMorph) to 1.
 // Arms: at every 2 cm from the elbow to the wrist some surface must stand on at least two of the bone's four sides.
+// Closed parts (hides, birds, hoofs: pack.mjs marks them `shut`), at every level: each edge is run over as often one way as the other. A
+// face turned over or lost is a pinhole, since back faces are not drawn.
 import { Raycaster, Vector3, Mesh, BufferGeometry, BufferAttribute, MeshBasicMaterial, DoubleSide } from 'three';
 import { getRig } from '../rig.js';
 import { ARCHETYPES } from '../roles.js';
@@ -74,5 +77,18 @@ for (const [key, def] of Object.entries(ARCHETYPES)) {
     }
   }
 }
+let shut = 0;
+for (const lod of [0, 1, 2, 3]) for (const [name, q] of Object.entries(lib(lod) || {})) {
+  if (!q.shut) continue;
+  shut++;
+  const at = (v) => `${q.p[v * 3].toFixed(5)},${q.p[v * 3 + 1].toFixed(5)},${q.p[v * 3 + 2].toFixed(5)}`, runs = new Map();
+  for (let i = 0; i < q.ix.length; i += 3) for (let k = 0; k < 3; k++) {
+    const a = at(q.ix[i + k]), b = at(q.ix[i + (k + 1) % 3]);
+    if (a !== b) { const e = a < b ? `${a}|${b}` : `${b}|${a}`; runs.set(e, (runs.get(e) || 0) + (a < b ? 1 : -1)); }
+  }
+  let n = 0; for (const c of runs.values()) if (c) n++;
+  if (n) { bad++; console.log(`${name} LOD${lod}: ${n} edges of a closed part do not pair`); }
+}
+if (lib(0)) console.log(`${shut} closed parts looked at`);
 console.log(bad ? `${bad} found` : 'all whole and covered');
 if (bad) process.exitCode = 1;

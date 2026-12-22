@@ -51,7 +51,7 @@ for (const k of Object.keys(set.parts).filter((n) => n.includes('*'))) {
   delete set.parts[k];
   for (const n of all.filter((x) => re.test(x))) set.parts[n] = c;
 }
-/** turns the faces the reduction folded over (not on a closed skin, `shut`: there a turned face is a hole), and gives a coarse mesh normals of its own faces (mixed with the source's) */
+/** turns the faces the reduction folded over (not where the source is wound alike throughout, `shut`: there a turned face is a hole), and gives a coarse mesh normals of its own faces (mixed with the source's) */
 function tidy(idx, s, own, shut) {
   const p = s.p, N = s.nt, sum = new Map(), key = (v) => `${p[v * 3]},${p[v * 3 + 1]},${p[v * 3 + 2]}`;
   for (let i = 0; i < idx.length; i += 3) {
@@ -68,6 +68,16 @@ function tidy(idx, s, own, shut) {
     for (let k = 0; k < 3; k++) nt[v * 3 + k] = r[k] / m;
   }
   return { ...s, nt };
+}
+
+/** how a part's faces meet, its corners welded by place: `twice` edges run over the same way by two faces, `open` ones with a face on one side only */
+function seams(s) {
+  const id = new Map(), at = new Uint32Array(s.p.length / 3), on = new Set();
+  for (let i = 0; i < at.length; i++) { const k = `${s.p[i * 3]},${s.p[i * 3 + 1]},${s.p[i * 3 + 2]}`; if (!id.has(k)) id.set(k, i); at[i] = id.get(k); }
+  let twice = 0, open = 0;
+  for (let i = 0; i < s.tri.length; i += 3) for (let k = 0; k < 3; k++) { const a = at[s.tri[i + k]], b = at[s.tri[i + (k + 1) % 3]], e = a * at.length + b; if (a === b) continue; if (on.has(e)) twice++; on.add(e); }
+  for (const e of on) if (!on.has((e % at.length) * at.length + Math.floor(e / at.length))) open++;
+  return { twice, open };
 }
 
 /** a sheet of cloth for a coarser level: its folds eased (`steps` rounds, each out and back again so that it does not shrink) before it is reduced, or the narrow ones are cut open, and the
@@ -157,7 +167,9 @@ function unfold(idx, s) {
 
 /** a reduced sheet of cloth → the closed cloth: its inner face `meta.sheet` metres behind it, and the edge between them */
 function thicken(idx, s, li) {
-  const t = s.meta.sheet * [1, 1, 1, 0.6, 0.5, 0.5][li], shade = [0, 0, 0, 0.5, 0.6, 0.6][li], used = [...new Set(idx)], at = new Map(used.map((v, i) => [v, i])), n = used.length, ends = new Map();
+  // (the hanging cloths, mantle and veil, are one sheet with two faces, at one place and without a rim between them: with the cloth's real thickness the arms' push parted the faces at the
+  // elbows and carried the lining through the cloth, and an edge that turned away from the eye was a gap)
+  const one = s.meta.arms || s.meta.head, t = one ? 0.0004 : s.meta.sheet * [1, 1, 1, 0.6, 0.5, 0.5][li], shade = [0, 0, 0, 0.5, 0.6, 0.6][li], used = [...new Set(idx)], at = new Map(used.map((v, i) => [v, i])), n = used.length, ends = new Map();
   for (let i = 0; i < idx.length; i += 3) for (let k = 0; k < 3; k++) {
     const a = idx[i + k], b = idx[i + (k + 1) % 3], r = `${b},${a}`;
     if (ends.has(r)) ends.delete(r); else ends.set(`${a},${b}`, [a, b]);
@@ -169,16 +181,17 @@ function thicken(idx, s, li) {
   const P = (v, sd) => [0, 1, 2].map((k) => s.p[v * 3 + k] - (sd < 0 ? t * s.nt[v * 3 + k] : 0));
   // (in a crease sharper than the cloth is thick the inner face turns over and shows through the outer one as a dark slit: left out there)
   const flat = (v, sd) => { const [a, b, c] = v.map((x) => P(x, sd)), u = b.map((x, k) => x - a[k]), w = c.map((x, k) => x - a[k]); const f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...f) || 1; return f.map((x) => x / l); };
-  for (const v of inner) { const f = flat(v, 1), g = flat(v, -1); if (f[0] * g[0] + f[1] * g[1] + f[2] * g[2] > 0.5 && v.every((x) => f[0] * s.nt[x * 3] + f[1] * s.nt[x * 3 + 1] + f[2] * s.nt[x * 3 + 2] > 0.35)) ix.push(at.get(v[0]) + n, at.get(v[2]) + n, at.get(v[1]) + n); }
-  for (const [a, b] of rim) {
+  for (const v of inner) { const f = flat(v, 1), g = flat(v, -1); if (one || f[0] * g[0] + f[1] * g[1] + f[2] * g[2] > 0.5 && v.every((x) => f[0] * s.nt[x * 3] + f[1] * s.nt[x * 3 + 1] + f[2] * s.nt[x * 3 + 2] > 0.35)) ix.push(at.get(v[0]) + n, at.get(v[2]) + n, at.get(v[1]) + n); }
+  if (!one) for (const [a, b] of rim) {
     const o = src.length, A = P(a, 1), B = P(b, 1), C = P(a, -1), u = B.map((x, k) => x - A[k]), v = C.map((x, k) => x - A[k]);
     const f = [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]], l = Math.hypot(...f) || 1;
     for (const [w, sd] of [[a, 1], [b, 1], [a, -1], [b, -1]]) { src.push(w); side.push(sd); nr.push(f[0] / l, f[1] / l, f[2] / l); }
     ix.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
   }
+  const free = new Set(rim.flat());      // (one woollen cloth, nearly as light inside as out, and quite so at its edges: a dark lining drew a dotted line along them, and every opening looked a hole)
   const take = (a, c) => { const r = new Float32Array(src.length * c); src.forEach((v, i) => { for (let k = 0; k < c; k++) r[i * c + k] = a[v * c + k]; }); return r; };
   const nb = s.W.length / (s.p.length / 3), p = take(s.p, 3), col = take(s.col, 3);
-  src.forEach((v, i) => { if (side[i] < 0) for (let k = 0; k < 3; k++) { p[i * 3 + k] -= t * s.nt[v * 3 + k]; col[i * 3 + k] = Math.max(shade, s.inner[v]); } });
+  src.forEach((v, i) => { if (side[i] < 0) for (let k = 0; k < 3; k++) { p[i * 3 + k] -= t * s.nt[v * 3 + k]; col[i * 3 + k] = Math.max(shade, one ? s.col[v * 3 + k] * (free.has(v) ? 1 : 0.85) : 0, s.inner[v]); } });
   const N = new Float32Array(nr);
   return [new Uint32Array(ix), { ...s, p, n0: N, nt: N, uv: take(s.uv, 2), W: take(s.W, nb), mo: take(s.mo, 4), edge: take(s.edge, 1), col }];
 }
@@ -296,6 +309,7 @@ function clearNear(idx, s, under, gap) {
 const src = {};      // (a part `x@e` is the part x at the level e, made by hand where the reduction does badly)
 for (const p of Object.keys(set.parts)) { if (all.includes(p)) src[p] = load(p); else { console.warn(`not baked: ${p}`); delete set.parts[p]; } }
 mkdirSync(out, { recursive: true });
+const joins = {};
 set.levels.forEach((lv, li) => {
   const head = { parts: {} }, chunks = [], made = {};
   let off = 0, tris = 0;
@@ -304,6 +318,7 @@ set.levels.forEach((lv, li) => {
     let want = Array.isArray(counts) ? counts[li] : counts;
     if (!want) continue;
     const own = all.includes(`${name}@${lv}`);
+    const edges = joins[name] ||= seams(src[name]), shut = edges.open === 0 && !src[name].meta.sheet;
     let s = own ? load(`${name}@${lv}`) : src[name];
     if (s.meta.sheet && !own) s = ease(s, (s.meta.arms ? [40, 40, 30, 30, 34, 34] : [8, 8, 8, 9, 14, 14])[li], [0, 0.002, s.meta.arms ? 0.006 : 0.009, 0.011, 0.014, 0.016][li] * (s.meta.lift ?? 1));
     // (a coat's hanging locks reduce to rags)
@@ -354,7 +369,7 @@ set.levels.forEach((lv, li) => {
     if (!own && idx.length < want * 1.2) throw new Error(`${name} at ${lv}: ${idx.length / 3} of ${want} triangles`);
     idx = new Uint32Array(idx);
     s.last = idx.slice();
-    if (!own) s = tidy(idx, s, li >= set.farFrom || !!s.meta.sheet, /_(hide|skin|wool)$/.test(name));
+    if (!own) s = tidy(idx, s, li >= set.farFrom || !!s.meta.sheet, !s.meta.sheet && (edges.open === 0 || edges.twice === 0));
     if (s.meta.sheet) s = unfold(idx, s);
     if (s.meta.over) s = (s.meta.head ? clear : clearNear)(idx, s, s.meta.over.map((u) => made[u] && beyond(toRig(made[u], s.meta.joint), s.meta.from)).filter(Boolean), s.meta.sheet + s.meta.gap * (s.meta.head ? 1 : [1, 1.5, 4, 5, 6, 8][li]), [0.006, 0.008, 0.012, 0.025, 0.035, 0.035][li]);
     if (s.meta.sheet) s = unfold(idx, s);      // (clearing the garment below turns a fold's flank here and there)
@@ -388,7 +403,7 @@ set.levels.forEach((lv, li) => {
     let next = 0;
     for (let i = 0; i < idx.length; i++) { di[i] = (next - idx[i]) & 0xffff; if (idx[i] === next) next++; }
     const ib = new Uint8Array(di.length * 2); for (let i = 0; i < di.length; i++) { ib[i] = di[i] >> 8; ib[di.length + i] = di[i] & 255; }
-    const h = { n: unique, i: idx.length, ...s.meta, flat: far ? 1 : undefined, p: [push(planes(q16(pos, 3, rp.lo, rp.sp), 3, 2)), rp.lo, rp.sp], nr: push(planes(nr, 2, 2)), uv: [push(planes(q16(uv, 2, ru.lo, ru.sp), 2, 2)), ru.lo, ru.sp], bi: push(planes(bi, 4, 1)), bw: push(planes(bw, 4, 1)), ix: push(ib) };
+    const h = { n: unique, i: idx.length, ...s.meta, flat: far ? 1 : undefined, shut: shut ? 1 : undefined, p: [push(planes(q16(pos, 3, rp.lo, rp.sp), 3, 2)), rp.lo, rp.sp], nr: push(planes(nr, 2, 2)), uv: [push(planes(q16(uv, 2, ru.lo, ru.sp), 2, 2)), ru.lo, ru.sp], bi: push(planes(bi, 4, 1)), bw: push(planes(bw, 4, 1)), ix: push(ib) };
     if (hasMo) h.mo = [push(planes(q16(mo, 4, rm.lo, rm.sp), 4, 2)), rm.lo, rm.sp];
     if (hasEd) h.ed = push(planes(ed, 1, 1));
     if (cl) h.cl = push(planes(cl, 3, 1));

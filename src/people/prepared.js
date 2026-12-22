@@ -66,7 +66,7 @@ export function parseParts(buf) {
     const ix = new Uint16Array(h.i);
     for (let i = 0, next = 0; i < h.i; i++) { ix[i] = next - ((u8[h.ix + i] << 8) | u8[h.ix + h.i + i]); if (ix[i] === next) next++; }
     out[name] = {
-      n: h.n, cls: h.cls, pat: h.pat, rough: h.rough, grp: h.grp, rig: h.rig || 'man', flat: !!h.flat, ix, nr,
+      n: h.n, cls: h.cls, pat: h.pat, rough: h.rough, grp: h.grp, rig: h.rig || 'man', flat: !!h.flat, shut: !!h.shut, ix, nr,
       p: floats(unplane(u8, h.p[0], h.n, 3, 2), 3, h.p[1], h.p[2]), uv: floats(unplane(u8, h.uv[0], h.n, 2, 2), 2, h.uv[1], h.uv[2]),
       bi: unplane(u8, h.bi, h.n, 4, 1), bw: unplane(u8, h.bw, h.n, 4, 1),
       corners: h.corners || null, hem: h.hem || null, mo: h.mo ? floats(unplane(u8, h.mo[0], h.n, 4, 2), 4, h.mo[1], h.mo[2]) : null, ed: h.ed != null ? unplane(u8, h.ed, h.n, 1, 1) : null, cl: h.cl != null ? unplane(u8, h.cl, h.n, 3, 1) : null,

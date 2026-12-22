@@ -379,6 +379,14 @@ def sheet_part(name, out, D, F, rig, B, under, meta, thick=.007, head=False):
     i, j = np.tile(np.arange(nu + 1), nv + 1), np.repeat(np.arange(nv + 1), nu + 1)
     near = np.min([np.abs(i - q % (nu + 1)) for q in D.get('corners', (0, nu))], axis=0)
     p = p + (smooth_field(p, tri, 60, .5) - p) * (smooth(nv - 16, nv - 5, j) * smooth(3, 12, near))[:, None]
+    if not head:      # the front panels: their edges at the opening fall in one clean line, and the hem is level between their two corners
+        p = p + (smooth_field(p, tri, 120, .5) - p) * (smooth(9, 1, np.minimum(i, nu - i)) * smooth(4, 14, j) * smooth(nv, nv - 6, j))[:, None]
+        y, c = p[-(nu + 1):, 1], sorted(D['corners'])[1] % (nu + 1)
+        e = np.minimum(np.arange(nu + 1), nu - np.arange(nu + 1))
+        p[:, 1] += ((y[:c].min() + .02 + .012 * e / c - y) * smooth(c + 7, c, e))[i] * smooth(nv - 30, nv, j)
+        for _ in range(3):          # (and stand off the tunic, or they dip in and out of it as a dotted line)
+            p = clear_of(p, tri, *under[-1], .013 + .012 * smooth(16, 6, np.minimum(i, nu - i)))
+            p = p + (smooth_field(p, tri, 40, .5) - p) * (smooth(9, 1, np.minimum(i, nu - i)) * smooth(4, 14, j) * smooth(nv, nv - 6, j))[:, None]
     if head:          # (its two free corners swing in behind the back and hang a hand's breadth below the middle: all is brought to one level line)
         y = p[-(nu + 1):, 1]
         p[:, 1] += (np.median(y) - .02 - y)[i] * smooth(nv - 45, nv, j)
@@ -396,7 +404,7 @@ def sheet_part(name, out, D, F, rig, B, under, meta, thick=.007, head=False):
         a = smooth(J['neck'][1] - .03, J['neck'][1] + .09, p[:, 1])[:, None]
         h = np.zeros_like(Wt); h[:, B['head']] = 1
         Wt = Wt * (1 - a) + h * a
-    fine = rim(p, tri, (lambda q: (q[:, 1] > J['neck'][1] + .02) & (q[:, 2] < .06)) if head else (lambda q: q[:, 1] > J['chest'][1] + .02))
+    fine = rim(p, tri, (lambda q: (q[:, 1] > J['neck'][1] + .02) & (q[:, 2] < .06)) if head else (lambda q: (q[:, 1] > J['chest'][1] + .02) | (q[:, 2] < -.02)))      # (the neck, and the front panels' edges)
     if head:                       # the crown lies round on the skull: its loops are kept at every level
         top = p[:, 1].max()
         fine = np.maximum(fine, .28 * smooth(top - .15, top - .09, p[:, 1]))
