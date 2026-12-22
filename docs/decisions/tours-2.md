@@ -1,0 +1,71 @@
+# tours-2 — the hour, the map, the way on foot, and the days of the tours
+
+What the tour's engine (`src/tours/engine.js`) and its card do since tours exist for the hours of the day and for the
+festivals. The stops themselves are data (`src/tours/data/`); their form is in `docs/console-design.md` "Guided tours".
+
+## The hour on the card (`src/tours/hours.js`)
+
+"Sunrise (6:35am today)": the stop's hour as the Temple counted it, and when that same hour falls on the real today in
+Jerusalem.
+
+- **The name** is worked out from `stop.t` with the zmanim of the day the tour shows: near a turning point it has the
+  turning point's name (dawn, sunrise, the middle of the day, sunset, nightfall, midnight), else the seasonal hour ("Third
+  hour of the day"), and the half hours the Mishnah names for the afternoon offering. `stop.when` replaces the name only.
+- **The bracket** resolves the same `stop.t` with the zmanim of today's date: an offset in minutes stays an offset, a
+  seasonal hour is today's seasonal hour. It is civil time, with summer time, through `Intl` (Asia/Jerusalem): 12 hours in
+  English, 24 in Hebrew. It is the visitor's frame of reference, so it does not follow the scene's date.
+- The scene's own clock stays Israel's winter clock (as everywhere in the app), so in summer it and the bracket differ by
+  an hour. The explanation is in "How the hours are counted" (Now) and in the line's tooltip, not on the card.
+- A stop with `find` shows the hour of its own `t`, not the minute of the action found.
+- `node src/tours/dev/hours-test.mjs` checks names, winter, summer, both changes of the clock and the small hours.
+
+## The day (`src/tours/days.js`)
+
+- A tour's `day` (and a stop's own) is a kind: `weekday`, `friday`, `shabbat`, or any occasion of `ctx.time`. Plain kinds
+  are days without an occasion, so no weekday tour lands on a fast or a festival.
+- The date shown is kept when it will do. A festival is taken in the first year in which none of the tour's days falls on
+  Shabbat, whose service is another one. A stop's other day (the eve, the day after) is the nearest one to the tour's.
+- A day the calendar does not know is **never shown as another**: the tour does not start and says so; a single stop with
+  such a day is left out, with a warning in the console.
+- **At the end** the clock's speed and pause come back, the day and the hour stay: the visitor stands in them, and
+  "Walk freely" means here. When the tour had moved the date, its last card also has "Back to the day you came from" (date
+  and hour, behind the veil), and leaving in the middle says where to change the day.
+
+## The map (`src/ui/map/inset.js`)
+
+At each stop: the whole Mount with the place marked, a zoom into the place, then a small live map with the visitor's
+arrow. It is made of the map's own parts (plan, gestures, names) and keeps its rule: nothing is drawn while the view moves.
+
+- Three sheets: one of the whole Mount, kept for the tour, and two that take turns. The zoom knows where it ends, so the
+  sheet of its end is drawn first (≤ 5 ms a frame), and it waits for it. The path of the zoom keeps the stop in the box:
+  the centre moves so that the point both views share stays where it is, the scale in equal ratios.
+- The look at the whole is 1.4 s once the stop is reached, 0.4 s when the next stop is at the same place. With reduced
+  motion it is a cut. Nothing waits for it: every button works throughout.
+- A tap makes it larger or smaller, a drag or the wheel moves it (it then stays where it was put until the next stop). Its
+  size (`tourMap`: small, large, off) is remembered. `M` puts it away.
+- Where: over the card in a wide window; in the top corner of a phone, where the scene is mostly sky.
+
+## On foot
+
+- "Walk there" is offered when there is a way (`player.wayTo`: the walking grid reaches the stop) of 3 to 1600 m. Stops in
+  the air and places no one can walk to do not have it. "Next" always goes straight there.
+- **The last choice is the habit**: after "Walk there" the tour goes on by foot by itself, too, until "Next" is pressed
+  (`tourWay`). A stop with `walk: true` is walked to from the start.
+- Pace: a walk up to 50 m, brisker with the length (up to 3.5 times for more than 300 m); "Faster" goes on from there.
+- **The clock is at the stop's hour when the visitor arrives**, not when they set out: otherwise the rite is over when they
+  come. The walk starts a walking time before that hour (behind a short veil, where the day or the light changes), and on
+  the way the clock's speed follows what is left of the way (0.05 to 3 times), so a visitor who hurries or is held up
+  comes at the same minute. What is still off by more than some 20 s is put right behind a blink.
+- A hand on the controls, or "Stop here", ends the walk; the card then offers "Walk on" and "Go straight there".
+
+## Follow (`src/tours/drone.js`, `src/tours/find.js`)
+
+Places kept for two modules made elsewhere: `settle(ctx, stop)` gives a stop the minute and the view of its action on the
+date shown (after the date is set, before the hour is); `createDrone(app)` a camera that follows the action. While it
+returns null its button is not on the card.
+
+## Shift and the side keys
+
+Shift with ← or → (or A, D) steps sideways, at a walk, on foot; without Shift the arrows turn. Shift with a forward key
+runs, at a slant when a side key is held too. In the bird's-eye view Shift is fast in every direction, as before. No
+browser or map key uses them; on a tour's card the arrow keys belong to the walk.

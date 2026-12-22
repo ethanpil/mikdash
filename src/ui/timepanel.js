@@ -327,7 +327,8 @@ export function createTimeControl(app, opts = {}) {
     teaser.textContent = tr('In the Temple the day was counted as twelve hours from sunrise to sunset, and the night as twelve more. So the hours are longer in summer: today a day hour is {day} minutes and a night hour {night}.', { day, night });
     explainLead.textContent = tr('The Mishnah counts this way (sha’ot zmaniyot), and the times here follow the reckoning of the Vilna Gaon. The afternoon offering was slaughtered at eight and a half hours and offered at nine and a half (Pesachim 5:1): today about {a} and {b}.', { a: at(8.5), b: at(9.5) });
     clear(explainMore).append(
-      h('p.mk-p', tr('Dawn is when the sun is {a}° below the horizon, and nightfall, when three medium stars appear, {b}°. The clock times are those of Israel’s winter clock, and are marked ≈ because the Mishnah counts hours, not minutes.', { a: Math.abs(ZMAN_ANGLES.alot), b: Math.abs(ZMAN_ANGLES.tzeit) })));
+      h('p.mk-p', tr('Dawn is when the sun is {a}° below the horizon, and nightfall, when three medium stars appear, {b}°. The clock times are those of Israel’s winter clock, and are marked ≈ because the Mishnah counts hours, not minutes.', { a: Math.abs(ZMAN_ANGLES.alot), b: Math.abs(ZMAN_ANGLES.tzeit) })),
+      h('p.mk-p', tr('On a tour, each stop names its hour in this way. The time in brackets is when that hour falls today in Jerusalem, on today’s clock.')));
     if (!simple) explainMore.append(h('p.mk-p', tr('On the dial the day runs across the top, from sunrise at the left to sunset at the right, and the night across the bottom. The outer lines are the services of the day; the long watches are the thin inner line.')));
   }
 

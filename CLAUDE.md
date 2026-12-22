@@ -190,6 +190,8 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   stop's view with a screenshot. `src/data/pictures.js` and `public/assets/ui/` are written by `tools/bake/ui-pictures.mjs`.
 - After any interface change run `node src/ui/dev/consoletest.mjs` (behaviour, then an audit of contrast, sizes, names and
   overflow over six window sizes, both languages and themes, 100 and 150 % text).
+- On a tour's walk the clock reaches `stop.t` as the visitor ARRIVES; a kind of day the calendar does not know refuses the
+  tour, it never shows another day. The card's map, walk and hour line: docs/decisions/tours-2.md.
 - Occasions: `ctx.time.occasions` (Rosh Chodesh = the 1st of a month only, never 1 Tishrei: in the Temple the musaf
   was offered on one day, Rambam Kiddush HaChodesh 3:5–6) are orthogonal to `dayType`; events take `occasion` /
   `byOccasion` and are read through `eventsFor(dayType, time)`. Rosh Chodesh's limbs are laid on the altar top between

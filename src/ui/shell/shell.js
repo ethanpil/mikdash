@@ -146,7 +146,12 @@ export function createShell(app) {
     if (tour?.width) {
       // (in a wide window the card stands in the corner: the middle is free)
       if (rail) { if (tour.left < innerWidth / 2) f.l = tour.right; else f.r = innerWidth - tour.left; }
-      else if (app.layout.mode === 'sheet-portrait') f.b = innerHeight - tour.top;
+      else if (app.layout.mode === 'sheet-portrait') {
+        f.b = innerHeight - tour.top;
+        // (the tour's map, made large, takes the top of a phone)
+        const m = app.tours.el.dataset.map === 'large' ? app.tours.el.querySelector('.mk-tour__mapbox')?.getBoundingClientRect() : null;
+        if (m?.height) f.t = m.bottom;
+      }
     }
     if (isOpen) {
       if (app.layout.mode === 'sheet-portrait') f.b = barH() + (detent === 'full' ? el.offsetHeight : (innerHeight - barH()) * 0.6);
