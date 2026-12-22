@@ -1,11 +1,12 @@
 // "A person brings an offering": a peace offering or an offering of thanks, on an ordinary morning between the two
 // daily offerings. The people's offerings fall at other minutes each day: `find` waits for the action (../find.js).
 export default [
-  { event: 'entry-circuit', t: 'd2.8', at: [302, 220, 0], look: [321, 235, 5],
+  { event: 'entry-circuit', t: 'sunrise+95.5', stay: 26, act: 'pose:stand',
+    find: { in: 'courts-daily', moment: 'greets.at', legs: 'mourners', lead: 6, view: [75, 5.6], up: 1.9 },
     title: { en: 'Coming up', he: 'העלייה למקדש' },
     text: { en: 'People come in on the right, go round, and leave on the left. Someone who is in mourning goes the other way, so that everyone who meets him can comfort him.', he: 'הבאים נכנסים דרך ימין, מקיפים ויוצאים דרך שמאל. אבל הולך בכיוון ההפוך, כדי שכל הפוגש אותו ינחם אותו.' },
     sources: ['Middot 2:2'] },
-  { event: 'seals-sale', t: 'd3.1', stay: 30, act: 'pose:carry_limbs', at: [206.6, 399.8, 16], look: [205.9, 405.2, 17.8],
+  { event: 'seals-sale', t: 'd3.1', stay: 40, act: 'pose:carry_limbs', at: [206.6, 399.8, 16], look: [205.9, 405.2, 17.8],
     find: { in: 'chambers-daily', moment: 'sealsDay.buyers.mark', lead: 72 },
     title: { en: 'Flour and wine', he: 'סולת ויין' },
     text: { en: 'With the animal comes flour, oil and wine. The visitor pays at one desk and gets a seal; at another he hands in the seal and receives what he needs.', he: 'עם הבהמה מביאים סולת, שמן ויין. הבא משלם אצל ממונה אחד ומקבל חותם, ואצל ממונה אחר הוא מוסר את החותם ומקבל את הנסכים.' },
