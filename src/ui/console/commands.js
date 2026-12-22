@@ -22,7 +22,7 @@ const LIST = [
 ];
 export const commands = () => [
   ...LIST.map((c) => ({ ...c, title: { en: c.vars ? c.title.replace('{n}', c.vars.n) : c.title, he: t(c.title, c.vars) } })),
-  ...TOURS.map((r) => ({ id: `tour-${r.id}`, title: { en: `Tour: ${r.title.en}`, he: `סיור: ${r.title.he}` }, keywords: ['tour', 'guide', 'guided', 'סיור'], run: (a) => a.startTour(r.id) })),
+  ...TOURS.map((r) => ({ id: `tour-${r.id}`, title: { en: `Tour: ${r.title.en}`, he: `סיור: ${r.title.he}` }, keywords: ['tour', 'guide', 'guided', 'סיור', r.id, r.day || '', r.lead?.en || '', r.lead?.he || ''].filter(Boolean), run: (a) => a.startTour(r.id) })),
 ];
 
 /** "Map", "Exact time"…: one command per page (built-in and modules'), so a search for its name finds a way there */

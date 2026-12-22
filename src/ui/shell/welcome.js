@@ -6,6 +6,7 @@
 import { h, setText } from '../dom.js';
 import { ico } from '../console/icons.js';
 import { t, getLang } from '../i18n/index.js';
+import { TOURS } from '../../tours/index.js';
 import { logo } from './logo.js';
 import { soundOn, soundToggle } from './sound.js';
 
@@ -30,7 +31,7 @@ export function createWelcome(app) {
 
   const door = (cls, icon, title, text, run, until) => h(`button.mk-door${cls}`, { type: 'button', on: { click: (e) => { enter(e, until); run(); } } },
     h('span.mk-door__ico', ico(icon)), h('span.mk-door__t', title), h('span.mk-door__s', text));
-  const tour = door('.mk-door--main', 'show', t('Take a tour'), t('The morning in the Temple, about 6 minutes'), () => app.startTour('morning'),
+  const tour = door('.mk-door--main', 'show', t('Take a tour'), t('The morning in the Temple, about {n} minutes', { n: TOURS.find((x) => x.id === 'morning')?.minutes ?? 6 }), () => app.startTour('morning'),
     () => { const s = app.tours.state; return s ? s.state !== 'moving' : false; });
   const walk = door('', 'walk', t('Walk freely'), t('Start at the outer steps, just before dawn'), () => app.announce(t('Drag to look round. Tap or click the ground to walk there.')));
   const moment = door('', 'time', t('Pick a moment'), t('The incense, the Menorah, Shabbat and more'), () => app.open('moments', { from: 'nav' }));
