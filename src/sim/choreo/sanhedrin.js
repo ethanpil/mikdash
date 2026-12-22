@@ -203,13 +203,16 @@ function gazit(state, P, seed, sim, [w0, w1]) {
       build: (it) => {
         it.walkTo([DOOR_IN, [S.at[0] - 1.6, S.at[1], 16], S.at], 1.0);
         it.mark = it.T;
-        let left = w1 - w0 + 0.5, n = 0;
+        // (the scroll taken from his desk, and left there)
+        it.stand(0.3, S.face, { at: S.at });
+        let left = w1 - w0 - 0.1, n = 0;
         while (left > 0.05 && n < 400) {
           const d = Math.min(left, 1 + 4 * rand(seed, 'sw', k, n));
           // the scroll held open on the desk, writing the words of those who acquit and those who convict (Sanhedrin 4:3)
           it.stand(d, S.face + (rand(seed, 'sh', k, n) - 0.5) * 30, { pose: n % 3 === 1 ? 'stand' : 'carry', prop: 'scroll', at: S.at, turn: true });
           left -= d; n++;
         }
+        it.stand(0.3, S.face, { at: S.at });
         it.walkTo([S.at, [S.at[0] - 1.6, S.at[1], 16], DOOR_OUT], 1.0);
       },
      }).done();

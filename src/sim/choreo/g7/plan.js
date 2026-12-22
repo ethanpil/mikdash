@@ -280,7 +280,7 @@ export function buildRC(ctx, sim) {
       horns.forEach(([X, Y, h], j) => {
         r.walk([[X, Y, SOV]], { speed: 0.9, props: MZ, zExact: true });
         t.blood.goat.push(r.now() + 0.05);
-        r.act(0.22, { pose: 'sprinkle', heading: h, props: MZ, zExact: true });
+        r.act(0.22, { pose: 'daub_horn', phase: [0, 1], heading: h, props: MZ, zExact: true });
         void j;
       });
       // back round to the SE corner (the sovev is walked to the right — the way back the same ledge) and down

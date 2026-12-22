@@ -671,7 +671,7 @@ function scriptAnimal(P, job, lane) {
     K1.walk(G, 'RS_2', { speed: 1.0, prop: 'mizrak_silver', hand: 'left' });
     for (const [hn, node] of [['hornSE', 'SV_SE'], ['hornNE', 'SV_NE'], ['hornNW', 'SV_NW'], ['hornSW', 'SV_SW']]) {
       K1.walk(G, node, { speed: 1.05, prop: 'mizrak_silver', hand: 'left' });
-      K1.holdFor(0.14, { pose: 'sprinkle', h: S[hn].heading ?? 0, prop: 'mizrak_silver', hand: 'left' });
+      K1.holdFor(0.14, { pose: 'daub_horn', ph: one(), h: S[hn].heading ?? 0, prop: 'mizrak_silver', hand: 'left' });
     }
     K1.walk(G, 'SV_SE', { speed: 1.1, prop: 'mizrak_silver', hand: 'left', route: sovevBack(G) });
     K1.walk(G, 'RS_1', { speed: 1.0, prop: 'mizrak_silver', hand: 'left' });

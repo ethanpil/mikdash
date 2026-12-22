@@ -360,7 +360,7 @@ export const PROPS = {
     build(B, lod) {
       for (let i = 0; i < (lod ? 12 : 26); i++) {
         const q = (n) => { const s = Math.sin(i * 91.7 + n * 47.3) * 9137.7; return s - Math.floor(s); };
-        const th = q(1) * TAU, r = 0.26 * Math.sqrt(q(2)), s = 0.011 + 0.012 * q(3);
+        const th = q(1) * Math.PI * 2, r = 0.26 * Math.sqrt(q(2)), s = 0.011 + 0.012 * q(3);
         S(B, 'flour', q(4) > 0.5 ? { color: '#d8481a', rough: 0.95, pat: PAT.EMBER } : { color: q(5) > 0.6 ? '#6f6862' : '#1d1715', rough: 0.97, pat: PAT.NONE });
         B.ellipsoid(V(Math.cos(th) * r, s * 0.7, Math.sin(th) * r), [s * (0.8 + 0.5 * q(6)), s * 0.8, s * (0.8 + 0.5 * q(7))], { nu: lod ? 5 : 7, nv: lod ? 3 : 5, bone: 0 });
       }

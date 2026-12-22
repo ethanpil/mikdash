@@ -601,7 +601,7 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
   sh.stand(Math.max(0.1, tHair - (tShaved + sh.T) - 0.6), 0, { pose: 'stand' });
   sh.walkTo([benchAt, [NAZ.tend - 2.2, pit[1] + 0.6, 6], atPotN], 0.9, { pose: 'carry_walk', prop: 'bowl' });
   const tToss0 = tShaved + sh.T;
-  sh.stand(0.4, 90, { pose: 'pour', phase: (q) => q, prop: 'bowl:water/0.4>0' });
+  sh.stand(0.4, 90, { pose: 'pour', phase: (q) => q, prop: landing('bowl:water/0.4>0', potAt[0] - 1, potAt[1], 6.4) });
   sh.stand(0.3, 90, { pose: 'toss', phase: (q) => q, prop: 'bowl' });
   P.cues.push({ key: `naz-hair:${Math.round(tA)}`, at: tToss0 + 0.55, pos: potAt,
     text: { en: 'The nazir takes some of the broth, puts it on his hair, and casts the hair into the fire under the pot of his peace-offering (Nazir 6:8; Rambam Nezirut 8:2)', he: 'וְנוֹטֵל מִן הָרֹטֶב וְנוֹתֵן עַל הַשֵּׂעָר וּמְשַׁלֵּחַ תַּחַת הַדּוּד' } });
@@ -888,7 +888,9 @@ function seals(state, P, seed, sim, book, ctx) {
           } else {
             // Yochanan counts out coin for each seal; a surplus to the Temple, a shortfall from his own (Shekalim 5:4) —
             // people's coins, on his open palm and in his fist
-            workAt(it, min, S.at, S.face, [['carry_limbs', 'coins', 3], ['kemitzah', 'coins', 2], ['stand', 'coins', 1]], seed, 'yo');
+            it.stand(0.3, S.face, { at: S.at });
+            workAt(it, min - 0.6, S.at, S.face, [['carry_limbs', 'coins', 3], ['kemitzah', 'coins', 2], ['stand', 'coins', 1]], seed, 'yo');
+            it.stand(0.3, S.face, { at: S.at });
           }
           passOut = it.T;
           it.walkTo([S.at, [S.at[0] - 1.2, S.at[1] + 2.2, 16], [207.5, 409, 16]], 1.0);

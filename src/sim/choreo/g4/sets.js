@@ -345,7 +345,7 @@ function animal(B, G, t, o) {
       Kb.walk(G, 'RS_2', { speed: 1.0, prop: 'mizrak_silver', hand: 'left' });
       for (const [hn, node] of [['hornSE', 'SV_SE'], ['hornNE', 'SV_NE'], ['hornNW', 'SV_NW'], ['hornSW', 'SV_SW']]) {
         Kb.walk(G, node, { speed: 1.05, prop: 'mizrak_silver', hand: 'left' });
-        Kb.holdFor(0.14, { pose: 'sprinkle', h: S0[hn].heading ?? 0, prop: 'mizrak_silver', hand: 'left' });
+        Kb.holdFor(0.14, { pose: 'daub_horn', ph: one(), h: S0[hn].heading ?? 0, prop: 'mizrak_silver', hand: 'left' });
       }
       Kb.walk(G, 'SV_SE', { speed: 1.1, prop: 'mizrak_silver', hand: 'left', route: sovevBack(G) });
       Kb.walk(G, 'RS_1', { speed: 1.0, prop: 'mizrak_silver', hand: 'left' });
@@ -354,7 +354,7 @@ function animal(B, G, t, o) {
       Kb.holdFor(0.16, { pose: 'pour', ph: one(), h: 0, prop: 'mizrak_silver' });
       mark(S, 'matanot', t0, Kb.t, { type, zone: 'mizbeach', view: view(G.V.sovev), parent: o.bloodParent || B.parent, label: `${o.title}: its blood with the finger on the four horns from the sovev, the rest on the southern yesod` });
       const tEnd = Kb.t;
-      Kb.walk(G, 'MOK_X', { speed: SPEED.kohen, route: G.route('RY_Y', 'MOK_X', { from: 'RY_Y' }) });
+      Kb.walk(G, 'MOK_X', { speed: SPEED.kohen, prop: 'mizrak_silver', route: G.route('RY_Y', 'MOK_X', { from: 'RY_Y' }) });
       return tEnd;
     }
     // two that are four: thrown at the NE corner, then the SW, below the line; the rest on the southern yesod
@@ -366,7 +366,7 @@ function animal(B, G, t, o) {
     Kb.holdFor(0.14, { pose: 'pour', ph: one(), h: S0.swPoint.heading, prop: 'mizrak_silver' });
     mark(S, 'zerikah', t0, Kb.t, { type, zone: 'mizbeach', view: view(G.V.sw), parent: o.bloodParent || B.parent, label: `${o.title}: its blood thrown at the NE and SW corners below the line, the rest on the southern yesod` });
     const tEnd = Kb.t;
-    Kb.walk(G, 'MOK_X', { speed: SPEED.kohen });
+    Kb.walk(G, 'MOK_X', { speed: SPEED.kohen, prop: 'mizrak_silver' });
     return tEnd;
   }, { max: 3, graftFirst: K1 });
   o.out.blood = blood.end;
@@ -553,8 +553,8 @@ function nesachim(B, G, t, label) {
   N2.walkRoute(up, { speed: SPEED.carry, pose: 'carry_walk', prop: 'wine_jug' });
   N2.holdFor(0.16, { pose: 'pour', ph: one(0.02, 0.15), h: S.cups.heading ?? 180, prop: 'wine_jug' });
   const t2 = N2.t;
-  N2.walkRoute(reverseRoute(up), { speed: SPEED.kohen });
-  N2.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'K_FW' });
+  N2.walkRoute(reverseRoute(up), { speed: SPEED.kohen, prop: 'wine_jug' });
+  N2.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'K_FW', prop: 'wine_jug' });
   const tEnd = Math.max(t1, t2);
   B.cues.push({ t: tEnd - 0.12, key: 'nesachim', pos: S.cups.pos, range: 30, text: { en: `${label} — the wine poured into the silver cup at the south-west horn (Menachot 9:6; Zevachim 6:2)`, he: 'נִסּוּךְ הַיַּיִן' } });
   mark(B, 'nesachim', tN0, tEnd, { type: 'nesachim', zone: 'mizbeach', view: { at: G.V.top.at, heading: G.V.top.heading }, label });
