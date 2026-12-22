@@ -8,7 +8,7 @@ happening now and be walked to it, open the map to go to any place, and read who
 there and the sources for it. On weekdays, individuals' offerings fill the hours between the two daily tamid offerings,
 and on ordinary nights the day's limbs and fats burn on the altar while the watch keeps its posts.
 
-Live site: <https://ethanpil.github.io/mikdash/>
+Live site: <https://mikdash.net/>
 
 It needs a browser with WebGL 2. Everything (stone, gold, cloth, people, animals, sky and sound) is generated in the
 browser from code, so the download is small. It runs on integrated graphics and adds detail on stronger GPUs.
@@ -75,7 +75,7 @@ flying, `fov=` sets the field of view (40 to 95). The full list, including debug
 [src/core/params.js](src/core/params.js).
 
 Example, the slaughter of the afternoon tamid at eight and a half hours (Pesachim 5:1):
-<https://ethanpil.github.io/mikdash/?t=d8.5&at=217.8,344.2&look=40,0>
+<https://mikdash.net/?t=d8.5&at=217.8,344.2&look=40,0>
 
 ## The research behind it, and its limits
 
@@ -130,7 +130,7 @@ Bundled code: [three.js](https://threejs.org/) (MIT), [three-mesh-bvh](https://g
 (MIT), [postprocessing](https://github.com/pmndrs/postprocessing) (Zlib) and [N8AO](https://github.com/N8python/n8ao)
 (ISC in its package metadata; the LICENSE file it ships is CC0 1.0). The build writes their full licence texts to
 `third-party-licenses.md` next to the page, so the live site serves them at
-<https://ethanpil.github.io/mikdash/third-party-licenses.md>.
+<https://mikdash.net/third-party-licenses.md>.
 
 Typefaces: Cormorant Garamond, EB Garamond and Frank Ruhl Libre, under the SIL Open Font License 1.1. The page loads
 them from Google Fonts, so visitors' browsers contact Google's font servers.

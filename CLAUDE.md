@@ -173,7 +173,11 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
 ## Tools
 - README.md is the public page on GitHub: its controls, URL parameters and credits mirror `src/ui/controls.js`,
   `src/core/params.js` and the About panel (`src/ui/aboutpanel.js`). Update it when those change. Its three
-  absolute links (live site, example, licence texts) hard-code the Pages address: change them if the repo is renamed
-  or moves to a domain (the share cards follow the deploy on their own).
+  absolute links (live site, example, licence texts) hard-code `https://mikdash.net/`: change them if the domain
+  changes (the share cards follow the deploy on their own).
+- Hosting: GitHub Pages deployed by `.github/workflows/deploy.yml`, custom domain `mikdash.net`. The domain lives in the
+  repo's Pages settings (no `CNAME` file: Actions deploys ignore it). DNS is in Cloudflare: GitHub's four `A` and four
+  `AAAA` records on the apex and `www` → `ethanpil.github.io`, all "DNS only" so GitHub can issue and renew the
+  certificate. Before turning on the Cloudflare proxy, set SSL/TLS mode to Full (strict).
 - `npm run dev` / `npm run build`
 - `node tools/shot.mjs "at=X,Y&look=heading,pitch&t=sunrise+10"` → `shots/*.png` + console/draw-call report.
