@@ -1,5 +1,5 @@
 // Sky dome: per pixel only a sky-view-LUT lookup plus analytic sun/moon discs, aureoles, the night-sky
-// floor (airglow + unresolved starlight), fair-weather clouds from a baked tile (clouds.js; the visible dome only), and on
+// floor (airglow + unresolved starlight), fair-weather clouds from prepared textures (clouds.js; the visible dome only), and on
 // high+ a procedural Milky Way.
 // The same shader (ENV_PASS) renders the sky-only cube that is prefiltered into the PMREM environment.
 import { ShaderMaterial, BackSide, Matrix3, Vector3, Vector4 } from 'three';
@@ -127,8 +127,7 @@ float milkyWay( vec3 dir ) {
 #endif
 
 #ifdef CLOUDS
-// sky-smoke-fire: fair-weather cumulus and cirrus from a baked tile (clouds.js); replaces the procedural cirrus of
-// gate-env-render(-r2) on high / ultra, which the HD 4600 could not afford on low / medium
+// fair-weather cumulus from a prepared sky map and cirrus from a baked tile (clouds.js)
 ${CLOUD_GLSL}
 #endif
 
@@ -278,17 +277,14 @@ export function createSkyUniforms() {
 }
 
 /**
- * opts: { envPass, milkyWay, clouds, cloudMarch, cloudSlices, mwOctaves }. Uniform objects are shared, so one update
+ * opts: { envPass, milkyWay, clouds, mwOctaves }. Uniform objects are shared, so one update
  * drives both materials; the env material overrides uLutScale/uOutScale with its own copies.
  */
 export function skyDefines(opts = {}) {
   const defines = {};
   if (opts.envPass) defines.ENV_PASS = '';
   if (opts.milkyWay) { defines.MILKY_WAY = ''; defines.MW_OCT = opts.mwOctaves || 4; }
-  if (opts.clouds) {
-    defines.CLOUDS = '';
-    if (opts.cloudMarch) { defines.CLOUD_MARCH = ''; defines.CLOUD_SLICES = opts.cloudSlices || 16; }
-  }
+  if (opts.clouds) defines.CLOUDS = '';
   return defines;
 }
 

@@ -23,6 +23,9 @@ plain ground; not bundled, `shots/` is git-ignored). Switches: `?clouds=0`, `?cu
 
 ## 1. Clouds
 
+(The cumulus below — the baked dome-height tile, the flat layer and the march — were replaced by prepared whole-sky maps:
+docs/decisions/clouds-panorama.md. The cirrus, the weather's chances and what the clouds do not light still hold.)
+
 - **A cloud tile baked once on the CPU in a Worker (`env/clouds-core.js`, `clouds.worker.js`), sampled by the existing sky
   dome; every tier draws the same clouds.** 1024² RGBA8 (5.6 MB with mips): R a rank-equalised cumulus "dome height" (inverted
   cellular billows on a fbm of fields), G cirrus fibres (brush strokes ≈ 27 × 4 km, broken into tufts, fibrous texture,

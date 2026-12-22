@@ -10,8 +10,9 @@ and on ordinary nights the day's limbs and fats burn on the altar while the watc
 
 Live site: <https://mikdash.net/>
 
-It needs a browser with WebGL 2. Everything (stone, gold, cloth, people, animals, sky and sound) is generated in the
-browser from code, so the download is small. It runs on integrated graphics and adds detail on stronger GPUs.
+It needs a browser with WebGL 2. Most of it (stone, gold, cloth, people, animals, sky and sound) is generated in the
+browser from code. The bounced light, the clouds and some stone and skin surfaces are prepared ahead and load as they are
+needed. It runs on phones and integrated graphics and adds detail on stronger GPUs.
 
 ## Running it locally
 
@@ -138,7 +139,8 @@ them from Google Fonts, so visitors' browsers contact Google's font servers.
 The Hebrew of the psalms and songs is from the Westminster Leningrad Codex (public domain). Source links open on
 [Sefaria](https://www.sefaria.org/); no Sefaria text is bundled.
 
-No textures, models, recordings or other downloaded assets are used.
+Prepared files were made by the scripts in `tools/bake/`, some of them from public-domain (CC0) scans by ambientCG and
+Poly Haven; [docs/ASSETS.md](docs/ASSETS.md) lists each with its source and licence. No recordings are used.
 
 This repository has no licence for its own code and content yet, so all rights are reserved by the author until one is
 added.

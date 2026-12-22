@@ -22,7 +22,8 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
 
 ## Non-obvious choices (keep updated)
 - Site frame X east / Y north / Z up in amot; world frame meters with −z north. Default amah 48 cm (R' Chaim Naeh).
-- Everything is procedural (no downloaded textures/models/audio) for size, licensing and load speed.
+- Procedural first, for size, licensing and load speed; prepared assets are allowed when made by our own scripts
+  (`tools/bake/`, runtime files in `public/assets/`) or CC0, each noted in `docs/ASSETS.md`.
 - Simulation is a pure function of sim time so the clock can be scrubbed/jumped instantly.
 - `THREE.Clock` is deprecated in r186 → engine uses `THREE.Timer`.
 - Dev machine GPU is an Intel HD 4600: the `low` tier is tuned against it.
@@ -45,11 +46,14 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   `wear: true` the Mount's routes, `'steps'` the middles of the east-axis flights): no new program or sampler. Inside a
   route the code also eases the key's macro dust tint, so a "darker, polished" band nets to nothing (the Azarah's was
   dropped for that; docs/decisions/lifelike-wear.md).
-- Clouds are one tile baked in a Worker (`src/env/clouds-core.js`, IndexedDB-cached), read only by the visible sky dome
-  and the stars: they never light the courts. Tiers with `ao: 'volume'` or no post draw the cumulus as a flat, loop-free
-  layer (512² tile, 3 fetches per sky pixel, sun colour from CPU uniforms); the others march it (1024²). In play the tile
-  is baked after 'firstFrame' and faded in; shot mode waits for it. Weather is a pure function of the date
-  (`?clouds=0`, `?cumulus=`, `?cirrus=`); opacity drops with clock speed above 60× so a scrubbed sky does not strobe.
+- Clouds are read only by the visible sky dome and the stars: they never light the courts. Cumulus are prepared offline
+  (`tools/bake/clouds.py` → `public/assets/clouds/`, three skies: few, scattered, broken): whole-sky maps in an azimuthal
+  equidistant projection holding opacity, sky light and the sunlight from 5 light directions, which the dome weighs by the
+  Sun's or Moon's direction (3 fetches a sky pixel on every tier, no loop; maps 1024² where `ao: 'volume'` or no post,
+  else 2048²). Only the date's sky is loaded (a worker decodes it; in play after 'firstFrame' and faded in; shot mode waits).
+  The cirrus is one tile baked in a Worker (`src/env/clouds-core.js`, IndexedDB-cached). Weather is a pure function of the
+  date (`?clouds=0`, `?cumulus=`, `?cirrus=`); the cumulus map turns about the zenith by 0.5°/sim-minute; opacity drops
+  with clock speed above 60× so a scrubbed sky does not strobe (docs/decisions/clouds-panorama.md).
 - The altar's smoke is one ribbon per plume, a straight column (Avot 5:5; Yoma 21b), lit by the key light at half
   saturation; flames fade toward their card's sides and top (a torn tongue at a card edge tone-mapped to a pale flap on
   low). Lamps use the `style: 'oil'` flame preset: one small steady teardrop, no sparks (docs/decisions/sky-smoke-fire.md).

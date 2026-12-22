@@ -285,7 +285,7 @@ export function createStarfield({ count = 3000, magLimit = 6.5, seed = 5786, clo
     uSizeScale: { value: 1 },
   };
   // sky-smoke-fire: the cloud uniforms of the dome (the same objects), when given
-  if (clouds) for (const k of ['uCloudTex', 'uCuUV', 'uCiUV', 'uCloudH']) uniforms[k] = clouds[k];
+  if (clouds) for (const k of ['uCloudTex', 'uCuTexA', 'uCuUV', 'uCuLit', 'uCiUV', 'uCloudH']) uniforms[k] = clouds[k];
 
   const stars = new Points(buildStarGeometry(count, magLimit, seed), starMaterial(uniforms, !!clouds));
   stars.name = 'env.stars';

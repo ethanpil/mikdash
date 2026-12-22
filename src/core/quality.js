@@ -5,7 +5,7 @@
 //   shadows    false | 'static' (the key light's map holds the static world only, re-rendered when the light's framing, a
 //              caster or a door changes; figures keep their contact shadows) | 'cached' (static world cached, figures
 //              drawn every frame: render/shadow-cache.js) | 'cascaded' (two view-fitted sun cascades: render/shadows.js)
-//   shadowFilter 'pcf1' (one hardware 2 × 2 compare per lookup) | 'pcf5' (three's 5-tap Vogel disk): render/shadows.js
+//   shadowFilter 'pcf1' | 'pcf2' | 'pcf4' (that many hardware 2 × 2 compares per lookup) | 'pcf5' (three's 5-tap Vogel disk): render/shadows.js
 //   aa         'none' | 'msaa' (phones: the canvas itself) | 'fxaa' (one pass over the finished frame: render/fxaa.js) | 'smaa' (post pipeline)
 //   ao         false | 'volume' (env's load-time visibility volume: env/visibility.js) | 'n8ao' (screen space, post)
 //   interiors  'volume' (room sky visibility from the visibility volume) | 'exact' (per-pixel room and aperture loop)
@@ -18,7 +18,7 @@ export const TIERS = {
   low: {
     key: 'low', label: 'Low — phones & integrated graphics',
     pixelRatioCap: 1.0, renderScale: 0.8,
-    shadows: 'static', shadowFilter: 'pcf1', shadowMapSize: 4096, cascades: 1,
+    shadows: 'static', shadowFilter: 'pcf2', shadowMapSize: 4096, cascades: 1,
     post: false, ao: 'volume', interiors: 'volume', bloom: false, aa: 'fxaa', godrays: false,
     textureSize: 512, anisotropy: 2, detail: 0, micro: 'plain',
     maxFigures: 60, maxFireLights: 2, terrainSegments: 96, drawDistance: 2500,
@@ -57,7 +57,7 @@ export const TIERS = {
  */
 const DIRECT = { post: false, bloom: false, ao: 'volume', interiors: 'volume', aa: 'msaa' };
 export const PHONE = {
-  low: { ...DIRECT, pixelRatioCap: 1.5, renderScale: 1, shadowMapSize: 3072 },
+  low: { ...DIRECT, pixelRatioCap: 1.5, renderScale: 1, shadowMapSize: 3072, shadowFilter: 'pcf4' },
   medium: { ...DIRECT, pixelRatioCap: 2 },
   high: null,
   ultra: null,

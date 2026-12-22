@@ -51,8 +51,8 @@ export async function init(ctx) {
     shadowCache?.dispose();
     shadowCache = null;
     renderer.shadowMap.enabled = !!q.shadows;
-    // lowend-visuals: the PCF lookup's taps (quality.shadowFilter 'pcf1': one hardware compare); a change recompiles
-    if (setShadowTaps(q.shadowFilter === 'pcf1' ? 1 : 5)) {
+    // lowend-visuals: the PCF lookup's taps (quality.shadowFilter 'pcf<n>'); a change recompiles
+    if (setShadowTaps(+String(q.shadowFilter || '').slice(3) || 5)) {
       ctx.scene.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial) m.needsUpdate = true; });
     }
     if (q.shadows === 'cascaded') {

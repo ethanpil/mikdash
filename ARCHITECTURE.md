@@ -55,8 +55,9 @@ Kalya orev is an iron blade, NOT gold spikes). (3) Never use non-traditional or 
 | `docs/decisions/<task>.md` | each task its own file |
 
 No new npm dependencies without stating why in your report (installed: three, three-mesh-bvh, postprocessing,
-n8ao, vite, playwright-core). **No downloaded assets** (textures, models, sounds, HDRIs): everything is
-procedural/generated at runtime — this keeps the page tiny, license-clean and fast.
+n8ao, vite, playwright-core). **Assets**: procedural/generated at runtime first — this keeps the page small,
+license-clean and fast; prepared files only when made by a script in `tools/bake/` or CC0, under `public/assets/`,
+listed in `docs/ASSETS.md`.
 Google Fonts may be linked from index.html via the orchestrator (request it).
 
 ## 3. Boot & the shared context
@@ -168,9 +169,10 @@ Default date **2026-11-02** (Monday, 22 Cheshvan — ordinary weekday, psalm 48)
   visibility; on an opening's plane and in the room's margin beyond it the opening is read as from the plane. Volumes
   flagged `colonnade` (the Mount's stoas) meter the part of the view that leaves between the columns at the outdoor
   level (`interiors.viewOut`, docs/decisions/final-qa.md).
-* **Clouds** (`env/clouds*.js`): one cloud tile baked in a Worker and cached in IndexedDB, drawn only by the sky dome
-  (stars hide behind it); weather is a pure function of the date (`?clouds=0`, `?cumulus=`, `?cirrus=`). The cumulus is a
-  flat loop-free layer where `ao === 'volume'` or there is no post, marched elsewhere. Baked after 'firstFrame' in play.
+* **Clouds** (`env/clouds*.js`): drawn only by the sky dome (stars hide behind them); weather is a pure function of the
+  date (`?clouds=0`, `?cumulus=`, `?cirrus=`). Cumulus: prepared whole-sky maps (`public/assets/clouds/`, baked offline by
+  `tools/bake/clouds.py`), lit at run time for the Sun's or Moon's direction, half the size where `ao === 'volume'` or
+  there is no post. Cirrus: a tile baked in a Worker, cached in IndexedDB. Both load after 'firstFrame' in play.
 * **Tier capabilities** (lowend-visuals): what each tier draws is chosen by flags in `ctx.quality` — `shadows`
   (`'static'` low: the static world only, re-rendered when it changes; `'cached'` medium; `'cascaded'` high/ultra),
   `shadowFilter` (`'pcf1'` low, `'pcf5'`), `aa` (`'fxaa'` low, `'smaa'`), `ao` (`'volume'` low/medium, `'n8ao'` high/ultra),

@@ -9,3 +9,9 @@ Everything under `public/assets/` is made by the scripts in `tools/bake/` from t
 | `scan/dressed` | ambientCG Rock054 | CC0 1.0 |
 | `scan/cream`, `veined`, `bedded` | ambientCG Marble014, Marble012, Travertine009 | CC0 1.0 |
 | `scan/plaster`, `rock`, `soil` | Poly Haven plastered_wall_04, aerial_rocks_02, rocky_terrain_02 | CC0 1.0 |
+| `clouds/` (three skies, 1024 and 2048 px; 3.9 MB in all, one sky of one size loaded) | Our own renderer (`clouds.py`, `clouds.cpp`) | ours |
+| `room/kodesh` | Our own scene (`room-mirror.mjs`, `room-mirror-pack.py`) | ours |
+
+To rebuild the clouds (g++, Python 3 with numpy and Pillow; about 8 minutes on 4 cores, 4 GB of RAM):
+
+    python3 tools/bake/clouds.py

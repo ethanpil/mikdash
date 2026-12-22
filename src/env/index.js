@@ -131,15 +131,15 @@ function keyFor(log10La) {
 // perf-1: env's fixed passes (atmosphere LUTs, PMREM) are created and their programs issued at the start of the boot,
 // while the world is built (main.js) — compiled synchronously at init they held env's init for ≈ 2 s on the HD 4600
 let pre = null;
-// sky-smoke-fire: the weak tiers (the HD 4600's: the visibility volume's ambient occlusion, or no post-processing) draw
-// the cumulus as a flat, loop-free layer from a 512² tile; the others march it through its height (1024²)
-const cloudPath = (q) => (q?.ao === 'volume' || !q?.post ? 'flat' : 'march');
+// the weak tiers (the HD 4600's: the visibility volume's ambient occlusion, or no post-processing) take the clouds'
+// textures at half the size of the others' (the shading is the same)
+const cloudSize = (q) => CLOUD_SIZES[q?.ao === 'volume' || !q?.post ? 'flat' : 'full'];
 export function prewarm(ctx) {
   if (pre) return;
-  // sky-smoke-fire: a screenshot's cloud tile bakes in a Worker beside the world build (env/clouds.js); play bakes it after
-  // the first view
+  // sky-smoke-fire: a screenshot's cirrus tile bakes in a Worker beside the world build (env/clouds.js); play bakes it
+  // after the first view
   if (ctx.params?.shot && ctx.params?.raw?.get?.('clouds') !== '0') {
-    try { startCloudBake(CLOUD_SIZES[cloudPath(ctx.quality)]); } catch { /* baked at init */ }
+    try { startCloudBake(cloudSize(ctx.quality).cirrus); } catch { /* baked at init */ }
   }
   const renderer = ctx.renderer;
   const qkey = ctx.quality?.key in TIERS ? ctx.quality.key : 'medium';
@@ -234,17 +234,12 @@ export async function init(ctx) {
   skyU.uSkyLUT.value = luts.skyRT.texture;
   skyU.uObsR.value = obsR;
   skyU.uSunCos.value = Math.cos(ATMO.sunAngularRadius);
-  // sky-smoke-fire: the clouds on every tier (a baked tile: env/clouds.js), on the visible dome only — not in the environment
-  // map's sky (nor in the probes' captures, withoutDiscs): they change no light in the courts
-  // the cumulus: a flat, loop-free layer on the weak tiers, marched on the others (cloudPath); the march's most slices low
-  // over the horizon: 16, or 24 where the tier draws detail ≥ 3 (ultra)
-  const domeFeatures = (t) => {
-    const march = cloudPath(ctx.quality) === 'march';
-    return { milkyWay: t.milkyWay, mwOctaves: t.mwOct, clouds: true, cloudMarch: march, cloudSlices: (ctx.quality?.detail ?? 0) >= 3 ? 24 : 16 };
-  };
+  // sky-smoke-fire: the clouds on every tier (env/clouds.js), on the visible dome only — not in the environment map's sky
+  // (nor in the probes' captures, withoutDiscs): they change no light in the courts
+  const domeFeatures = (t) => ({ milkyWay: t.milkyWay, mwOctaves: t.mwOct, clouds: true });
   const envFeatures = () => ({});
-  const clouds = createClouds(ctx, skyU, { ATMO, mie, size: CLOUD_SIZES[cloudPath(ctx.quality)] });
-  if (ctx.params?.shot) await clouds.ready; // a screenshot waits for the tile (in play it fades in if it is late)
+  const clouds = createClouds(ctx, skyU, { ATMO, mie, size: cloudSize(ctx.quality) });
+  if (ctx.params?.shot) await clouds.ready; // a screenshot waits for the clouds (in play they fade in when they land)
   const skyMat = createSkyMaterial(skyU, domeFeatures(tier));
   const sky = new Mesh(new BoxGeometry(2, 2, 2), skyMat);
   sky.name = 'env.sky';
@@ -901,11 +896,13 @@ export async function init(ctx) {
     {
       const fl = st.floorIrr;
       const Eg0 = st.keyE * Math.max(st.keyDir.y, 0) * vis + Esky;
+      // by moonlight the eye sees them grey-blue, as it does the ground (the Purkinje shift)
+      const night = SCOTOPIC_TINT.map((v) => 1 + (v - 1) * st.scotopic);
       clouds.update(time, {
-        sunE0: st.sunE0, sunDir: sun.dir, moonDir: moon.dir, moonE: moonE0, moonDirY: moon.dir.y, moonColor: MOON_COLOR, obsR, transmittanceCPU,
+        sunE0: st.sunE0, sunDir: sun.dir, moonDir: moon.dir, moonE: moonE0, moonColor: MOON_COLOR.map((v, c) => v * night[c]), obsR, transmittanceCPU,
         sky: [0, 1, 2].map((c) => st.skyIrrRGB[c] + fl * NIGHT_TINT[c]),
         // what a cloud base sees below: the region's ground (ATMO.groundAlbedo, hills and fields), not the courts' limestone
-        ground: ATMO.groundAlbedo.map((a) => (0.6 * a * Eg0) / Math.PI),
+        ground: ATMO.groundAlbedo.map((a, c) => (0.6 * a * night[c] * Eg0) / Math.PI),
       });
     }
 
@@ -1032,12 +1029,16 @@ export async function init(ctx) {
     gi.params(giP);
     const share = gi.stats.skyShare ?? 1, la = luminance(LOCAL_ALBEDO), lk = Math.max(luminance([kc.r, kc.g, kc.b]), 1e-6);
     let lb = 0;
+    const xl = (0.94 * luminance(F1)) / E;
     for (let c = 0; c < 3; c++) {
       giS[c] = (st.skyIrrRGB[c] + st.floorIrr * NIGHT_TINT[c]) / E;
       // the stone's own colour once, and a little more for the light that has met it twice
       giB[c] = (share * giS[c] + (1 - share) * ([kc.r, kc.g, kc.b][c] / lk)) * (LOCAL_ALBEDO[c] / la) ** 1.3
         * (1 + (SCOTOPIC_TINT[c] - 1) * st.scotopic);
-      giH[c] = (0.47 * F1[c]) / E;
+      // one cosine round the horizon cannot hold a sunset's narrow glow: unchecked it takes more red from the walls facing
+      // away than the sky gives them (they turned a vivid blue). At most 0.6 of the mean either way, reached softly
+      const x = 0.5 * (xl + (0.94 * F1[c]) / Math.max(giS[c] * E, 1e-12)); // (half its own colour: the walls between see both sides)
+      giH[c] = (0.5 * giS[c] * x) / Math.sqrt(1 + (x / 0.6) ** 2);
       lb += [0.2126, 0.7152, 0.0722][c] * giB[c];
     }
     for (let c = 0; c < 3; c++) giB[c] /= lb;
