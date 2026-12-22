@@ -154,6 +154,7 @@ export const INSIDE = {
   oil_flask: { inside: [[0.03, 0.004], [0.04, 0.03], [0.036, 0.07], [0.012, 0.1], [0.012, 0.126]] },
   bazach_open: { inside: [[0.034, 0.005], [0.052, 0.02], [0.058, 0.03]] },
   handful: { inside: [[0.03, 0], [0.047, 0.012]] },   // both palms cupped (clips.js cupArms)
+  kometz: { inside: [[0.008, 0], [0.016, 0.004]] },   // a handful closed in one palm (clip let_fall_2)
   _finger: { inside: [[0.002, 0], [0.004, 0.002]] },   // the finger dipped (FLICK)
   _pinch: { inside: [[0.006, 0], [0.014, 0.004]] },   // what the fingers take of the salt (clip salt)
   // no vessel: what lies on the golden altar's top — the coals heaped and spread (fuller = wider), the incense on them
@@ -186,6 +187,7 @@ export const RELEASE = {
   scoop_ash: { at: [0.63, 0.7], kind: 'pour', fall: [0, 0.16] },
   salt: { at: [0.47, 0.5], kind: 'throw', fall: [0.16, 0.92], fan: 0.09 },
   lay_incense: { at: [0.12, 0.86], kind: 'sift', fall: [0, 0.12] },
+  let_fall_2: { at: [0.42, 0.72], kind: 'pour', fall: [0.02, 0.2] },
   lay_low: { at: [0.13, 0.87], kind: 'sift', fall: [0, 0.1] },
   fill_hands: { at: [0.3, 0.6], kind: 'fill' },
 };

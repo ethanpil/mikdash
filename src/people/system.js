@@ -13,7 +13,7 @@ import { ARCHETYPES, ROLES, ANIMALS, GARB } from './roles.js';
 import { buildFigure } from './build.js';
 import { halterPoint } from './animals.js';
 import { gripOffset } from './clips.js';
-import { PROPS, HELD_VESSELS, buildPropGeometry, propAttach, propTip, propPlacement } from './props.js';
+import { inHands, PROPS, HELD_VESSELS, buildPropGeometry, propAttach, propTip, propPlacement } from './props.js';
 import { LYRES, sounding, stringAt } from './lyres.js';
 import * as GW from './giveway.js';
 import { isRun, stridePhase, watchFeet, poseFor, placeFeet } from './footwork.js';
@@ -1633,17 +1633,7 @@ export class PeopleSystem {
       // (props do not dither: a figure fading at the camera lets go of them first)
       const s1 = showProp(prop, lod, alpha, near, actorV), s2 = showProp(prop2, lod, alpha, near, actorV);
       if (s1 || s2) {
-        const grip = clip.grip || 'fist';
-        let np = 0;
-        if (grip === 'pair') {
-          const pg = clip.pairGrip || 'fist';
-          if (s1) { PL[np++] = prop; PL[np++] = pg === 'palm' ? prop.side : 'r'; PL[np++] = pg; }
-          // (one part on open palms is one part, not two; only a pair of cymbals is named once)
-          if (prop2 ? s2 : s1 && pg !== 'palm') { PL[np++] = prop2 || prop; PL[np++] = 'l'; PL[np++] = pg; }
-        } else {
-          if (s1) { PL[np++] = prop; PL[np++] = clip.hand || prop.side; PL[np++] = grip; }
-          if (s2 && (grip === 'fist' || grip === 'palm' && clip.name.endsWith('_2') || grip.startsWith('pillow')) && (!prop || (clip.hand || prop.side || 'r') !== 'l')) { PL[np++] = prop2; PL[np++] = 'l'; PL[np++] = 'fist'; }
-        }
+        const np = inHands(clip, s1 ? prop : null, s2 ? prop2 : null, PL);
         if (clip.name === 'salt' && lod < 2 && dist < 14) this._pushContents(PINCH, 'palm', clip, phase, e16, _fa, propAttach('_pinch', 'palm', 'r', arch.rig), lod, 'r', arch);
         if (lod < 2 && dist < 20) {      // (the finger's drops: sprinkling)
           const T = flicked(prop2 || prop, clip, phase);

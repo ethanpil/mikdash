@@ -2892,6 +2892,8 @@ for (const k of ['solet', 'chavitin', 'salt', 'wine_jug', 'marcheshet', 'machava
 
 // what the fingertips hold: nothing but its contents (contents.js; system.js draws the salt so)
 PROPS._pinch = { grips: palmGrip([0, 0, 0.075]), build(B) { S(B, 'salt'); B.ellipsoid(V(0, 0, 0), [0.004, 0.003, 0.004], { nu: 4, nv: 3, bone: 0 }); } };
+// the handful of a meal-offering, closed in his palm under the three fingers (Menachot 11a; clip let_fall_2)
+PROPS.kometz = { grips: { ...palmGrip([0, 0.004, 0.02]), fist: { grip: [0, 0, 0], rot: ID() } }, build(B) { S(B, 'flour'); B.ellipsoid(V(0, 0, 0), [0.014, 0.008, 0.02], { nu: 6, nv: 4, bone: 0 }); } };
 PROPS._finger = { grips: palmGrip([0, 0, 0.115]), build(B) { S(B, 'salt'); B.ellipsoid(V(0, 0, 0), [0.002, 0.002, 0.002], { nu: 4, nv: 3, bone: 0 }); } };
 // a plucked string while it swings: its two outermost lines, one unit long (y), one unit wide at the middle (system.js)
 PROPS._string = { cache: true, grips: { free: { rot: ID(), pos: [0, 0, 0] } }, build(B, lod) {
@@ -2911,19 +2913,22 @@ const ON_PALMS = { stand: 'carry_limb', walk: 'carry_limb_walk', carry: 'carry_l
 for (const k of ['entrails_bazach', 'solet', 'chavitin', 'eimurim', 'eimurim_goat', 'entrails']) PROPS[k].poses = { ...ON_PALMS, toss: 'toss_dish', ...PROPS[k].poses };
 for (const k of Object.keys(PROPS)) if (/^limb(_|$)/.test(k)) {
   PROPS[k].poses = ON_PALMS;
-  PROPS[k].poses2 = { stand: 'carry_limbs', walk: 'carry_limbs_walk', carry: 'carry_limbs', carry_walk: 'carry_limbs_walk', carry_limbs: 'carry_limbs', carry_limbs_walk: 'carry_limbs_walk', toss: 'toss' };
+  PROPS[k].poses2 = { stand: 'carry_limbs', walk: 'carry_limbs_walk', carry: 'carry_limbs', carry_walk: 'carry_limbs_walk', carry_limbs: 'carry_limbs', carry_limbs_walk: 'carry_limbs_walk', toss: 'toss', reach_table_limb: 'reach_table_limbs', reach_down_limb: 'reach_down_limbs' };
 }
+for (const k of ['mizrak_gold', 'mizrak_silver', 'bowl']) PROPS[k].poses2 = { carry: 'hold_bowl_2', carry_walk: 'hold_bowl_walk_2', ...PROPS[k].poses2 };      // (a knife in the other)
+for (const k of ['hide', 'hide_goat']) PROPS[k].poses2 = { carry_shoulder: 'carry_shoulder_2', carry_shoulder_walk: 'carry_shoulder_walk_2', ...PROPS[k].poses2 };
+PROPS.wine_jug.poses2 = { carry: 'hold_jug_2', carry_walk: 'hold_jug_walk_2' };      // a jug in each hand
 // everything else that is carried about has its own way of being held too: nothing swings with an arm
 const held = (stand, walk = `${stand}_walk`) => ({ stand, walk });
 for (const [poses, names] of [
-  [held('hold_blade'), ['knife', 'knife_flay', 'razor']],
+  [{ ...held('hold_blade'), carry: 'hold_blade', carry_walk: 'hold_blade_walk' }, ['knife', 'knife_flay', 'razor']],
   [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'shofar_gold', 'taper', 'taper_out', 'reed_pen', 'sudar', 'cymbal', 'lot']],
   [held('hold_over'), ['magrefah', 'fork']],
   [held('hold_tool'), ['keys', 'migbaat', 'bird_cage', 'bird_cage_pigeons']],
   [held('hold_palm'), ['salt', 'coins', 'bread_piece', 'wipe_cloth', 'palm_oil', 'palm_blood']],
   [held('torch'), ['torch', 'torch_out']],
   [held('carry_limb'), ['dove_held', 'measure']],
-  [held('carry'), ['scroll', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'lamb_carcass', 'lamb_dead']],
+  [held('carry'), ['scroll', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'lamb_carcass', 'lamb_dead', 'sal_matzot']],
   [held('carry_shoulder'), ['log', 'hide', 'hide_goat']],
 ]) for (const k of names) PROPS[k].poses = { ...poses, ...PROPS[k].poses };
 
@@ -3103,3 +3108,23 @@ export const _bedding = { sleeperField, coverHeights, sampleH, COVER };
 export { Color, Quaternion };
 /** what festival-props.js builds its things from */
 export const PROP_KIT = { S, vessel, rod, rodY, curve, sg, eul, PALM, ID };
+
+/**
+ * Which hand draws what: a the thing in his right (or only) hand, b the one in his left, or null; written to out as
+ * [prop, hand, grip class, …] (dev/actions-check.mjs reads the same list, so a thing named and not drawn is found).
+ */
+export function inHands(clip, a, b, out) {
+  const grip = clip.grip || 'fist';
+  let n = 0;
+  if (grip === 'pair') {
+    const pg = clip.pairGrip || 'fist';
+    if (a) { out[n++] = a; out[n++] = pg === 'palm' ? a.side : 'r'; out[n++] = pg; }
+    // (one part on open palms is one part, not two; only a pair of cymbals is named once)
+    if (b || a && pg !== 'palm') { out[n++] = b || a; out[n++] = 'l'; out[n++] = pg; }
+    return n;
+  }
+  if (a) { out[n++] = a; out[n++] = clip.hand || a.side; out[n++] = grip; }
+  if (b && !a && clip.hand === 'l') { out[n++] = b; out[n++] = 'l'; out[n++] = grip; }       // his left hand's own pose
+  else if (b && (grip === 'fist' || (grip === 'palm' || grip === 'shoulder') && clip.name.endsWith('_2') || grip.startsWith('pillow')) && (!a || (clip.hand || a.side || 'r') !== 'l')) { out[n++] = b; out[n++] = 'l'; out[n++] = clip.grip2 || 'fist'; }
+  return n;
+}

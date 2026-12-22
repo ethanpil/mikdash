@@ -1435,6 +1435,11 @@ for (const [name, arm] of Object.entries(HOLD_ARMS)) {
     };
   }
 }
+// a hide on his right shoulder, and the knife he flayed it with in his left hand
+for (const n of ['carry_shoulder', 'carry_shoulder_walk']) {
+  const c = HUMAN_CLIPS[n];
+  SERVICE_CLIPS[`${n}_2`] = { ...c, fn(P, r, ph) { c.fn(P, r, ph); HOLD_ARMS.hold_blade(P, r, 'l', -1, 0); } };
+}
 // a trumpet, a pipe or the cymbals in the hands of men who run to their places, or bow
 for (const [sfx, sides] of [['', 'r'], ['_2', 'rl']]) {
   const arms = (P, r) => { for (const s of sides) HOLD_ARMS.hold_up(P, r, s, s === 'r' ? 1 : -1, 0); };
@@ -1464,6 +1469,18 @@ function cupArms(P, r, c, part = 0, tilt = 0.3) {
 }
 const CUP = (r) => { const k = r.dims.H / 1.67; return V(0, r.dims.H * 0.6, -0.33 * k); };
 Object.assign(SERVICE_CLIPS, {
+  // the handful of a meal-offering put into the vessel another holds before him (Zevachim 6:1): his right hand, closed on
+  // it, goes out over the bowl, turns down and opens; the vessel with the rest stays on his left palm
+  let_fall_2: {
+    frames: 40, loop: false, rate: 1 / 5, grip: 'palm', hand: 'r', grip2: 'palm',
+    fn(P, r, ph) {
+      const d = r.dims, k = d.H / 1.67, out = smooth(0, 0.28, ph) * (1 - smooth(0.8, 1, ph)), open = smooth(0.38, 0.56, ph) * (1 - smooth(0.84, 1, ph));
+      stance(P, r, { lean: -8 - 3 * out, chest: -4, head: -16 + 6 * out });
+      const h = palmUp('l'), hd = palmDown('r');
+      openHand(P, 'l', V(-0.06 * k, d.H * 0.56, -0.3 * k), h.thumb, h.fingers, { curl: 30, elbow: [0.6, -1, 0.5] });
+      openHand(P, 'r', V(0.02 * k, d.H * 0.66, -0.31 * k).lerp(V(0.05 * k, d.H * 0.725, -0.56 * k), out), hd.thumb, V(0, -0.9, -0.4).lerp(V(0, -0.45, -0.9), out), { curl: 90 - 62 * open, icurl: 85 - 65 * open, thumb: 45 - 25 * open, elbow: [0.6, -1, 0.4] });
+    },
+  },
   cup_hands: { // "he gives it to him into his two hands" (Tamid 6:3): held together, full, his eyes on them
     frames: 32, loop: true, rate: 0.12, grip: 'palm', hand: 'r',
     fn(P, r, ph) { stance(P, r, { lean: -3, chest: -2, neck: -4, head: -12 }); cupArms(P, r, CUP(r)); breathe(P, ph * 2); },
