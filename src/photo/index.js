@@ -138,8 +138,8 @@ async function run(ctx) {
             if (n === Math.min(SHOW_FROM, session.of) || n >= session.of || (n > SHOW_FROM && now - shown > Math.min(2000, 100 + 12 * n))) {
               tracer.present();
               shown = now;
-              session.ready = true;
-              ui.canSave(true);
+              session.ready = tracer.count > 0;    // (a dark room's picture begins once more: tracer.js adapt)
+              ui.canSave(session.ready);
             }
             if (n >= session.of) { ui.announce(S.done); return wait(); }
           }

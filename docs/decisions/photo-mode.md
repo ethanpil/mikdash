@@ -44,7 +44,9 @@ Outdoors the paths and the walk agree without any help. In the gilded Kodesh at 
 gold walls pass to one another (`env/interiors.js` FILL_GAIN, the probe's two or three passes), the paths carry all of it,
 and give three to four times the light, redder. Exposure and white balance are set for the walk's estimate, so the
 unadapted picture came out bright orange. So in a room the finished light is multiplied by one colour that brings the
-picture's mean brightness and tint to those of the live frame, measured once from the live scene (`METER`). Where the light
+picture's mean brightness and tint to those of the live frame, measured once from the live scene (`METER`). Of the difference in tint only
+half is taken back (all of it turned sky-lit corners navy), and a room that has to be brightened has its rare bright samples cut
+that much lower. Where the light
 falls stays the paths' own: walls far from the lamps are relatively brighter than in the walk. — Alternative: raise env's
 estimate; that changes every tier's night Kodesh, which was calibrated by eye and probe.
 

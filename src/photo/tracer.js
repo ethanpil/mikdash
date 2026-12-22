@@ -4,7 +4,7 @@
 import {
   WebGLRenderTarget, WebGLCubeRenderTarget, CubeCamera, Scene, Mesh, OrthographicCamera, BufferGeometry, Float32BufferAttribute,
   RawShaderMaterial, ShaderMaterial, BoxGeometry, DataTexture, FloatType, HalfFloatType, RGBAFormat, NearestFilter, LinearFilter,
-  GLSL3, Vector2, Vector3, Color, NoBlending, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, AlwaysDepth, BackSide,
+  GLSL3, Vector2, Vector3, Vector4, Color, NoBlending, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, AlwaysDepth, BackSide,
 } from 'three';
 import { NODE_W, TRI_W } from './bvh.js';
 import { QUAD_VS, FIRST_FS, NEXT_FS, LIGHT_FS, SMOOTH_FS, SHOW_FS, METER_FS, addFS, MAX_FIRES } from './glsl.js';
@@ -115,7 +115,7 @@ export class PhotoTracer {
     this.mats = {
       first: mk('first', FIRST_FS, { ...u, ...tex('tG0', 'tG1', 'tG2', 'tG3') }),
       next: mk('next', NEXT_FS, { ...u, ...tex('tS0', 'tS1', 'tS2', 'tS3'), uLast: { value: false } }),
-      add: mk('add', addFS(), { ...tex('tSum', 'tSum1', 'tG0', 'tG1', 'tS3'), uTile: u.uTile }),
+      add: mk('add', addFS(), { ...tex('tSum', 'tSum1', 'tG0', 'tG1', 'tS3'), uTile: u.uTile, ...this.room() }),
       light: mk('light', LIGHT_FS, tex('tSum', 'tSum1')),
       smooth: mk('smooth', SMOOTH_FS, { ...tex('tL', 'tG0', 'tG2', 'tG3'), uReach: { value: 1 } }),
       meter: mk('meter', METER_FS, { ...tex('tImage', 'tG0'), uCells: { value: new Vector2(...METER) } }),
@@ -390,7 +390,15 @@ export class PhotoTracer {
     r.autoClear = auto;
     if (!now || !this.walk) return;
     const y = Math.min(16, Math.max(1 / 64, this.walk.y / now.y));
-    gain.fromArray(now.c.map((c, k) => ((this.walk.c[k] / c) * y) ** s));
+    // (half the difference in tint: brought all the way, a corner that only the sky's light reaches turns navy blue)
+    gain.fromArray(now.c.map((c, k) => (Math.sqrt(this.walk.c[k] / c) * y) ** s));
+    // what is brightened afterwards must have had its rare bright samples cut lower, or they stand as sparks along the
+    // joints: the cut follows the first measure, once, and the picture begins anew with it
+    if (!this.cut && y > 1.5) {
+      this.cut = true;
+      this.uniforms.uClamp.value /= y ** s;
+      this.again = true;             // (present() begins anew once this one is drawn)
+    }
   }
 
   /** the mean light so far, its grain smoothed (glsl.js LIGHT, SMOOTH), into soft[0] */
@@ -410,6 +418,17 @@ export class PhotoTracer {
     r.autoClear = auto;
   }
 
+  /** the room the eye is in, for the air (glsl.js addFS): its box from the camera, and the share of sky seen there */
+  room() {
+    const at = this.ctx.env?.interiors?.at?.(this.eye, {}), v = at?.vol, e = this.eye;
+    if (!v) return { uRoomLo: { value: new Vector4(0, 0, 0, 1) }, uRoomHi: { value: new Vector3() } };
+    const m = v.margin || 0;
+    return {
+      uRoomLo: { value: new Vector4(v.min.x - m - e.x, v.min.y - m - e.y, v.min.z - m - e.z, at.V) },
+      uRoomHi: { value: new Vector3(v.max.x + m - e.x, v.max.y + m - e.y, v.max.z + m - e.z) },
+    };
+  }
+
   /** draw the mean so far onto the canvas */
   present() {
     this.smooth();
@@ -425,6 +444,7 @@ export class PhotoTracer {
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.colorMask(...mask);
     gl.clearColor(...clear);
+    if (this.again) { this.again = false; this.count = 0; this.work = null; this.stale = true; }
   }
 
   dispose() {

@@ -313,6 +313,7 @@ const AIR = () => (ShaderChunk.fog_pars_fragment.includes('mkApplyFog')
 export const addFS = () => `${HEAD}
 uniform vec3 cameraPosition;
 uniform sampler2D tSum; uniform sampler2D tSum1; uniform sampler2D tG0; uniform sampler2D tG1; uniform sampler2D tS3; uniform ivec2 uTile;
+uniform vec4 uRoomLo; uniform vec3 uRoomHi; // the eye's room, from the camera; w: how much of the sky it sees (1: no room)
 layout(location = 0) out vec4 o0;   // light, 1 a pass that met a surface
 layout(location = 1) out vec4 o1;   // the surface's colour, (light / colour)^2: the grain's measure
 ${AIR()}
@@ -323,6 +324,9 @@ void main() {
   if ( a.w < 0.5 ) return;
   vFogOffset = a.xyz;
   vec3 c = mkApplyFog( texelFetch( tS3, px - uTile, 0 ).rgb ), k = texelFetch( tG1, px, 0 ).rgb;
+  // the air within one room is lit by the sky its openings show (as env/fog.js has it): in full it lay as a blue veil on
+  // dim rooms, which are brightened afterwards
+  if ( all( greaterThan( a.xyz, uRoomLo.xyz ) ) && all( lessThan( a.xyz, uRoomHi ) ) ) c = max( c - mkApplyFog( vec3( 0.0 ) ) * ( 1.0 - uRoomLo.w ), vec3( 0.0 ) );
   if ( ! ( dot( abs( c ), vec3( 1.0 ) ) < 1e9 ) ) c = vec3( 0.0 );    // (also true of what is not a number)
   float y = dot( c / ( k + ${LEAST} ), vec3( 0.2126, 0.7152, 0.0722 ) );
   o0 += vec4( c, 1.0 );
