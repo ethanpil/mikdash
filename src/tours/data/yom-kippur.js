@@ -2,10 +2,10 @@
 // is staged in src/sim/choreo/g9 (docs/decisions/festivals.md). The order of the day is the Rambam's (Avodat Yom HaKippurim
 // 4). Behind the sheet of the immersions nothing is seen. The road to the desert and the cliff are told, not shown.
 export default [
-  { event: 'yk-vigil', t: 'sunrise-300', stay: 26, at: [86, 396, 16], look: [78, 399, 18.4],
+  { event: 'yk-vigil-late', t: 'sunrise-300', stay: 26, at: [86, 396, 16], look: [78, 399, 18.4],
     title: { en: 'A night without sleep', he: 'לילה בלי שינה' },
-    text: { en: 'This is the High Priest, seven days away from home, in the room where he prepares. Tomorrow he will do all the work of the Temple alone. Tonight he must not sleep, so wise men sit with him and read to him from Iyov and Ezra.', he: 'זה הכהן הגדול. שבעה ימים הוא רחוק מביתו, בלשכה שבה הוא מתכונן. מחר יעשה לבדו את כל עבודת המקדש. הלילה אסור לו לישון, ולכן יושבים איתו חכמים וקוראים לפניו באיוב ובעזרא.' },
-    sources: ['Yoma 1:1', 'Yoma 1:6'] },
+    text: { en: 'This is the High Priest, seven days away from home, in the room where he prepares. Tomorrow he will do all the work of the Temple alone. Tonight he must not sleep. If his eyes close, young priests snap their fingers and say, “My lord High Priest, stand up on the cold floor.”', he: 'זה הכהן הגדול. שבעה ימים הוא רחוק מביתו, בלשכה שבה הוא מתכונן. מחר יעשה לבדו את כל עבודת המקדש. הלילה אין מניחים לו לישון. אם עיניו נעצמות, פרחי כהונה מכים לפניו באצבע ואומרים: ״אישי כהן גדול, עמוד והפג אחת על הרצפה.״' },
+    sources: ['Yoma 1:1', 'Yoma 1:7'] },
   { event: 'yk-immersion-1', t: 'sunrise-54.2', stay: 24, at: [214, 285, 16], look: [216.4, 262, 37.5],
     title: { en: 'Behind a linen sheet', he: 'מאחורי סדין של בוץ' },
     text: { en: 'Look up at the roof beside the Water Gate. A sheet of fine linen is held up between him and the people. Behind it he goes down into the pool, comes up, and dresses in gold. He will do this five times today.', he: 'הביטו למעלה, אל הגג שליד שער המים. סדין של בוץ פרוס בינו לבין העם. מאחוריו הוא יורד וטובל, עולה ומתלבש בבגדי זהב. חמש פעמים יעשה זאת היום.' },

@@ -40,7 +40,7 @@ export const TOURS = [
   { id: 'rosh-hashana', group: 'special', day: 'rosh-hashana', minutes: 5, stops: 11, cover: 7, load: () => import('./data/rosh-hashana.js'),
     title: { en: 'Rosh Hashana', he: 'ראש השנה' },
     lead: { en: 'Two witnesses, one word from the court, and a shofar with a golden mouth between two trumpets.', he: 'שני עדים, מילה אחת של בית הדין, ושופר שפיו מצופה זהב בין שתי חצוצרות.' } },
-  { id: 'yom-kippur', group: 'special', day: 'yom-kippur', minutes: 6, stops: 14, cover: 5, load: () => import('./data/yom-kippur.js'),
+  { id: 'yom-kippur', group: 'special', day: 'yom-kippur', minutes: 7, stops: 14, cover: 5, load: () => import('./data/yom-kippur.js'),
     title: { en: 'Yom Kippur', he: 'יום הכיפורים' },
     lead: { en: 'One man, one day: a night without sleep, the lots, the incense in the Holy of Holies, and the way home.', he: 'איש אחד ויום אחד: לילה בלי שינה, הגורלות, הקטורת לפני ולפנים, והדרך הביתה.' } },
   { id: 'erev-pesach', group: 'special', day: 'erev-pesach', minutes: 5, stops: 13, cover: 4, load: () => import('./data/erev-pesach.js'),
