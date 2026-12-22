@@ -2839,7 +2839,9 @@ for (const [k, g] of Object.entries(POUR)) {
 // sudar too — the segan's waved cloth is a signal seen across the court (Tamid 7:3: Ben Arza and the Levites act on it)
 export const HELD_VESSELS = new Set(['mizrak_gold', 'mizrak_silver', 'machtah_silver', 'machtah_gold', 'machtah_gold_yk', 'kaf', 'kaf_covered',
   'bazach', 'kuz', 'teni', 'flask', 'bowl', 'cup_gold', 'wine_jug', 'oil_flask', 'solet', 'chavitin', 'entrails_bazach', 'machavat', 'marcheshet',
-  'sudar', 'eimurim', 'eimurim_goat', 'measure', 'clay_pot']);
+  'sudar', 'eimurim', 'eimurim_goat', 'measure', 'clay_pot',
+  // what the pose is about: without it a trumpeter raises empty hands and a flayer strokes the air (LOD 2 begins ≈ 3 m away on low)
+  'trumpet', 'chalil', 'shofar', 'cymbal', 'knife', 'knife_flay']);   // (and the limbs, below)
 
 // props that can stand on the palms in a two-handed carry
 for (const k of ['solet', 'chavitin', 'salt', 'wine_jug', 'marcheshet', 'machavat', 'entrails_bazach', 'cup_gold', 'kaf_covered']) VESSELS.add(k);
@@ -2863,6 +2865,7 @@ const ON_PALMS = { stand: 'carry_limb', walk: 'carry_limb_walk', carry: 'carry_l
 // … and a dish on them, its contents cast from it
 for (const k of ['entrails_bazach', 'solet', 'chavitin', 'eimurim', 'eimurim_goat', 'entrails']) PROPS[k].poses = { ...ON_PALMS, toss: 'toss_dish', ...PROPS[k].poses };
 for (const k of Object.keys(PROPS)) if (/^limb(_|$)/.test(k)) {
+  HELD_VESSELS.add(k);
   PROPS[k].poses = ON_PALMS;
   PROPS[k].poses2 = { stand: 'carry_limbs', walk: 'carry_limbs_walk', carry: 'carry_limbs', carry_walk: 'carry_limbs_walk', carry_limbs: 'carry_limbs', carry_limbs_walk: 'carry_limbs_walk', toss: 'toss' };
 }
