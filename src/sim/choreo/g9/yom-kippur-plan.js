@@ -126,7 +126,7 @@ export function buildDay(C, sim) {
   res.court = [T('yk-people') + 2, T('yk-going-home') + 3];
   // the goat's ramp stands from the morning until the goat has gone and the people with it ⚙
   res.ramp = [T('yk-people') + 2, T('yk-going-home') - 60];
-  res.crowds = { ramp: [T('yk-scapegoat') - 10, res.way.end + 6], east: [T('yk-signal') - 4, tw + 8], reading: [tr - 8, tr + 30] };
+  res.crowds = { bull: [T('yk-confession-1') - 8, T('yk-scapegoat') + 9], ramp: [T('yk-scapegoat') - 10, res.way.end + 6], east: [T('yk-signal') - 4, tw + 8], reading: [tr - 8, tr + 30] };
   return res;
 }
 
