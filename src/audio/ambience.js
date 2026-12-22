@@ -302,7 +302,7 @@ export class Ambience {
   updateFires() {
     const ctx = this.ctx;
     const list = ctx.fx?.list?.() || (ctx.fires || []).map((f) => ({ id: f.id, kind: f.kind, intensity: f.intensity ?? 1, pos: f.pos }));
-    const listener = this.engine.listener, seen = new Set(), torches = [];
+    const listener = this.engine.listener, seen = new Set(), torches = [], pyres = [];
     for (const f of list) {
       if (!f?.pos || f.id == null) continue;
       const kind = f.kind;
@@ -318,11 +318,15 @@ export class Ambience {
       } else h.setPosition(pos);
       const inten = Math.max(0, Math.min(1.5, f.intensity ?? 1)), d = pos.distanceTo(listener);
       if (kind === 'torch') { torches.push({ h, d, inten }); continue; }
-      h.setGain(inten > 0.02 ? (0.35 + 0.65 * Math.min(1, inten)) * this.layers.fire * (1 - ss(MAX_DIST.fire * 0.7, MAX_DIST.fire, d)) : 0, 1.5);
+      const g = inten > 0.02 ? (0.35 + 0.65 * Math.min(1, inten)) * this.layers.fire * (1 - ss(MAX_DIST.fire * 0.7, MAX_DIST.fire, d)) : 0;
+      if (kind === 'pyre') pyres.push({ h, d, g }); else h.setGain(g, 1.5);
     }
     for (const [id, h] of this.fireLoops) if (!seen.has(id)) { h.stop(0.5); this.fireLoops.delete(id); }
     // only the nearest few torches are voiced (dozens burn on the walls at night)
     const k = this.engine.tier === 'low' ? 1 : this.engine.tier === 'medium' ? 2 : 3;
+    // the altar carries several fires side by side: the nearest burning ones sound, together as loud as one great fire
+    const lit = pyres.filter((p) => p.g > 0).sort((a, b) => a.d - b.d).slice(0, k + 1);
+    for (const p of pyres) p.h.setGain(lit.includes(p) ? p.g / Math.sqrt(lit.length) : 0, 1.5);
     torches.sort((a, b) => a.d - b.d);
     torches.forEach((t, i) => t.h.setGain(i < k && t.inten > 0.05 && t.d < MAX_DIST.torch ? Math.min(1, t.inten) * this.layers.torch * (1 - ss(MAX_DIST.torch * 0.6, MAX_DIST.torch, t.d)) : 0, 1));
   }
