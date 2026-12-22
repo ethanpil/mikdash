@@ -22,7 +22,7 @@ export default [
     title: { en: 'Is it day yet?', he: 'האם האיר היום?' },
     text: { en: 'The offering must wait for daylight. A watcher on the roof looks to the east. “Is the whole east lit, as far as Hebron?” they call up to him, and he answers, “Yes!”', he: 'הקרבן מחכה לאור היום. צופה עומד על הגג ומביט מזרחה. ״האיר פני כל המזרח עד שבחברון?״ קוראים אליו מלמטה, והוא אומר: ״הין!״' },
     sources: ['Tamid 3:2', 'Yoma 3:1'] },
-  { event: 'lamb-watered', t: 'sunrise-21.55', stay: 22, act: 'pose:drink',
+  { event: 'lamb-watered', t: 'sunrise-21.55', stay: 22, act: 'pose:drink', drone: { subject: 'pose:receive', dist: 1.35 },
     title: { en: 'The lamb', he: 'הכבש' },
     text: { en: 'Lambs wait in a chamber here and are looked over for four days before their turn. This one drinks from a cup of gold, and by torchlight they check once more that it has no blemish.', he: 'הכבשים מחכים בלשכה כאן ונבדקים ארבעה ימים לפני שחיטתם. את הכבש הזה משקים בכוס של זהב, ולאור האבוקות בודקים שוב שאין בו מום.' },
     sources: ['Tamid 3:3–4', 'Arachin 2:5', 'Pesachim 96a'] },

@@ -158,7 +158,7 @@ export function* planShot(S, sight, o) {
       const r = S.radius * 0.6, X = S.focus.x, Y = S.focus.y, Z = S.focus.z, L = hyp(X - x, Z - z) || 1, ux = -(Z - z) / L, uz = (X - x) / L;
       const pull = Math.min(0.25, r / 4) + 0.15, tx = X - ((X - x) / L) * pull, tz = Z - ((Z - z) / L) * pull;
       let hid = 0;
-      if (!seeFar(x, y, z, tx, Y, tz)) hid += 2;
+      if (!seeFar(x, y, z, tx, Y, tz)) hid += s === 2 && S.kind === 'place' ? 5 : 2;
       if (!seeFar(x, y, z, tx + ux * r, Y, tz + uz * r)) hid++;
       if (!seeFar(x, y, z, tx - ux * r, Y, tz - uz * r)) hid++;
       if (!seeFar(x, y, z, tx, Y + r, tz)) hid++;
@@ -279,8 +279,8 @@ export function* planShot(S, sight, o) {
     const list = [], slow = Math.min(1, T / 20);
     if (vista) {
       const run = Math.min(0.12 * D, 9) * slow; // (what the stop tells of may lie right before one's feet)
-      for (const f0 of [-15, -10, -5, 0]) for (const l0 of [-10, -5, 0, 5, 10]) for (const u0 of room ? [1.7, 2.4, 3.4] : [2, 4, 7, 11, 16]) for (const dl of [-6, 6]) for (const k of [0.4, 0.7, 1]) {
-        list.push({ f0, f1: f0 + run, l0, l1: l0 + dl * slow, u0, u1: Math.max(1.8, u0 * k), c: 0.3 * Math.abs(Math.log(u0 / (room ? 2.4 : 10))) + 0.03 * Math.abs(l0 + dl / 2) + (k === 1 ? 0.1 : 0) + (k === 0.4 ? 0.05 : 0) });
+      for (const f0 of [-15, -10, -5, 0]) for (const l0 of [-10, -5, -3, 0, 3, 5, 10]) for (const u0 of room ? [1.7, 2.4, 3.4] : [2, 4, 7, 11, 16]) for (const dl of [-6, -3, 3, 6]) for (const k of [0.4, 0.7, 1]) {
+        list.push({ f0, f1: f0 + run, l0, l1: l0 + dl * slow, u0, u1: Math.max(1.8, u0 * k), c: 0.3 * Math.abs(Math.log(u0 / (room ? 2.4 : 10))) + 0.03 * Math.abs(l0 + dl / 2) + (Math.abs(dl) < 5 ? 0.06 : 0) + (k === 1 ? 0.1 : 0) + (k === 0.4 ? 0.05 : 0) });
       }
     } else {
       const d0 = Math.max(clamp(scale * fit(2.3 * R, 2.3 * R), 1.6, Math.max(2.4, D * 1.25)), S.kind === 'place' ? 0.8 * D : 0);
@@ -307,6 +307,7 @@ export function* planShot(S, sight, o) {
         if (nearest(Math.round(u * (n - 1)), p[0], p[1], p[2]) < 1) c += 0.5;
         if (sun) { const L = hyp(F.x - p[0], F.y - p[1], F.z - p[2]), a = Math.acos(clamp(((F.x - p[0]) * sun.x + (F.y - p[1]) * sun.y + (F.z - p[2]) * sun.z) / L, -1, 1)) / DEG; if (a < 25) c += 0.12 * (1 - a / 25); }
         if (j && c < bc && !sight.clear(q[0], q[1], q[2], p[0], p[1], p[2], 0)) c = Infinity;
+        if (j && c < bc) for (const w of [0.25, 0.5, 0.75]) if (airAt(q[0] + (p[0] - q[0]) * w, q[1] + (p[1] - q[1]) * w, q[2] + (p[2] - q[2]) * w) < CLOSE_WALL) c = Infinity;
         q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
       }
       if (c < bc) { bc = c; best = g; }
