@@ -1,11 +1,14 @@
 // Group G3 — the per-date plan accumulator shared by the morning, song and afternoon builders.
 //   L[pool][slot] = [Script, …]  each figure's timelines (non-overlapping)
-//   props[name]   = [{ t0, t1, at, h }]  free vessels' windows
+//   props[name]   = [{ t0, t1, at, h, c }]  free vessels' windows (c: what stands in them, script.js FreeProps)
 //   lampOut[i] / lampLight[i]  the morning cleaning and the evening lighting of each lamp (NaN: never)
-//   coals, incense, glow, silverOut, curtain  fires, smoke, the coals in the gold pan, the silver pan out of its niche,
+//   coals [{ on, spread, burn }], ash, incense, silverOut, curtain  what lies on the golden altar, smoke, the silver pan out,
 //                                             the gate curtain's wanted amount (keyframes)
 //   cues   [{ key, t, sound?: [id, pos, opts], caption?: {en, he}, at, range, kind? }]
 //   prost  the people's prostrations (start minutes);  hush [[t0, t1]]
+import { baseProp } from '../../../people/contents.js';
+import { fitReaches } from '../../lib/hands.js';
+
 export const POOLS = {
   clearing: { role: 'kohen', count: 2, seed: 0x6764, importance: 3 },   // = gates.js clearing men / great-gate opener
   gazit: { role: 'kohen', count: 5, seed: 0x6745, importance: 3 },      // = lotteries' 'gazit:k' circle (3 incense, 4 pan)
@@ -24,9 +27,12 @@ export function newDay(W) {
   for (const k of Object.keys(POOLS)) L[k] = Array.from({ length: POOLS[k].count }, () => []);
   return {
     W, L, props: {}, lampOut: new Array(7).fill(NaN), lampLight: new Array(7).fill(NaN),
-    coals: [], incense: [], glow: [], silverOut: [], curtain: [], cues: [], prost: [], hush: [], libs: [], warn: [],
+    coals: [], incense: [], silverOut: [], curtain: [], cues: [], prost: [], hush: [], libs: [], warn: [],
   };
 }
 export const add = (D, pool, i, S) => { D.L[pool][i].push(S); return S; };
-export const win = (D, name, t0, t1, at, h = 0) => { (D.props[name] ||= []).push({ t0, t1, at, h }); };
+/** when all the timelines are whole: each reach fitted to what it sets down or takes up (lib/hands.js) */
+export const finish = (D) => { for (const pool of Object.values(D.L)) for (const list of pool) for (const S of list) fitReaches(S.steps); return D; };
+/** a vessel standing free from t0 to t1; name: with what it holds ('machtah_gold:coals/0.8'); c: contents that change */
+export const win = (D, name, t0, t1, at, h = 0, c = null) => { (D.props[baseProp(name)] ||= []).push({ t0, t1, at, h, c: c || (name.includes(':') ? name : null) }); };
 export const cue = (D, key, t, o) => { D.cues.push({ key: `${key}:${Math.round(t * 10)}`, t, ...o }); };

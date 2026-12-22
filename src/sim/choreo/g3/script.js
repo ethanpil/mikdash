@@ -7,6 +7,7 @@
 // walking phases come from the metres walked (feet planted). Heights come from the places' analytic floors.
 import { SitePath } from '../../lib/path.js';
 import { clamp, since, rand, smooth } from '../../lib/core.js';
+import { baseProp } from '../../../people/contents.js';
 
 const DEG = 180 / Math.PI;
 const TURN = 0.05;      // minutes over which a figure turns to the heading of its next action ⚙
@@ -170,11 +171,12 @@ export function evalScript(S, t, out, walkPhase, floorAt) {
   return out;
 }
 
-/** phase spec: null → undefined (people animates it); number → held; [a, b] → a..b over the step; { cycle: s, off } → loop */
+/** phase spec: a function of the minutes since the step began; null → undefined (people animates it); number → held; [a, b] → a..b over the step; { cycle: s, off } → loop */
 function phaseOf(spec, k, elMin) {
   if (spec == null) return undefined;
   if (typeof spec === 'number') return spec;
   if (Array.isArray(spec)) return spec[0] + (spec[1] - spec[0]) * k;
+  if (typeof spec === 'function') return spec(elMin);
   if (spec.cycle) { const p = (elMin * 60) / spec.cycle + (spec.off || 0); return p - Math.floor(p); }
   return undefined;
 }
@@ -200,8 +202,9 @@ export function walkPhaseFn(ctx, slot) {
 
 /** both hands' props, change-cached on the slot (Slot.prop() handles one hand only) */
 export function setProps(slot, r, l) {
-  if (slot._g3r === r && slot._g3l === l) return;
-  slot._g3r = r; slot._g3l = l;
+  if (slot._sr === r && slot._sl === l) return;
+  slot._sr = r; slot._sl = l;                              // as named, with what the vessels hold (people/contents.js)
+  slot._g3r = baseProp(r); slot._g3l = baseProp(l);
   const a = slot.ensure();
   if (a.setProps) a.setProps(r, l); else a.setProp?.(r || l, r ? 'right' : 'left');
 }
@@ -232,7 +235,8 @@ export function runScripts(ctx, pool, lists, t, out, fns, floorAt) {
 
 /**
  * Vessels standing free in the world (people.spawnProp): one actor per item, visible in its windows
- * [{ t0, t1, at: [X, Y, Z], h }] (absolute minutes, any order across midnight). Change-cached.
+ * [{ t0, t1, at: [X, Y, Z], h, c }] (absolute minutes, any order across midnight; c: the vessel with its contents,
+ * 'kaf:incense/0.8', or a function; at too may be one of the minutes since t0 that names them). Change-cached.
  */
 export class FreeProps {
   constructor(ctx) { this.ctx = ctx; this.items = []; }
@@ -243,7 +247,7 @@ export class FreeProps {
       let a = null;
       try { a = this.ctx.people?.spawnProp?.(name) || null; } catch { a = null; }
       a?.setVisible?.(false);
-      this.items.push({ name, a, wins: [], vis: false, key: '' });
+      this.items.push({ name, a, wins: [], vis: false, key: '', c: '' });
     }
   }
   item(name) { return this.items.find((it) => it.name === name); }
@@ -254,8 +258,12 @@ export class FreeProps {
       for (const x of it.wins) if (since(t, x.t0) < since(x.t1, x.t0)) { w = x; break; }
       const vis = !!w;
       if (vis) {
-        const key = `${w.at[0]},${w.at[1]},${w.at[2]},${w.h}`;
-        if (key !== it.key) { it.key = key; it.a?.setSite?.(w.at[0], w.at[1], w.at[2]); it.a?.setHeading?.(w.h ?? 0); }
+        const at = typeof w.at === 'function' ? w.at(since(t, w.t0)) : w.at, key = `${at[0]},${at[1]},${at[2]},${w.h}`;
+        if (key !== it.key) { it.key = key; it.a?.setSite?.(at[0], at[1], at[2]); it.a?.setHeading?.(w.h ?? 0); }
+      }
+      if (vis) {
+        const c = typeof w.c === 'function' ? w.c(since(t, w.t0)) : w.c || `${it.name}:none`;
+        if (c !== it.c) { it.c = c; it.a?.setContents?.(c); }
       }
       if (vis !== it.vis) { it.vis = vis; it.a?.setVisible?.(vis); }
     }
