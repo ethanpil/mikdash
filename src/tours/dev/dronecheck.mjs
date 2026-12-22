@@ -55,7 +55,7 @@ for (const def of TOURS.filter((d) => !ids.length || ids.some((x) => x[0] === d.
     let r;
     try { r = await run(); } catch (e) { console.log(`${i + 1} ${s.title.en}: ${e.message.slice(0, 600)}`); continue; }
     const pc = (x) => `${String(Math.round((100 * x) / Math.max(1, r.n))).padStart(3)}%`;
-    const line = `${String(i + 1).padStart(3)} ${s.title.en.slice(0, 28).padEnd(28)} ${(r.kind || '-').padEnd(6)} seen ${pc(r.seen)} head ${pc(r.head)} hand ${pc(r.hand)} frame ${pc(r.frame)}  in ${r.inside} gap ${r.gap.toFixed(2)} body ${r.body.toFixed(2)}  v ${r.v.toFixed(1)}@${(r.vAt || 0).toFixed(1)} w ${r.w.toFixed(0)}@${(r.wAt || 0).toFixed(1)} cuts ${r.cuts}  plan ${Math.round(r.stats.ms)} ms/${r.stats.plans}, slice ${Math.round(r.stats.sliceMax)}, in flight ${Math.round(r.stats.sliceFly)}`;
+    const line = `${String(i + 1).padStart(3)} ${s.title.en.slice(0, 28).padEnd(28)} ${(r.kind || '-').padEnd(6)} seen ${pc(r.seen)} head ${pc(r.head)} hand ${pc(r.hand)} frame ${pc(r.frame)}  in ${r.inside}${r.inside ? `@${r.insideAt.toFixed(1)}` : ''} gap ${r.gap.toFixed(2)} body ${r.body.toFixed(2)}  v ${r.v.toFixed(1)}@${(r.vAt || 0).toFixed(1)} w ${r.w.toFixed(0)}@${(r.wAt || 0).toFixed(1)} cuts ${r.cuts}  plan ${Math.round(r.stats.ms)} ms/${r.stats.plans}, slice ${Math.round(r.stats.sliceMax)}, in flight ${Math.round(r.stats.sliceFly)}`;
     console.log(line);
     if (r.kind === 'people') console.log(`      ${r.lead.join(' → ').slice(0, 300)}\n      of: ${r.who.join(', ')}`);
     if (r.seen < 0.95 * r.n) console.log(`      not seen: ${r.why.slice(0, 40).join(' ')}`);

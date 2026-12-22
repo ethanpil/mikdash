@@ -313,6 +313,7 @@ free walk or a moment of the day. No interface in `shot=1`.
 | `i18n/` | English is the key, `he.js` the Hebrew, loaded when chosen |
 | `styles/` | the look: tokens in `base.css` |
 | `../tours/` | guided tours and moments: data and a small engine |
+| `../tours/drone.js`, `drone/` | the camera that follows the action of a stop from the air: looks ahead in the simulation, plans, flies (`docs/decisions/drone.md`) |
 | `../pwa/` | the service worker of the built site |
 
 Behind it: `ctx.inspect` (`src/sim/inspect*.js`, choreo `describe`/`locate` hooks, `src/data/objects.js`,

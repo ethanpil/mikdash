@@ -43,6 +43,16 @@ export function createDrone(app) {
     const story = yield* tellStory(ctx, probe, stop, { t0, speed, n: N, step: STEP, stand, heading: standHeading, wasLead });
     const f = story.focus;
     sight.refresh(f, 60);
+    // (what a place stop points at is often the middle of something solid: the side of it one sees from the stop)
+    if (story.kind !== 'people') {
+      const x = stand.x, y = stand.y + EYE_HEIGHT, z = stand.z, L = hyp(f.x - x, f.y - y, f.z - z);
+      if (L > 2 && !sight.clear(x, y, z, f.x, f.y, f.z, 0.3)) {
+        let q = 0.5;
+        while (q < 0.7 * L && !sight.clear(x, y, z, f.x, f.y, f.z, q)) q += 0.25;
+        if (q < 0.7 * L) { f.x += ((x - f.x) * q) / L; f.y += ((y - f.y) * q) / L; f.z += ((z - f.z) * q) / L; }
+      }
+      yield;
+    }
     // (the middle of where he goes, and as far round as the camera will be)
     let c = f, reach = 14;
     if (story.kind === 'people') {
@@ -166,12 +176,18 @@ export function createDrone(app) {
   const here = () => { const c = ctx.camera; return { pos: { x: c.position.x, y: c.position.y, z: c.position.z }, aim: { ...aim } }; };
 
   /** a few times a second: is the man really there, and seen? (another module's man may have stepped in between) */
-  let tick4 = 0;
+  let tick4 = 0, tick1 = 0;
   function guard(dt) {
     if ((tick4 += dt) < 0.25) return;
     const d = tick4;
     tick4 = 0;
     const S = cur.story;
+    // a door leaf or a curtain that comes to where the camera is: away from it, by a cut
+    if ((tick1 += d) > 0.5 && !job?.first) {
+      tick1 = 0;
+      sight.refresh(S.focus, 60);
+      if (sight.gap(pos.x, pos.y, pos.z) < 0.1) { next = null; begin({ t0: ctx.time.t, first: true, from: null, opening: false }); return; }
+    }
     if (S.kind !== 'people' || job?.first) return;
     const k = clamp(Math.round(s / STEP), 0, N - 1), tr = S.tracks[S.lead[k]], sl = tr?.slot;
     let ok = true;

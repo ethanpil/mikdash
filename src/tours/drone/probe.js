@@ -99,7 +99,13 @@ export function createProbe(ctx, { m2w }) {
     let ok = true;
     try {
       e.mod.update(dark, e.state, t, 0, simOf(e));
-      for (const p of e.pools) for (const s of p.slots) { if (s.want && s.placed && s.actor) take(s, n, kept[n * 3 + 1].actor); n++; }
+      for (const p of e.pools) for (const s of p.slots) {
+        // (a figure the module called up only now, for the first time: it is real, and stays)
+        const was = kept[n * 3 + 1];
+        if (was && !was.actor && s.actor) was.actor = s.actor;
+        if (was?.actor && s.want && s.placed && s.actor) take(s, n, was.actor);
+        n++;
+       }
     } catch (err) { ok = false; if (!e._probeWarned) { e._probeWarned = true; console.warn(`[drone] ${e.id}: cannot look ahead`, err); } }
     e.forced = forced;
     for (let i = 0; i < kept.length; i += 3) {

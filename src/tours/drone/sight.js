@@ -6,7 +6,8 @@
 //     survey(center, r)           generator: what is drawn near by but is no wall (racks, jars, benches, the wheel)
 //     clear(ax, ay, az, bx, by, bz, slack = 0.12)   nothing solid between two world points (but the last `slack` metres)
 //     gap(x, y, z)                metres to the nearest wall, floor, leaf or curtain, at most GAP
-//     free(x, y, z, room)         a place a camera may be: open air, not over a flame, not a forbidden place
+//     swept(x, y, z)              within the reach of a door's leaf
+//     free(x, y, z)         a place a camera may be: open air, not over a flame, not a forbidden place
 //     smoke(ax, ay, az, bx, by, bz)   the view passes through a column of smoke
 //     roomAt(x, y, z)             the roofed room of a point (env/interiors.js volume) or null
 //   }
@@ -24,7 +25,7 @@ const CRUMB = 5e-4;     // square metres: triangles smaller than this (hooks, ri
 
 export function createSight(ctx) {
   const ray = new Ray(), hit = { point: new Vector3(), distance: 0, faceIndex: 0 }, v = new Vector3(), m = new Matrix4();
-  let meshes = null, boxes = [], fires = [];
+  let meshes = null, hinges = [], boxes = [], fires = [];
   const holy = [], shut = [];
   const site = (b, pad, top) => { const a = m2w(...b.min), c = m2w(...b.max); return new Box3().setFromPoints([a, c]).expandByVector(v.set(pad, top, pad)); };
   for (const id of VESSELS) { const b = ctx.elOpt?.(id)?.box; if (b) holy.push(site(b, 0.35, 0.9)); }
@@ -51,7 +52,7 @@ export function createSight(ctx) {
   }
   function refresh(by, r = 45) {
     if (!meshes?.length) gather();
-    boxes = [];
+    boxes = []; hinges = [];
     for (const o of meshes) {
       if (!o.visible || !o.geometry) continue;
       const parts = partsOf(o.geometry);
@@ -62,6 +63,8 @@ export function createSight(ctx) {
         if (Math.abs(m.determinant()) < 1e-9) continue;
         const inv = m.clone().invert().elements;
         for (const b of parts) boxes.push({ inv, a: b.min, b: b.max });
+        // (a door turns about its own origin)
+        if (/lea[fv]/i.test(o.name) && parts.length === 1) { const w = Math.max(Math.abs(parts[0].min.x), Math.abs(parts[0].max.x), Math.abs(parts[0].min.z), Math.abs(parts[0].max.z)), k = Math.hypot(e[0], e[2]); if (w * k < 6) hinges.push({ x: e[12], y: e[13], z: e[14], r: w * k + 0.3, h: parts[0].max.y * e[5] }); }
       }
     }
     fires = [];
@@ -160,6 +163,11 @@ export function createSight(ctx) {
     out.x = X; out.y = Y; out.z = Z;
     return d;
   }
+  /** within the reach of a door's leaf */
+  function swept(x, y, z) {
+    for (let i = 0; i < hinges.length; i++) { const h = hinges[i]; if (y > h.y - 0.3 && y < h.y + h.h + 0.3 && (x - h.x) ** 2 + (z - h.z) ** 2 < h.r * h.r) return true; }
+    return false;
+  }
   const inBox = (b, x, y, z) => x > b.min.x && x < b.max.x && y > b.min.y && y < b.max.y && z > b.min.z && z < b.max.z;
   function free(x, y, z) {
     for (let i = 0; i < shut.length; i++) if (inBox(shut[i], x, y, z)) return false;
@@ -182,5 +190,5 @@ export function createSight(ctx) {
   }
   const at = { V: 1, vol: null, s: 0 }, q = new Vector3();
   const roomAt = (x, y, z) => { const I = ctx.env?.interiors; if (!I?.at) return null; I.at(q.set(x, y, z), at); return at.vol && at.s > 0.5 ? at.vol : null; };
-  return { refresh, survey, clear, gap, away, free, smoke, roomAt, get boxes() { return boxes; }, get fires() { return fires; }, open: (id) => ctx.movables?.get?.(id)?.userData?.openAmount };
+  return { refresh, survey, clear, gap, away, free, swept, smoke, roomAt, get boxes() { return boxes; }, get fires() { return fires; }, open: (id) => ctx.movables?.get?.(id)?.userData?.openAmount };
 }

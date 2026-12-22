@@ -64,7 +64,7 @@ export async function fly(ctx, { stop, day, from, secs = 22, fps = 12, shots = [
     last.x = p.x; last.y = p.y; last.z = p.z; last.q.copy(cam.quaternion); last.has = true;
     const g = D.sight.gap(p.x, p.y, p.z);
     out.gap = Math.min(out.gap, g);
-    if (ctx.physics.insideAt(p.x, p.y, p.z) || g < 0.05) out.inside++;
+    if (ctx.physics.insideAt(p.x, p.y, p.z) || g < 0.05) { out.inside++; out.insideAt ??= i / fps; }
     out.n++;
     const see = (x, y, z, self) => {
       if (!D.sight.clear(p.x, p.y, p.z, x, y, z, 0.15)) return 'wall';
@@ -76,7 +76,7 @@ export async function fly(ctx, { stop, day, from, secs = 22, fps = 12, shots = [
           const u = ((q.pos.x - p.x) * dx + (q.pos.z - p.z) * dz) / L2;
           if (u <= 0.02 || u >= 0.97 || (p.x + dx * u - q.pos.x) ** 2 + (p.z + dz * u - q.pos.z) ** 2 > 0.0484) continue;
           const hh = p.y + dy * u - q.pos.y;
-          if (hh > 0 && hh < (pool.spec?.animal ? 0.9 : /^(sleep|lie|prostrate|sit|bow)/.test(q._pose || '') ? 0.7 : 1.68)) return 'body';
+          if (hh > 0 && hh < (pool.spec?.animal ? Math.min(1.1, 0.8 * (q.actor?.height || 0.9)) : /^(sleep|lie|prostrate|sit|bow)/.test(q._pose || '') ? 0.7 : 1.68)) return 'body';
         }
       }
       return '';

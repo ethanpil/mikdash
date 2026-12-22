@@ -150,6 +150,7 @@ export function* planShot(S, sight, o) {
     const air = airAt(x, y, z);
     if (air < CLOSE_WALL) return Infinity;
     let c = air < 0.6 ? 0.35 : 0;
+    if (sight.swept(x, y, z)) c += 1.3; // (a door may come that way)
     if (sight.roomAt(x, y, z) !== room) c += room ? 2.2 : 1.2;
     const i = 3 * k;
     if (!people) {
@@ -276,12 +277,12 @@ export function* planShot(S, sight, o) {
     };
     const list = [], slow = Math.min(1, T / 20);
     if (vista) {
-      const run = Math.min(0.22 * D, 24) * slow;
-      for (const f0 of [-6, 0, 6]) for (const l0 of [-10, -5, 0, 5, 10]) for (const u0 of room ? [1.7, 2.4, 3.4] : [2, 4, 7, 11, 16]) for (const dl of [-6, 6]) for (const k of [0.4, 0.7, 1]) {
+      const run = Math.min(0.12 * D, 9) * slow; // (what the stop tells of may lie right before one's feet)
+      for (const f0 of [-10, -5, 0]) for (const l0 of [-10, -5, 0, 5, 10]) for (const u0 of room ? [1.7, 2.4, 3.4] : [2, 4, 7, 11, 16]) for (const dl of [-6, 6]) for (const k of [0.4, 0.7, 1]) {
         list.push({ f0, f1: f0 + run, l0, l1: l0 + dl * slow, u0, u1: Math.max(1.8, u0 * k), c: 0.3 * Math.abs(Math.log(u0 / (room ? 2.4 : 10))) + 0.03 * Math.abs(l0 + dl / 2) + (k === 1 ? 0.1 : 0) + (k === 0.4 ? 0.05 : 0) });
       }
     } else {
-      const d0 = clamp(scale * fit(2.3 * R, 2.3 * R), 1.6, Math.max(2.4, D * 1.25));
+      const d0 = Math.max(clamp(scale * fit(2.3 * R, 2.3 * R), 1.6, Math.max(2.4, D * 1.25)), S.kind === 'place' ? 0.8 * D : 0);
       for (const a0 of [-62, -46, -32, -20, -8, 8, 20, 32, 46, 62]) for (const da of [-20, -11, 11, 20]) for (const q of [0.62, 0.8, 1, 1.3, 1.7]) for (const e0 of [-20, -8, 2, 12, 24, 38]) for (const de of [0, -9]) {
         list.push({ a0, a1: a0 + da * slow, d0: d0 * q * 1.12, d1: d0 * q * 0.92, e0, e1: e0 + de * slow, c: 0.5 * ((a0 + da / 2) / 45) ** 2 + 2 * Math.log(q) ** 2 + 0.5 * ((e0 + de / 2 - (room ? 4 : 10)) / 22) ** 2 + (Math.abs(da) < 15 ? 0 : 0.08) });
       }
@@ -437,7 +438,7 @@ export function* planShot(S, sight, o) {
 
   // ---------------- the chain drawn as one way
   const m = Math.round(((n - 1) * step) / DT) + 1;
-  const at = (a, t, c) => { const i = Math.min(n - 2, Math.floor(t)), f = t - i; return a[3 * i + c] * (1 - f) + a[3 * i + 3 + c] * f; };
+  const at = (a, t, c) => { const i = Math.min(n - 2, Math.floor(t + 1e-6)), f = jump[i + 1] && t - i < 1 - 1e-6 ? 0 : t - i; return a[3 * i + c] * (1 - f) + a[3 * i + 3 + c] * f; };
   function* draw(way, sway) {
     const pos = new Float64Array(3 * m), am = new Float64Array(3 * m), cut = new Uint8Array(m);
     // when each cut falls: at the subject's own jump, else half way between the two places
@@ -476,6 +477,20 @@ export function* planShot(S, sight, o) {
       }
       yield;
     }
+    // never through anything: where the line still touches something it waits before it, and goes on from beyond with a cut
+    let ok = -1, held = false;
+    for (let j = 0; j < m; j++) {
+      const i = 3 * j, q = 3 * ok, x = p[i], y = p[i + 1], z = p[i + 2];
+      const good = sight.gap(x, y, z) > 0.12 && (ok < 0 || cut[j] || held || sight.clear(p[q], p[q + 1], p[q + 2], x, y, z, 0));
+      if (good) { if (held && hyp(x - p[q], y - p[q + 1], z - p[q + 2]) > 0.3) cut[j] = 1; ok = j; held = false; continue; }
+      if (ok < 0) continue;
+      if (cut[j]) { ok = -1; continue; }
+      held = true;
+      p[i] = p[q]; p[i + 1] = p[q + 1]; p[i + 2] = p[q + 2];
+      // (stopping dead at the wall: the cut comes at once)
+      if (sight.gap(x, y, z) > 0.12) { p[i] = x; p[i + 1] = y; p[i + 2] = z; cut[j] = 1; ok = j; held = false; }
+    }
+    yield;
     return { pos: Float32Array.from(p), aim: Float32Array.from(smooth(am, m, 3, 1.8, cut)), cut };
   }
   /** what a place shows at step k: 1 his head and his hands, 0.5 one of them, 0 neither */
