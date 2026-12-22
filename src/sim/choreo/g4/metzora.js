@@ -6,7 +6,7 @@ import { landing } from '../../../people/contents.js';
 import { Itin } from './lib.js';
 
 /** the rite's clock, minutes from the metzora event's start — the sources give the order, the minutes are ⚙ */
-export const METZORA_T = { atGate: 15, wave: [16, 17.5], lean: [17.6, 19.0], lead: 19.1, slaughter: 19.6, blood: 20.4, bohen: [21.6, 23.6], oil: [24.0, 28.4] };
+export const METZORA_T = { atGate: 15, wave: [16, 17.5], lean: [17.6, 19.0], lead: 19.1, slaughter: 19.6, blood: 20.4, bohen: [22.7, 24.7], oil: [25.1, 29.5] };
 
 // Pinchas' chamber door to Ezrat Yisrael (the kohanim's way in and out) ⚙
 export const PINCHAS = [[251.5, 341.5, 13.5], [246.6, 341.5, 13.5], [246.2, 337.0, 13.5]];

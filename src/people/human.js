@@ -955,10 +955,10 @@ function underCloth(B, rig, [m0, m1, i0], [c0, c1, always], lod) {
   }
 }
 
-/** the reduced levels of the prepared mantle keep a few of the back's folds as one-triangle grooves, a centimetre wide and as
- *  deep, down the spine: at the size those levels are drawn a groove is a bright slit in the cloth. Filled, outward only,
+/** the prepared mantle has a groove down the spine, a centimetre wide and as deep, one triangle across: its flank faces the
+ *  sky or away from the sun alone, a slit in the cloth of every man seen from behind. Filled, outward only,
  *  from the vertices round it; their normals are taken again from the faces. Vertices from `v0`, indices from `i0`. */
-function fillGrooves(B, v0, i0, yLow) {
+function fillGrooves(B, v0, i0, yLow, wide) {
   const { pos: P, idx: I } = B, n = B.count - v0, id = new Int32Array(n), at = new Map(), near = [];
   for (let v = 0; v < n; v++) {
     const k = [0, 1, 2].map((j) => Math.round(P[(v + v0) * 3 + j] * 5e3)).join();
@@ -968,7 +968,7 @@ function fillGrooves(B, v0, i0, yLow) {
   for (let i = i0; i < I.length; i += 3) for (let j = 0; j < 3; j++) { const a = id[I[i + j] - v0], b = id[I[i + (j + 1) % 3] - v0]; if (a !== b) { near[a].add(b); near[b].add(a); } }
   const z = new Float64Array(near.length), x = new Float64Array(near.length), y = new Float64Array(near.length);
   for (let v = 0; v < n; v++) { x[id[v]] = P[(v + v0) * 3]; y[id[v]] = P[(v + v0) * 3 + 1]; z[id[v]] = P[(v + v0) * 3 + 2]; }
-  const zMean = z.reduce((a, b) => a + b, 0) / z.length, k = z.map((q, i) => (q > zMean ? smooth(0.17, 0.11, Math.abs(x[i])) * smooth(yLow - 0.25, yLow, y[i]) : 0));
+  const zMean = z.reduce((a, b) => a + b, 0) / z.length, k = z.map((q, i) => (q > zMean ? smooth(wide, wide * 0.65, Math.abs(x[i])) * smooth(yLow - 0.25, yLow, y[i]) : 0));
   for (let pass = 0; pass < 6; pass++) {
     const was = z.slice();
     for (let i = 0; i < z.length; i++) {
@@ -984,6 +984,12 @@ function fillGrooves(B, v0, i0, yLow) {
     const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3];
     e.set(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]).cross(f.set(P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]));
     for (const q of [a, b, c]) { const g = id[q / 3 - v0] * 3; N[g] += e.x; N[g + 1] += e.y; N[g + 2] += e.z; }
+  }
+  // (where the fold lies over itself the faces there still look aside: the normals follow the cloth round them)
+  for (let i = 0; i < near.length; i++) { const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; for (let j = 0; j < 3; j++) N[i * 3 + j] /= l; }
+  for (let pass = 0; pass < 4; pass++) {
+    const was = N.slice();
+    for (let i = 0; i < near.length; i++) if (k[i]) for (let j = 0; j < 3; j++) { let m = 0; for (const q of near[i]) m += was[q * 3 + j]; N[i * 3 + j] += (m / near[i].size - was[i * 3 + j]) * 0.7 * k[i]; }
   }
   const set = B.nset?.find(([from]) => from === v0)?.[1];
   if (set) for (let v = 0; v < n; v++) {
@@ -2028,7 +2034,7 @@ export function mantle(B, rig, lod, o = {}) {
     // the draped cloth (prepared.js): the same place, weights, hang and arm clearance as the sheet below, with real folds
     const q = V(0, 0, 0), end = B.count;
     B.mantleAt = [s1, end, i1];
-    if (lod > 0) fillGrooves(B, s1, i1, ySeat);
+    fillGrooves(B, s1, i1, ySeat, lod ? 0.17 : 0.1);
     for (let v = s1; v < end; v++) {
       q.fromArray(B.pos, v * 3);
       const th = angleOf(q), hang = q.y <= ySeat ? hangAt(th) : 0;

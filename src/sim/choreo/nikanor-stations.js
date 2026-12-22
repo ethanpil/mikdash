@@ -292,15 +292,15 @@ function metzora(state, P, seed, sim, ctx) {
       // … the kohen touching each in its turn, with the blood and again with the oil; the rest of the oil on his head
       const held = (t0, d) => {
         it.stand(Math.max(0.01, w0 + t0 - c()), 270, { at: gs });
-        it.stand(d, 270, { at: [255.4, 330.5, 13.5], pose: 'bow', phase: (q) => 0.03 + 0.03 * Math.min(1, q * 4, (1 - q) * 4), ease: 0.05 });
-        it.stand(d, 270, { at: [256.25, 330.5, 13.5], pose: 'point', ease: 0.05 });
-        it.stand(d, 270, { at: [255.3, 330.5, 13.5], ease: 0.05 });
+        it.stand(d, 270, { at: [255.4, 330.5, 13.5], pose: 'bow', phase: (q) => 0.03 + 0.03 * Math.min(1, q * 4, (1 - q) * 4), ease: 0.08 });
+        it.stand(d, 270, { at: [256.25, 330.5, 13.5], pose: 'point', ease: 0.08 });
+        it.stand(d, 270, { at: [255.3, 330.5, 13.5], ease: 0.08 });
       };
       held(T.bohen[0], TOUCH.blood);
       held(T.oil[0] + TOUCH.oil, TOUCH.each);
-      it.stand(Math.max(0.01, w0 + T.oil[0] + TOUCH.head - c()), 270, { at: gs, ease: 0.05 });
-      it.stand(TOUCH.each, 270, { at: [255.4, 330.5, 13.5], pose: 'bow', phase: (q) => 0.03 + 0.05 * Math.min(1, q * 4, (1 - q) * 4), ease: 0.05 });
-      it.stand(Math.max(0.01, w0 + T.oil[1] - c()), 270, { at: gs, ease: 0.05 });
+      it.stand(Math.max(0.01, w0 + T.oil[0] + TOUCH.head - c()), 270, { at: gs, ease: 0.08 });
+      it.stand(TOUCH.each, 270, { at: [255.4, 330.5, 13.5], pose: 'bow', phase: (q) => 0.03 + 0.05 * Math.min(1, q * 4, (1 - q) * 4), ease: 0.08 });
+      it.stand(Math.max(0.01, w0 + T.oil[1] - c()), 270, { at: gs, ease: 0.08 });
       // he leans on his chatat and on his olah from the gateway as each is brought before him
       for (const [l0, l1] of leans) {
         it.stand(Math.max(0.05, l0 - c()), 270, { at: gs });
