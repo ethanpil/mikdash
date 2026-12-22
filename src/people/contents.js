@@ -154,6 +154,7 @@ export const INSIDE = {
   oil_flask: { inside: [[0.03, 0.004], [0.04, 0.03], [0.036, 0.07], [0.012, 0.1], [0.012, 0.126]] },
   bazach_open: { inside: [[0.034, 0.005], [0.052, 0.02], [0.058, 0.03]] },
   handful: { inside: [[0.03, 0], [0.047, 0.012]] },   // both palms cupped (clips.js cupArms)
+  _finger: { inside: [[0.002, 0], [0.004, 0.002]] },   // the finger dipped (FLICK)
   _pinch: { inside: [[0.006, 0], [0.014, 0.004]] },   // what the fingers take of the salt (clip salt)
   // no vessel: what lies on the golden altar's top — the coals heaped and spread (fuller = wider), the incense on them
   coal_bed: { inside: [[0.45, 0.002], [1, 0.004]], sx: 0.175, sz: 0.175 },
@@ -273,12 +274,29 @@ export function flowing(P, clip, phase) {
   if (!(P.f1 < P.f0)) return false;
   return !!R && phase > R.at[0] && (phase - R.at[1]) / clip.rate < 0.75;
 }
+/** the finger dipped in the vessel or the palm of the other hand, and flicked: what leaves its tip (a vessel named with `>`,
+ *  and what a palm holds) */
+const FLICK = {
+  sprinkle: { at: [0.46, 0.49], kind: 'throw', fall: [1.1, 1.35], fan: 0.05, n: 11 },
+  sprinkle_palm: { at: [0.5, 0.53], kind: 'throw', fall: [1, 1.05], fan: 0.05, n: 11 },
+};
+const TIP = {};
+for (const k of ['blood', 'oil', 'water']) TIP[k] = { name: '_finger', side: 'r', c: { ...parseProp(`_finger:${k}/1>0`) } };
+/** … as a thing held at the fingertip (its `c` names where it lands), or null when nothing is in the air now */
+export function flicked(prop, clip, phase) {
+  const R = FLICK[clip.name];
+  if (!R) return null;
+  const P = prop.c, T = prop.name === 'palm_oil' ? TIP.oil : prop.name === 'palm_blood' ? TIP.blood : P && P.f1 < P.f0 ? TIP[P.content] : null;
+  if (!T || phase <= R.at[0] || (phase - R.at[1]) / clip.rate > 0.75) return null;
+  T.c.to = P ? P.to : null; T.R = R;
+  return T;
+}
 /**
  * What is leaving a vessel now, drop by drop, each written into e and pushed: M = the prop's world matrix (for a throw,
  * at the moment of release), P = parseProp, fwd = the way the figure faces (world, level). Returns the number of drops.
  */
-export function flow(M, I, P, clip, phase, fwd, e, push) {
-  const R = RELEASE[clip.name], c = CONTENTS[P.content];
+export function flow(M, I, P, clip, phase, fwd, e, push, R = RELEASE[clip.name]) {
+  const c = CONTENTS[P.content];
   const tau = (phase - R.at[0]) / clip.rate, dur = (R.at[1] - R.at[0]) / clip.rate;
   if (R.kind === 'fill') return runsIn(M, I, P, R, c, phase, e, push);
   lipOf(M, I, fwd, _lip);
@@ -321,14 +339,14 @@ export function flow(M, I, P, clip, phase, fwd, e, push) {
   }
   if (R.kind === 'throw') {
     // one cast: a sheet that opens as it flies, large drops in front, a fringe of small ones behind (Tamid 4:1)
-    const N = c.n + 50, lag = 0.1;
+    const N = R.n || c.n + 50, lag = R.n ? 0.03 : 0.1;
     _q1.set(-_v0.z, 0, _v0.x).normalize();
     for (let i = 0; i < N; i++) {
       const a = rnd(i, 1), b = rnd(i, 2), w = rnd(i, 3), s = tau - a * lag;
       if (s <= 0 || s >= T * (1 + 0.05 * (w - 0.5))) continue;
       const side = (b - 0.5) * 2, spread = (0.11 * D + (R.fan || 0)) * side * (0.6 + 0.4 * w), lift = 0.07 * D * (rnd(i, 4) - 0.5) * 2;
       _v.copy(_v0).addScaledVector(_q1, spread / T); _v.y += lift / T;
-      _p.copy(_lip).addScaledVector(_q1, side * 0.035).addScaledVector(_v, s); _p.y -= 0.5 * G * s * s;
+      _p.copy(_lip).addScaledVector(_q1, side * (R.n ? 0.004 : 0.035)).addScaledVector(_v, s); _p.y -= 0.5 * G * s * s;
       _v.y -= G * s;
       const near = 1 - Math.min(1, s / T), r = c.drop * (0.35 + 1.15 * (1 - a) * w) * (0.8 + 0.5 * near);
       drop(e, _p, _v, r, r * (1.5 + 3.2 * near));

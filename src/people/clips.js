@@ -573,6 +573,19 @@ export const HUMAN_CLIPS = {
       openHand(P, 'r', w, thumb, dir, { curl: 30 + 45 * Math.max(dip, up), icurl: 8, thumb: 35, elbow: [0.6, -1, 0.3 + 0.4 * up] });
     },
   },
+  daub_horn_low: {      // … on a horn at the height of his hip: the golden altar's (Shemot 30:10; Yoma 5:5)
+    frames: 40, loop: false, rate: 0.125, grip: 'fist', hand: 'l',
+    fn(P, r, ph) {
+      const d = r.dims, k = d.H / 1.67, bell = (a, b, c, e) => smooth(a, b, ph) * (1 - smooth(c, e, ph));
+      const dip = bell(0.04, 0.14, 0.32, 0.42), in_ = bell(0.12, 0.2, 0.22, 0.28), rim = bell(0.24, 0.28, 0.3, 0.34), up = bell(0.34, 0.5, 0.8, 0.94), down = smooth(0.54, 0.78, ph);
+      stance(P, r, { lean: -4 - 3 * dip - 5 * up, chest: -2 * up, head: -6 - 16 * dip + 6 * up });
+      fist(P, r, 'l', V(-0.1 * k, d.H * 0.6, -0.36 * k), V(0, 1, -0.2), V(1, 0, -0.4), { elbow: [0.5, -1, 0.4] });
+      const R0 = V(0.2 * k, d.H * 0.53, -0.13 * k), D = V(0.0, d.H * (0.765 - 0.045 * in_), (-0.215 - 0.1 * rim) * k), H = V(0.05 * k, d.H * (0.625 - 0.05 * down), -0.3 * k);
+      const w = R0.clone().lerp(D, dip).lerp(H, up);
+      const thumb = V(-0.2, 0, -1).lerp(V(-0.5, 0.2, -1), dip).lerp(V(-1, 0.15, 0.1), up).normalize(), dir = V(-0.05, -1, -0.15).lerp(V(-0.25, -1, -0.3), dip).lerp(V(-0.05, -0.45, -0.9), up).normalize();
+      openHand(P, 'r', w, thumb, dir, { curl: 30 + 45 * Math.max(dip, up), icurl: 8, thumb: 35, elbow: [0.6, -1, 0.3 + 0.4 * up] });
+    },
+  },
   sleep: { // on the side, knees drawn up (the young kohanim slept on the Moked floor, Tamid 1:1)
     // lifelike-people r2: 36 frames (was 12: four samples a breath drew it as a zig-zag) and a deeper breath
     frames: 36, loop: true, rate: 0.08, grip: 'pillow_side',

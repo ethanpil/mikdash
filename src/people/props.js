@@ -232,7 +232,9 @@ export const PROPS = {
       lathe(B, [[0.006, 0.083], [0.012, 0.096], [0.0135, 0.104], [0.009, 0.106]], sg(lod, 10, 6));
       rodY(B, -0.385, 0.085, 0.0068, 0.0062, sg(lod, 8, 5));
       if (lod === 0) for (const y of [-0.06, -0.24]) lathe(B, [[0.0068, y - 0.008], [0.0095, y - 0.004], [0.0095, y + 0.004], [0.0068, y + 0.008]], 8);
-      lathe(B, [[0.0066, -0.385], [0.009, -0.42], [0.016, -0.445], [0.03, -0.462], [0.046, -0.472], [0.044, -0.468]], sg(lod, 14, 8));
+      // the bell, and its hollow: without the inside only an arc of the rim is seen from before him
+      lathe(B, [[0.0066, -0.385], [0.009, -0.42], [0.016, -0.445], [0.03, -0.462], [0.046, -0.472]], sg(lod, 14, 8));
+      lathe(B, [[0.046, -0.472], [0.028, -0.4635], [0.014, -0.446], [0.005, -0.41]], sg(lod, 14, 8), { invert: true });
     },
     grips: { free: { rot: eul(0, 0, 90), pos: [0, 0.047, 0] } },
   },
@@ -2890,6 +2892,7 @@ for (const k of ['solet', 'chavitin', 'salt', 'wine_jug', 'marcheshet', 'machava
 
 // what the fingertips hold: nothing but its contents (contents.js; system.js draws the salt so)
 PROPS._pinch = { grips: palmGrip([0, 0, 0.075]), build(B) { S(B, 'salt'); B.ellipsoid(V(0, 0, 0), [0.004, 0.003, 0.004], { nu: 4, nv: 3, bone: 0 }); } };
+PROPS._finger = { grips: palmGrip([0, 0, 0.115]), build(B) { S(B, 'salt'); B.ellipsoid(V(0, 0, 0), [0.002, 0.002, 0.002], { nu: 4, nv: 3, bone: 0 }); } };
 // a plucked string while it swings: its two outermost lines, one unit long (y), one unit wide at the middle (system.js)
 PROPS._string = { cache: true, grips: { free: { rot: ID(), pos: [0, 0, 0] } }, build(B, lod) {
   S(B, 'string');
