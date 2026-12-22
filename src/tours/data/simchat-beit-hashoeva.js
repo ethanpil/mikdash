@@ -7,7 +7,7 @@ export default [
     title: { en: 'A gallery for one week', he: 'תיקון גדול' },
     text: { en: 'It is evening, and all Jerusalem is coming in. A wooden gallery runs round the women’s court. The women stand above and the men below, so that no one becomes light-headed. The Sages called this “the great repair”.', he: 'ערב, וכל ירושלים נכנסת. סביב עזרת הנשים יש גזוזטרה של עץ. הנשים למעלה והאנשים למטה, שלא יבואו לידי קלות ראש. חכמים קראו לזה ״תיקון גדול״.' },
     sources: ['Sukkah 5:2', 'Sukkah 51b', 'Rambam Lulav 8:12'] },
-  { event: 'sbh-lighting', t: 'tzeit+8.7', at: [299.5, 322, 6], look: [296, 317.2, 7.6],
+  { event: 'sbh-lighting', t: 'tzeit+8.7', at: [300.6, 316.4, 6], look: [295.6, 317.4, 7.8],
     title: { en: 'Old trousers, new wicks', he: 'מבלאי מכנסי כהנים' },
     text: { en: 'A priest’s clothes are holy, even when they are worn out. So nothing is thrown away. These men tear up the old linen trousers and belts and roll them into wicks for tonight’s lamps.', he: 'בגדי כהונה קדושים גם כשהם בלויים, ואין משליכים אותם. מבלאי המכנסיים וההמיינים, הלוא הם האבנטים, קורעים הכהנים האלה פתילות לנרות הלילה.' },
     sources: ['Sukkah 5:3', 'Shabbat 21a'] },

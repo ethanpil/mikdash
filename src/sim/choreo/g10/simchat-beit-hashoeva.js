@@ -124,7 +124,7 @@ function planLighting(k, ev, S) {
   return { e, men, lighters, props };
 }
 /** three who sit by the heap of worn linen and roll wicks (Sukkah 5:3), near the oil chamber ⚙ */
-const WICKS = { heap: [296, 317.5], men: [[294.6, 318.6, 125], [297.6, 318.8, 222], [296.2, 315.4, 355]] };
+const WICKS = { heap: [296, 317.5], men: [[294.6, 318.6, 125], [297.6, 318.8, 222], [296.2, 315.4, 355]], light: [293.2, 316, 60] };
 
 // ------------------------------------------------------------------------------------------------ the dance
 const MID = [322, 330.5], RAD = 3.5 / AMAH, P_MIN = 0.4, WALK = 16, HALF = Math.PI;       // a round of the figure: 24 s, half the ring in 16 s, then in their places
@@ -290,7 +290,7 @@ export default festivalModule({
         out: {}, f: [[], []], props: new FreeProps(ctx),
         climbers: sim.pool({ name: 'sbh-climbers', role: 'kohen', count: BOWLS.length, seed: 0x9440, importance: 4, scale: YOUNG, avnet: false }),
         lighters: sim.pool({ name: 'sbh-lighters', role: 'kohen', count: LIGHTER.length, seed: 0x9460, importance: 3, scale: 1, avnet: false }),
-        wicks: sim.pool({ name: 'sbh-wicks', role: 'kohen', count: 3, seed: 0x9470, importance: 3, avnet: false }),
+        wicks: sim.pool({ name: 'sbh-wicks', role: 'kohen', count: 4, seed: 0x9470, importance: 3, avnet: false }),
       }),
       plan(k, ev, S) { S.until = ev.t1; const T = planLighting(k, ev, S); S.props.setPlan([...T.props, { name: 'worn_linen', show: [ev.t0 - 3, ev.t1], keys: [{ t: ev.t0 - 3, X: WICKS.heap[0], Y: WICKS.heap[1], Z: Z0, h: 20 }] }]); return T; },
       update(k, m, S, ev) {
@@ -299,6 +299,7 @@ export default festivalModule({
         runScripts(ctx, S.climbers, T.men, t, S.out, S.f[0]); runScripts(ctx, S.lighters, T.lighters, t, S.out, S.f[1]);
         S.props.update(t);
         WICKS.men.forEach(([x, y, h], i) => S.wicks.slot(i).show().place(x, y, Z0).heading(h).pose('twist_wick').prop('wick_strip'));
+        S.wicks.slot(3).show().place(...WICKS.light.slice(0, 2), Z0).heading(WICKS.light[2]).pose('torch').prop('torch');   // they work by his light ⚙
         people(k.own, m); band(k, k.own, ev, false);
         say('sbh-jars', ev.t0 + 0.2, [318, 330, 8], TEXT.jars, { id: 'sbh-jars', dur: 10, range: 90 });
         say('sbh-wicks', ev.t0 + 3.4, [296, 317, 7], TEXT.wicks, { id: 'sbh-wicks', dur: 9, range: 40 });
