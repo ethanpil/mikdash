@@ -55,10 +55,10 @@ const GROUPS = {
 const TEAMS = 5, ROW_N = 8;
 /** the places of slaughter: a ring of the northern court [X, Y], the row its blood goes to, its two hooks and its staff ⚙ */
 const STATIONS = [
-  { ring: [213, 363.5], row: 0, hooks: [2, 1], staff: [240.2, 371.5] },
-  { ring: [229, 363.5], row: 1, hooks: [7, 6], staff: [240.2, 377] },
-  { ring: [213, 367.5], row: 0, hooks: [3, 0], staff: [240.2, 382.5] },
-  { ring: [229, 367.5], row: 1, hooks: [5, 4], staff: [240.2, 388] },
+  { ring: [213, 363.5], row: 0, hooks: [2, 1], staff: [240.2, 375.8] },
+  { ring: [229, 363.5], row: 1, hooks: [7, 6], staff: [240.2, 380.2] },
+  { ring: [213, 367.5], row: 0, hooks: [3, 0], staff: [240.2, 384.6] },
+  { ring: [229, 367.5], row: 1, hooks: [5, 4], staff: [240.2, 389] },
 ];
 const LANE = 370.9, HANG = 377.2, EAST = 236.2;    // the ways: south of the marble tables, south of the hooks, east of the rings
 const waitAt = (n) => [246.3 + (n % 2) * 3.4, 352.5 + (n >> 1) * 3.3, EY];
@@ -69,7 +69,8 @@ function visit(P, s, k, T, t0, tEnd) {
   const St = STATIONS[s], slot = s * TEAMS + (k % TEAMS), [rx, ry] = St.ring;
   const lamb = [rx + 0.15, ry + 1.05, Z], oAt = [rx + 1.3, ry + 0.6, Z], hAt = [lamb[0] + 1.1, lamb[1] + 1.6, Z];
   const third = k % 3 === 2, W = waitAt(slot), items = [];
-  const tin = [[EAST + 4.5, 361 + (slot % 5) * 0.7, Z], [EAST, LANE - 0.4, Z], ...(rx < 220 ? [[rx + 6, LANE - 0.2, Z]] : [])];
+  // (those for the western rings come in south of the rings, so they do not meet the men who carry theirs away)
+  const west = rx < 220, tin = [[EAST + 4.5, 361 + (slot % 5) * 0.7, Z], ...(west ? [[EAST - 1.6, 360.4, Z], [rx + 7, 360.4, Z], [rx + 6, ry + 1.2, Z]] : [[EAST, LANE - 0.4, Z]])];
   const start = k < TEAMS ? t0 : T - 0.95;
   // ---- the owner leads the lamb in and slaughters: "an Israelite slaughters and a kohen receives" (Pesachim 5:6)
   const O = S16(start, W, 270, 'owner');
@@ -81,26 +82,27 @@ function visit(P, s, k, T, t0, tEnd) {
   O.until(T + 0.42, { pose: 'stand', heading: 270, props: ['knife', null] });
   // ---- his companion holds it
   const H = S16(start, [W[0] + 1.5, W[1] + 0.85, EY], 270, 'companion');
-  H.walkAt(T - 0.12, [[EAST + 5.6, 362 + (slot % 5) * 0.7, Z], [EAST + 1, LANE, Z], ...(rx < 220 ? [[rx + 7, LANE, Z]] : []), [hAt[0] + 1, hAt[1] + 0.6, Z], hAt], { speed: 1.1, zExact: false, wait: { pose: 'stand', heading: 270, sway: 8, seed: slot, zExact: false } });
+  H.walkAt(T - 0.12, [[EAST + 5.6, 362 + (slot % 5) * 0.7, Z], ...(west ? [[EAST - 0.8, 361.8, Z], [rx + 8.2, 361.6, Z], [rx + 7, ry + 1.8, Z]] : [[EAST + 1, LANE, Z]]), [hAt[0] + 1, hAt[1] + 0.6, Z], hAt], { speed: 1.1, zExact: false, wait: { pose: 'stand', heading: 270, sway: 8, seed: slot, zExact: false } });
   H.until(T + 0.42, { pose: 'hold_legs', heading: 200 });
   // ---- the lamb: led behind him, laid down with its head to the south
   const L = S16(start, [W[0] + 0.9, W[1] - 0.95, EY], 270, 'lamb');
   L.until(tGo + 0.03, { pose: 'stand_led', heading: 262, sway: 12, seed: slot, zExact: false });
-  L.walk([[EAST + 6, 361 + (slot % 5) * 0.7, Z], [EAST + 1.4, LANE - 0.4, Z], ...(rx < 220 ? [[rx + 7.4, LANE - 0.2, Z]] : []), [near[0] + 0.6, near[1] + 0.6, Z], [lamb[0] + 0.5, lamb[1] + 1.2, Z]], { until: T - 0.13, pose: 'walk_led', zExact: false });
+  L.walk([[EAST + 6, 361 + (slot % 5) * 0.7, Z], ...(west ? [[EAST - 0.2, 360.3, Z], [rx + 8, 360.3, Z], [rx + 7.2, ry + 1.2, Z]] : [[EAST + 1.4, LANE - 0.4, Z]]), [near[0] + 0.6, near[1] + 0.6, Z], [lamb[0] + 0.5, lamb[1] + 1.2, Z]], { until: T - 0.13, pose: 'walk_led', zExact: false });
   L.walk([lamb], { until: T - 0.09, pose: 'walk_led' });
   L.act(0.04, { pose: 'struggle', heading: 180 });
   L.until(T + 0.43, { pose: 'bound', heading: 180 });
 
   // ---- "they hang it and flay it" (Pesachim 5:9)
+  const round = ry < 365 ? [[rx + 4.1, ry + 3, Z], [rx + 4.3, ry + 5.6, Z]] : [];   // past the next ring, where another is busy
   const props = third ? null : ['knife_flay', null];
   let tDown, hang;
   if (!third) {
     const p = St.hooks[k % 3], hk = P.slaughter.hook(p), at = [hk[0], hk[1] - 1.35, Z], gx = tableGap(P, hk[0], rx);
-    O.walk([[oAt[0] + 0.6, oAt[1] + 1.4, Z], [gx, LANE, Z], [gx, HANG - 1.2, Z], at], { speed: 1.15, pose: 'carry_shoulder_walk', props: ['lamb_slain', null] });
+    O.walk([[oAt[0] + 0.6, oAt[1] + 1.4, Z], ...round, [gx, LANE, Z], [gx, HANG - 1.2, Z], at], { speed: 1.15, pose: 'carry_shoulder_walk', props: ['lamb_slain', null] });
     O.act(0.05, { pose: 'carry_shoulder', heading: 0, props: ['lamb_slain', null] });
     hang = O.now();
     O.until(T + 1.95, { pose: 'flay', heading: 0, props });
-    H.walk([[hAt[0] + 0.4, LANE + 0.2, Z], [gx + 0.6, LANE + 0.6, Z], [gx + 0.6, HANG - 1.6, Z], [at[0] + 2, at[1] - 0.4, Z]], { speed: 1.05 });
+    H.walk([...round.map((q) => [q[0] + 1.2, q[1], Z]), [hAt[0] + (ry < 365 ? 3 : 0.4), LANE + 0.2, Z], [gx + 0.6, LANE + 0.6, Z], [gx + 0.6, HANG - 1.6, Z], [at[0] + 2, at[1] - 0.4, Z]], { speed: 1.05 });
     H.until(T + 1.9, { pose: 'stand', face: [hk[0], hk[1]], sway: 6, seed: slot + 9 });
     tDown = T + 2.5;
     for (const [name, a, b] of [['lamb_hung', hang, T + 1.05], ['carcass_flaying', T + 1.05, T + 1.75], ['carcass_hung', T + 1.75, tDown]]) items.push({ name, show: [a, b], keys: [{ t: a, X: hk[0], Y: hk[1], Z: hk[2], h: 0 }] });

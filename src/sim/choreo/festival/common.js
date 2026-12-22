@@ -56,6 +56,9 @@ const FULL = 60;                 // minutes the stream goes on until the court i
 /** a strip's half next to the gate of Nikanor, or the far one: they fill from the gate outward, so it is dense where they come in */
 const half = (id, far) => { const A = AREAS[id], y = id === 'israelSouth' ? 288 : 368, low = (id === 'israelSouth') === far; return { ...A, min: [A.min[0], low ? A.min[1] : y], max: [A.max[0], low ? y : A.max[1]] }; };
 
+/** the Levites of the morning's incense and song (ketoret-morning) are on the platform now */
+const songStands = (ctx) => !!ctx.schedule?.runtime?.choreo?.('ketoret-morning')?.pools?.some((p) => p.name === 'levites' && p.slots.some((q) => q.want));
+
 export default festivalModule({
   importance: 2,
   bounds: [[120, 263, 6], [300, 398, 26]],
@@ -86,9 +89,11 @@ export default festivalModule({
           people: ['israelSouth', 'israelNorth'].map((a, i) => new CourtCrowd(sim, half(a, false), { count: 50, seed: 40 + i })),
         };
       },
-      update({ say }, m, S, ev) {
+      update(k, m, S, ev) {
+        const { say } = k;
         const D = S.P.duchan, on = m > 0.5 && m < 9.8;
-        for (let i = 0; i < 12; i++) {
+        const free = !songStands(k.ctx);     // the Levites of the daily song leave the platform first
+        for (let i = 0; free && i < 12; i++) {
           const y = 330.5 + (i - 5.5) * 2.1 + (i < 6 ? -1.2 : 1.2);
           S.levites.slot(i).show(true).place(D.X, y, S.P.duchanZ(D.X)).heading(270).pose(on ? 'sing' : 'stand');
         }

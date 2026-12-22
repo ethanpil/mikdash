@@ -63,8 +63,12 @@ function planPrepared(e, S) {
     const s = w(e - 13 + i * 0.1, [234.6, 336 + i * 1.6, Z]).walkAt(T.beat[0] - 0.2 + i * 0.05, [B.p], { speed: 0.9, wait: { pose: 'stand', heading: 150, sway: 6, seed: i } });
     s.once('kneel', { phase: [0, 0.35], heading: B.h });
     kneel(s, T.beat[1] + i * 0.1, B.h, 'beat', 0.75, T.beat[0] + i * 0.17 / 60 * 3, ['reeds', null]);
+    // the reeds lie by him before and after
+    const rd = ahead(B.p, B.h, -0.5, 0.34, Z);
+    items.push({ name: 'reeds', show: [e - 12, T.beat[0] + i * 0.05], keys: [{ t: e, X: rd[0], Y: rd[1], Z: Z + 0.05, h: B.h }] }, { name: 'reeds', show: [T.beat[1] + i * 0.1, T.fire[0] + 4], keys: [{ t: e, X: rd[0], Y: rd[1], Z: Z + 0.05, h: B.h }] });
     s.until(s.now() + 0.9, { pose: 'stand', heading: B.h });
-    const q = SIFT[i];
+    const q = SIFT[i], sv = ahead(q.p, q.h, 0.42, 0.34, Z);
+    items.push({ name: 'sieve', show: [e - 12, T.mill[0] + 1.02], keys: [{ t: e, X: sv[0], Y: sv[1], Z: Z + 0.01, h: 0 }] });
     if (i < 2) {
       const a = SPREAD[i];
       s.walkAt(T.wind[0], [[a.p[0] + (i ? -0.8 : 1), a.p[1] + (i ? -0.6 : 0.8), Z], a.p], { speed: 0.8, wait: { pose: 'stand', face: PIPE_AT, sway: 8, seed: i } });

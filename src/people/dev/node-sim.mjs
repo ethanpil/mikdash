@@ -71,7 +71,7 @@ export async function openSim({ date = '2026-12-22', q = 'medium' } = {}) {
     poses: Object.keys(HUMAN_CLIPS), root: new Object3D(), system: { actors, setSnap: noop },
   };
   const fires = new Map();
-  ctx.fx = { fires, add: (s) => { fires.set(s.id, { spec: s, target: 0 }); return fires.get(s.id); }, setFire: (id, v) => { const f = fires.get(id); if (f) f.target = v; }, snap: noop };
+  ctx.fx = { fires, add: (s) => { fires.set(s.id, { spec: s, target: 0 }); return fires.get(s.id); }, setFire: (id, v) => { const f = fires.get(id); if (f) f.target = v; }, snap: noop, remove: (id) => fires.delete(id) };
   ctx.player = { position: engine.camera.position, mode: 'walk', heading: 0, pitch: 0, eye: engine.camera.position };
   const err = console.error, errors = []; console.error = (...a) => { errors.push(a.map((x) => x?.stack || String(x)).join(' ')); };
   await (await load('/src/time/index.js')).init(ctx);
