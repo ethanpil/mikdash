@@ -51,7 +51,7 @@ export function fitReaches(steps) {
 
 const AMAH_M = 0.48;
 /** what is left in his hands when a dish has been emptied onto the fire (the rest goes with what it carried) */
-const DISH = { entrails_bazach: 'bowl', solet: 'bowl', chavitin: 'machavat', marcheshet: 'marcheshet', eimurim: 'bowl', eimurim_goat: 'bowl' };
+const DISH = { bowl: 'bowl', entrails_bazach: 'bowl', solet: 'bowl', chavitin: 'machavat', marcheshet: 'marcheshet', eimurim: 'bowl', eimurim_goat: 'bowl' };
 export const dishLeft = (prop) => DISH[baseProp(prop)] || null;
 /** what a vessel of the service holds, by the vessel (mizrak: from the receiving on), and how full */
 const HOLDS = { mizrak_gold: ['blood', 0.8, 0], mizrak_silver: ['blood', 0.8, 0], wine_jug: ['wine', 0.85, 0], oil_flask: ['oil', 0.8, 0.45] };
