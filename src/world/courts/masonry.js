@@ -3,6 +3,7 @@
 // params; the reconstruction choices (cornice profile, frames, window set) are logged in
 // docs/decisions/build-courts.md.
 import { gridSolid, B, EB, isect, inside, sweep } from './lib/geo.js';
+import { ledgeNormal, ledgeSoftness } from '../gridmesh.js';
 import { courseRuns } from '../materials/courses.js';
 import { nitzotzBays } from './azarah.js';
 
@@ -224,6 +225,16 @@ function buildCornices(C, w) {
   }
 }
 
+/** the fasciae's 5 cm edges, lit with their face where they would be thinner than a pixel (gridmesh.js) */
+function leanFasciae(m, from, out) {
+  const w = [out[0], out[2], -out[1]];   // site → world
+  for (let i = from; i < m.n.length; i += 3) {
+    const n = [m.n[i], m.n[i + 1], m.n[i + 2]];
+    if (n[0] * w[0] + n[1] * w[1] + n[2] * w[2] > 0.5) continue;
+    [m.n[i], m.n[i + 1], m.n[i + 2]] = ledgeNormal(n, w);
+  }
+}
+
 /**
  * Marble door-case around a gate opening on one face: two jamb bands and a lintel band (three fasciae), with a
  * small cavetto hood above at detail ≥ 2. face: { axis 'x'|'y', at, out (±1 outward of that face), lo, hi (span along), z0, z1 }.
@@ -233,8 +244,10 @@ export function doorCase(C, m, face, band = 1.2, proud = 0.22) {
   const steps = [[0, 0.4, proud * 0.45], [0.4, 0.8, proud * 0.75], [0.8, band, proud]];   // fasciae step out away from the opening
   for (const [b0, b1, p] of steps) {
     const P = (s0, s1, zz0, zz1) => {
+      const n0 = m.n.length;
       if (axis === 'y') m.box([s0, Math.min(at, at + out * p), zz0], [s1, Math.max(at, at + out * p), zz1], out > 0 ? 'xXYzZ' : 'xXyzZ');
       else m.box([Math.min(at, at + out * p), s0, zz0], [Math.max(at, at + out * p), s1, zz1], out > 0 ? 'XyYzZ' : 'xyYzZ');
+      if (ledgeSoftness() > 0) leanFasciae(m, n0, axis === 'y' ? [0, out, 0] : [out, 0, 0]);
     };
     P(lo - b1, lo - b0, z0, z1 + b0);
     P(hi + b0, hi + b1, z0, z1 + b0);

@@ -1,6 +1,7 @@
 // Builds the static world. Each builder owns one folder and returns an Object3D (or null).
 // Builders register colliders / anchors / fires on ctx while building (see core/context.js).
 // Order matters only for anchors other builders might read (none should — read ctx.site instead).
+import { setLedgeSoftness } from './gridmesh.js';
 import { Group, Mesh, MeshBasicMaterial } from 'three';
 import { createMaterialLibrary } from './materials/index.js';
 import * as terrain from './terrain/index.js';
@@ -20,6 +21,7 @@ export const BUILDERS = [
 ];
 
 export async function buildWorld(ctx, onProgress = () => {}) {
+  setLedgeSoftness(ctx.quality.aa === 'fxaa' || ctx.quality.aa === 'none' ? 0.85 : 0);
   ctx.mats = createMaterialLibrary(ctx);
   await ctx.mats.ready();
   const world = new Group();

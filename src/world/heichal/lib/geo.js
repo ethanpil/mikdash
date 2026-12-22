@@ -9,6 +9,7 @@
 //   sweep       a 2D profile swept along a straight horizontal run (stringcourses, cornices)
 //   lathe       a revolved profile placed at a site point (world geometry) / latheLocal (local, for instancing)
 //   tube        a round bar between two site points (branches, rods, chains at low detail)
+import { emitGridQuads, ledgeNormal, ledgeSoftness, LEDGE_MAX } from '../../gridmesh.js';
 import { BufferGeometry, Float32BufferAttribute, LatheGeometry, Vector2, Vector3, Matrix4, Quaternion, ShapeUtils } from 'three';
 import { AMAH } from '../../../core/units.js';
 import { applyWorldUV } from '../../geom.js';
@@ -64,10 +65,11 @@ export class Mesher {
 
   quad(a, b, c, d) { this.tri(a, b, c); this.tri(a, c, d); return this; }
 
-  /** quad oriented so its normal agrees with hint (site vector) */
-  quadH(a, b, c, d, hint) {
+  /** quad oriented so its normal agrees with hint (site vector); nrm: a shading normal instead of the face's own */
+  quadH(a, b, c, d, hint, nrm = null) {
     const n = cross3(sub3(b, a), sub3(c, a));
-    if (dot3(n, hint) < 0) return this.quad(a, d, c, b);
+    if (dot3(n, hint) < 0) [b, d] = [d, b];
+    if (nrm) return this.triN(a, b, c, nrm, nrm, nrm).triN(a, c, d, nrm, nrm, nrm);
     return this.quad(a, b, c, d);
   }
 
@@ -184,7 +186,7 @@ export function gridSolid(adds, subs, mat, cuts = [[], [], []], out = new Map())
       if (subId[c] < 0) subId[c] = s;
     }
   });
-  const keys = [];
+  const keys = [], quads = [];
   const keyId = new Map();
   const idOf = (k) => { let v = keyId.get(k); if (v == null) { v = keys.length + 1; keys.push(k); keyId.set(k, v); } return v; };
   const face = { axis: 0, dir: 1, at: 0, center: [0, 0, 0], sub: null, add: null };
@@ -226,16 +228,14 @@ export function gridSolid(adds, subs, mat, cuts = [[], [], []], out = new Map())
           let h = 1;
           grow: while (v + h < nv) { for (let q = 0; q < w; q++) if (mask[(v + h) * nu + u + q] !== id) break grow; h++; }
           for (let r = 0; r < h; r++) for (let q = 0; q < w; q++) mask[(v + r) * nu + u + q] = 0;
-          const u0 = G[ua][u], u1 = G[ua][u + w], v0 = G[va][v], v1 = G[va][v + h], at = G[axis][p];
-          const P = (uu, vv) => { const o = [0, 0, 0]; o[axis] = at; o[ua] = uu; o[va] = vv; return o; };
           let m = out.get(keys[id - 1]);
           if (!m) { m = new Mesher(); out.set(keys[id - 1], m); }
-          if (dir > 0) m.quad(P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1));
-          else m.quad(P(u0, v0), P(u0, v1), P(u1, v1), P(u1, v0));
+          quads.push({ axis, dir, p, u0: u, u1: u + w, v0: v, v1: v + h, m });
         }
       }
     }
   }
+  emitGridQuads(quads, G, (i, j, k) => i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && solid[cell(i, j, k)] >= 0);
   return out;
 }
 
@@ -252,7 +252,9 @@ export function sweep(m, prof, a, b, z, outN, caps = true) {
     const du = q[0] - p[0], dv = q[1] - p[1];
     if (Math.abs(du) < EPS && Math.abs(dv) < EPS) continue;
     const nu = dv, nv = -du;
-    m.quadH(P(a, p), P(b, p), P(b, q), P(a, q), [outN[0] * nu, outN[1] * nu, nv]);
+    const soft = ledgeSoftness() > 0 && Math.abs(nu) < Math.abs(nv) && Math.hypot(du, dv) < LEDGE_MAX;
+    const l = Math.hypot(nu, nv), hint = [outN[0] * nu, outN[1] * nu, nv];
+    m.quadH(P(a, p), P(b, p), P(b, q), P(a, q), hint, soft ? ledgeNormal(hint.map((x) => x / l), [outN[0], outN[1], 0]) : null);
   }
   if (caps) {
     const L = Math.hypot(d[0], d[1]) || 1;
