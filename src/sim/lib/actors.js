@@ -84,6 +84,14 @@ export class Slot {
     this.ensure().setProp(n, hand);
     return this;
   }
+  /** both hands at once */
+  props(r, l) {
+    const n = r || null, m = l || null, hand = m ? `+${m}` : 'right';
+    if (n === this._prop && hand === this._hand) return this;
+    this._prop = n; this._hand = hand;
+    this.ensure().setProps(n, m);
+    return this;
+  }
   show(b = true) { this.want = !!b; return this; }
   /** the priestly headgear on / off (Actor.setHeadgear — the officer lifts one man's mitre, Yoma 25a) */
   headgear(on = true) {

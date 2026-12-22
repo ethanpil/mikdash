@@ -25,6 +25,8 @@ import { Script, runScripts, FreeProps, movableCall, playerNear, win, walkMin, j
 import { places, rampUp, rampDown, circuit } from './g2/places.js';
 import { pmLogs } from './g2/tamid.js';
 import { toolStand, toolRest, TOOL_H, isOut } from './g1/forks.js';
+import { HUMAN_CLIPS } from '../../people/clips.js';
+import { landing } from '../../people/contents.js';
 import { cueAt, crossed, CUE_LEAD } from '../lib/cue.js';
 import { rand } from '../lib/core.js';
 import { followView, bearingTo } from '../lib/watch.js';
@@ -239,11 +241,11 @@ function plan(ctx, sim, state) {
   const PAN = ['machtah_silver', null];
   w.act(0.08, { pose: 'bow', phase: [0.7, 1], heading: 0, props: PAN });
   w.shift(P.pan.floor, 0.05, { pose: 'walk', heading: 180, props: PAN });
-  // to the ramp's foot and up its east half — up on the right (Zevachim 6:3); the pan carried before him in both hands
-  w.walk([[203.8, 297.5, Z], [203.8, 279, Z], [206.3, 274.3, Z], footE(), [R.east, R.foot, R.z(R.foot)]], { speed: SPEED.slow, pose: 'carry_walk', props: PAN });
-  w.walk(rampUp(P), { speed: SPEED.ramp, pose: 'carry_walk', props: PAN });
+  // to the ramp's foot and up its east half — up on the right (Zevachim 6:3); the pan by its handle
+  w.walk([[203.8, 297.5, Z], [203.8, 279, Z], [206.3, 274.3, Z], footE(), [R.east, R.foot, R.z(R.foot)]], { speed: SPEED.slow, props: PAN });
+  w.walk(rampUp(P), { speed: SPEED.ramp, props: PAN });
   const scoopAt = [A.great.min[0] + 3.2, A.great.min[1] - 1.7, ZT];
-  w.walk([[R.east + 2.6, A.wk.S, ZT], scoopAt], { speed: SPEED.slow, pose: 'carry_walk', props: PAN });
+  w.walk([[R.east + 2.6, A.wk.S, ZT], scoopAt], { speed: SPEED.slow, props: PAN });
   // back from the end: the pour three tefachim from the ramp ends just before he is "seen coming down"
   const POUR = 0.35, tPourEnd = TH[1] - 0.05;
   const round = [[A.wk.E, scoopAt[1], ZT], ...circuit(P, 'se', 'sw').slice(1), [R.west, A.wk.S, ZT]];
@@ -251,17 +253,21 @@ function plan(ctx, sim, state) {
   const east = [[P.deshen.stand[0], R.foot - 1.2, Z], P.deshen.stand];
   const tLeave = tPourEnd - POUR - 0.15 - walkMin(scoopAt, round, SPEED.slow) - walkMin(round[round.length - 1], down, SPEED.ramp) - walkMin(down[down.length - 1], east, SPEED.slow);
   // "he cleared the coals this way and that, and scooped from the inner, consumed ones" (Tamid 1:4)
-  w.until(tLeave - 0.3, { pose: 'sweep', heading: 0, props: PAN });
-  w.act(0.3, { pose: 'stoke', heading: 345, props: PAN });
-  w.walk(round, { speed: SPEED.slow, pose: 'carry_walk', props: PAN });
-  w.walk(down, { speed: SPEED.ramp, pose: 'carry_walk', props: PAN });
+  const scoopMin = 1 / (HUMAN_CLIPS.scoop_pan.rate * 60);
+  for (const pass of [0, 1]) { void pass; w.act(0.48 * scoopMin, { pose: 'scoop_pan', phase: [0, 0.48], heading: 0, props: PAN }); }
+  w.act(0.84 * scoopMin, { pose: 'scoop_pan', phase: [0.16, 1], heading: 0, props: [`${PAN[0]}:coals/0>0.85`, null] });
+  const FULL = [`${PAN[0]}:coals/0.85`, null];
+  w.until(tLeave, { pose: 'stand', heading: 0, props: FULL });
+  w.walk(round, { speed: SPEED.slow, props: FULL });
+  w.walk(down, { speed: SPEED.ramp, props: FULL });
   // "he reached the pavement, turned his face to the north, went along the east of the ramp about ten amot"
-  w.walk(east, { speed: SPEED.slow, pose: 'carry_walk', props: PAN });
-  w.act(0.15, { pose: 'stand', heading: 270, props: PAN });
-  const tPour = w.now() + POUR * 0.55;
-  w.act(POUR, { pose: 'pour', phase: [0, 1], heading: 270, props: PAN });
+  w.walk(east, { speed: SPEED.slow, props: FULL });
+  w.act(0.15, { pose: 'stand', heading: 270, props: FULL });
+  // stooped over the place, the pan tipped over its lip (people's pour_low)
+  const tPour = w.now() + POUR * 0.5, dc = P.deshen.c;
+  w.act(POUR, { pose: 'pour_low', phase: [0, 1], heading: 255, props: [landing(`${PAN[0]}:coals/0.85>0`, dc[0], dc[1], dc[2] + 0.1), null] });
   // the pan back to its niche ⚙ (the Mishnah does not say), then his fork from the vessels and up with his brothers
-  w.walk([[P.deshen.stand[0], R.foot - 1.6, Z], ...P.way.westUp.slice(0, 3), P.pan.floor], { speed: SPEED.walk, pose: 'carry_walk', props: PAN });
+  w.walk([[P.deshen.stand[0], R.foot - 1.6, Z], ...P.way.westUp.slice(0, 3), P.pan.floor], { speed: SPEED.walk, props: PAN });
   w.shift(P.pan.ledge, 0.05, { pose: 'walk', heading: 0, props: PAN });
   w.act(0.1, { pose: 'bow', phase: [0, 0.4], heading: 0, props: PAN });
   const tPanBack = w.now() + 0.05;
@@ -454,7 +460,10 @@ function plan(ctx, sim, state) {
   // "they lit both piles" (Tamid 2:5) — the kindling in the gaps between the logs (Tamid 2:4)
   const tLight = Math.max(w.now() + 0.15, SP[1] - 3.0);
   w.until(tLight, { pose: 'torch', heading: 270, props: BRAND });
-  w.act(1.0, { pose: 'stoke', heading: 270, props: BRAND });
+  w.act(0.9, { pose: 'stoke', heading: 270, props: BRAND });
+  // the brand itself left among the kindling
+  w.once('toss', { phase: [0, 0.5], heading: 270, props: BRAND });
+  w.once('toss', { phase: [0.5, 1], heading: 270 });
   // the incense pile lit at the same time by the second tender
   {
     const s = B[TENDERS[1]];
@@ -467,7 +476,10 @@ function plan(ctx, sim, state) {
     s.act(0.08, { pose: 'bow', phase: [0.7, 1], face: kc2, props: ['torch', tool.name] });
     s.walk([A.incenseAt], { speed: SPEED.slow, pose: 'torch_walk', props: ['torch', tool.name] });
     s.until(tLight, { pose: 'torch', heading: 225, props: ['torch', tool.name] });
-    s.act(1.0, { pose: 'stoke', heading: 225, props: ['torch', tool.name] });
+    s.act(0.9, { pose: 'stoke', heading: 225, props: ['torch', tool.name] });
+    s.once('toss', { phase: [0, 0.5], heading: 225, props: ['torch', tool.name] });
+    s.once('toss', { phase: [0.5, 1], heading: 225, props: [null, tool.name] });
+    s.act(0.05, { pose: 'stand', heading: 225, props: [tool.name, null] });
   }
   // all go down and come to Lishkat HaGazit (Tamid 2:5)
   const tDown = SP[1] - 1.75;

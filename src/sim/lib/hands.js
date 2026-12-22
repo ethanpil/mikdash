@@ -21,7 +21,7 @@ export const handPose = (pose, phase, tz) => (pose === 'bow' && PART(phase) ? (t
  */
 /** gestures of the hands: played at a man's own pace */
 export const isGesture = (pose) => GESTURE.has(pose);
-const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_pan', 'strike', 'lay_heavy', 'toss_heavy', 'give', 'give_limb', 'give_limbs', 'give_out', ...['down', 'table'].flatMap((w) => ['', '_pan', '_kaf', '_limb', '_limbs', '_tool', '_tool_by'].map((s) => `reach_${w}${s}`))]);
+const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_pan', 'strike', 'lay_heavy', 'toss_heavy', 'change_hands', 'give', 'give_limb', 'give_limbs', 'give_out', ...['down', 'table'].flatMap((w) => ['', '_pan', '_kaf', '_limb', '_limbs', '_tool', '_tool_by'].map((s) => `reach_${w}${s}`))]);
 export function gesturePhase(pose, a, b, elMin, dMin) {
   const even = a + (b - a) * (dMin > 1e-9 ? clamp(elMin / dMin) : 1);
   if (!GESTURE.has(pose)) return even;
@@ -128,6 +128,7 @@ export function standFor(prop, at, heading, z = at[2], table = false) {
 /** what he may have about him without a thing being taken up or put down where he stands */
 const ABOUT_HIM = /^(lot|coins|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|wipe_cloth|scroll)$/;
 const STILL = /^(stand|stand_hold|carry|carry_limbs|carry_limb|carry_shoulder|carry_heavy|sway|torch)$/, LOW = /^(basket|bird_cage|wine_jug|kuz|teni|folded|log|wood|clay_pot|sal_)/;
+const STANDING = /^(stand|stand_hold|carry|hold_\w+)$/, PASS = 0.028;      // … and to pass a thing from hand to hand
 const DOWN = 0.045, UP = 0.035;          // minutes a man takes to bend to a thing, and to come up with it ⚙
 
 /**
@@ -145,9 +146,20 @@ export function dressSteps(views) {
   });
   const base = (u) => [baseProp(u.r), baseProp(u.l)].filter(Boolean);
   const reach = (from, pose, a, b, d, r, l) => ({ ...from, whole: false, pose, phase: [a, b], a, b, d, r, l });
+  const less = (a, b) => { const B = [...b]; return a.filter((n) => { const k = B.indexOf(n); if (k >= 0) B.splice(k, 1); return k < 0; }); };
   for (let i = 1; i < views.length; i++) {
     const P = out[i - 1], p = P[P.length - 1], v = out[i][0], had = base(p), has = base(v);
-    const came = has.filter((n) => !had.includes(n)), went = had.filter((n) => !has.includes(n)), what = came[0] || went[0];
+    const came = less(has, had), went = less(had, has), what = came[0] || went[0];
+    // the same thing in his other hand: passed across before him
+    if (!came.length && !went.length && p.r !== v.r && (!v.r || !v.l) && (!p.r || !p.l) && !LIMB.test(baseProp(v.r || v.l))) {
+      const q = v.still && STANDING.test(v.pose) && v.d > 1.6 * PASS ? v : p.still && STANDING.test(p.pose) && p.d > 1.6 * PASS ? p : null, f = v.r ? [1, 0.5, 0.5, 0] : [0, 0.5, 0.5, 1];
+      if (q) {
+        const two = [reach(q, 'change_hands', f[0], f[1], PASS / 2, p.r, p.l), reach(q, 'change_hands', f[2], f[3], PASS / 2, v.r, v.l)];
+        q.d -= PASS;
+        if (q === v) out[i] = [...two, v]; else P.push(...two);
+      }
+      continue;
+    }
     if (!what || [...came, ...went].every((n) => ABOUT_HIM.test(n)) || !(p.whole || !p.phase)) continue;
     const pose = (views[i].table ?? !LOW.test(what)) ? 'reach_table' : 'reach_down';
     if (v.still && STILL.test(v.pose) && v.d > 2 * (DOWN + UP) && (!p.still || STILL.test(p.pose))) {

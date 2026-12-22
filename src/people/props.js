@@ -219,6 +219,10 @@ export const PROPS = {
     // set down, a burning torch stands upright on its butt (as in a socket); the sim gives it a height
     grips: { free: { rot: ID(), pos: [0, 0.3, 0] } },
   },
+  torch_out: { // beaten out on the pavement and left lying
+    build(B, lod) { PROPS.torch.build(B, lod); },
+    grips: { free: { rot: eul(0, 0, 90), pos: [0, 0.034, 0] } },
+  },
   trumpet: { // chatzotzrah — hammered silver
     build(B, lod) {
       S(B, 'silver');
@@ -2873,7 +2877,7 @@ for (const [poses, names] of [
   [held('hold_over'), ['magrefah', 'fork']],
   [held('hold_tool'), ['keys', 'migbaat', 'bird_cage', 'bird_cage_pigeons']],
   [held('hold_palm'), ['salt', 'coins', 'bread_piece', 'wipe_cloth']],
-  [held('torch'), ['torch']],
+  [held('torch'), ['torch', 'torch_out']],
   [held('carry_limb'), ['dove_held', 'measure']],
   [held('carry'), ['scroll', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'lamb_carcass', 'lamb_dead']],
   [held('carry_shoulder'), ['log', 'hide', 'hide_goat']],

@@ -35,7 +35,7 @@ const STEPS = await S.load('/src/people/footwork.js').then(() => true, () => fal
 const GW = await S.load('/src/people/giveway.js').catch(() => null);                                // giveway.js: they give way to each other
 const wrapd = (x) => x - Math.round(x), angd = (a) => ((a + 540) % 360) - 180;
 const TOOL = /^(knife|razor|fork|torch|trumpet|magrefah|taper|staff|key)/;
-const later = [], HANDS = /reach|toss|give|receive|scoop|lift_mitre|hold_legs|lay_|flay|rinse|throw|cup_hands|kneel/;
+const later = [], HANDS = /change_hands|reach|toss|give|receive|scoop|lift_mitre|hold_legs|lay_|flay|rinse|throw|cup_hands|kneel/;
 const seen = new Set(), prev = new Map(), tick = new Map();
 let samples = 0;
 const t0 = Date.now();

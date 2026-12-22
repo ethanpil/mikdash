@@ -1564,6 +1564,19 @@ for (const [name, L] of Object.entries(LYRES)) {
 //   give_out  with the left hand, out of the ladle he holds by its handle in the right (GIVE.out: the dish is taken up)
 export const GIVE = { apart: 1.1, at: 0.6, out: 0.27 };
 Object.assign(SERVICE_CLIPS, {
+  // a thing from his right hand into his left before him, at the middle of the clip; played back, from the left to the right
+  change_hands: {
+    frames: 24, loop: false, rate: 1 / 1.6, grip: 'fist',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, hold = holdAt(P, r), meet = V(0, r.dims.H * 0.62, -0.31 * k), a = smooth(0, 0.5, ph), b = smooth(0.5, 1, ph), low = V(0.215 * k, r.dims.H * 0.46, -0.05 * k);
+      stance(P, r, { neck: -4, head: -9 * (a - b), cy: 4 * a - 8 * b + 4 * b });
+      for (const [s, sg, w] of [['r', 1, 1 - b], ['l', -1, a]]) {
+        // w: how far this hand is in it (1 = holding); the bare one hangs at his side
+        const mine = s === 'r' ? 1 - a : b, c = V(low.x * sg, low.y, low.z).lerp(V(meet.x + 0.02 * sg, meet.y, meet.z), Math.min(1, w)).lerp(V(hold.x * sg, hold.y, hold.z), Math.min(w, mine));
+        fist(P, r, s, c, V(-0.25 * sg, 0, -1).lerp(V(0, 1, 0), w), V(-0.15 * sg, -1, 0).lerp(V(-0.25 * sg, 0, -1), w), { ...HOLD_GRIP, elbow: [0.45, -1, 0.35] });
+      }
+    },
+  },
   give: {
     frames: 40, loop: false, rate: 1 / 4, grip: 'fist', hand: 'r',
     fn(P, r, ph) {

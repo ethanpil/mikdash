@@ -275,6 +275,7 @@ const HIDE = { en: "The hides of the olah and of the most-holy offerings go to t
 
 export const PROPS_INFO = {
   torch: { title: { en: 'Torch', he: 'אבוקה' }, what: { en: "Torches lit the dawn inspection of the Azarah — two companies, each with burning torches; the tamid lamb was checked again by torchlight; the officer of the Mount went his rounds with torches burning before him.", sources: ['Tamid 1:3', 'Tamid 3:4', 'Middot 1:2'] } },
+  torch_out: { title: { en: 'Torch, put out', he: 'אבוקה כבויה' }, what: { en: "A torch of the dawn inspection, put out when its work was done.", sources: ['Tamid 1:3', 'Tamid 3:4'] } },
   trumpet: { title: { en: 'Silver trumpet', he: 'חצוצרה' }, glossary: 'chatzotzrot', what: { en: "One of two silver trumpets blown by kohanim — teki'ah, teru'ah, teki'ah — at the opening of the gates and at the libation, standing on the table of the fats; hammered of silver.", sources: ['Bamidbar 10:2', 'Tamid 7:3', 'Sukkah 5:5'] } },
   shofar: { title: { en: 'Shofar', he: 'שופר' }, glossary: 'shofar', what: { en: "On Rosh HaShanah in the Mikdash the shofar — a straight ibex horn, its mouth plated with gold — was blown between two trumpets.", sources: ['Rosh HaShanah 3:3'] } },
   chalil: { title: { en: 'Chalil (pipe)', he: 'חליל' }, glossary: 'chalil', what: { en: "The pipe played before the altar on twelve days of the year; no fewer than two and no more than twelve; of reed, for its sound is sweeter.", sources: ['Arachin 2:3', 'Arachin 10b'] } },

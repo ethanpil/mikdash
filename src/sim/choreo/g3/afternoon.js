@@ -187,7 +187,7 @@ export function buildAfternoon(ctx, P, W, D, m) {
 
   // ---- the lighting: the Menorah's man (weekday: the morning's; Shabbat: the incoming watch's) from the western lamp
   const lit = sab ? ['servers', SRV.B2] : ['clearing', 1];
-  const B = Script.from(Math.min(ml0 - 3.2, PKA - 0.5), P.doors.gazit, 90, 'B-pm');
+  const B = Script.from(Math.min(ml0 - 3.2, PKA - 0.5), P.doors.gazit, 90, 'B-pm', ['taper', null]);
   B.walk([...fromGazit.slice(0, -1), [199.8, 345.2, AZ], [205.0, 342.6, AZ], P.north[5]], { speed: WALK });
   B.until(ml0 + 0.15, { pose: 'stand', heading: 250, sway: 8, seed: SEED + 8 });
   B.walk([[P.apronX + 0.4, 339.6, AZ], [steps.foot, 335.0, AZ], ...upSteps(P, 335.0, 331.0).slice(1), ...intoKodesh(P, 330.6), [143, 328.6, HE], H.stoneFoot], { speed: WALK });
@@ -205,7 +205,7 @@ export function buildAfternoon(ctx, P, W, D, m) {
     B.act(0.22, { pose: 'tend_lamp', phase: { cycle: 1 / 0.3 }, face: L });
     D.lampLight[i] = B.now() - 0.08;
   }
-  B.act(0.05, { pose: 'stand', heading: 0, props: null });
+  B.act(0.05, { pose: 'stand', heading: 0 });
   B.shift(H.stoneFoot, 0.07, { heading: 0 });
   B.walk([[137.8, 328.4, HE]], { speed: 0.9 });
   B.act(0.05, { pose: 'stand', heading: 270 });

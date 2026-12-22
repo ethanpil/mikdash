@@ -387,6 +387,9 @@ export function buildMusaf(ctx, sim, opts = {}) {
         s.walk([[sp[0], sp[1], R.kevZ(sp[1])]], { speed: SPEED.slow, props: [null, 'salt'] });
         s.act(0.2, { pose: 'salt', heading: RH, props: [null, 'salt'] });
       }
+      s.walk([[spot(i, 0)[0] + (i ? 0 : 0.4) - 0.3 * j, ys + 0.95 * j, R.kevZ(ys + 0.95 * j)]], { speed: SPEED.walk, props: [null, 'salt'] });
+      s.act(0.07, { pose: 'bow', phase: [0, 0.4], face: salt, props: [null, 'salt'] });
+      s.act(0.06, { pose: 'bow', phase: [0.7, 1], face: salt });
       t.salted[i] = Math.max(t.salted[i], s.now());
       const off = [[R.west + 2.4, s.cur[1] - 1.0, R.kevZ(s.cur[1] - 1.0)], [R.west + 2.4, R.foot + 0.4, R.kevZ(R.foot + 0.4)], [R.west + 1.8, R.foot - 1.4, Z]];
       if (i === 0) {

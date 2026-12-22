@@ -23,7 +23,7 @@
 // limbs on the fire. Every pose is a pure function of (t, date); the shared builder (g2/tamid.js) lays out both temidim.
 import { Script, runScripts, FreeProps, setLead, playerNear, phaseFn, evalScript, jit, SPEED, within, wrap, since } from './g2/lib.js';
 import { places } from './g2/places.js';
-import { buildTamid, planAfternoon, limbsUp, kohenGadol, pileItems, tamidWindows, cfgFor, lambSpots, vesselTable, buildReturn,
+import { buildTamid, planAfternoon, limbsUp, kohenGadol, pileItems, leftIn, tamidWindows, cfgFor, lambSpots, vesselTable, buildReturn,
   silverSlot, VESSEL_LOADS, RETURN_TRIPS, CREW, CREW_N, SEEDS } from './g2/tamid.js';
 import { cueAt, crossed } from '../lib/cue.js';
 import { window4, rand } from '../lib/core.js';
@@ -275,7 +275,8 @@ function plan(ctx, sim, state) {
     const times = [0.15, 0.95, 1.75, 2.55, 3.35, 4.15, 5.6, 6.8].map((x) => u0 + x);
     up = limbsUp(P, M, U, order, times, null);
   }
-  for (const k of order) U[k].walk([[R.west, R.foot - 2.2, Z], ...P.way.westUp, [P.apronX, 321, Z], ...[...P.way.gazitToNW].reverse(), gz.door, gz.inside], { speed: SPEED.walk });
+  // (the innards' bazach, the flour's bowl and the griddle go back with them)
+  for (const k of order) U[k].walk([[R.west, R.foot - 2.2, Z], ...P.way.westUp, [P.apronX, 321, Z], ...[...P.way.gazitToNW].reverse(), gz.door, gz.inside], { speed: SPEED.walk, props: shabbat && k < 6 ? null : leftIn(M.carriers[k]) });
   // the parts on the ramp until each is taken up; the wine until the libation
   const wineEnd = Wall.m.wine ? Wall.m.wine[0] + 0.5 : u0 + 13;
   for (const it of items) {
@@ -292,7 +293,10 @@ function plan(ctx, sim, state) {
   }
   // the salt kept on the ramp, always ⚙
   const salt = cfgFor('morning', ctx, P, Wall).salt;
-  items.push({ name: 'salt', show: null, keys: [{ t: 0, X: salt[0], Y: salt[1], Z: salt[2], h: 20 }] });
+  for (const q of [0, 1]) {
+    const away = [M, A].map((c) => c?.t?.saltOut?.[q]).filter(Boolean);
+    items.push({ name: 'salt', show: null, unless: (m) => away.some((w) => m >= w[0] && m < w[1]), keys: [{ t: 0, X: salt[0], Y: salt[1] + (q ? 0 : 1.2), Z: salt[2], h: 20 }] });
+  }
   state.props.setPlan(items);
 
   // ---------------------------------------------------------------------------------------------- the lamb chamber

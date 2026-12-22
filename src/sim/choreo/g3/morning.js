@@ -72,6 +72,12 @@ export function setDown(S, o = {}) {
   once(S, o.pose || 'reach_down', { ...o, turn: 0, from: 0.5, to: 1, props: o.props === undefined ? null : o.props });
   return t;
 }
+/** a thing from his right hand into his left before him (back: into the right again) */
+export function toOtherHand(S, prop, back = false, face) {
+  const m = min('change_hands') / 2, f = back ? [1, 0.5, 0.5, 0] : [0, 0.5, 0.5, 1], R = [prop, null], L = [null, prop];
+  S.act(m, { pose: 'change_hands', phase: [f[0], f[1]], face, props: back ? L : R });
+  S.act(m, { pose: 'change_hands', phase: [f[2], f[3]], face, props: back ? R : L });
+}
 export const takeUp = (S, props, o = {}) => setDown(S, { ...o, props });
 
 /** "he cleared the coals this way and that, and scooped" (Tamid 5:5): twice through the heap, then the pan full; the time */
@@ -226,13 +232,15 @@ export function buildMorning(ctx, P, W, D) {
   B1.shift(H.stoneTop, 0.07, { heading: 180 });
   // each lamp dressed (Tamid 3:9): the old wick and oil out, a new wick — people's tend_lamp, his right hand at the lamp's
   // mouth, the kuz in his left; the lamps are dark by morning (lit in the afternoon — world-3), so no flame in his hand
+  toOtherHand(B1, 'kuz', false, lampAt(6));
   for (const i of [6, 5, 4, 3, 2]) {
     const L = lampAt(i);
     B1.act(0.06, { pose: 'stand', face: L, props: [null, 'kuz'] });
     B1.act(0.3, { pose: 'tend_lamp', phase: { cycle: 1 / 0.3, off: rand(SEED, 'lp', i) }, face: L });
     D.lampOut[i] = B1.now() - 0.12;
   }
-  B1.act(0.06, { pose: 'stand', heading: 0 });
+  B1.act(0.04, { pose: 'stand', heading: 0 });
+  toOtherHand(B1, 'kuz', true);
   B1.act(0.1, { pose: 'reach_down', phase: [0, 0.4] });
   const tKuzDown = B1.now();
   B1.act(0.08, { pose: 'reach_down', phase: [0.7, 1], props: null });
@@ -241,8 +249,8 @@ export function buildMorning(ctx, P, W, D) {
   B1.hide(B1.now() + 0.01);
   add(D, 'clearing', 1, B1);
 
-  const A1 = Script.from(ic0, H.opener, 90, 'A-clear', ['keys', null]);
-  A1.act(0.07, { pose: 'stand', heading: 270, props: ['teni', null] });
+  const A1 = Script.from(ic0, H.opener, 90, 'A-clear', ['teni', 'keys']);
+  A1.act(0.07, { pose: 'stand', heading: 270 });
   // "he set the Teni before him, and scooped with his hands, and put into it; at the last he swept the rest into it"
   // (Tamid 3:9; Rambam Temidin uMusafin 3:2)
   A1.walk([H.ashStand], { speed: 1.0 });
@@ -255,6 +263,10 @@ export function buildMorning(ctx, P, W, D) {
     A1.act(0.004, { pose: 'stand', heading: 270, props: null });
   }
   const ash1 = A1.now();
+  // the keys, laid by the Teni, in his hand again
+  const keysAt = restOf('limb', H.ashStand, 215, HE, false, -1).at;
+  const tKeysUp = takeUp(A1, [null, 'keys'], { heading: 215 });
+  win(D, 'keys', tTeniDown, tKeysUp, [keysAt[0], keysAt[1], HE], 120);
   const kth = (t) => clamp(Math.floor((t - ash0) / (one + 0.004) + 0.36) / SC);
   D.ash = [ash0, ash1, (t) => 0.5 * (1 - kth(t))];
   const teniFull = (t0) => (m) => { const f = 0.7 * kth(t0 + m); return `teni:ash/${f.toFixed(2)}`; };
@@ -621,11 +633,13 @@ export function buildMorning(ctx, P, W, D) {
   // the brothers go in, prostrate together, come out (Tamid 7:1) ⚙
   const PB = kIn + 0.92;
   const kneel = P.kneel;
+  // six files through the gate, in the order of their places: those who kneel furthest in go in first and come out last
+  const lane = (k) => ax + ((k % 6) - 2.5) * 1.35, place = (k) => (2 - Math.floor(k / 6)) * 6 + (k % 6);
   BR.forEach((S, k) => {
-    S.until(kIn + 0.018 * k + (sab && k < 2 ? 0.3 : 0), { pose: 'stand', heading: 270, sway: 6, seed: SEED + 120 + k });
+    S.until(kIn + 0.018 * place(k) + (sab && k < 2 ? 0.3 : 0), { pose: 'stand', heading: 270, sway: 6, seed: SEED + 120 + k });
     const kn = kneel[k];
     const yS = 333.6 + (k % 4) * 1.2;
-    S.walk([[P.apronX + 0.4, 339.6, AZ], [steps.foot, yS, AZ], ...upSteps(P, yS, ax + (k % 2 ? 1.0 : -1.0)).slice(1), ...intoKodesh(P, kn[1] > ax ? ax + 1.2 : ax - 1.2), kn], { speed: 1.05 + 0.1 * rand(SEED, 'ks', k) });
+    S.walk([[P.apronX + 0.4, 339.6, AZ], [steps.foot, yS, AZ], ...upSteps(P, yS, lane(k)).slice(1), ...intoKodesh(P, lane(k), lane(k)), kn], { speed: 1.08 + 0.03 * rand(SEED, 'ks', k) });
     // together, but each a breath apart (not in lockstep) ⚙
     S.until(PB - 0.04 + 0.012 * rand(SEED, 'pb', k), { pose: 'stand', heading: 270 });
     S.act(PR, { pose: 'prostrate', phase: [0, 1], heading: 270 });
@@ -650,7 +664,8 @@ export function buildMorning(ctx, P, W, D) {
   const bRaise = bk0 + CUE_LEAD, bDown = bk0 + BLESS_DOWN;
   BR.forEach((S, k) => {
     const sp = bSpot(k);
-    S.walk([[150, S.cur[1] > ax ? ax + 1.0 : ax - 1.0, HE], ...outOfKodesh(P, sp[1]), sp], { speed: 0.95 + 0.1 * rand(SEED, 'bs', k) });
+    S.act(0.02 * Math.floor(k / 6) + 0.004 * (k % 6), { pose: 'stand', heading: 270 });
+    S.walk([...outOfKodesh(P, sp[1], lane(k)), sp], { speed: 0.98 + 0.02 * rand(SEED, 'bs', k) });
     S.act(0.06, { pose: 'stand', heading: 90 });
     S.until(bRaise + 0.01 * (k % 5), { pose: 'stand', heading: 90, sway: 3, seed: SEED + 140 + k });
     S.until(bDown, { pose: 'raise_hands', heading: 90 });
@@ -738,7 +753,8 @@ export function buildMorning(ctx, P, W, D) {
     if (ash) {
       S.walk([...path, [207.5, 275.4, AZ], [224.6, 273.6, AZ], [dsh[0] + 0.4 * k, dsh[1] - 0.6 + 0.9 * k, AZ]], { speed: 1.0, pose: 'walk' });
       S.act(0.04, { pose: 'stand', heading: 270 });
-      S.act(0.14, { pose: 'pour', phase: [0, 1], heading: 270 });
+      once(S, 'pour_low', { heading: 255, props: [landing(`${name}:ash/${k ? 0.3 : 0.7}>0`, dsh[0] + 0.4 * k - 1.05, dsh[1] - 0.6 + 0.9 * k, AZ + 0.1), null] });
+      S.act(0.02, { pose: 'stand', heading: 255, props: [name, null] });
       S.walk([[224.6, 273.6, AZ], [207.5, 275.4, AZ], [tableE[0], A.onSilver(k)[1], AZ]], { speed: 1.0, pose: 'walk' });
     } else S.walk([...path, [207.0, 283.6, AZ], [tableE[0], A.onSilver(k)[1], AZ]], { speed: 1.0, pose: cw });
     S.act(0.06, { pose: 'reach_table', phase: [0, 0.4], heading: 270 });

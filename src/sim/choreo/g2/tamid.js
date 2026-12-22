@@ -250,9 +250,15 @@ export function buildTamid(ctx, P, cfg) {
   S.act(0.5, { pose: 'hold_legs', heading: 270 });
   S.until(tCut - 0.18, { pose: 'stand', heading: 270, props: ['knife', null] });
   S.act(0.68, { pose: 'slaughter', heading: 270, props: ['knife', null] });
-  S.act(0.32, { pose: 'stand', heading: 270, props: ['knife', null] });
+  S.act(0.28, { pose: 'stand', heading: 270, props: ['knife', null] });
+  // the knife from hand to hand to the man who takes it away ⚙ (people's `give`: face to face, GIVE.apart between them)
+  const gh = 29, gd = GIVE.apart / 0.48, knifeMan = [sStand[0] + Math.sin(gh / 57.2958) * gd, sStand[1] + Math.cos(gh / 57.2958) * gd, Z];
+  S.act(0.05, { pose: 'stand', heading: gh, props: ['knife', null] });
+  t.giveKnife = S.now();
+  S.once('give', { phase: [0, GIVE.at], heading: gh, props: ['knife', null] });
   t.knifeHand = S.now();
-  S.act(0.15, { pose: 'stand', heading: 200 });
+  S.once('give', { phase: [GIVE.at, 1], heading: gh });
+  S.act(0.09, { pose: 'stand', heading: 200 });
 
   // the lamb: the chamber, led out, held, drinking, drawn, bound, slaughtered
   const lamb = Script.from(t.leadOut - 2.2, lambIn, lambIn[3] ?? 0, 'lamb').exact();
@@ -407,6 +413,13 @@ export function buildTamid(ctx, P, cfg) {
       s.act(0.08, { pose: 'bow', phase: [0.7, 1], face: VT.cup_gold });
       s.walk([[gapX + 0.4, 376.2, Z], [gapX + 0.4, 371, Z], [h[0], h[1], Z]], { speed: SPEED.walk });
     } else {
+      if (TORCH) {
+        // beaten out on the pavement and left there
+        s.once('bow', { phase: [0, 0.45], heading: aw[2], props: TORCH });
+        const r = restOf('torch', s.cur, aw[2]), u = s.now();
+        items.push({ name: 'torch_out', show: [u, u + 90], keys: [{ t: u, X: r.at[0], Y: r.at[1], Z, h: aw[2] + 15 }] });
+        s.once('bow', { phase: [0.6, 1], heading: aw[2] });
+      }
       s.walk([[waterAt[0] + 0.4 - 0.7 * (i % 3), waterAt[1] - 1.0, Z], ...toRing.slice(0, 4), [h[0], h[1], Z]], { speed: SPEED.lamb * 0.95 });
     }
     s.until(tBind, { pose: 'stand', face: lambSpot, sway: 8, seed: SEED + 30 + i });
@@ -415,9 +428,10 @@ export function buildTamid(ctx, P, cfg) {
     s.act(0.15, { pose: 'stand', heading: h[2] });
     if (i === 2) {
       // the knife from the slaughterer, laid on the marble table ⚙
-      s.until(t.knifeHand, { pose: 'stand', face: sStand });
-      s.walk([[sStand[0] - 0.7, sStand[1] + 1.0, Z]], { speed: SPEED.slow });
-      s.act(0.12, { pose: 'stand', face: sStand, props: ['knife', null] });
+      s.walkBy(t.giveKnife - 0.03, [knifeMan]);
+      s.until(t.giveKnife, { pose: 'stand', heading: gh + 180 });
+      s.once('give', { phase: [0, GIVE.at], heading: gh + 180 });
+      s.once('give', { phase: [GIVE.at, 1], heading: gh + 180, props: ['knife', null] });
       s.walk([[gapX - 0.4, 371, Z], [gapX - 0.4, 376.2, Z], [VT.stand[0] - 1.2, VT.stand[1] + 0.3, Z], VT.stand], { speed: SPEED.walk, props: ['knife', null] });
       s.act(0.08, { pose: 'bow', phase: [0, 0.35], face: VT.knife, props: ['knife', null] });
       tKnifeDown = s.now();
@@ -570,14 +584,23 @@ export function buildTamid(ctx, P, cfg) {
     const s = crew[slotOf(k)];
     const ys = saltAt[1] + (k === 6 ? 1.2 : -0.1);
     s.walk([[spot(k)[0], ys, R.kevZ(ys)], [saltAt[0] + 1.0, ys, R.kevZ(ys)]], { speed: SPEED.slow });
-    s.act(0.1, { pose: 'bow', phase: [0, 0.4], face: saltAt });
-    s.act(0.08, { pose: 'bow', phase: [0.7, 1], face: saltAt, props: [null, 'salt'] });
+    // (two bowls of it, one to each man)
+    const bowl = [saltAt[0], saltAt[1] + (k === 6 ? 1.2 : 0), saltAt[2]], out = [];
+    s.act(0.1, { pose: 'bow', phase: [0, 0.4], face: bowl });
+    out.push(s.now());
+    s.act(0.08, { pose: 'bow', phase: [0.7, 1], face: bowl, props: [null, 'salt'] });
     const qs = k === 6 ? [3, 2, 1, 0] : [7, 6, 5, 4];
     for (const q of qs) {
       const sp = spot(q);
       s.walk([[sp[0], sp[1], R.kevZ(sp[1])]], { speed: SPEED.slow, props: [null, 'salt'] });
       s.act(0.1, { pose: 'salt', heading: 270, turn: 0.02, props: [null, 'salt'] });
     }
+    // the salt put back in its place
+    s.walk([[saltAt[0] + 1.0, ys, R.kevZ(ys)]], { speed: SPEED.walk, props: [null, 'salt'] });
+    s.act(0.07, { pose: 'bow', phase: [0, 0.4], face: bowl, props: [null, 'salt'] });
+    out.push(s.now());
+    (t.saltOut ||= []).push(out);
+    s.act(0.06, { pose: 'bow', phase: [0.7, 1], face: bowl });
     tSalted = Math.max(tSalted, s.now());
   }
   t.salted = tSalted;
@@ -747,7 +770,7 @@ export function planAfternoon(ctx, P, Wall) {
       s.walk(back, { speed: SPEED.walk });
     }
   }
-  for (const k of order) scripts[k].walk([[R.west, R.foot - 2.2, Z], ...back], { speed: SPEED.walk });
+  for (const k of order) scripts[k].walk([[R.west, R.foot - 2.2, Z], ...back], { speed: SPEED.walk, props: leftIn(A.carriers[k]) });
   // the wine stays with the slaughterer's crew: its bearer and the slaughterer leave when the parts have gone up ⚙
   for (const slot of [CREW.WN, CREW.S]) {
     const s = A.crew[slot];
