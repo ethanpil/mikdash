@@ -164,7 +164,7 @@ export function createTours(app) {
   const bStop = btn('stop', t('Stop here'), () => halt());
   const bFast = btn('fwd', t('Faster'), () => faster());
   const bOn = btn('walk', t('Walk on'), () => go(tour.i, { walk: true }), '.mk-btn--primary');
-  const bThere = btn('skip', t('Go straight there'), () => go(tour.i, { walk: false }));
+  const bThere = btn('skip', t('Go straight there'), () => go(tour.i, { walk: false }), '.mk-tour__there');
   const bEnd = h('button.mk-panel__btn.mk-tour__end', { type: 'button', on: { click: () => end() } }, h('span', t('End tour')), ico('close'));
   const acts = h('div.mk-tour__acts');
   // (nothing on the card uses the arrow keys: they go on walking)
