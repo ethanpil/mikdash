@@ -784,13 +784,15 @@ function scriptAnimal(P, job, lane) {
   K2.holdFor(Math.max(0.4, dR * 0.2), { pose: 'carry', h: S.medFace?.[lane] ?? 180, prop: 'entrails_bazach' });
   K2.walk(G, L.tableStand, { speed: SPEED.kohen, pose: 'carry_walk', prop: 'entrails_bazach' });
   if (K2.t < tR0 + dR) K2.hold(tR0 + dR, { pose: 'flay', h: 180 });
-  else K2.holdFor(0.15, { pose: 'carry', h: 180, prop: 'entrails_bazach' });
+  else K2.holdFor(0.2, { pose: 'flay', h: 180 });      // (set down on the table)
   mark(B, 'hadachah', tR0, K2.t, { zone: 'slaughter-zone', view: view(L.flayView) });
   B.res.table = [tTable - 0.2, 0];
   t = K2.t;
 
   // ---- or: the hide of a most-holy offering to the Parvah to be salted (Middot 5:3; Zevachim 12:3)
   let tHideEnd = t;
+  // (a shelamim's: he makes room at the table for the kohen with the breast and the fats)
+  if (!kk) K2.step(add(L.tableStand, 1.3, 2.2), { pose: 'walk', speed: 0.7 });
   if (kk) {
     const tO = t;
     takeKnife();
@@ -1311,7 +1313,8 @@ function scriptMeal(P, job, lane) {
   K.step(km, { pose: 'carry_walk', speed: 0.8, prop: held });
   // the handful goes from his hand into a service vessel that another kohen holds before him; that one salts it and
   // burns it, and he waits with the remainder until it is on the fire (Zevachim 6:1; any kohen may do each part) ⚙ who
-  const hK = S.kemitzah.heading ?? 24, aK = (hK * Math.PI) / 180, dH = 0.78 / 0.48;
+  // (he stands east of him, out of the next lane's place, and goes off round them)
+  const hK = 90, aK = (hK * Math.PI) / 180, dH = 0.78 / 0.48;
   const H = new Track(null, 'KH', 'kohen'), hAt = [km[0] + Math.sin(aK) * dH, km[1] + Math.cos(aK) * dH, 16];
   B.tracks.push(H);
   const tKm = K.t + minutes(type, 'kemitzah', r, [1, 3]);
@@ -1325,7 +1328,7 @@ function scriptMeal(P, job, lane) {
   mark(B, 'kemitzah', t2, K.t, { zone: 'azarah', view: view(G.V.westRamp), parent: 'meal-offerings' });
   // salt from Lishkat HaMelach, up the ramp, burned with the frankincense (Vayikra 2:2, 2:13; Middot 5:3)
   const t3 = H.t, full = 'bowl:flour/0.3', yF = 321.0 - lane * 1.3;
-  H.step([kmIn[0], hAt[1], 16], { pose: 'carry_walk', speed: 0.9, prop: full });
+  for (const q of [[hAt[0] + 1.3, hAt[1], 16], [hAt[0] + 1.3, S.kemitzah.pos[1] + 6.4, 16], [kmIn[0], S.kemitzah.pos[1] + 6.4, 16]]) H.step(q, { pose: 'carry_walk', speed: 0.9, prop: full });
   H.walk(G, S.melSpot[lane], { speed: SPEED.kohen, pose: 'carry_walk', prop: full });
   H.holdFor(0.3, { pose: 'salt', h: 180, prop: full, hand: 'left' });
   H.walk(G, [S.pileFaceX, yF, 25], { speed: SPEED.kohen, pose: 'carry_walk', prop: full, to: 'TP_SE' });
