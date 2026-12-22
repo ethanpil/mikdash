@@ -506,7 +506,7 @@ function head(B, rig, lod, kind, faceSet, bodySet, def = {}) {
   // polled: the ewe lamb (the breed's ewes carry no horns, reconstruction); a she-goat's horns are shorter and thinner
   const hs = def.hornScale ?? 1;
   if (!def.polled && (ram || lambHorn || goat || bull)) {
-    B.set({ cls: CLS.FIX, pat: PAT.HORN, rough: 0.5, metal: 0, color: goat ? '#2c2624' : bull ? '#cdbb9a' : '#c2ab86', grp: 0 });
+    B.set({ cls: CLS.FIX, pat: PAT.HORN, rough: 0.5, metal: 0, color: goat ? '#2c2624' : bull ? '#cdbb9a' : '#c2ab86', grp: 0, ...(def.crown ? { pat: PAT.METAL, rough: 0.2, metal: 1, color: '#e0b34c' } : {}) });
     for (const sg of [-1, 1]) {
       const pts = [], rad = [];
       const n = sgL(lod, 20, 12);
@@ -542,6 +542,20 @@ function head(B, rig, lod, kind, faceSet, bodySet, def = {}) {
   if (bull && lod === 0) { // the curly poll between the horns
     B.set({ ...faceSet, pat: PAT.COAT_LONG, color: [0.8, 0.8, 0.8] });
     B.ellipsoid(cran.clone().addScaledVector(up, hw * 0.65), [hw * 0.55, hw * 0.18, hw * 0.4], { nu: 10, nv: 5, bone: hb, lat: [0, 0.6] });
+  }
+  if (def.crown) { // the ox before the first fruits: its horns overlaid with gold, a wreath of olive on its head (Bikkurim 3:3)
+    const c = cran.clone().addScaledVector(up, hw * 0.5), n = lod ? 14 : 38, R0 = hw * 0.92;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, j = i % 3, lean = 0.5 + 0.35 * Math.sin(i * 2.7);
+      const at = c.clone().add(V(Math.cos(a) * R0, 0.012 * Math.sin(i * 5.1) + (j - 1) * 0.012, Math.sin(a) * R0 * 0.62));
+      const dir = V(-Math.sin(a) * 0.9, lean * (j === 1 ? 0.5 : j ? -0.45 : 0.9), Math.cos(a) * 0.9).add(V(Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45)).normalize();
+      const sd = new Vector3().crossVectors(dir, V(Math.cos(a), 0, Math.sin(a))).normalize(), nn = new Vector3().crossVectors(sd, dir);
+      B.set({ cls: CLS.FIX, pat: PAT.NONE, rough: 0.6, metal: 0, color: ['#5b6b3a', '#76845a', '#4c5c33'][j], grp: 0 });
+      B.ellipsoid(at.clone().addScaledVector(dir, 0.028), [0.0085, 0.0025, 0.036], { nu: 6, nv: 4, bone: hb, xf: new Matrix4().makeBasis(sd, nn, dir) });
+    }
+    B.set({ cls: CLS.FIX, pat: PAT.CORD, rough: 0.9, metal: 0, color: '#5a4a30', grp: 0 });
+    const ring = Array.from({ length: 21 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return c.clone().add(V(Math.cos(a) * R0, 0, Math.sin(a) * R0 * 0.62)); });
+    tubeAlong(B, ring, ring.map(() => 0.007), 5, { bone: hb });
   }
   if (goat) { // beard: a tuft growing from the underside of the chin (its root sunk in the jaw), hanging down and a
     // little back, flattened side to side, tapering to a few locks
@@ -749,6 +763,7 @@ function bird(B, rig, lod, kind) {
 /** lib: the prepared parts of this LOD (prepared.js), or null — the carcasses and carried animals (props.js) pass none */
 export function buildAnimalGeometry(def, rig, lod, lib = null) {
   const B = new MeshBuilder(rig);
+  if (def.crown) lib = null;            // (its horns are drawn here, gilded)
   B.lib = lib;
   const kind = def.part;
   if (lib && kind && useBeast(B, kind)) {

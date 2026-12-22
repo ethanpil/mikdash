@@ -1,17 +1,41 @@
-// The eve of Pesach (Pesachim 1:5, 5:5–10). An example of an object that exists on this date only and changes at a set
-// minute: the two loaves on the roof of the stoa. The other events of the day (ep-group-1 … ep-washing) are still to be
-// staged: add a part for each (docs/decisions/festivals.md).
+// The eve of Pesach (Pesachim 1:5, 5:1–10; Rambam KP 1): the two loaves on the roof of the stoa, the three groups with their
+// lambs, the way home with the offering in its hide, and the washing of the court. docs/decisions/festivals.md "Pesach, the
+// omer, Shavuot" says what is recorded and what is staging.
+//
+// A group: the people and their lambs come in until the gates shut (gates.js COURT_SHUT); a family goes to the north of the
+// altar, an Israelite slaughters, a kohen receives and gives the bowl to the head of a row (rows.js); the lamb is carried to a
+// hook, or hung from a staff on two men's shoulders, and flayed; its fats go to a marble table and from there up the ramp; the
+// lamb is wrapped in its hide and slung behind. Four places of slaughter, one lamb every 12 seconds. The same figures come
+// again as another family once they have gone back among the people.
 import { CylinderGeometry } from 'three';
-import { festivalModule, datedSet } from '../festival/kit.js';
-import { m2w } from '../../../core/units.js';
+import { festivalModule, datedSet, CourtCrowd, AREAS } from '../festival/kit.js';
+import { m2w, AMAH } from '../../../core/units.js';
 import { since } from '../../lib/core.js';
+import { places, rampUp, rampDown } from '../g2/places.js';
+import { places as songPlaces } from '../g3/places.js';
+import { Script, SPEED, runScripts, evalScript, applyFigure, phaseFn, setLead, FreeProps, ahead, clipMin } from '../g2/lib.js';
+import { landing } from '../../../people/contents.js';
+import { addFestivalPeople } from '../../../people/festival.js';
+import { STAFF_PAIR } from '../../../people/festival-clips.js';
+import { restOf } from '../../lib/hands.js';
+import { BowlRow, FULL, ROW_HALF, ROW_TAU } from './rows.js';
 
+const Z = 16, EY = 13.5;
 const ROOF = 21.67;                               // the top of the roof's parapet, where all can see them ⚙
 const LOAVES = [[247, 478.4], [253, 478.4]];
-const TEXT = [
-  { en: 'One loaf is taken away: stop eating leaven, but do not burn it yet (Pesachim 1:5)', he: 'נִטְּלָה אַחַת, תּוֹלִין, לֹא אוֹכְלִין וְלֹא שׂוֹרְפִין' },
-  { en: 'Both are taken away: now all the people burn their leaven (Pesachim 1:5)', he: 'נִטְּלוּ שְׁתֵּיהֶן, הִתְחִילוּ כָּל הָעָם שׂוֹרְפִין' },
-];
+const TEXT = {
+  loaves: [
+    { en: 'One loaf is taken away: stop eating leaven, but do not burn it yet (Pesachim 1:5)', he: 'נִטְּלָה אַחַת, תּוֹלִין, לֹא אוֹכְלִין וְלֹא שׂוֹרְפִין' },
+    { en: 'Both are taken away: now all the people burn their leaven (Pesachim 1:5)', he: 'נִטְּלוּ שְׁתֵּיהֶן, הִתְחִילוּ כָּל הָעָם שׂוֹרְפִין' },
+  ],
+  shut: { en: 'The court is full. They shut the gates and blow: a long blast, a broken one, a long one (Pesachim 5:5)', he: 'נִתְמַלְּאָה הָעֲזָרָה, נָעֲלוּ דַלְתוֹת הָעֲזָרָה, תָּקְעוּ הֵרִיעוּ וְתָקְעוּ' },
+  rows: { en: 'A row all of silver and a row all of gold: each man takes the full bowl and gives back the empty one (Pesachim 5:5–6)', he: 'שׁוּרָה שֶׁכֻּלָּהּ כֶּסֶף כֶּסֶף, וְשׁוּרָה שֶׁכֻּלָּהּ זָהָב זָהָב… מְקַבֵּל אֶת הַמָּלֵא וּמַחֲזִיר אֶת הָרֵיקָן' },
+  hallel: { en: 'The Levites say the Hallel while they slaughter. If they finish, they say it again (Pesachim 5:7)', he: 'קָרְאוּ אֶת הַהַלֵּל. אִם גָּמְרוּ שָׁנוּ' },
+  staff: { en: 'Who has no hook lays a smooth staff on his shoulder and his fellow\'s, hangs the lamb on it and flays it (Pesachim 5:9)', he: 'מַנִּיחַ עַל כְּתֵפוֹ וְעַל כֶּתֶף חֲבֵרוֹ וְתוֹלֶה וּמַפְשִׁיט' },
+  out: { en: 'Each man puts his Pesach in its hide and slings it behind him (Pesachim 65b)', he: 'כָּל אֶחָד וְאֶחָד נוֹתֵן פִּסְחוֹ בְּעוֹרוֹ וּמַפְשִׁיל לַאֲחוֹרָיו' },
+  stop: { en: 'The channel is stopped up, and its water covers the floor (Pesachim 64a)', he: 'פּוֹקְקִין אוֹתָהּ' },
+  open: { en: 'It is opened, and the floor is left clean as milk (Rambam KP 1:15)', he: 'פּוֹתְחִין אֶת הַמַּיִם וְהֵן יוֹצְאִין' },
+};
 /** a round flat loaf, 0.6 m across: far larger than a loaf is, so that it can be seen from the Mount ⚙ */
 function loaf(X, Y) {
   const g = new CylinderGeometry(0.26, 0.3, 0.14, 24, 1);
@@ -19,22 +43,364 @@ function loaf(X, Y) {
   return g.translate(p.x, p.y + 0.07, p.z);
 }
 
+// ---------------------------------------------------------------------------------------------- the groups
+/** minutes from the event's start: the first lamb, a place's next one, the last; the gates shut and open ⚙ */
+const GROUPS = {
+  'ep-group-1': { first: 3.1, every: 0.8, last: 25.6, open: 30, people: 1, second: 15 },
+  'ep-group-2': { first: 3.1, every: 0.8, last: 23.6, open: 28, people: 1, second: 14 },
+  'ep-group-3': { first: 3.1, every: 1.2, last: 15.6, open: 19, people: 0.5, second: 0 },   // few: never a second Hallel (Pesachim 5:7)
+};
+const TEAMS = 5, ROW_N = 8;
+/** the places of slaughter: a ring of the northern court [X, Y], the row its blood goes to, its two hooks and its staff ⚙ */
+const STATIONS = [
+  { ring: [213, 363.5], row: 0, hooks: [2, 1], staff: [240.2, 371.5] },
+  { ring: [229, 363.5], row: 1, hooks: [7, 6], staff: [240.2, 377] },
+  { ring: [213, 367.5], row: 0, hooks: [3, 0], staff: [240.2, 382.5] },
+  { ring: [229, 367.5], row: 1, hooks: [5, 4], staff: [240.2, 388] },
+];
+const LANE = 370.9, HANG = 377.2, EAST = 236.2;    // the ways: south of the marble tables, south of the hooks, east of the rings
+const waitAt = (n) => [246.3 + (n % 2) * 3.4, 352.5 + (n >> 1) * 3.3, EY];
+const S16 = (t0, p, h, name) => Script.from(t0, p, h, name).exact();
+
+/** one family's lamb: scripts for the owner (O), his companion (H), the lamb (L), the receiver's part, and the free props */
+function visit(P, s, k, T, t0, tEnd) {
+  const St = STATIONS[s], slot = s * TEAMS + (k % TEAMS), [rx, ry] = St.ring;
+  const lamb = [rx + 0.15, ry + 1.05, Z], oAt = [rx + 1.3, ry + 0.6, Z], hAt = [lamb[0] + 1.1, lamb[1] + 1.6, Z];
+  const third = k % 3 === 2, W = waitAt(slot), items = [];
+  const tin = [[EAST + 4.5, 361 + (slot % 5) * 0.7, Z], [EAST, LANE - 0.4, Z], ...(rx < 220 ? [[rx + 6, LANE - 0.2, Z]] : [])];
+  const start = k < TEAMS ? t0 : T - 0.95;
+  // ---- the owner leads the lamb in and slaughters: "an Israelite slaughters and a kohen receives" (Pesachim 5:6)
+  const O = S16(start, W, 270, 'owner');
+  const near = [rx + 2.3, ry + 2.6, Z];
+  O.walkAt(T - 0.16, [...tin, near, oAt], { speed: 1.05, pose: 'lead_walk', zExact: false, wait: { pose: 'lead', heading: 270, zExact: false } });
+  const tGo = O.steps[O.steps.length - 1].u0 + start;
+  O.until(T - 0.02, { pose: 'hold_legs', heading: 270 });
+  O.act(0.2, { pose: 'slaughter', heading: 270, props: ['knife', null] });
+  O.until(T + 0.42, { pose: 'stand', heading: 270, props: ['knife', null] });
+  // ---- his companion holds it
+  const H = S16(start, [W[0] + 1.2, W[1] + 1.3, EY], 270, 'companion');
+  H.walkAt(T - 0.12, [[EAST + 5.6, 362 + (slot % 5) * 0.7, Z], [EAST + 1, LANE, Z], ...(rx < 220 ? [[rx + 7, LANE, Z]] : []), [hAt[0] + 1, hAt[1] + 0.6, Z], hAt], { speed: 1.1, zExact: false, wait: { pose: 'stand', heading: 270, sway: 8, seed: slot, zExact: false } });
+  H.until(T + 0.42, { pose: 'hold_legs', heading: 200 });
+  // ---- the lamb: led behind him, laid down with its head to the south
+  const L = S16(start, [W[0] + 1.0, W[1] - 1.2, EY], 270, 'lamb');
+  L.until(tGo + 0.03, { pose: 'stand_led', heading: 262, sway: 12, seed: slot, zExact: false });
+  L.walk([[EAST + 6, 361 + (slot % 5) * 0.7, Z], [EAST + 1.4, LANE - 0.4, Z], ...(rx < 220 ? [[rx + 7.4, LANE - 0.2, Z]] : []), [near[0] + 0.6, near[1] + 0.6, Z], [lamb[0] + 0.5, lamb[1] + 1.2, Z]], { until: T - 0.13, pose: 'walk_led', zExact: false });
+  L.walk([lamb], { until: T - 0.09, pose: 'walk_led' });
+  L.act(0.04, { pose: 'struggle', heading: 180 });
+  L.until(T + 0.43, { pose: 'bound', heading: 180 });
+
+  // ---- "they hang it and flay it" (Pesachim 5:9)
+  const props = third ? null : ['knife_flay', null];
+  let tDown, hang;
+  if (!third) {
+    const p = St.hooks[k % 3], hk = P.slaughter.hook(p), at = [hk[0], hk[1] - 1.35, Z], gx = tableGap(P, hk[0], rx);
+    O.walk([[oAt[0] + 0.6, oAt[1] + 1.4, Z], [gx, LANE, Z], [gx, HANG - 1.2, Z], at], { speed: 1.15, pose: 'carry_shoulder_walk', props: ['lamb_slain', null] });
+    O.act(0.05, { pose: 'carry_shoulder', heading: 0, props: ['lamb_slain', null] });
+    hang = O.now();
+    O.until(T + 1.95, { pose: 'flay', heading: 0, props });
+    H.walk([[hAt[0] + 0.4, LANE + 0.2, Z], [gx + 0.6, LANE + 0.6, Z], [gx + 0.6, HANG - 1.6, Z], [at[0] + 2, at[1] - 0.4, Z]], { speed: 1.05 });
+    H.until(T + 1.9, { pose: 'stand', face: [hk[0], hk[1]], sway: 6, seed: slot + 9 });
+    tDown = T + 2.5;
+    for (const [name, a, b] of [['lamb_hung', hang, T + 1.05], ['carcass_flaying', T + 1.05, T + 1.75], ['carcass_hung', T + 1.75, tDown]]) items.push({ name, show: [a, b], keys: [{ t: a, X: hk[0], Y: hk[1], Z: hk[2], h: 0 }] });
+    items.push({ name: 'hide', show: [T + 1.75, tDown], keys: [{ t: T + 1.75, X: at[0] - 1.5, Y: at[1] + 0.3, Z: Z + 0.02, h: 30 }] });
+  } else {
+    // no hook is free: the staff on his shoulder and on his fellow's
+    const [cx, cy] = St.staff, d = STAFF_PAIR.apart / 2 / AMAH, x = cx - STAFF_PAIR.side / AMAH;
+    O.walk([[oAt[0] + 0.8, oAt[1] + 1.6, Z], [EAST - 1, LANE, Z], [EAST, cy - d - 1, Z], [x, cy - d, Z]], { speed: 1.15, pose: 'carry_shoulder_walk', props: ['lamb_slain', null] });
+    O.act(0.05, { pose: 'carry_shoulder', heading: 0, props: ['lamb_slain', null] });
+    hang = O.now();
+    H.walk([[hAt[0] + 1, LANE + 0.4, Z], [EAST - 0.6, LANE + 0.6, Z], [EAST + 0.4, cy + d + 0.6, Z], [x, cy + d, Z]], { until: hang - 0.05 });
+    H.until(hang, { pose: 'stand', heading: 180 });
+    O.until(T + 1.95, { pose: 'staff_bear', heading: 0 });
+    H.until(T + 1.95, { pose: 'staff_flay', heading: 180, props: ['knife_flay', null] });
+    tDown = T + 1.95;
+    const zs = Z + STAFF_PAIR.y / AMAH + 0.03;
+    for (const [name, a, b] of [['staff_smooth', hang, tDown], ['lamb_hung', hang, T + 1.05], ['carcass_flaying', T + 1.05, T + 1.75], ['carcass_hung', T + 1.75, tDown]]) items.push({ name, show: [a, b], keys: [{ t: a, X: cx, Y: cy, Z: name === 'staff_smooth' ? zs : zs - 0.03, h: 90 }] });
+  }
+  // ---- its fats: to the marble table, where the kohen takes them for the altar (KP 1:14: "takes out its fats")
+  const tb = P.slaughter.tables[[2, 6, 3, 5][s]], tx = tb ? (tb.min[0] + tb.max[0]) / 2 : rx, tz = tb?.max[2] ?? 17.5;
+  const stand = [tx, (tb?.max[1] ?? 374.25) + 0.75, Z], E = ['eimurim', null];
+  H.act(0.04, { pose: 'carry', heading: H.h, props: E });
+  H.walk([[stand[0] + (third ? 3 : 0), HANG - 1.4, Z], stand], { speed: 0.95, pose: 'carry_walk', props: E });
+  const ph = 0.4, c = clipMin('reach_table');
+  H.act(c * ph, { pose: 'reach_table', phase: [0, ph], heading: 180, props: E });
+  const tLaid = H.now(), rest = restOf('eimurim', stand, 180, tz, true);
+  H.act(c * (1 - ph), { pose: 'reach_table', phase: [0.7, 1], heading: 180 });
+  items.push({ name: 'eimurim', show: [tLaid, null], keys: [{ t: tLaid, X: rest.at[0], Y: rest.at[1], Z: tz, h: 90 }] });
+  // ---- wrapped in its hide and slung behind him (Pesachim 65b), and back among the people
+  O.until(tDown, { pose: third ? 'stand' : 'flay', heading: third ? 0 : 0, props: third ? null : null });
+  const PK = { props: ['pesach_pack', null] };
+  O.act(0.06, { pose: 'carry_shoulder', heading: O.h, ...PK });
+  const home = [[EAST + 0.8, Math.min(O.cur[1], HANG), Z], [EAST + 4.6, 364.5 + (slot % 4) * 0.8, Z], [252.5, 366 + (slot % 8) * 2, EY]];
+  O.walk(home, { speed: 1.2, pose: 'carry_shoulder_walk', zExact: false, ...PK });
+  H.walk([[EAST + 1.8, HANG - 1, Z], [EAST + 5.4, 365.3 + (slot % 4) * 0.8, Z], [253.6, 367.4 + (slot % 8) * 2, EY]], { speed: 1.25, zExact: false });
+  return { s, k, T, slot, O, H, L, items, tGo, tLaid, table: s, tEnd: Math.min(tEnd, Math.max(O.now(), H.now())), lead: [k < TEAMS ? t0 : start, T - 0.1] };
+}
+/** the gap between two of the marble tables, on the way from x0 to the hook at hx */
+function tableGap(P, hx, x0) {
+  const T = P.slaughter.tables;
+  if (!T.length) return hx + 2;
+  let best = hx + 2, d = 1e9;
+  for (let i = 0; i + 1 < T.length; i++) { const g = (T[i].max[0] + T[i + 1].min[0]) / 2, q = Math.abs(g - hx) + 0.3 * Math.abs(g - x0); if (q < d) { d = q; best = g; } }
+  return best;
+}
+/** the receiver of a place: down at its throat, up with the full bowl to the head of the row, back with an empty one */
+function receiver(St, row, Ts, t0, tEnd) {
+  const [rx, ry] = St.ring, lamb = [rx + 0.15, ry + 1.05, Z], neck = [lamb[0] - 0.86, lamb[1] - 0.92, Z + 0.5], h = 62;
+  const at = ahead([neck[0] - 0.36, neck[1] - 0.2, Z], h + 180, 0.44, 0, Z), hd = row.head, v = row.vessel;
+  const west = rx < row.x, side = [at[0] + (west ? 0.6 : -1.2), at[1] - 1.1, Z], give = [], EM = [v, null];
+  const R = S16(t0, side, h, 'receiver');
+  for (const T of Ts) {
+    R.walkAt(T - 0.06, [at], { speed: 0.8, props: EM, wait: { pose: 'stand', heading: h, props: EM, sway: 5, seed: rx } });
+    R.act(0.04, { pose: 'receive', phase: 0, heading: h, props: EM });
+    R.act(0.26, { pose: 'receive', phase: [0, 1], heading: h, props: [landing(`${v}:blood/0>${FULL}`, ...neck), null] });
+    const F = [`${v}:blood/${FULL}`, null];
+    R.walk([side, [row.x - (west ? 0.6 : -0.6), hd[1] + 1.2, Z], hd], { speed: 1.1, props: F });
+    R.act(0.03, { pose: 'stand', heading: 90, props: F });
+    const ex = R.now() + ROW_HALF;                                  // the bowls change hands
+    R.act(ROW_HALF, { pose: 'row_hand_r', phase: [0, 0.499], heading: 90, turn: 0, props: F });
+    R.act(ROW_TAU * 0.34, { pose: 'row_hand_r', phase: [0.5, 0.839], heading: 90, turn: 0, props: [null, v] });
+    R.act(ROW_TAU * 0.16, { pose: 'row_hand_r', phase: [0.84, 1], heading: 90, turn: 0, props: EM });
+    give.push(ex);
+    R.walk([[row.x - (west ? 0.6 : -0.6), hd[1] + 1.2, Z], side], { speed: 1.1, props: EM });
+  }
+  R.until(tEnd, { pose: 'stand', heading: h, props: EM, sway: 6, seed: ry });
+  return { script: R, give };
+}
+/** a kohen with the fats of a few lambs: from the marble table up the ramp to the fire, and back (KP 1:14) */
+function altarTrip(P, t, tb, until) {
+  const x = (tb.min[0] + tb.max[0]) / 2, st = [x, tb.min[1] - 0.75, Z], a = P.altar, E = ['eimurim', null], c = clipMin('reach_table');
+  const S = S16(t - 0.6, [EAST - 0.6, 352, Z], 0, 'fats');
+  S.walkAt(t, [[EAST - 0.8, LANE - 1, Z], st], { props: null, wait: { pose: 'stand', heading: 300 } });
+  S.act(c * 0.4, { pose: 'reach_table', phase: [0, 0.4], heading: 0 });
+  const take = S.now();
+  S.act(c * 0.3, { pose: 'reach_table', phase: [0.7, 1], heading: 0, props: E });
+  S.walk([[EAST - 0.8, LANE - 0.6, Z], [EAST - 0.8, 302, Z], [234, 296, Z], [P.ramp.east + 3, P.ramp.foot - 2, Z], [P.ramp.east, P.ramp.foot - 0.6, Z], ...rampUp(P), [a.wk.E, a.wk.S + 0.3, a.ZT], [a.wk.E, a.greatFace[1], a.ZT]], { speed: 1.05, pose: 'carry_walk', props: E });
+  const toss = S.now();
+  S.once('toss', { face: [a.great.min[0] + 2, a.greatFace[1]], props: E, phase: [0, 0.5] });
+  S.once('toss', { face: [a.great.min[0] + 2, a.greatFace[1]], phase: [0.5, 1] });
+  S.walk([[a.wk.E, a.wk.S, a.ZT], [P.ramp.west + 4, P.ramp.head + 0.6, a.ZT], ...rampDown(P)], { speed: 1.1 });
+  S.walk([[P.ramp.east + 3.6, P.ramp.foot - 3.2, Z], [235.4, 296, Z], [EAST + 1, 302, Z], [EAST + 1, 352, Z]], { speed: 1.2 });
+  void until;
+  return { S, take, toss, x };
+}
+
+function planGroup(P, id, t0) {
+  const G = GROUPS[id], tEnd = t0 + G.open + 1.5, at0 = t0 - 2.6;
+  const rows = [
+    { x: 217, vessel: 'mizrak_silver' }, { x: 225, vessel: 'mizrak_gold' },
+  ].map((r) => new BowlRow(null, 0, { ...r, y0: P.altar.yesod.max[1] + 2.9, n: ROW_N, base: [P.altar.yesod.max[1] - 0.05, P.altar.yesod.max[2] - 0.1] }));
+  const visits = [], Ts = STATIONS.map(() => []);
+  for (let k = 0; ; k++) {
+    let any = false;
+    for (let s = 0; s < STATIONS.length; s++) {
+      const T = t0 + G.first + k * G.every + (s * G.every) / STATIONS.length;
+      if (T > t0 + G.last) continue;
+      any = true; Ts[s].push(T);
+      visits.push(visit(P, s, k, T, at0, tEnd + 3));
+    }
+    if (!any) break;
+  }
+  const recv = STATIONS.map((St, s) => receiver(St, rows[St.row], Ts[s], at0 + 0.5, tEnd));
+  rows.forEach((row, i) => row.setWaves(recv.flatMap((r, s) => (STATIONS[s].row === i ? r.give : []))));
+  // the kohanim with the fats: each takes what lies on one table since the last came
+  const trips = [], tables = [2, 6, 3, 5].map((i) => P.slaughter.tables[i]);
+  if (tables.every(Boolean)) {
+    for (let j = 0, t = t0 + G.first + 3.4; t < t0 + G.last + 3.6; j++, t += 0.8) trips.push({ ...altarTrip(P, t, tables[(j * 2 + (j >> 1)) % 4], tEnd), table: (j * 2 + (j >> 1)) % 4 });
+  }
+  const items = [];
+  for (const v of visits) for (const it of v.items) {
+    if (it.show[1] == null) { const tr = trips.find((q) => q.table === v.table && q.take > it.show[0] + 0.02); it.show = [it.show[0], tr ? tr.take : tEnd]; }
+    items.push(it);
+  }
+  for (const r of rows) items.push(...r.items(t0 + 200));
+  return { G, t0, rows, visits, recv, trips, items };
+}
+
+const groupPart = (id) => ({
+  lead: 2.6, lag: 1,
+  plan: ({ ctx }, ev) => planGroup(places(ctx), id, ev.t0),
+  update(k, m, S, ev) { updateGroup(k, m, S.plan, ev, k.shared()); },
+  hide: (k) => k.shared().free.hideAll(),
+});
+
+let SH = null;                      // the groups' figures: one set for the three (they never stand in the court together)
+function shared({ ctx, sim }) {
+  addFestivalPeople(ctx);
+  const D = songPlaces(ctx);
+  return {
+    D, free: new FreeProps(ctx), plan: null,
+    owners: sim.pool({ name: 'pesach-owners', role: 'israelite', count: STATIONS.length * TEAMS, seed: 0x9201, importance: 2, scale: 1 }),
+    fellows: sim.pool({ name: 'pesach-companions', role: 'israelite', count: STATIONS.length * TEAMS, seed: 0x9231, importance: 2, scale: 1 }),
+    lambs: sim.pool({ name: 'pesach-lambs', animal: 'lamb', count: STATIONS.length * TEAMS, seed: 0x9261, importance: 2 }),
+    row: sim.pool({ name: 'pesach-rows', role: 'kohen', count: ROW_N * 2, seed: 0x9281, importance: 3, scale: 1 }),
+    recv: sim.pool({ name: 'pesach-receivers', role: 'kohen', count: STATIONS.length, seed: 0x92a1, importance: 3, scale: 1 }),
+    fats: sim.pool({ name: 'pesach-fats', role: 'kohen', count: 6, seed: 0x92b1, importance: 2 }),
+    levites: sim.pool({ name: 'pesach-levites', role: 'levi', count: 12, seed: 0x92c1, importance: 2 }),
+    flutes: sim.pool({ name: 'pesach-flutes', role: 'levi', count: 2, seed: 0x92d1, importance: 2 }),
+    horns: sim.pool({ name: 'pesach-trumpets', role: 'kohen', count: 2, seed: 0x92e1, importance: 2 }),
+    crowds: [
+      new CourtCrowd(sim, 'israelSouth', { count: 56, seed: 60 }),
+      new CourtCrowd(sim, { min: [250.8, 349], max: [254.6, 386.5], z: EY, heading: 268, shared: true }, { count: 24, seed: 61 }),
+    ],
+    flocks: [
+      new CourtCrowd(sim, { min: [245, 266], max: [254, 310], z: EY, heading: 276 }, { count: 18, roles: { lamb: 1 }, seed: 62, room: false }),
+      new CourtCrowd(sim, { min: [250.4, 350], max: [254, 386], z: EY, heading: 268, shared: true }, { count: 8, roles: { lamb: 1 }, seed: 63, room: false }),
+    ],
+    come: new CourtCrowd(sim, 'nikanorIn', { count: 12, seed: 64, room: false }),
+    comeLambs: new CourtCrowd(sim, { min: [249, 327.2], max: [262, 333.8], z: EY, heading: 270, flow: true }, { count: 6, roles: { lamb: 1 }, seed: 65, room: false }),
+    go: new CourtCrowd(sim, { min: [245, 328.4], max: [259.6, 332.6], z: EY, heading: 90, flow: true }, { count: 12, roles: { israelite: 1 }, seed: 66, room: false, prop: 'pesach_pack', pose: 'carry_slain_walk' }),
+    fO: [], fH: [], fL: [], fR: [], fF: [], out: {}, out2: {},
+  };
+}
+
+function updateGroup(k, m, plan, ev, S) {
+  const { ctx, sim, t, say } = k, G = plan.G, D = S.D.duchan;
+  if (S.plan !== plan) { S.plan = plan; S.free.setPlan(plan.items); plan.rows.forEach((r, i) => { r.pool = S.row; r.first = i * ROW_N; }); }
+  // the people: they come in until the gates shut, stand with their lambs, and go out when they open
+  const inside = m < G.open + 1.2;
+  if (m < 1.45) { S.come.show('walk'); S.comeLambs.show('walk'); }
+  if (inside) { for (const c of S.crowds) if (G.people > 0.7 || c === S.crowds[1]) c.show('stand'); if (m < G.last) for (const f of S.flocks) if (G.people > 0.7 || f === S.flocks[1]) f.show('stand'); }
+  if (m > G.open + 0.3) S.go.show('carry_slain_walk');
+  // the rows and the four who receive
+  if (m > -1.5 && m < G.open + 1.3) {
+    for (const r of plan.rows) r.update(t);
+    runScripts(ctx, S.recv, plan.recv.map((r) => r.script), t, S.out, S.fR);
+  }
+  // the families
+  for (const v of plan.visits) {
+    if (t < v.O.t0 || t > v.tEnd) continue;
+    const i = v.slot, o = S.owners.slot(i), h = S.fellows.slot(i), l = S.lambs.slot(i);
+    applyFigure(o, evalScript(v.O, t, S.out, S.fO[i] ||= phaseFn(ctx, o)));
+    applyFigure(h, evalScript(v.H, t, S.out, S.fH[i] ||= phaseFn(ctx, h)));
+    const L = evalScript(v.L, t, S.out2, S.fL[i] ||= phaseFn(ctx, l));
+    if (L.vis) {
+      if (L.zx) l.place(L.X, L.Y, L.Z); else l.placeNear(L.X, L.Y, L.Z);
+      l.heading(L.h).pose(L.pose, L.ph).show();
+      setLead(l, t < v.lead[1] ? o : null);
+    }
+  }
+  plan.trips.forEach((q, j) => {
+    if (t < q.S.t0 || t > q.S.now()) return;
+    const f = S.fats.slot(j % 6);
+    applyFigure(f, evalScript(q.S, t, S.out, S.fF[j % 6] ||= phaseFn(ctx, f)));
+  });
+  S.free.update(t);
+  // the Levites on their platform, the flute before the altar (Arachin 2:3), two trumpets ⚙ place
+  const song = m > G.first - 0.4 && m < G.last + 1.2;
+  for (let i = 0; i < 12; i++) S.levites.slot(i).show().place(D.X, 330.5 + (i - 5.5) * 2.1 + (i < 6 ? -1.2 : 1.2), S.D.duchanZ(D.X)).heading(270).pose(song ? 'sing' : 'stand');
+  for (let i = 0; i < 2; i++) S.flutes.slot(i).show().place(D.efX - 2.2, 330.5 + (i ? 3.2 : -3.2), Z).heading(270).prop('chalil').pose(song ? 'play_chalil' : 'stand');
+  const blasts = [2.2, ...(G.second ? [G.second] : [])], blow = blasts.some((b) => m > b - 0.02 && m < b + 0.16);
+  for (let i = 0; i < 2; i++) S.horns.slot(i).show().place(D.efX - 1.6, 314 + i * 1.8, Z).heading(285).prop('trumpet').pose(blow ? 'blow_trumpet' : 'stand');
+  const e = ev.t0, id = ev.id;
+  blasts.forEach((b, i) => say(`${id}-blast-${i}`, e + b, [240, 315, Z], i ? null : TEXT.shut, { id: 'ep-group', dur: 8, range: 90, sound: ['trumpet-set', [D.efX - 1.6, 315, 18]] }));
+  say(`${id}-rows`, e + 4.6, [221, 350, Z], TEXT.rows, { id: 'ep-group', dur: 11, range: 60 });
+  say(`${id}-hallel`, e + 7, [240, 330, Z], TEXT.hallel, { id: 'ep-group', dur: 9, range: 60 });
+  say(`${id}-staff`, e + 10, [238, 378, Z], TEXT.staff, { id: 'ep-group', dur: 9, range: 40 });
+  for (let i = 0, n = Math.floor((G.last + 1 - G.first) / 0.22); i < n; i++) say(`${id}-flute-${i}`, e + G.first + i * 0.22, [240, 330.5, Z], null, { sound: ['chalil', [D.efX - 2.2, 330.5 + (i % 2 ? 3.2 : -3.2), 17]] });
+  for (let i = 0; i < 9; i++) say(`${id}-sheep-${i}`, e - 1.5 + i * 2.7, [246, 350 - (i % 3) * 30, EY], null, { sound: ['sheep', null, { kind: 'lamb' }] });
+  void sim;
+}
+
+// ---------------------------------------------------------------------------------------------- the way home
+const HOME = 22, HOME_EVERY = 0.12;
+/** down the fifteen steps and out through the women's court: a man with the offering on his back, his people with him */
+function homeWalk(i, P0) {
+  const y = 330.5 + ((i * 7) % 5 - 2) * 2.2, S = Script.from(P0, [250, 330.5 + (y - 330.5) * 0.5, EY], 90, 'home');
+  S.walk([[258, 330.5 + (y - 330.5) * 0.6, EY], [262, y, EY], [277.8, y, 6], [300, y, 6], [391, 330.5 + (y - 330.5) * 0.6, 6], [401.5, 330.5 + (y - 330.5) * 0.6, 6]], { speed: 1.12, pose: 'carry_shoulder_walk', props: ['pesach_pack', null] });
+  return S;
+}
+
+// ---------------------------------------------------------------------------------------------- the washing
+const FLOOR = { x: [199.4, 243.6], y: [264, 305] };
+
 export default festivalModule({
-  importance: 1,
-  bounds: [[230, 440, 0], [270, 480, 22]],
+  importance: 3,
+  bounds: [[195, 262, 0], [402, 400, 24]],
+  init: (k) => { k.shared = () => (SH ||= shared(k)); SH = null; k.shared(); return {}; },
   parts: {
     'ep-two-loaves': {
       lead: 230, lag: 0,                          // they lie there from the morning
       init: ({ ctx }) => ({ sets: LOAVES.map((at, i) => datedSet(ctx, `ep.loaf-${i}`, (b) => b.geo(loaf(...at), 'terrain_soil'))) }),
       plan: ({ z }) => ({ taken: [4, 5].map((h) => z.sunrise + (h * (z.sunset - z.sunrise)) / 12) }),
-      update({ ctx, t, say }, m, S) {
-        void ctx;
+      update({ t, say }, m, S) {
         S.plan.taken.forEach((tk, i) => {
           S.sets[i].show(since(t, tk) > 720);     // still before the minute it is taken
-          say(`ep-loaf-${i}`, tk + 0.02, [250, 480, 20], TEXT[i], { id: 'ep-loaf', dur: 9, range: 140 });
+          say(`ep-loaf-${i}`, tk + 0.02, [250, 480, 20], TEXT.loaves[i], { id: 'ep-loaf', dur: 9, range: 140 });
         });
       },
       hide: (k, S) => { for (const s of S.sets) s.show(false); },
     },
+    'ep-group-1': groupPart('ep-group-1'),
+    'ep-group-2': groupPart('ep-group-2'),
+    'ep-group-3': groupPart('ep-group-3'),
+    'ep-going-out': {
+      lead: 0, lag: 1,
+      init: ({ sim }) => ({
+        men: sim.pool({ name: 'pesach-home', role: 'israelite', count: HOME, seed: 0x9301, importance: 2 }),
+        kin: sim.pool({ name: 'pesach-home-kin', role: 'israelite', count: HOME >> 1, seed: 0x9331, importance: 1 }),
+        women: new CourtCrowd(sim, 'womenWest', { count: 24, roles: { woman: 5, child: 1.4 }, seed: 70 }), fns: [], fk: [], out: {},
+      }),
+      plan: (k, ev) => { const S = Array.from({ length: HOME }, (_, i) => homeWalk(i, 0)); return { S, L: S.map((s) => s.u), e: ev.t0, end: ev.t1 }; },
+      update({ ctx, t, say }, m, S) {
+        const cyc = HOME * HOME_EVERY;
+        S.women.show('stand');
+        for (let i = 0; i < HOME; i++) {
+          const u0 = m - 0.4 - i * HOME_EVERY;
+          if (u0 < 0) continue;
+          const u = u0 % cyc, slot = S.men.slot(i);
+          if (u > S.plan.L[i]) continue;
+          if (t > S.plan.end + 0.5) continue;
+          const o = evalScript(S.plan.S[i], u, S.out, S.fns[i] ||= phaseFn(ctx, slot));
+          applyFigure(slot, o);
+          if (i % 2) continue;
+          const kin = S.kin.slot(i >> 1);           // one of his company beside him
+          kin.show().placeNear(o.X - 0.9, o.Y + 1.7, o.Z).heading(o.h).pose('walk', o.ph);
+        }
+        say('ep-out', S.plan.e + 1.2, [300, 330, 6], TEXT.out, { id: 'ep-out', dur: 9, range: 80 });
+      },
+    },
+    'ep-washing': {
+      lead: 0.5, lag: 1,
+      init: ({ ctx, sim }) => ({
+        // the sheet of water: squares of the floor, lying one after another from the channel outward
+        sheets: Array.from({ length: 12 }, (_, i) => datedSet(ctx, `ep.wash-${i}`, (b) => {
+          const X = FLOOR.x[0] + ((i % 4) * (FLOOR.x[1] - FLOOR.x[0])) / 4, Y = FLOOR.y[0] + (Math.floor(i / 4) * (FLOOR.y[1] - FLOOR.y[0])) / 3;
+          b.box([X, Y, Z - 0.05], [X + (FLOOR.x[1] - FLOOR.x[0]) / 4, Y + (FLOOR.y[1] - FLOOR.y[0]) / 3, Z], 'water');
+        })),
+        men: sim.pool({ name: 'pesach-wash', role: 'kohen', count: 6, seed: 0x9361, importance: 3, avnet: false }), fns: [], out: {},
+      }),
+      plan: ({ ctx }, ev) => {
+        void ctx;
+        const e = ev.t0, at = [212.9, 266.4, Z], S = [];
+        // one at the outlet: he stops it, waits, and opens it again
+        const A = S16(e - 0.4, [226, 270, Z], 270, 'outlet').walkAt(e + 0.9, [at]);
+        A.once('reach_down', { heading: 270, tempo: 0.4 }); A.until(e + 13.9, { pose: 'stand', heading: 330, sway: 12, seed: 3 });
+        A.once('reach_down', { heading: 270, tempo: 0.4 }); A.until(ev.t1 + 1, { pose: 'stand', heading: 40, sway: 10, seed: 4 });
+        S.push(A);
+        // the others go about in the water and look to the floor ⚙
+        for (let i = 0; i < 5; i++) {
+          const q = [204 + i * 8.4, 272 + (i % 2) * 10], B = S16(e - 0.4, [q[0], q[1], Z], 200 + i * 40, 'wash');
+          B.until(e + 2 + i * 0.4, { pose: 'stand', heading: 230, sway: 14, seed: i });
+          for (let n = 0; B.now() < ev.t1; n++) { const d = [[4, 3], [1, 9], [-4, 5], [0, 0]][n % 4]; B.walk([[clampX(q[0] + d[0]), q[1] + d[1], Z]], { speed: 0.55 }); B.act(0.5, { pose: 'stand', heading: (n * 97 + i * 50) % 360, sway: 10, seed: i + n }); }
+          S.push(B);
+        }
+        return { S, e };
+      },
+      update({ ctx, t, say }, m, S) {
+        runScripts(ctx, S.men, S.plan.S, t, S.out, S.fns);
+        // it rises over the stones in 8 minutes and is gone in 4: a finger's depth ⚙
+        S.sheets.forEach((s, i) => {
+          const d = i / 12, up = Math.min(1, Math.max(0, (m - 2 - d * 5) / 3)), dn = Math.min(1, Math.max(0, (m - 14 - (1 - d) * 2) / 2)), q = up * (1 - dn);
+          s.show(q > 0.002);
+          if (q > 0.002) { s.group.position.y = (0.012 + 0.05 * (q - 1)) * AMAH + q * 0.012; s.moved(); }
+        });
+        say('ep-wash-stop', S.plan.e + 1.1, [212, 268, Z], TEXT.stop, { id: 'ep-wash', dur: 8, range: 60 });
+        say('ep-wash-open', S.plan.e + 14, [212, 268, Z], TEXT.open, { id: 'ep-wash', dur: 8, range: 60 });
+      },
+      hide: (k, S) => { for (const s of S.sheets) s.show(false); },
+    },
   },
 });
+const clampX = (x) => Math.min(242, Math.max(203, x));
+void SPEED; void AREAS;
