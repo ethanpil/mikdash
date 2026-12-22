@@ -670,7 +670,7 @@ export function limbsUp(P, plan, scripts, order, times, from, into) {
     const at = [A.great.min[0] + 0.9 + (n % 5) * 1.15, A.great.min[1] - 1.1, ZT];
     s.walk([[ex, y1, R.kevZ(y1)], [ex, R.head - 0.8, R.kevZ(R.head - 0.8)], [ex, R.head + 0.6, ZT], [Math.max(ex + 1, at[0] - 1.2), A.wk.S + 0.6, ZT], at], { speed: SPEED.ramp, pose: walkPose, props });
     s.act(0.06, { pose: c.pose, heading: 0, props });
-    // put on the fire with a throw (Tamid 7:3 "zorkan"; Zevachim 62b): out of his hands at lib/throw.js RELEASE
+    // put on the fire with a throw (Tamid 7:3 "zorkan"; Zevachim 62b): out of his hands at lib/throw.js LET_GO
     s.once('toss', { heading: 0, props });
     tossAt[k] = s.thrown[s.thrown.length - 1].t;
     s.act(0.05, { pose: 'stand', heading: 0, props: leftIn(c) });

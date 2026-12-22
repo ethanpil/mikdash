@@ -5,7 +5,7 @@ import { baseProp, landing, RELEASE } from '../../people/contents.js';
 import { HUMAN_CLIPS } from '../../people/clips.js';
 import { SITE } from '../../data/site.js';
 import { clamp } from './core.js';
-import { RELEASE as LETGO, emptied } from './throw.js';
+import { LET_GO, emptied } from './throw.js';
 
 const LIMB = /^(limb|entrails|eimurim|solet$|chavitin$)/, LONG = /^(log|gizrin|branch|fork|magrefah|torch|shovel)/;
 const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|fork)$/.test(n || '') ? '_tool' : '');
@@ -28,7 +28,7 @@ export function gesturePhase(pose, a, b, elMin, dMin) {
   if (!GESTURE.has(pose)) return even;
   const own = Math.abs(b - a) / (HUMAN_CLIPS[pose].rate * 60) * 1.12;
   if (!(dMin > own * 1.05)) return even;
-  const r = RELEASE[pose]?.at[0] ?? (pose[0] === 'r' ? 0.55 : 0.5), f = clamp((r - a) / (b - a || 1));
+  const r = RELEASE[pose]?.at[0] ?? (pose[0] === 'r' ? 0.55 : CAST.test(pose) ? LET_GO : 0.5), f = clamp((r - a) / (b - a || 1));
   return a + (b - a) * clamp((elMin - f * (dMin - own)) / own);
 }
 
@@ -104,7 +104,7 @@ export function fitVessels(views, alt = SITE.elements['altar.yesod'].box) {
   }
   for (const v of views) {
     if (v.pose === 'throw' && v.r && !/^(mizrak|bowl|bazach|kuz|cup)/.test(v.r)) v.pose = 'toss';     // no vessel: cast off the palms
-    if (CAST.test(v.pose) && (v.r || v.l) && !(v.b <= LETGO + 1e-6) && !(v.a >= LETGO - 1e-6)) v.drop = { ph: LETGO, r: dishLeft(v.r), l: null };
+    if (CAST.test(v.pose) && (v.r || v.l) && !(v.b <= LET_GO + 1e-6) && !(v.a >= LET_GO - 1e-6)) v.drop = { ph: LET_GO, r: dishLeft(v.r), l: null };
   }
   return views;
 }

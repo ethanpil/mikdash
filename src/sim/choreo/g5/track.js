@@ -3,7 +3,7 @@
 // pure function of the sim time t. Times are minutes on the civil clock (no midnight wrap: the stream runs by day).
 import { SitePath } from '../../lib/path.js';
 import { dressSteps, partPhase } from '../../lib/hands.js';
-import { RELEASE, burns, emptied } from '../../lib/throw.js';
+import { LET_GO, burns, emptied } from '../../lib/throw.js';
 
 export const HOLD = 0, WALK = 1, CARRIED = 2;
 const AM = 0.48;
@@ -57,9 +57,9 @@ export class Track {
     // thrown on the fire: his hands are empty from the moment it leaves them (lib/throw.js)
     if ((o.pose === 'toss' || o.pose === 'throw') && o.ph?.k === 'one' && !o.done && (burns(o.prop) || burns(o.prop2))) {
       const d = t1 - this.t, props = [o.prop ?? null, o.prop2 ?? null];
-      this.hold(this.t + d * RELEASE, { ...o, ph: one(0, d), done: true });
+      this.hold(this.t + d * LET_GO, { ...o, ph: one(0, d), done: true });
       (this.thrown ||= []).push({ t: this.t, at: p.slice(), h, pose: o.pose, props, n: this.thrown?.length || 0 });
-      return this.hold(t1, { ...o, ph: one(-d * RELEASE, d * (1 - RELEASE)), prop: emptied(props[0]), prop2: emptied(props[1]), done: true });
+      return this.hold(t1, { ...o, ph: one(-d * LET_GO, d * (1 - LET_GO)), prop: emptied(props[0]), prop2: emptied(props[1]), done: true });
     }
     this.segs.push({ kind: HOLD, t0: this.t, t1, X: p[0], Y: p[1], Z: p[2], near: o.near ?? isNear(p[2]), h, pose: o.pose || 'stand', ph: o.ph,
       prop: o.prop ?? null, hand: o.hand || 'right', prop2: o.prop2 ?? null, lead: o.lead ?? null });

@@ -1,8 +1,8 @@
 // Thrown on the altar's fire (Tamid 7:3 "zorkan"): what a kohen throws leaves his hands part way through the movement, and
 // from that moment it is the fire's (world/altar/burning.js, ctx.altarFire.lay). The choreographies' timelines (g2/lib.js
-// Script, g5/track.js Track) split a 'toss' or 'throw' of something that burns at RELEASE, empty his hands from there — the
+// Script, g5/track.js Track) split a 'toss' or 'throw' of something that burns at LET_GO, empty his hands from there — the
 // vessel it was in stays — and note the throw in `.thrown`; thrownItems() makes the fire's list of them.
-export const RELEASE = 0.5625;
+export const LET_GO = 0.5625;
 const BURNS = /^(limb|bird|dove|solet|eimurim|entrails|bull_|chavitin)/;
 const VESSEL = /^(solet|eimurim|eimurim_goat|entrails_bazach|chavitin)(:|$)/;
 /** does a hand's prop go on the fire? (not the mizrak whose blood is thrown on the wall) */

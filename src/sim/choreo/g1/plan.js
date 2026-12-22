@@ -11,7 +11,7 @@
 //
 // Sources: Middot 1:6–9; Tamid 1:1–3; Rambam BhB 8:5–7, 8:11–12; Yoma 22a, 25a. Minutes and spots: reconstruction ⚙.
 import { nightFork, toolStand, TOOL_H, takenOut, clearOut } from './forks.js';
-import { RELEASE } from '../../lib/throw.js';
+import { LET_GO } from '../../lib/throw.js';
 import { wrap, span, rand, clamp } from '../../lib/core.js';
 import { CUE_LEAD } from '../../lib/cue.js';
 import { restOf } from '../../lib/hands.js';
@@ -1405,9 +1405,9 @@ function limbTrip(tr, A, jb, out) {
   // limb was thrown from station 2's own spot) ⚙
   tr.walk([[A.xE - 1, s[1] + 0.6, A.rampZ(s[1] + 0.6)], A.upTop, [A.g.max[0] + 1.1, A.gy - 0.55, A.Zt]], { speed: WALK * 0.9, pose: 'carry_limbs_walk', prop: name });
   tr.hold(0.04, { h: 270, pose: 'carry_limbs', prop: name });
-  tr.hold(0.07, { h: 270, pose: 'toss', phase: (l, d) => RELEASE * clamp(l / d), props: [name, null] });
+  tr.hold(0.07, { h: 270, pose: 'toss', phase: (l, d) => LET_GO * clamp(l / d), props: [name, null] });
   const tToss = tr.now();
-  tr.hold(0.07, { h: 270, pose: 'toss', phase: (l, d) => RELEASE + (1 - RELEASE) * clamp(l / d) });
+  tr.hold(0.07, { h: 270, pose: 'toss', phase: (l, d) => LET_GO + (1 - LET_GO) * clamp(l / d) });
   const rec = out.stack.find((x) => x.at === s && x.until == null);
   if (rec) rec.until = tPick;
   out.pile.push({ name, near: A.onPile[jb.pile.idx], from: [A.g.max[0] + 0.3, A.gy - 0.55, A.Zt + 2.65], h: 270, t: tToss, persist: jb.pile.persist });
@@ -1435,9 +1435,9 @@ function springTrip(tr, A, out) {
   const tPick = tr.now();
   tr.hold(0.1, { face: at, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d), prop: 'limb_foreleg' });
   tr.hold(0.04, { h: 225, pose: 'carry_limbs', prop: 'limb_foreleg' });
-  tr.hold(0.07, { h: 225, pose: 'toss', phase: (l, d) => RELEASE * clamp(l / d), props: ['limb_foreleg', null] });
+  tr.hold(0.07, { h: 225, pose: 'toss', phase: (l, d) => LET_GO * clamp(l / d), props: ['limb_foreleg', null] });
   const tToss = tr.now();
-  tr.hold(0.07, { h: 225, pose: 'toss', phase: (l, d) => RELEASE + (1 - RELEASE) * clamp(l / d) });
+  tr.hold(0.07, { h: 225, pose: 'toss', phase: (l, d) => LET_GO + (1 - LET_GO) * clamp(l / d) });
   out.stack.push({ name: 'limb_foreleg', at: [at[0], at[1], at[2]], h: 110, from: t0, until: tPick });
   out.pile.push({ name: 'limb_foreleg', near: A.onPile[7], from: [at[0] - 1.6, at[1] - 0.8, A.Zt + 2.65], h: 225, t: tToss });
   out.spring = { t: t0, tPick, tToss, at };

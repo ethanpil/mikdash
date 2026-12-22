@@ -9,7 +9,7 @@
 //
 // FreeProps are vessels, limbs, logs and carcass states standing free in the world (people.spawnProp), each with a
 // visibility window and keyframed positions. The altar fires this group drives are shared wants (sim.fireWant).
-import { RELEASE, burns, emptied } from '../../lib/throw.js';
+import { LET_GO, burns, emptied } from '../../lib/throw.js';
 import { SitePath } from '../../lib/path.js';
 import { clamp, since, within, wrap, rand, smooth } from '../../lib/core.js';
 import { m2w, AMAH } from '../../../core/units.js';
@@ -113,9 +113,9 @@ export class Script {
     // thrown on the fire: his hands are empty from the moment it leaves them (lib/throw.js)
     if (opts.pose === 'toss' && opts.phase?.[0] === 0 && opts.phase[1] === 1 && opts.props?.some(burns)) {
       const { face, ...o } = opts, half = (a, b, props) => this.act(min * (b - a), { ...o, heading: h, phase: [a, b], props });
-      half(0, RELEASE, opts.props);
+      half(0, LET_GO, opts.props);
       (this.thrown ||= []).push({ t: this.now(), at: this.cur.slice(), h, pose: 'toss', props: opts.props });
-      return half(RELEASE, 1, opts.props.map(emptied));
+      return half(LET_GO, 1, opts.props.map(emptied));
     }
     const st = { kind: 'act', d: min, pos: this.cur.slice(), pose: handPose(opts.pose || 'stand', opts.phase, opts.table ? 2 : (opts.face?.[2] ?? NaN) - this.cur[2]), phase: opts.phase ?? null, h, props: opts.props || null,
       sway: opts.sway ?? 0, seed: opts.seed ?? 0, turn: opts.turn ?? TURN, zx: !!(opts.zExact ?? this.exactZ) };
