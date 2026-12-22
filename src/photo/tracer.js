@@ -58,6 +58,8 @@ export class PhotoTracer {
     this.count = 0;                // finished passes
     this.tile = 2;                 // index into TILES
     this.batch = 2;                // draw calls handed over at once
+    this.beat = 17;                // ms between looks at the fence (tick)
+    this.ticked = 0;
     this.bounces = BOUNCES;
     this.fence = null;
     this.work = null;
@@ -240,13 +242,17 @@ export class PhotoTracer {
    */
   tick() {
     const gl = this.gl, now = performance.now();
+    // the display's own beat (the shortest gap of late; at most 30 ms): a fence is only looked at once a beat, so work done
+    // by the first look may have taken any part of it, and a 30 or 50 Hz display must not read as a slow GPU
+    this.beat = Math.min(this.beat * 1.01, 30, Math.max(4, now - this.ticked));
+    this.ticked = now;
     if (this.fence) {
       const s = gl.clientWaitSync(this.fence, 0, 0);
       if (s === gl.TIMEOUT_EXPIRED) return false;
       gl.deleteSync(this.fence);
       this.fence = null;
       const ms = now - this.sent;
-      if (ms < FRAME_MS * 0.7) this.batch = Math.min(64, this.batch + Math.max(1, this.batch >> 1));
+      if (ms < Math.max(FRAME_MS * 0.7, this.beat * 1.2)) this.batch = Math.min(64, this.batch + Math.max(1, this.batch >> 1));
       else if (ms > FRAME_MS * 1.5) this.batch = Math.max(1, Math.floor((this.batch * FRAME_MS) / ms));
       this.ms = ms;
     }
@@ -365,7 +371,9 @@ export class PhotoTracer {
         this.walk = this.meter(input.texture);
         g.autoClear = auto;
       };
-      try { pipeline.updateFrame(); pipeline.render(0); } finally {
+      const { shadows } = ctx.post; // (cascades: their sun stands in for env's while a frame is drawn, render/index.js)
+      const frame = () => { pipeline.updateFrame(); pipeline.render(0); };
+      try { if (shadows) shadows.withFrameLights(frame); else frame(); } finally {
         if (own) pass.render = own; else delete pass.render;
         this.hook();
       }
@@ -409,6 +417,14 @@ export class PhotoTracer {
     const { pipeline } = this.ctx.post;
     pipeline.updateFrame();
     pipeline.render(0);
+    // the flames' pass leaves its mask in the alpha channel: a saved picture must be opaque
+    const { gl } = this, mask = gl.getParameter(gl.COLOR_WRITEMASK), clear = gl.getParameter(gl.COLOR_CLEAR_VALUE);
+    this.renderer.setRenderTarget(null);
+    gl.colorMask(false, false, false, true);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.colorMask(...mask);
+    gl.clearColor(...clear);
   }
 
   dispose() {

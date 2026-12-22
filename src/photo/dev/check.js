@@ -111,7 +111,11 @@ window.checks = {
   east: () => shoot({ sky: 1, east: true, eye: [0, 1, 6], look: [0, 1, 0], build(s) { const b = new Mesh(new BoxGeometry(2, 2, 2), std(0.5)); b.position.y = 1; b.rotation.y = Math.PI / 4; s.add(b); } }, 32,
     { toEast: [0.56, 0.5], toWest: [0.44, 0.5] }),
   lamp: () => shoot({ fires: [{ cd: 300, size: 0.5, pos: [0, 30, 0] }, { cd: 1, size: 0.05, pos: [0, 2, 0] }], eye: [0, 3, 5], look: [0, 0, 0], build(s) { plane(s, std(0.5)); const b = new Mesh(new BoxGeometry(8, 0.2, 8), std(0)); b.position.y = 25; s.add(b); } }, 64, { under: [0.5, 0.5] }),
-  room: () => shoot({ sky: 100, sun: 100, sunDir: [0.3, 1, 0.2], eye: [0, 1.5, 0], look: [1, 1, -2], build(s) { const b = new Mesh(new BoxGeometry(8, 3, 8), std(0.8, 1, 0, { side: BackSide })); b.position.y = 1.5; s.add(b); } }, 16,
+  room: () => shoot({ sky: 100, sun: 100, sunDir: [0.3, 1, 0.2], eye: [0, 1.5, 0], look: [1, 1, -2], build(s) {
+    const m = std(0.8, 1, 0, { side: BackSide });          // solid, with something else than opacity in its alpha, as the masonry has
+    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a = 0.3;'); };
+    m.customProgramCacheKey = () => 'alpha';
+    const b = new Mesh(new BoxGeometry(8, 3, 8), m); b.position.y = 1.5; s.add(b); } }, 16,
     { wall: [0.5, 0.5], corner: [0.2, 0.2] }),
   shader: () => shoot({ sky: 1, eye: [0, 2, 7], look: [0, 0.8, 0], build(s) {
     const m = std(1);

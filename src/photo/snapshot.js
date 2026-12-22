@@ -52,6 +52,7 @@ layout(location = 1) out highp vec4 phO1;
 layout(location = 2) out highp vec4 phO2;
 layout(location = 3) out highp vec4 phO3;
 uniform float phG;
+float phCut = 1.0;
 vec4 phTex( sampler2D s, vec2 u ) { return textureGrad( s, u, dFdx( u ) + phG, dFdy( u ) + phG ); }
 vec4 phTex( sampler2D s, vec2 u, float b ) { return textureGrad( s, u, ( dFdx( u ) + phG ) * exp2( b ), ( dFdy( u ) + phG ) * exp2( b ) ); }
 float phOk( float x, float other ) { return x >= 0.0 ? min( x, 1.0 ) : x < 0.0 ? 0.0 : other; }
@@ -74,7 +75,7 @@ const FRAG_END = `
   vec3 phC = vec3( phOk( diffuseColor.r, 0.3 ), phOk( diffuseColor.g, 0.3 ), phOk( diffuseColor.b, 0.3 ) );
   float phR = phOk( roughnessFactor, 1.0 ), phM = phOk( metalnessFactor, 0.0 );
   if ( phG > 0.5 ) {
-    gl_FragColor = vec4( phP, 1.0 + floor( phR * 63.0 + 0.5 ) + 64.0 * floor( clamp( diffuseColor.a, 0.0, 1.0 ) * 63.0 + 0.5 ) );
+    gl_FragColor = vec4( phP, 1.0 + floor( phR * 63.0 + 0.5 ) + 64.0 * floor( clamp( PH_ALPHA * phCut, 0.0, 1.0 ) * 63.0 + 0.5 ) );
     phO1 = vec4( phC, phM );
     phO2 = phO3 = vec4( 0.0 );
   } else {
@@ -103,7 +104,7 @@ export function surfaceMaterial(live, uniforms) {
   const m = Object.create(live);
   Object.assign(m, { _listeners: undefined, fog: false, blending: NoBlending, transparent: false, dithering: false, depthTest: true, depthWrite: true, envMap: null, polygonOffset: false });
   Object.defineProperty(m, 'id', { value: ++ids });
-  m.customProgramCacheKey = () => `${live.customProgramCacheKey.call(live)}|photo`;
+  m.customProgramCacheKey = () => `${live.customProgramCacheKey.call(live)}|photo${live.transparent || live.alphaTest > 0 || live.alphaHash ? 'a' : ''}`;
   m.onBeforeCompile = (shader, renderer) => {
     shader.fragmentShader = drop(shader.fragmentShader, DROP);
     live.onBeforeCompile.call(live, shader, renderer);
@@ -112,11 +113,14 @@ export function surfaceMaterial(live, uniforms) {
     if (at < 0 || !vs.includes('mvPosition')) throw new Error(`photo: unexpected shader (${live.name || live.type})`);
     vs = vs.replace('#include <shadowmap_pars_vertex>', '').replace('#include <shadowmap_vertex>', '');
     vs = VERT_PARS + vs.slice(0, vs.lastIndexOf('}')) + VERT_END + '}\n';
-    // (a cut-out leaf keeps its vertices while capturing: its mean opacity becomes the triangle's)
+    // (a cut-out leaf keeps its vertices while capturing: its mean opacity becomes the triangle's. A vertex the live shader
+    // drops, by a hair shell's locks or a figure's dithered fade, counts as open, so its triangle lets that share of light by)
     fs = fs.slice(0, at).replace('#include <alphatest_fragment>', '#ifdef USE_ALPHATEST\n if ( phG < 0.5 && diffuseColor.a < alphaTest ) discard;\n#endif')
-      .replace('#include <alphahash_fragment>', '').replace(/\bdiscard\s*;/g, '{ if ( phG < 0.5 ) discard; }');
+      .replace('#include <alphahash_fragment>', '').replace(/\bdiscard\s*;/g, '{ if ( phG < 0.5 ) discard; else phCut = 0.0; }');
     shader.vertexShader = vs;
-    shader.fragmentShader = FRAG_PARS + fs + FRAG_END;
+    // (a solid material's alpha is not its opacity: the masonry keeps its joints' distance there)
+    const sheer = live.transparent || live.alphaTest > 0 || live.alphaHash;
+    shader.fragmentShader = `#define PH_ALPHA ${sheer ? 'diffuseColor.a' : '1.0'}\n${FRAG_PARS}${fs}${FRAG_END}`;
     Object.assign(shader.uniforms, uniforms);
   };
   return m;

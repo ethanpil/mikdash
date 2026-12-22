@@ -44,9 +44,8 @@ async function run(ctx) {
   const left = new Promise((r) => signal.addEventListener('abort', r));
   let tracer = null;
 
-  // the moment stands still: no updates, no frames (the loop's clock starts afresh in engine.start)
-  engine.stop();
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch { /* not locked */ }
+  const input = ctx.player?._input?.enabled;       // (the Menu or the welcome may hold part of it off)
   ctx.player?.setInputEnabled?.(false);
   ctx.bus.emit('photo:open', session);
   const ui = createOverlay({ onBack: () => leave.abort(), onSave: () => save() });
@@ -155,6 +154,14 @@ async function run(ctx) {
 
   try {
     const no = photoObstacle(ctx);
+    // the walls and buildings that a boot shows only later (main.js, the deferred materials) belong in the picture
+    if (!no && ctx.photo?.settled) {
+      ui.say(S.reading);
+      await Promise.race([ctx.photo.settled, left]);
+      signal.throwIfAborted();
+    }
+    // the moment stands still: no updates, no frames (the loop's clock starts afresh in engine.start)
+    engine.stop();
     if (no) { ui.message(S[no]); await left; } else await make();
   } catch (e) {
     if (!signal.aborted) {
@@ -171,7 +178,7 @@ async function run(ctx) {
     ui.close();
     delete session.tracer;
     if (ctx.photo) ctx.photo.session = null;
-    ctx.player?.setInputEnabled?.(true);
+    ctx.player?.setInputEnabled?.(input && typeof input === 'object' ? input : true);
     if (!engine.lost) {
       if (was) {
         renderer.setPixelRatio(engine.pixelRatio * adaptive.scale);

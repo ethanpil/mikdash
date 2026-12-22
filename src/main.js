@@ -368,7 +368,7 @@ async function boot() {
   ctx.saver = createSaver(ctx); // frame cap, battery saver
   ctx.bus.emit('firstFrame', ctx);
   // photo mode (src/photo, loaded only when opened); ?photo=1 opens it once the view has settled
-  ctx.photo = { get available() { return !!ctx.quality.photo; }, open: () => import('./photo/index.js').then((m) => m.openPhoto(ctx)) };
+  ctx.photo = { get available() { return !!ctx.quality.photo; }, open: () => import('./photo/index.js').then((m) => m.openPhoto(ctx)), settled: null };
   if (params.raw.get('photo') === '1' && !params.shot) setTimeout(() => ctx.photo.open(), SETTLE_MS);
   // gate-core: the deferred world materials, each shown once linked (render/warmup.js compileLater), queued ahead of the
   // people's variants, which 'warmup:issued' starts (people/index.js). In play, SETTLE_MS after the first frame: the
@@ -400,6 +400,7 @@ async function boot() {
     resolve(deferred.size ? warmDeferred(ctx, deferred, around) : 0);
     ctx.bus.emit('warmup:issued', ctx);
   }, params.shot ? 0 : SETTLE_MS));
+  ctx.photo.settled = later;
   later.then(() => {
     mark('shown');
     // (profiling, tools/warmup-check.mjs) bootTimes.drained: since then the background queue has been empty and every
