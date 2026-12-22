@@ -17,7 +17,9 @@
 // Times are fractions of the schedule's windows; ⚙ = staging (logged in docs/decisions/choreo-g2-altar.md).
 // Every Script here stands at its authored Z (Script.exact): the pavement, the ramp's slope and the altar top are
 // exact; legs over stairs (the Ulam's steps, the duchan) query the floor.
-import { Script, jit, SPEED, wrap, since, walkMin, seedFrom } from './lib.js';
+import { Script, jit, SPEED, wrap, since, walkMin, seedFrom, landMin, ahead } from './lib.js';
+import { altarCorner, southernYesod, markItems, thrown } from './blood.js';
+import { landing } from '../../../people/contents.js';
 import { rampUp, rampDown, circuit } from './places.js';
 import { AMAH } from '../../../core/units.js';
 
@@ -217,7 +219,8 @@ export function buildTamid(ctx, P, cfg) {
   const [fl0, fl1] = W.flay;
   const tBind = s0 - 4.0;
   // the cut inside the slaughter window but late enough that the blood is not held for long before its window ⚙
-  const tCut = s0 + Math.max(0.6, Math.min(1.6, s1 - s0 - 1.6));
+  // (16 s to receive and a short walk to the corner; the slaughter's own window ends before then)
+  const tCut = Math.max(s0 + 0.6, Math.min(b0 - 0.35, s1 - 0.4));
   const tStruggle = tCut - 0.25;
   t.water = [w0, w1]; t.bind = tBind; t.tCut = tCut;
   const S = S0(w0 - 5.2, 'slaughterer');
@@ -273,38 +276,48 @@ export function buildTamid(ctx, P, cfg) {
   use.mizrak_silver.push([Rr.now(), null]);
   const MZ = ['mizrak_silver', null];
   Rr.act(0.08, { pose: 'bow', phase: [0.7, 1], face: VT.mizrak_silver, props: MZ });
-  const rStand = [ring[0] + 0.35, ring[1] - 0.95, Z];      // at the neck, south-east of it ⚙
-  Rr.walk([[VT.stand[0] - 1.5, VT.stand[1] + 0.4, Z], [gapX, 376.2, Z], [gapX, 371, Z], [ring[0] + 2.4, ring[1] - 1.2, Z], rStand], { speed: SPEED.walk, props: MZ });
-  Rr.until(tCut - 0.05, { pose: 'stand', face: lambSpot, props: MZ, sway: 6, seed: SEED + 11 });
-  // "the slaughterer slaughtered and the receiver received" (Tamid 4:1)
-  Rr.act(0.9, { pose: 'receive', heading: 330, props: MZ });
+  // at its throat: it lies with its face and legs to the west, so on that side, south of the legs; the animal's rig
+  // has the throat at lambSpot + (−0.9, −0.9), a cubit's half over the floor ⚙
+  const neck = [lambSpot[0] - 0.86, lambSpot[1] - 0.92, Z + 0.5], recvH = 62;
+  const rStand = ahead([neck[0] - 0.36, neck[1] - 0.2, Z], recvH + 180, 0.44, 0, Z);
+  Rr.walk([[VT.stand[0] - 1.5, VT.stand[1] + 0.4, Z], [gapX, 376.2, Z], [gapX, 371, Z], [ring[0] + 2.8, ring[1] - 0.6, Z], [ring[0] - 0.2, ring[1] - 2.3, Z], rStand], { speed: SPEED.walk, props: MZ });
+  Rr.until(tCut - 0.12, { pose: 'stand', face: lambSpot, props: MZ, sway: 6, seed: SEED + 11 });
+  // "the slaughterer slaughtered and the receiver received" (Tamid 4:1): the basin in his right hand under the neck ⚙
+  const RECV = 16 / 60;
+  Rr.act(tCut + 0.12 - Rr.now(), { pose: 'receive', phase: 0, heading: recvH, props: MZ });
+  Rr.act(RECV, { pose: 'receive', phase: [0, 1], heading: recvH, props: [landing('mizrak_silver:blood/0>0.8', neck[0], neck[1], neck[2]), null] });
+  t.received = [Rr.now() - RECV, Rr.now()];
+  const full = ['mizrak_silver:blood/0.8', null], half = ['mizrak_silver:blood/0.55', null], rest = ['mizrak_silver:blood/0.3', null];
   // to the NE corner at once, and ready there as the blood's window opens (the schedule leaves a gap ⚙)
-  const ne = [A.yesod.max[0] + 0.55, A.yesod.max[1] + 0.55, Z];
-  const neFace = [A.yesod.max[0] - 0.5, A.yesod.max[1] - 0.5];
-  Rr.walk([[ring[0] + 4, ring[1] - 4, Z], ne], { speed: SPEED.slow, props: MZ });
-  const tNE = Math.max(Rr.now() + 0.25, b0 + 0.3);
-  Rr.until(tNE - 0.2, { pose: 'stand', face: neFace, props: MZ, sway: 3, seed: SEED + 12 });
+  const ne = altarCorner(A, 'ne', Z), sw = altarCorner(A, 'sw', Z), ys = southernYesod(A, Z);
+  const cast = (c, f0, f1, props) => {
+    const u = Rr.now();
+    Rr.once('throw', { face: c.face, props: [thrown('mizrak_silver', f0, f1, c.at), null] });
+    items.push(...markItems(c.marks, false, u + landMin('throw', 0.8), u + 720));
+    Rr.act(2.2 / 60, { pose: 'stand', face: c.face, props });
+    return u;
+  };
+  Rr.walk([[ring[0] - 0.2, ring[1] - 2.3, Z], [ring[0] + 4, ring[1] - 4, Z], ne.stand], { speed: SPEED.slow, props: full });
+  const tNE = Math.max(Rr.now() + 0.2, b0 + 0.3);
+  Rr.until(tNE, { pose: 'stand', face: ne.face, props: full, sway: 3, seed: SEED + 12 });
   // the NE corner: toward the east and the north, below the red line (Tamid 4:1; Middot 3:1)
-  t.throw1 = Rr.now() + 0.2;
-  Rr.act(0.45, { pose: 'throw', phase: [0, 1], face: neFace, props: MZ });
-  Rr.act(0.25, { pose: 'stand', face: neFace, props: MZ });
+  t.throw1 = cast(ne, 0.8, 0.55, half);
   // round the north and the west of the altar to the SW corner: toward the west and the south
-  const swC = [A.yesod.min[0] - 0.35, A.yesod.min[1] - 0.25, Z];
-  const swFace = [A.yesod.min[0] + 0.5, A.yesod.min[1] + 0.5];
-  Rr.walk([[A.yesod.max[0] - 1, A.yesod.max[1] + 1.5, Z], [P.apronX, A.yesod.max[1] + 0.6, Z], [P.apronX, 321, Z], [199.6, 309.2, Z], [200.3, 306.4, Z], swC], { speed: 0.85, props: MZ });
-  Rr.act(0.1, { pose: 'stand', face: swFace, props: MZ });
-  t.throw2 = Rr.now() + 0.2;
-  Rr.act(0.45, { pose: 'throw', phase: [0, 1], face: swFace, props: MZ });
-  // the rest poured out on the southern yesod (Tamid 4:1)
-  const pourFace = [A.yesod.min[0] + 1.4, A.yesod.min[1] + 0.5];
-  Rr.act(0.2, { pose: 'stand', face: pourFace, props: MZ });
-  t.pour = Rr.now() + 0.25;
-  Rr.act(0.5, { pose: 'pour', phase: [0, 1], face: pourFace, props: MZ });
+  Rr.walk([[A.yesod.max[0] - 1, A.yesod.max[1] + 1.7, Z], [P.apronX, A.yesod.max[1] + 0.8, Z], [P.apronX, 321, Z], [199.6, 309.2, Z], sw.stand], { speed: 0.85, props: half });
+  Rr.act(0.06, { pose: 'stand', face: sw.face, props: half });
+  t.throw2 = cast(sw, 0.55, 0.3, rest);
+  // the rest poured out on the southern yesod (Tamid 4:1), over the two holes that drain it (Middot 3:2)
+  const pAt = [ys.at[0] - 0.55, ys.at[1] - 0.95, Z];
+  Rr.walk([pAt], { speed: 0.7, props: rest });
+  Rr.act(0.06, { pose: 'stand', face: ys.at, props: rest });
+  t.pour = Rr.now();
+  Rr.once('pour_out', { face: ys.at, props: [thrown('mizrak_silver', 0.3, 0, ys.at), null] });
+  items.push(...markItems(ys.marks, true, t.pour + landMin('pour_out'), t.pour + 720));
   // the basin back to the marble table; he waits by the slaughterhouse ⚙
-  Rr.walk([[200.3, 306.4, Z], [199.6, 309.2, Z], [P.apronX, 321, Z], [P.apronX, 338, Z], [205, 345.5, Z], [gapX, 371, Z], [gapX, 376.2, Z], [VT.stand[0] - 1.5, VT.stand[1] + 0.4, Z], VT.stand], { speed: SPEED.walk, props: MZ });
-  Rr.act(0.08, { pose: 'bow', phase: [0, 0.35], face: VT.mizrak_silver, props: MZ });
+  Rr.walk([[199.6, 309.2, Z], [P.apronX, 321, Z], [P.apronX, 338, Z], [205, 345.5, Z], [gapX, 371, Z], [gapX, 376.2, Z], [VT.stand[0] - 1.5, VT.stand[1] + 0.4, Z], VT.stand], { speed: SPEED.walk, props: MZ });
+  Rr.once('bow', { phase: [0, 0.35], face: VT.mizrak_silver, props: MZ });
   use.mizrak_silver[use.mizrak_silver.length - 1][1] = Rr.now();
-  Rr.act(0.08, { pose: 'bow', phase: [0.7, 1], face: VT.mizrak_silver });
+  Rr.once('bow', { phase: [0.7, 1], face: VT.mizrak_silver });
   crew[CREW.S] = S; crew[CREW.R] = Rr;
   void b1;
 

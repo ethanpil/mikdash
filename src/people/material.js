@@ -304,6 +304,9 @@ varying vec3 vPStripe;
 varying vec3 vPHair;
 varying float vPSeed;
 uniform sampler2D uPGlyph;
+#ifdef P_PROP
+uniform float uPEmber;
+#endif
 // the prepared parts' atlases (prepared.js): colour ratio / 2 + hair cover; normal + roughness (P_SKN); cloth normal + shade
 uniform sampler2D uPCol;
 uniform sampler2D uPCloth;
@@ -1166,6 +1169,9 @@ if (projectionMatrix[3][3] > 0.5) gl_Position.z -= projectionMatrix[2][2] * ${SH
   return s;
 }
 
+/** the light of a live coal in a pan (scene units; system.js sets it each frame from env's exposure) */
+export const EMBER = { value: 0 };
+
 /**
  * opts: { atlas (AnimAtlas), palette: Color[18], prop: bool, lerp: bool, detail: bool, physical: bool, morph: bool,
  *         groups: ['FIG'|'KG'|'BEAST'|'PROP'|'FLESH'] (pattern code compiled in; default FIG, or PROP for props),
@@ -1191,6 +1197,7 @@ export function createPeopleMaterial(opts) {
     shader.uniforms.uPPal = palette;
     shader.uniforms.uPGlyph = glyph;
     shader.uniforms.uPCol = PREP_TEX.col; shader.uniforms.uPCloth = PREP_TEX.cloth; shader.uniforms.uPNrm = PREP_TEX.nrm;
+    if (prop) shader.uniforms.uPEmber = EMBER;
     if (!prop) shader.uniforms.uPArm = ARM_TABLE.uniform;
     shader.vertexShader = patchVertex(shader.vertexShader, { depth: false });
     let f = shader.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_PARS}`);
@@ -1218,6 +1225,7 @@ normal = pPerturb(-vViewPosition, normal, vec2(dFdx(pH), dFdy(pH)), faceDirectio
 #endif`);
     f = f.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 if (pSpec.x >= 0.0) { material.specularColor = pSpec; material.specularColorBlended = mix(pSpec, diffuseColor.rgb, metalnessFactor); }`);
+    if (prop) f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (pat == 49) totalEmissiveRadiance += pCol * uPEmber;');
     if (physical) {
       f = f.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 #ifdef USE_SHEEN
@@ -1227,7 +1235,7 @@ material.sheenRoughness = 0.6;
     }
     shader.fragmentShader = f;
   };
-  const key = `people:${defines.join(',')}:${physical ? 'phys' : 'std'}:v14`;
+  const key = `people:${defines.join(',')}:${physical ? 'phys' : 'std'}:v15`;
   mat.customProgramCacheKey = () => key;
   return mat;
 }

@@ -12,6 +12,8 @@
 import { SitePath } from '../../lib/path.js';
 import { clamp, since, within, wrap, rand, smooth } from '../../lib/core.js';
 import { m2w, AMAH } from '../../../core/units.js';
+import { HUMAN_CLIPS } from '../../../people/clips.js';
+import { RELEASE, landsAfter, baseProp } from '../../../people/contents.js';
 
 export const SPEED = { walk: 1.2, slow: 0.9, carry: 1.0, ramp: 0.85, run: 3.0, lamb: 0.8 };   // m/s ⚙
 const DEG = 180 / Math.PI;
@@ -113,6 +115,14 @@ export class Script {
     st.hOut = h;
     return this;
   }
+  /**
+   * One gesture at the pace a man makes it: the clip's own seconds (never a throw stretched over half a minute).
+   * opts as act; phase [a, b] = a part of it; tempo 0.8 = a little slower.
+   */
+  once(pose, opts = {}) {
+    const ph = opts.phase || [0, 1];
+    return this.act(clipMin(pose) * Math.abs(ph[1] - ph[0]) / (opts.tempo || 1), { ...opts, pose, phase: ph });
+  }
   /** an action held until an absolute minute (absorbs the slack in a timeline) */
   until(tAbs, opts = {}) {
     const d = tAbs - this.now();
@@ -144,6 +154,17 @@ export class Script {
     return this;
   }
 }
+
+/** a one-shot clip's own length (min) */
+export const clipMin = (pose) => 1 / (HUMAN_CLIPS[pose].rate * 60);
+/** minutes from the start of a gesture until what it casts or pours leaves the vessel, and until it lands D m away */
+export const releaseMin = (pose) => RELEASE[pose].at[0] * clipMin(pose);
+export const landMin = (pose, D) => landsAfter(pose, HUMAN_CLIPS[pose].rate, D) / 60;
+/** the site point `fwd` and `right` metres from [X, Y] for a man facing `h`, at height Z (amot) */
+export const ahead = (p, h, fwd, right, Z) => {
+  const a = h / DEG, f = fwd / AMAH, q = right / AMAH;
+  return [p[0] + Math.sin(a) * f + Math.cos(a) * q, p[1] + Math.cos(a) * f - Math.sin(a) * q, Z ?? p[2]];
+};
 
 const _q = {}, _q2 = {};
 /**
@@ -231,11 +252,12 @@ export function phaseFn(ctx, slot) {
 /** right / left props through Actor.setProps (change-cached on the slot) */
 export function setProps(slot, r, l) {
   r = r || null; l = l || null;
-  if (slot._g2r === r && slot._g2l === l && slot.actor) return slot;
-  slot._g2r = r; slot._g2l = l;
+  if (slot._sr === r && slot._sl === l && slot.actor) return slot;
+  slot._sr = r; slot._sl = l;                              // as named, with what the vessels hold (people/contents.js)
+  slot._g2r = baseProp(r); slot._g2l = baseProp(l);
   const a = slot.ensure();
   if (a.setProps) a.setProps(r, l); else a.setProp(r, 'right');
-  slot._prop = r; slot._hand = 'right';
+  slot._prop = slot._g2r; slot._hand = 'right';
   return slot;
 }
 
