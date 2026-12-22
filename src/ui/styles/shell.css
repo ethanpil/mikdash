@@ -172,7 +172,8 @@ html[data-theme="dark"] .mk-tmap__goal > i { border-color: var(--mk-gold-fill); 
 [data-layout="sheet-landscape"] :is(.mk-tour__acts, .mk-tour__head) { container-type: inline-size; }
 @container (max-width: 18rem) {
   #ui-root[data-layout="sheet-landscape"] .mk-tour__acts .mk-btn.mk-btn { flex: 1 1 auto; min-height: 44px; padding: .1rem .4rem; }
-  #ui-root[data-layout="sheet-landscape"] .mk-tour__acts .ico, [data-layout="sheet-landscape"] .mk-tour__map > span { display: none; }
+  #ui-root[data-layout="sheet-landscape"] .mk-tour__acts :is(.ico, .mk-ib), [data-layout="sheet-landscape"] .mk-tour__map > span:not(.ico) { display: none; }
+  #ui-root[data-layout="sheet-landscape"] .mk-tour__map { min-width: 44px; justify-content: center; }
 }
 [data-layout^="sheet"] .mk-tour__mapbox { position: fixed; z-index: 7; top: calc(.6rem + var(--mk-sa-t)); inset-inline-end: calc(.6rem + max(var(--mk-sa-l), var(--mk-sa-r))); width: min(41vw, 164px); height: min(41vw, 164px); border-radius: 1rem; box-shadow: var(--mk-shadow), 0 0 0 3px var(--mk-panel); }
 [data-layout="sheet-landscape"] .mk-tour__mapbox { width: min(46dvh, 24vw, 190px); height: min(46dvh, 24vw, 190px); }

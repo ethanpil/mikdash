@@ -915,7 +915,7 @@ function seals(state, P, seed, sim, book, ctx) {
  */
 export function libationDeliveries(P5, sets) {
   const out = [];
-  const pickOf = (tr) => { const g = tr.segs.find((x) => x.prop === 'wine_jug'); return g ? g.t0 : NaN; };
+  const pickOf = (tr) => { const g = tr.segs.find((x) => /^wine_jug(:|$)/.test(x.prop || '')); return g ? g.t0 : NaN; };
   if (P5?.ok) {
     for (const inst of P5.insts || []) {
       if (!LIB_TYPES[inst.type] || inst.job?.kayitz || inst.kayitz) continue;

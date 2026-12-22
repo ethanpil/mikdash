@@ -480,6 +480,18 @@ export const HUMAN_CLIPS = {
       breathe(P, ph, 1.8);
     },
   },
+  play_chalil: { // the reed pipe held down and away from the lips, the hands one below the other (Arachin 2:3)
+    frames: 32, loop: true, rate: 0.25, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, sway = Math.sin(ph * 2 * Math.PI);
+      stance(P, r, { lean: 2 + 1.2 * sway, chest: 2, neck: 2, head: 5 + 1.5 * sway });
+      const mp = lips(r).add(V(0, -0.004, 0.0));
+      const el = -46 * Math.PI / 180, dir = V(0, sin(el), -cos(el));
+      fist(P, r, 'r', mp.clone().addScaledVector(dir, 0.115 * k), dir.clone().negate(), V(-1, -0.3, 0), { elbow: [0.5, -1, 0.1] });
+      fist(P, r, 'l', mp.clone().addScaledVector(dir, 0.25 * k), dir.clone().negate(), V(1, -0.3, 0), { elbow: [0.5, -1, 0.05] });
+      breathe(P, ph, 1.8);
+    },
+  },
   raise_hands: { // Birkat Kohanim in the Mikdash: hands above the head (Tamid 7:2)
     frames: 16, loop: true, rate: 0.2,
     fn(P, r, ph) {
@@ -1506,6 +1518,30 @@ for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36
     };
   }
 }
+// ---- Yom Kippur's own (Yoma 5:1; Rambam Avodat Yom HaKippurim 4:1). fill_hands: both hands gather a full double handful from a vessel
+// or a ladle standing on the floor, and lift it. lay_low: the double handful laid on the coals of a pan that stands on
+// the floor before him, sifted from the far side toward himself. Both bend from the hips over the vessel.
+for (const [name, y, z, slow] of [['fill_hands', 0.15, -0.42, 1 / 7], ['lay_low', 0.22, -0.5, 1 / 16]]) SERVICE_CLIPS[name] = {
+  frames: 64, loop: false, rate: slow, grip: 'palm', hand: 'r',
+  fn(P, r, ph) {
+    const k = r.dims.H / 1.67, lay = name === 'lay_low', e = smooth(0, lay ? 0.12 : 0.26, ph) * (1 - smooth(lay ? 0.88 : 0.7, 0.99, ph));
+    const q = clamp((ph - 0.12) / 0.74), work = lay ? smooth(0.1, 0.15, ph) * (1 - smooth(0.86, 0.9, ph)) : smooth(0.24, 0.32, ph) * (1 - smooth(0.5, 0.66, ph));
+    stance(P, r, { noLegs: true, dy: -0.52 * k * e, pz: 0.2 * k * e, pp: -36 * e, lean: -32 * e, chest: -19 * e, neck: 8 * e - 4, head: -8 * e - 6 });
+    for (const [s, sg] of [['r', 1], ['l', -1]]) P.leg(s, V(sg * (r.dims.hipX * 1.02 + 0.012 + 0.05 * e * k), r.dims.ankleY, -0.03 * e * k), { yaw: 7, knee: [sg * 0.35 * e, 0.3 * e, -1] });
+    const c = CUP(r).lerp(V((lay ? 0.05 * sin(q * 6 * TAU) : 0) * k, y * k, (z + (lay ? -0.05 + 0.1 * q : 0)) * k), e);
+    cupArms(P, r, c, lay ? 0.012 * work : 0.06 * work, lay ? 0.3 + 0.35 * work : 0.3 - 0.5 * work);
+  },
+};
+SERVICE_CLIPS.stir = { // "he gave it to one who stirred it, so that it would not congeal" (Yoma 4:3): the bowl in his left hand, his right going round in it
+  frames: 24, loop: true, rate: 0.55, grip: 'fist', hand: 'l',
+  fn(P, r, ph) {
+    const d = r.dims, k = d.H / 1.67, a = ph * TAU;
+    stance(P, r, { lean: -5, chest: -3, head: -16 });
+    fist(P, r, 'l', V(-0.06 * k, d.H * 0.58, -0.25 * k), V(0, 1, -0.2), V(1, 0, -0.4), { elbow: [0.5, -1, 0.4] });
+    openHand(P, 'r', V((0.045 + 0.028 * cos(a)) * k, d.H * 0.655, (-0.3 + 0.028 * sin(a)) * k), V(-0.5, 0.2, -1), V(-0.25, -1, -0.35), { curl: 60, icurl: 10, thumb: 34, elbow: [0.6, -0.8, 0.3] });
+    breathe(P, ph);
+  },
+};
 // '_tool': a long shovel or fork, which lies across before him, its head to his right: the fist over the end of its shaft,
 // and up over his shoulder (hold_over); '_tool_by': down from his shoulder, laid by, and up with his hand empty
 for (const by of [false, true]) for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.05, -0.55, -38, -34, -22, 0.2, -0.36], ['reach_table', 0.8, -0.06, -14, -18, -9, 0.05, -0.5]]) {
@@ -1581,10 +1617,11 @@ SERVICE_CLIPS.write = {
     const k = r.dims.H / 1.67, dip = smooth(0.78, 0.85, ph) * (1 - smooth(0.92, 0.99, ph)), down = dip * (0.5 - 0.5 * cos(clamp((ph - 0.84) / 0.09) * TAU));
     // word by word: a short run of the pen, a lift between
     const q = clamp(ph / 0.77), word = q * 7, n = Math.min(6, Math.floor(word)), f = word - n, lift = q < 1 ? smooth(0.82, 0.9, f) * (1 - smooth(0.94, 1, f)) : 0;
-    const x = 0.125 - 0.25 * ((n + smooth(0, 1, clamp(f / 0.95)) * 0.4 + f * 0.6) / 7), jig = (1 - lift) * (1 - dip) * (q < 1 ? 1 : 0);
+    // (at the line's end to the ink, and from there to the head of the next line)
+    const x0 = 0.125 - 0.25 * ((n + smooth(0, 1, clamp(f / 0.95)) * 0.4 + f * 0.6) / 7), x = ph > 0.885 ? 0.125 : x0, jig = (1 - lift) * (1 - dip) * (q < 1 ? 1 : 0);
     const tip = onDesk(x, 0.0195 + 0.0035 * jig * sin(ph * 26 * TAU), 0.001 + 0.007 * lift).lerp(onDesk(0.2, 0.06, 0.05 - 0.032 * down), dip);
     if (dip > 0) tip.y += 0.035 * sin(Math.PI * dip) * (1 - down);
-    stance(P, r, { lean: -7, chest: -6, neck: -8, head: -16 + 2 * dip, cy: -2 - 3 * dip, hy: 5 - (x / 0.125) * 4 - 6 * dip });
+    stance(P, r, { lean: -7, chest: -6, neck: -8, head: -16 + 2 * dip, cy: -2 - 3 * dip, hy: 5 - ((x0 + (0.125 - x0) * smooth(0.8, 0.97, ph)) / 0.125) * 4 - 6 * dip });
     openHand(P, 'l', onDesk(-0.17, -0.05, 0.035), V(0.75, 0.25, -0.6), V(0.35, 0.28, -1), { curl: 10, icurl: 8, thumb: 12, elbow: [0.8, -0.8, 0.3] });
     tipHand(P, r, 'r', tip.add(V(0.007 * k, 0.03 * k, 0.012 * k)), V(-0.75, 0.5, -0.25), V(-0.55, -0.55, -0.62), { curl: 62, icurl: 44, thumb: 34, elbow: [0.9, -0.7, 0.3] });
   },
@@ -2110,3 +2147,5 @@ export const CLIP_ALIASES = {
 export const SERVICE_RIGS = new Set(['man', 'elder']);
 export const SERVICE_ANY = new Set(['sit_floor', 'warm', 'eat']);
 export { handQ, fist };
+/** what festival-clips.js builds its poses from */
+export const CLIP_KIT = { stance, armHang, fist, openHand, walkBody, breathe, glance, keyKneel, palmUp };

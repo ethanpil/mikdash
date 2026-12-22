@@ -742,7 +742,7 @@ function gateDuty(ctx, state, sim, p, t) {
   const opening = [wrap(G.tOpen - BAR - STEP), wrap(G.tOpen + G.swing + STEP)];       // bar, aside, swing, back
   const shutting = [wrap(G.tClose - STEP), wrap(G.tClose + G.swing + STEP + BAR)];
   const mv = (u, from, to) => [from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u];
-  if (within(t, opening[0], opening[1])) {
+  if (!G.openNight && within(t, opening[0], opening[1])) {
     const s = since(t, opening[0]);
     if (s < BAR) return { X: p.X, Y: p.Y, h: face, pose: 'lock' };                       // the bar drawn
     if (s < BAR + STEP) { const q = mv((s - BAR) / STEP, [p.X, p.Y], A); return { X: q[0], Y: q[1], h: face, pose: 'walk' }; }
@@ -750,7 +750,7 @@ function gateDuty(ctx, state, sim, p, t) {
     const q = mv(clamp((s - BAR - STEP - G.swing) / STEP), A, [p.X, p.Y]);
     return { X: q[0], Y: q[1], h: face, pose: 'walk' };
   }
-  if (within(t, shutting[0], shutting[1])) {
+  if (!G.openEve && within(t, shutting[0], shutting[1])) {
     const s = since(t, shutting[0]);
     if (s < STEP) { const q = mv(s / STEP, [p.X, p.Y], A); return { X: q[0], Y: q[1], h: face, pose: 'walk' }; }
     if (s < STEP + G.swing) return { X: A[0], Y: A[1], h: headingTo(A[0], A[1], cx, cy), pose: 'stand' };

@@ -23,7 +23,7 @@ const MAX_ALT = 4;
 const POSE_VERB = {
   walk: 'walking', run: 'running', carry: 'carrying', carry_walk: 'carrying', carry_shoulder: 'carrying', carry_shoulder_walk: 'carrying',
   torch: 'with a torch', torch_walk: 'with a torch', prostrate: 'prostrating', bow: 'bowing', kneel: 'kneeling', sing: 'singing',
-  play_kinnor: 'playing the kinnor', play_nevel: 'playing the nevel', play_cymbal: 'sounding the cymbal', blow_trumpet: 'sounding the trumpet',
+  play_kinnor: 'playing the kinnor', play_nevel: 'playing the nevel', play_chalil: 'playing the flute', play_cymbal: 'sounding the cymbal', blow_trumpet: 'sounding the trumpet',
   blow_shofar: 'sounding the shofar', raise_hands: 'blessing', raise_hands_low: 'blessing', pour: 'pouring', throw: 'casting the blood',
   write: 'writing', sprinkle: 'sprinkling', sprinkle_palm: 'sprinkling the oil', anoint_ear: 'putting it on his ear', anoint_hand: 'putting it on his thumb', anoint_foot: 'putting it on his toe', anoint_head: 'putting the rest on his head', daub_horn: 'putting the blood on the horn with his finger', sleep: 'asleep', lie: 'lying down', sit: 'sitting', sit_floor: 'sitting', slaughter: 'slaughtering', sweep: 'at work',
   circle_lot: 'casting lots', point: 'pointing', semichah: 'leaning on the offering', semichah_high: 'leaning on the offering',

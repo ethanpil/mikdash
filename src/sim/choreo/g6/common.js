@@ -9,6 +9,13 @@ import { places } from '../g2/places.js';
 import { playerNear } from '../g2/lib.js';
 import { cueAt, crossed } from '../../lib/cue.js';
 import { wrap, since } from '../../lib/core.js';
+import { musafOf } from '../../../data/schedule-festivals.js';
+
+/**
+ * Another musaf comes after Shabbat's today, with the day's one song after it (Rosh Chodesh: Rambam TuM 6:10; Sukkah 55a
+ * and Rashi there — a festival's staged in the same way ⚙): Shabbat's own is then poured without song
+ */
+export const laterMusaf = (ctx) => !!ctx.time?.roshChodesh || musafOf(ctx.time?.occasions, ctx.time?.hebrew).length > 0;
 
 export const Z = 16;          // Azarah pavement
 export const ZH = 22;         // Ulam / Heichal floor

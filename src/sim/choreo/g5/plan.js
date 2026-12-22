@@ -69,7 +69,7 @@ export function dayInputs(ctx) {
   const tm = ctx.time;
   const wd = tm?.weekday ?? 1;
   const prevDayType = wd === 0 ? 'shabbat' : wd === 6 ? 'friday' : 'weekday';
-  return { dateString: tm?.dateString || '', dayType: tm?.dayType || 'weekday', zmanim: tm?.zmanim, hebrew: tm?.hebrew, prevDayType,
+  return { dateString: tm?.dateString || '', dayType: tm?.dayType || 'weekday', zmanim: tm?.zmanim, hebrew: tm?.hebrew, prevDayType, occasions: tm?.occasions || [],
     dayH: (h) => (tm?.zmanim ? tm.zmanim.sunrise + h * (tm.zmanim.shaahDay ?? (tm.zmanim.sunset - tm.zmanim.sunrise) / 12) : NaN) };
 }
 
@@ -105,9 +105,9 @@ export function* buildPlanSteps(ctx, G, ev) {
       { id: 'salt', c: G.S.saltE, r: 1.6, z: [16.5, 21.5], book: new Book() }],
   };
   if (!D.zmanim || D.dayType === 'shabbat') return P;
-  const W = offeringWindows(D.dayType, D.zmanim, { prevDayType: D.prevDayType, hebrew: D.hebrew });
+  const W = offeringWindows(D.dayType, D.zmanim, { prevDayType: D.prevDayType, hebrew: D.hebrew, occasions: D.occasions });
   const ind = W.find((w) => w.id === 'individual');
-  if (!ind) return P;
+  if (!ind || (D.occasions.length && !ev('private-offerings'))) return P;
   const evT = (id, k, fb) => { const e = ev(id); return e && Number.isFinite(e[k]) ? e[k] : fb; };
   const a = evT('private-offerings', 't0', ind.t0);
   P.win = {
@@ -129,8 +129,12 @@ export function* buildPlanSteps(ctx, G, ev) {
   const F = OFFERING_RULES.frequency;
   const q = P.q = rand(P.seed, 'q');
   const count = (id, lo, hi) => { const x = lo + q * (hi - lo); const n = Math.floor(x) + (rand(P.seed, 'round', id) < x - Math.floor(x) ? 1 : 0); P.counts[id] = n; return n; };
-  const alone = (id) => (F.alone[id] ? count(id, F.alone[id][0], F.alone[id][1]) : 0);
-  const set = (id) => { const f = OFFERING_TYPES[id]?.frequency; return f ? count(id, f.lo, f.hi) : 0; };
+  // a festival brings only what belongs to it (data/offerings.js offeringWindows), and more of it: every man of Israel
+  // owes his olah and shelamim. How many the model stages is what its lanes hold ⚙
+  const festive = D.occasions.length > 0, reg = D.occasions.includes('regel') ? 1.6 : 1;
+  const may = (id) => !festive || ind.offerings.includes(id);
+  const alone = (id) => (F.alone[id] && may(id) ? (reg > 1 && (id === 'olah' || id === 'shelamim') ? count(id, F.alone[id][0] * reg, F.alone[id][1] * reg) : count(id, F.alone[id][0], F.alone[id][1])) : 0);
+  const set = (id) => { const f = OFFERING_TYPES[id]?.frequency; return f && (!D.occasions.includes('yom-tov')) ? count(id, f.lo, f.hi) : 0; };
 
   const animalJobs = [];
   const pick = (type, i) => { const w = SPECIES[type]; let r = rand(P.seed, 'sp', type, i); for (const [k, p] of w) { if (r < p) return k; r -= p; } return w[0][0]; };
@@ -780,13 +784,15 @@ function scriptAnimal(P, job, lane) {
   K2.holdFor(Math.max(0.4, dR * 0.2), { pose: 'carry', h: S.medFace?.[lane] ?? 180, prop: 'entrails_bazach' });
   K2.walk(G, L.tableStand, { speed: SPEED.kohen, pose: 'carry_walk', prop: 'entrails_bazach' });
   if (K2.t < tR0 + dR) K2.hold(tR0 + dR, { pose: 'flay', h: 180 });
-  else K2.holdFor(0.15, { pose: 'carry', h: 180, prop: 'entrails_bazach' });
+  else K2.holdFor(0.2, { pose: 'flay', h: 180 });      // (set down on the table)
   mark(B, 'hadachah', tR0, K2.t, { zone: 'slaughter-zone', view: view(L.flayView) });
   B.res.table = [tTable - 0.2, 0];
   t = K2.t;
 
   // ---- or: the hide of a most-holy offering to the Parvah to be salted (Middot 5:3; Zevachim 12:3)
   let tHideEnd = t;
+  // (a shelamim's: he makes room at the table for the kohen with the breast and the fats)
+  if (!kk) K2.step(add(L.tableStand, 1.3, 2.2), { pose: 'walk', speed: 0.7 });
   if (kk) {
     const tO = t;
     takeKnife();
@@ -1307,7 +1313,8 @@ function scriptMeal(P, job, lane) {
   K.step(km, { pose: 'carry_walk', speed: 0.8, prop: held });
   // the handful goes from his hand into a service vessel that another kohen holds before him; that one salts it and
   // burns it, and he waits with the remainder until it is on the fire (Zevachim 6:1; any kohen may do each part) ⚙ who
-  const hK = S.kemitzah.heading ?? 24, aK = (hK * Math.PI) / 180, dH = 0.78 / 0.48;
+  // (he stands east of him, out of the next lane's place, and goes off round them)
+  const hK = 90, aK = (hK * Math.PI) / 180, dH = 0.78 / 0.48;
   const H = new Track(null, 'KH', 'kohen'), hAt = [km[0] + Math.sin(aK) * dH, km[1] + Math.cos(aK) * dH, 16];
   B.tracks.push(H);
   const tKm = K.t + minutes(type, 'kemitzah', r, [1, 3]);
@@ -1321,7 +1328,7 @@ function scriptMeal(P, job, lane) {
   mark(B, 'kemitzah', t2, K.t, { zone: 'azarah', view: view(G.V.westRamp), parent: 'meal-offerings' });
   // salt from Lishkat HaMelach, up the ramp, burned with the frankincense (Vayikra 2:2, 2:13; Middot 5:3)
   const t3 = H.t, full = 'bowl:flour/0.3', yF = 321.0 - lane * 1.3;
-  H.step([kmIn[0], hAt[1], 16], { pose: 'carry_walk', speed: 0.9, prop: full });
+  for (const q of [[hAt[0] + 1.3, hAt[1], 16], [hAt[0] + 1.3, S.kemitzah.pos[1] + 6.4, 16], [kmIn[0], S.kemitzah.pos[1] + 6.4, 16]]) H.step(q, { pose: 'carry_walk', speed: 0.9, prop: full });
   H.walk(G, S.melSpot[lane], { speed: SPEED.kohen, pose: 'carry_walk', prop: full });
   H.holdFor(0.3, { pose: 'salt', h: 180, prop: full, hand: 'left' });
   H.walk(G, [S.pileFaceX, yF, 25], { speed: SPEED.kohen, pose: 'carry_walk', prop: full, to: 'TP_SE' });

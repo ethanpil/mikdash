@@ -588,6 +588,7 @@ ctx.schedule.runtime = { entries, choreo(id) -> entry, remap() (after select), r
 
 Choreo module, src/sim/choreo/*.js, export default:
 { id, aliases?, always?, lead? = 2, lag? = 2, importance?, fixtures? (used only when the schedule has no event for the module), init(ctx, events, sim) -> state, update(ctx, state, t, dt, sim) (must be a pure function of t; dt = real seconds, for smoothing only), release?(ctx, state, sim), dispose?, debug?(state) -> string (shown in the overlay) }.
+A festival's module is a registrar instead: { id, aliases?, load: () => import('./g9/…') } — fetched, and its figures made, on the first date that has one of its events. ctx.schedule.runtime.loads: a promise, done when nothing is loading (wait for it after ctx.time.setDate in tests and shots). See docs/decisions/festivals.md "Building a scene".
 
 Rules:
 - Relevant when an event is within [t0 − lead, t1 + lag) or the module is `always`.

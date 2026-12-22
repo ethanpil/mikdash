@@ -5,7 +5,7 @@ import { t, tn, L } from '../i18n/index.js';
 import { eventRow, eventRows } from '../console/eventrow.js';
 import { ico } from '../console/icons.js';
 import { partOfDay, isSimple } from '../plain.js';
-import { clock, seasonal, hebrewAt, civilDate } from '../format.js';
+import { clock, seasonal, hebrewAt, civilDate, occasionName } from '../format.js';
 import { MOMENTS } from '../../tours/moments.js';
 import { link, links, block, picture } from './parts.js';
 
@@ -32,7 +32,8 @@ export function nowSection(app) {
         const imp = (e) => e.importance || 1;
         function paint() {
           const at = ctx.time?.t;
-          setText(head, [partOfDay(ctx.time), isSimple(app) ? '' : `≈ ${clock(at)}`].filter(Boolean).join(' · '));
+          const festival = occasionName(ctx.time);
+          setText(head, [festival ? t(festival) : '', partOfDay(ctx.time), isSimple(app) ? '' : `≈ ${clock(at)}`].filter(Boolean).join(' · '));
           backBtn.hidden = !ctx.inspect?.canBack || !app.showbar.showBack?.();
           const act = data.active(at);
           // the main rite first; the people's offerings after the day's own rites
@@ -75,7 +76,7 @@ export function orderSection(app) {
         let key = '', rows = [];
         function paint() {
           const hd = ctx.time ? hebrewAt(ctx.time, ctx.time.t) : null;
-          setText(day, [ctx.time ? L({ en: civilDate(ctx.time), he: hd?.he }) : '', L({ en: hd?.en })].filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 2).join(' · '));
+          setText(day, [ctx.time ? L({ en: civilDate(ctx.time), he: hd?.he }) : '', L({ en: hd?.en }), occasionName(ctx.time) ? t(occasionName(ctx.time)) : ''].filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 3).join(' · '));
           const list = data.events().filter((e) => !e.dynamic && data.dayOk(e) && data.layerOk(e) && data.times(e) && (e.importance || 1) >= (isSimple(app) ? 3 : 2))
             .sort((a, b) => data.times(a).t0 - data.times(b).t0);
           const k = `${ctx.time?.dateString}|${list.map((e) => e.id).join()}`;

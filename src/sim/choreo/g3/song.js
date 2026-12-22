@@ -21,7 +21,8 @@ import { restOf } from '../../lib/hands.js';
 import { spreadTimeline, psalmOfDay, CUE_LEAD, MAX_WALK_S, D_SET, GAP_S } from './plan.js';
 import { musafConcert } from '../g6/musaf.js';
 import { rcConcert } from '../g7/concert.js';
-import { concertClock } from '../g6/common.js';
+import { festConcert } from '../g7/festival.js';
+import { concertClock, laterMusaf } from '../g6/common.js';
 import { rand } from '../../lib/core.js';
 import { playClock } from './strings.js';
 import { landing } from '../../../people/contents.js';
@@ -341,7 +342,8 @@ function musafTimeline(ctx, sim) {
   let mc = null;
   // Rosh Chodesh (g7/concert.js): its musaf's song — on Shabbat too, the only musaf song of the day (Rambam TuM 6:10;
   // Sukkah 55a, Rashi: one song after both libations — g6/musaf.js publishes none then)
-  try { mc = (ctx.time?.roshChodesh ? rcConcert(ctx, sim) : null) || musafConcert(ctx, sim); } catch (e) { console.warn('[sim:g3] musaf concert unavailable', e); }
+  // a festival's (g7/festival.js) in the same way, after all the musafim of the day
+  try { mc = (ctx.time?.roshChodesh ? rcConcert(ctx, sim) : null) || festConcert(ctx, sim) || musafConcert(ctx, sim); } catch (e) { console.warn('[sim:g3] musaf concert unavailable', e); }
   if (!mc || !Number.isFinite(mc.L0) || !mc.song) return null;
   const t1 = Number.isFinite(mc.t1) && mc.t1 > mc.L0 + 4 ? mc.t1 : mc.L0 + 8;
   const T = songTimeline(ctx, mc.L0, { song: mc.song }, 'mishnah', mc.walkS, Math.min(t1 - 1.0, mc.L0 + 14));
@@ -353,7 +355,9 @@ export function buildSongs(ctx, P, W, D, m, sim) {
   const style = ctx.settings?.get?.('musicStyle') === 'sg1612' ? 'sg1612' : 'mishnah';
   const walkS = walkSeconds(P);
   const cymOff = (D_SET - 0.2 + walkS) / 60;
-  const sab = W.shabbat;
+  // on Shabbat the Kohen Gadol pours the tamid's wine; on Yom Kippur (yk) he alone, morning and afternoon, and the men who
+  // carry on from the morning's service are not there: these come from the Gazit
+  const sab = W.shabbat, yk = !!m.alone;
   const psalm = psalmOfDay(ctx);
   const du = P.duchan, ax = P.heichal.axisY;
   // morning: the first set, the walk and the pour in the libation's window; the three sections over the song's, the
@@ -361,19 +365,19 @@ export function buildSongs(ctx, P, W, D, m, sim) {
   const cymAm = W.LB[0] + Math.min(POUR_IN_LIBATION, 0.65 * (W.LB[1] - W.LB[0]));
   const amT = spreadTimeline(cymAm - cymOff, psalm, style, walkS, W.SG[1] - 1.0);
   const sessions = [{
-    key: 'am', arriveLevites: m.mg, run: true, leave: W.SG[1],
+    key: 'am', arriveLevites: m.mg, run: !yk, leave: W.SG[1],
     concerts: [{
       key: 'am', T: amT,
-      trumpeters: [{ from: m.after[10] }, { from: m.after[11] }],
-      wine: { from: m.after[12] },
-      segan: sab ? { handover: { t: W.LU[1], at: [P.altar.pourAt[0] + 1.2, P.altar.pourAt[1] + 0.3, P.altar.ZT], h: 225 } } : { t0: W.LB[0] - 2.6 },
+      trumpeters: yk ? [{ pool: 'servers', i: SRV.T1, t0: W.LB[0] - 3.4 }, { pool: 'servers', i: SRV.T2, t0: W.LB[0] - 3.3 }] : [{ from: m.after[10] }, { from: m.after[11] }],
+      wine: yk ? { pool: 'servers', i: SRV.W2, t0: W.LB[0] - 3.9 } : { from: m.after[12] },
+      segan: sab || yk ? { handover: { t: yk ? W.LB[0] : W.LU[1], at: [P.altar.pourAt[0] + 1.2, P.altar.pourAt[1] + 0.3, P.altar.ZT], h: 225 } } : { t0: W.LB[0] - 2.6 },
       pickJug: W.LB[0] + CUE_LEAD,
-      kg: sab ? { t: W.LU[1] } : null,
+      kg: yk ? { t: W.LB[0] } : sab ? { t: W.LU[1] } : null,
     }],
   }];
   cue(D, 'song-day', W.SG[0] + CUE_LEAD, { caption: TEXT.song(psalm), at: [du.X, ax, du.Z1], range: 140, id: 'song-day' });
   let musaf = null;
-  if ((sab || ctx.time?.roshChodesh) && sim) {
+  if ((sab || laterMusaf(ctx)) && sim) {
     musaf = musafTimeline(ctx, sim);
     if (musaf && musaf.T.L0 > amT.end + 2) {
       const mc = musaf.mc;
@@ -409,7 +413,7 @@ export function buildSongs(ctx, P, W, D, m, sim) {
       wine: { pool: 'servers', i: SRV.W2, t0: W.AS[0] - 3.9 },
       segan: { t0: W.AS[0] - 3.6 },
       pickJug: W.AS[0] + CUE_LEAD,
-      kg: null,
+      kg: yk ? { t: W.AS[0] } : null,
       ...(pmT.song ? { audio: { song: pmT.song } } : {}),
     }],
   });

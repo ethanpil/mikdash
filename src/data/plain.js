@@ -6,6 +6,8 @@
 // look: what the view turns to on arriving, as { el, f } (a point of a site.js element's box) or [X, Y, Z] in amot.
 // main: the order in Explore's list of places to go.
 
+import { FESTIVAL_PLAIN } from './schedule-festivals.js';
+
 const FACADE = { el: 'heichal.ulam', f: [1, 0.5, 0.55] };
 const ALTAR = { el: 'altar.top', f: [0.5, 0.5, 1] };
 
@@ -82,6 +84,7 @@ export const PLAIN_PLACES = {
 // name: the title in plain English (the Hebrew is the rite's own title). text: one or two plain sentences for the main
 // rites, in both languages; the others show their own summary.
 export const PLAIN_EVENTS = {
+  ...FESTIVAL_PLAIN,
   gevini: { name: 'The crier wakes the Temple', text: { en: 'Before dawn a man named Gevini calls out: “Rise, priests, to your service; Levites, to your platform; Israel, to your post.”', he: 'לפני עלות השחר קורא גביני הכרוז: ״עמדו כהנים לעבודתכם, לויים לדוכנכם וישראל למעמדכם״.' } },
   'memuneh-knock': { name: 'The officer knocks at the door' },
   'first-lottery': { name: 'The first lottery', text: { en: 'The priests stand in a circle and hold out their fingers to be counted. The one on whom the count ends will clear the ashes from the altar.', he: 'הכהנים עומדים במעגל ומוציאים אצבעות לספירה. מי שהחשבון כלה בו יזכה לתרום את הדשן מן המזבח.' } },

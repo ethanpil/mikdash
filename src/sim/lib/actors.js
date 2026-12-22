@@ -182,7 +182,7 @@ export class ActorPool {
     const seed = ((s.seed ?? 1) * 7919 + i * 104729) >>> 0;
     let a = null;
     if (people) {
-      a = s.animal ? people.spawnAnimal(s.animal, { seed, ...(Number.isFinite(s.scale) ? { scale: s.scale } : {}) })
+      a = s.animal ? people.spawnAnimal(s.animal, { seed, ...(Number.isFinite(s.scale) ? { scale: s.scale } : {}), ...(s.coat != null ? { coat: s.coat } : {}) })
         : people.spawn({ role: s.role || 'israelite', seed, ...(Number.isFinite(s.scale) ? { scale: s.scale } : {}), ...(s.shaven ? { shaven: s.shaven } : {}), ...(s.garb ? { garb: s.garb } : {}) });
       if (a && s.prop !== undefined) a.setProp(s.prop, s.hand || 'right');
       if (a && s.pose) a.setPose(s.pose);
