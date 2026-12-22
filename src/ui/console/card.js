@@ -37,6 +37,14 @@ const tx = L;
 const lg = (o) => (typeof o === 'object' && o?.he ? {} : enProps());
 const en = (o) => (o == null ? '' : typeof o === 'string' ? o : (o.en ?? ''));
 
+/** a heading the describers write in English ("Happening here · 3"): the dictionary holds it with its number as {n} */
+const heading = (o) => {
+  if (typeof o === 'string') return o;
+  if (o?.he && isHe()) return o.he;
+  const s = en(o), n = /\d+/.exec(s)?.[0];
+  return n === undefined ? t(s) : t(s.replace(n, '{n}'), { n });
+};
+
 const LONG_JUMP = 60; // min: beyond this a clock jump is said on the button
 /**
  * A see-in-action in one verb, with its timing under it: "Take me there" / "now"; "See: young kohanim on watch" / "moves
@@ -179,7 +187,7 @@ function buildCard(app, card, opts = {}) {
 
   const holding = card.holding?.length ? holdingEl(card.holding) : null;
   const measures = card.measures?.length && !simple ? h('div.mk-card__blk', h('h4.mk-card__k', t('Measures')),
-    h('dl.mk-card__meas', card.measures.flatMap((m) => [h('dt', tx(m.label)), h('dd', t('{a} amot ≈ {m} m', { a: m.amot, m: m.m }), m.confidence && m.confidence !== 'explicit' && m.confidence !== 'derived' && m.confidence !== 'locked' ? h('span.mk-badge.mk-badge--recon', t(CONF[m.confidence]?.[0] || m.confidence)) : null)]))) : null;
+    h('dl.mk-card__meas', card.measures.flatMap((m) => [h('dt', heading(m.label)), h('dd', t('{a} amot ≈ {m} m', { a: m.amot, m: m.m }), m.confidence && m.confidence !== 'explicit' && m.confidence !== 'derived' && m.confidence !== 'locked' ? h('span.mk-badge.mk-badge--recon', t(CONF[m.confidence]?.[0] || m.confidence)) : null)]))) : null;
 
   // ---------------- sections ----------------
   const live = []; // { update(t) } of live parts
@@ -208,7 +216,7 @@ function buildCard(app, card, opts = {}) {
     }
     if (s.sources?.length && !simple) body.append(sourcesEl(s.sources));
     if (!body.childNodes.length) return;
-    const title = typeof s.title === 'string' ? s.title : s.title?.he && isHe() ? s.title.he : t(en(s.title));
+    const title = heading(s.title);
     if (!title) { secEls.push(h('div.mk-card__sec', { 'data-sec': s.id || '' }, body)); return; }
     const d = h('details.mk-card__sec', { 'data-sec': s.id || '' }, h('summary.mk-card__sech', title), body);
     if (s.open || (!simple && !secEls.length)) d.open = true;
@@ -286,6 +294,10 @@ function buildCard(app, card, opts = {}) {
     // a rite says when in the row's own words; the other subjects what they are doing
     const ev = ev0;
     let s = ev || kind === 'place' ? '' : tx(now?.text);
+    if (s && isHe() && !now.text.he && /^(Now ·|In |Starting now|Earlier today)/.test(s)) { // (the moment of its rite: said in the page's language)
+      const r = app.data.times(ctx.schedule?.byId?.(now.eventId)), at = ctx.time?.t;
+      if (r) s = /^Now/.test(s) ? t('Now · {time} left', { time: duration((r.t1 - at + 1440) % 1440) }) : `≈ ${clock(r.t0)}–${clock(r.t1)}`;
+    }
     if (kind === 'place') {
       const top = app.data.at(id0, ctx.time?.t, { dynamic: false }).sort((a, b) => (b.importance || 1) - (a.importance || 1))[0];
       s = top ? `${t('Now')}: ${app.eventName(top)}` : t('Quiet here just now');

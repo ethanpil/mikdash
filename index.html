@@ -29,7 +29,10 @@
     (function () {
       var get = function (k) { try { return localStorage.getItem('mikdash.' + k); } catch (e) { return null; } }, d = document.documentElement;
       d.dataset.theme = get('theme') === 'dark' ? 'dark' : 'light';
-      var l = get('language') || (/^(he|iw)\b/i.test(navigator.language || '') ? 'he' : 'en');
+      // a link may name the language (?lang=he): it is kept, as when it is chosen in the settings
+      var u = (/[?&]lang=(he|en)\b/.exec(location.search) || [])[1];
+      if (u) try { localStorage.setItem('mikdash.language', u); } catch (e) { /* storage unavailable: settings.js reads the link */ }
+      var l = u || get('language') || (/^(he|iw)\b/i.test(navigator.language || '') ? 'he' : 'en');
       if (l === 'he') { d.lang = 'he'; d.dir = 'rtl'; }
     })();
   </script>

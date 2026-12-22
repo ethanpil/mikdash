@@ -1,6 +1,7 @@
 // URL parameters (all optional). Used for deep links, debugging and the headless screenshot tool.
 //
 //   q=low|medium|high|ultra|auto   quality tier (default auto)
+//   lang=he|en                     the interface's language, kept like the setting (read in index.html)
 //   amah=naeh|feinstein|chazonish  amah standard (read in units.js)
 //   t=...                          sim time: "HH:MM" (Israel Standard Time), or a zman anchor with
 //                                  optional minute offset ("alot-5", "sunrise+30", "sunset", "chatzot"),

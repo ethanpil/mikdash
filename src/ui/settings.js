@@ -35,7 +35,7 @@ export const SETTING_DEFS = {
   theme: { type: 'enum', values: ['light', 'dark', 'auto'], def: 'light' },
   textSize: { type: 'enum-num', values: [100, 115, 130, 150], def: 100 },
   contrast: { type: 'bool', def: () => mq('(prefers-contrast: more)') },
-  language: { type: 'enum', values: ['en', 'he'], def: () => (/^(he|iw)\b/i.test(globalThis.navigator?.language || '') ? 'he' : 'en') },
+  language: { type: 'enum', values: ['en', 'he'], def: () => /[?&]lang=(he|en)\b/.exec(globalThis.location?.search || '')?.[1] || (/^(he|iw)\b/i.test(globalThis.navigator?.language || '') ? 'he' : 'en') }, // (?lang= is kept by index.html)
   /** 'simple': plain words; 'scholar': the terms, sources, measures and confidence of the research */
   level: { type: 'enum', values: ['simple', 'scholar'], def: 'simple' },
 };

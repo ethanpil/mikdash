@@ -32,6 +32,12 @@ for (const f of files) {
   const text = fs.readFileSync(f, 'utf8');
   for (const m of text.matchAll(/(?<![\w$.])(?:t|tr|tn|N)\(/g)) literals(text, m.index + m[0].length, f);
 }
+// the cards' headings and measures: written as { en: '…' } by the describers and the objects' data, translated by card.js
+for (const f of ['sim/inspect-describe.js', 'ui/console/describe.js', 'data/objects.js'].map((x) => path.join(src, x))) {
+  const text = fs.readFileSync(f, 'utf8');
+  const of = /(?:sections\.push\(\{\s*id: '[^']*',\s*title: \{ en: ('[^']*'|`[^`]*`) \}|label: \{ en: '[^']*' \}, amot)/g;
+  for (const m of text.matchAll(of)) for (const k of m[0].matchAll(/(?:title|label): \{ en: (?:'([^']*)'|`([^`]*)`)/g)) add((k[1] ?? k[2]).replace(/\$\{[^}]*\}/g, '{n}'), f);
+}
 const { HE } = await import('../i18n/he.js');
 const holes = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
 let bad = 0;

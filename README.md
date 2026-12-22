@@ -75,6 +75,7 @@ Add these parameters to the address to share a moment. All are optional.
 | `at=` | Where you stand, in site amot: X east, Y north, measured from the south-west corner of the Mount's 500 x 500 amot. The floor is found for you; an optional third number picks the level on stacked floors. | `at=217.8,344.2`, `at=140,333,22` |
 | `look=` | Compass heading and pitch in degrees (0 north, 90 east; positive pitch looks up). | `look=270,5` |
 | `q=` | Graphics quality. Default `auto`. | `q=low`, `q=medium`, `q=high`, `q=ultra` |
+| `lang=` | Language of the interface; it is remembered. Default: the browser's, English or Hebrew. | `lang=he`, `lang=en` |
 
 Also: `amah=naeh|feinstein|chazonish` picks the length of the amah (default R' Chaim Naeh, 48 cm), `fly=1` starts
 flying, `fov=` sets the field of view (40 to 95). The full list, including debug switches, is in
