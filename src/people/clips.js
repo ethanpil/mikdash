@@ -1617,10 +1617,11 @@ SERVICE_CLIPS.write = {
     const k = r.dims.H / 1.67, dip = smooth(0.78, 0.85, ph) * (1 - smooth(0.92, 0.99, ph)), down = dip * (0.5 - 0.5 * cos(clamp((ph - 0.84) / 0.09) * TAU));
     // word by word: a short run of the pen, a lift between
     const q = clamp(ph / 0.77), word = q * 7, n = Math.min(6, Math.floor(word)), f = word - n, lift = q < 1 ? smooth(0.82, 0.9, f) * (1 - smooth(0.94, 1, f)) : 0;
-    const x = 0.125 - 0.25 * ((n + smooth(0, 1, clamp(f / 0.95)) * 0.4 + f * 0.6) / 7), jig = (1 - lift) * (1 - dip) * (q < 1 ? 1 : 0);
+    // (at the line's end to the ink, and from there to the head of the next line)
+    const x0 = 0.125 - 0.25 * ((n + smooth(0, 1, clamp(f / 0.95)) * 0.4 + f * 0.6) / 7), x = ph > 0.885 ? 0.125 : x0, jig = (1 - lift) * (1 - dip) * (q < 1 ? 1 : 0);
     const tip = onDesk(x, 0.0195 + 0.0035 * jig * sin(ph * 26 * TAU), 0.001 + 0.007 * lift).lerp(onDesk(0.2, 0.06, 0.05 - 0.032 * down), dip);
     if (dip > 0) tip.y += 0.035 * sin(Math.PI * dip) * (1 - down);
-    stance(P, r, { lean: -7, chest: -6, neck: -8, head: -16 + 2 * dip, cy: -2 - 3 * dip, hy: 5 - (x / 0.125) * 4 - 6 * dip });
+    stance(P, r, { lean: -7, chest: -6, neck: -8, head: -16 + 2 * dip, cy: -2 - 3 * dip, hy: 5 - ((x0 + (0.125 - x0) * smooth(0.8, 0.97, ph)) / 0.125) * 4 - 6 * dip });
     openHand(P, 'l', onDesk(-0.17, -0.05, 0.035), V(0.75, 0.25, -0.6), V(0.35, 0.28, -1), { curl: 10, icurl: 8, thumb: 12, elbow: [0.8, -0.8, 0.3] });
     tipHand(P, r, 'r', tip.add(V(0.007 * k, 0.03 * k, 0.012 * k)), V(-0.75, 0.5, -0.25), V(-0.55, -0.55, -0.62), { curl: 62, icurl: 44, thumb: 34, elbow: [0.9, -0.7, 0.3] });
   },

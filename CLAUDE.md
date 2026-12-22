@@ -118,6 +118,19 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   idle with `node src/people/dev/idle-probe.mjs <rig> <clips>` (travel, frame step, loop seam). Auto-advanced poses
   integrate their phase by frame time (`system.js _tick`), not sim time: idle phases do not scrub and differ between
   shot runs; `&pphase=` (debug=people) shows a given moment of an idle.
+- Actions are real, not gestured (docs/decisions/actions-real.md: read it before staging a rite). What a vessel holds is in the
+  prop's name (`mizrak_silver:blood/0.8>0.4@X,Y,Z`, people/contents.js): compare names with `baseProp()`, never `===`. A thing
+  that is carried has its own hold (`PROPS[k].poses`), never the free swing of the arm. `sim/lib/hands.js` works on every script:
+  it puts in the reach where a prop changes hands with a table or the floor, draws what lies beside a man, fills vessels at a
+  `receive`. A cast onto the altar's fire leaves the hand at `LET_GO` (lib/throw.js), any other at `RELEASE[clip]` (contents.js);
+  from there `ctx.altarFire` draws it.
+- Feet: people/footwork.js holds the bearing foot to the floor at starts, stops, turns and bends, whatever path a script gives; it
+  steers the walk's phase to the step it is on. Men abreast walk their own lane's metres (`Itin` `out.mf`, `Route.laneAt`), not the
+  leader's. A pose without a walk that is carried along is a fault of the script. The hem follows a trailing leg (cloth.js `trail`).
+- Checks without a browser: `node src/people/dev/actions-check.mjs --date D` (every rite of a day against the rules above, with its
+  sample count: a choreography that fails to load is otherwise silent), `feet-check.mjs`, `props-build.mjs`. `node-sim.mjs` runs the
+  simulation in node; it must send `firstFrame` (seven choreographies plan only then) and stubs `ctx.altarFire`: a method added there
+  needs its stub. Vite's node loader does not report a name declared twice in a module; `vite build` does.
 - Curtains (the parochot, gate curtains, the lul's) and door leaves are movables, not colliders: a `ctx.physics.raycast`
   passes them. Anything that samples what the eye sees from a room must stop at the room's box unless the ray leaves
   through an open aperture (render/fx `roomExit`): fx's firelight adaptation saw past both parochot to the Azarah behind
@@ -187,8 +200,10 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   Dragging looks; the captured mouse and the thumb stick are settings. A phone's sheet closes when a walk or a Show me
   starts. Anything that opens over the view must respect `app.layout.free`.
 - Tours (`src/tours/data/`) say only what the project's data supports, each stop with a primary source. A stop that names
-  an action arrives a few seconds before it (`act`, `stay`, and `find` where the minute depends on the date): prove a
-  changed stop with `node src/tours/dev/tourcheck.mjs --live <tour>:<stop> --sheet DIR` (docs/decisions/tours-days.md). `src/data/pictures.js` and `public/assets/ui/` are written by `tools/bake/ui-pictures.mjs`.
+  an action arrives a few seconds before it (`act`, `stay`, and `find` where the minute depends on the date): the
+  man who acts fills 35–60 % of the picture, hands in view. After a change of a stop or of the choreography run
+  `node src/tours/dev/tourcheck.mjs` (Node, minutes and views), then look at `--live <tour>:<stop> --sheet DIR`
+  (docs/decisions/tours-days.md). `src/data/pictures.js` and `public/assets/ui/` are written by `tools/bake/ui-pictures.mjs`.
 - After any interface change run `node src/ui/dev/consoletest.mjs` (behaviour, then an audit of contrast, sizes, names and
   overflow over six window sizes, both languages and themes, 100 and 150 % text).
 - On a tour's walk the clock reaches `stop.t` as the visitor ARRIVES; a kind of day the calendar does not know refuses the

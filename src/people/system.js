@@ -1649,7 +1649,7 @@ export class PeopleSystem {
           if (prop2 ? s2 : s1 && pg !== 'palm') { PL[np++] = prop2 || prop; PL[np++] = 'l'; PL[np++] = pg; }
         } else {
           if (s1) { PL[np++] = prop; PL[np++] = clip.hand || prop.side; PL[np++] = grip; }
-          if (s2 && (grip === 'fist' || grip === 'palm' && clip.name.endsWith('_2') || grip.startsWith('pillow')) && (clip.hand || prop?.side || 'r') !== 'l') { PL[np++] = prop2; PL[np++] = 'l'; PL[np++] = 'fist'; }
+          if (s2 && (grip === 'fist' || grip === 'palm' && clip.name.endsWith('_2') || grip.startsWith('pillow')) && (!prop || (clip.hand || prop.side || 'r') !== 'l')) { PL[np++] = prop2; PL[np++] = 'l'; PL[np++] = 'fist'; }
         }
         if (clip.name === 'salt' && lod < 2 && dist < 14) this._pushContents(PINCH, 'palm', clip, phase, e16, _fa, propAttach('_pinch', 'palm', 'r', arch.rig), lod, 'r', arch);
         for (let q = 0; q < np; q += 3) {
