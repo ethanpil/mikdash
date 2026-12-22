@@ -176,7 +176,7 @@ export function createInteriors(ctx, opts = {}) {
       visFlags.volume = visFlags.ao = false;
     }
   }
-  if (ctx.params?.raw?.get?.('intshader') !== '0' && !installInteriorChunks(ShaderChunk, { probes: opts.probes !== false, origin: [origin.x, origin.y, origin.z], records, debug: !!Number(ctx.params?.raw?.get?.('intdebug')), ...visFlags })) return null; // ?intshader=0: logic without the shader patch (profiling)
+  if (ctx.params?.raw?.get?.('intshader') !== '0' && !installInteriorChunks(ShaderChunk, { probes: opts.probes !== false, origin: [origin.x, origin.y, origin.z], records, gi: !!opts.gi, debug: !!Number(ctx.params?.raw?.get?.('intdebug')), ...visFlags })) return null; // ?intshader=0: logic without the shader patch (profiling)
   const K = MK_LIMITS.vol;
   const NA = MK_LIMITS.ap;
   const uni = new UniformBlock(renderer, 'MkInteriors', MK_BLOCK);
@@ -184,7 +184,7 @@ export function createInteriors(ctx, opts = {}) {
     volA: new Float32Array(K * 4), volB: new Float32Array(K * 4), volC: new Float32Array(K * 4), volD: new Float32Array(K * 4),
     apU: new Uint32Array(NA * 4), volH: new Uint32Array(K * 4), intP: new Float32Array(4), pt: new Uint32Array(MK_LIMITS.lights),
     grid: new Uint32Array(MK_LIMITS.grid * 4), key: new Float32Array([0, 1, 0, 0.3]), occ: new Float32Array(MK_LIMITS.occ * 4),
-    volE: new Float32Array(K * 4), volF: new Float32Array(K * 4), volW: new Uint32Array(K * 4), vis: new Float32Array(8),
+    volE: new Float32Array(K * 4), volF: new Float32Array(K * 4), volW: new Uint32Array(K * 4), vis: new Float32Array(8), gi: new Float32Array(24),
   };
   uni.set('mkKey', buf.key);
   let selected = [];
@@ -699,6 +699,16 @@ export function createInteriors(ctx, opts = {}) {
     if (slot !== camVolSlot) { camVolSlot = slot; writeIntP(); }
   }
 
+  /** the baked bounced light (env/gi.js), per frame: p = [origin, cell, dims, strength], then the colour entries */
+  function setGI(p, s, b, h, d) {
+    const g = buf.gi;
+    for (let i = 0; i < 8; i++) g[i] = p[i];
+    for (let i = 0; i < 4; i++) { g[8 + i] = s[i]; g[12 + i] = b[i]; g[16 + i] = h[i]; g[20 + i] = d[i]; }
+    uni.set('mkGi', giSub[0]); uni.set('mkGiN', giSub[1]); uni.set('mkGiS', giSub[2]);
+    uni.set('mkGiB', giSub[3]); uni.set('mkGiH', giSub[4]); uni.set('mkGiD', giSub[5]);
+  }
+  const giSub = [0, 1, 2, 3, 4, 5].map((i) => buf.gi.subarray(i * 4, i * 4 + 4));
+
   /** just before drawing: point-light membership (fx moved its lights after env's update) and upload */
   function beforeRender(lights) {
     writeLights(lights);
@@ -799,6 +809,7 @@ export function createInteriors(ctx, opts = {}) {
     setEnvWidth,
     setIntEnv,
     setKey,
+    setGI,
     /** mean luminance (cd/m², as rendered) of a room's surfaces lit by its own fires, interreflected; 0 none */
     fireLuminance: (vol) => vol?.fireL || 0,
     /** sky visibility of room `vol` where the view ray from p along dir meets its walls (null: not in the room) */

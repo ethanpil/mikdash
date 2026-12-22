@@ -36,6 +36,8 @@ export const MK_BLOCK = [
   // lowend-visuals: the visibility volume (env/visibility.js) — per room slot its brick's texture map and its openings'
   // weights; the precinct AO grid
   ['mkVolE', MK_LIMITS.vol], ['mkVolF', MK_LIMITS.vol], ['mkVolW', MK_LIMITS.vol], ['mkVis', 1], ['mkVisN', 1],
+  // the baked bounced light (env/gi.js): the grid, the halves' scales, the sky's and the bounced light's colours
+  ['mkGi', 1], ['mkGiN', 1], ['mkGiS', 1], ['mkGiB', 1], ['mkGiH', 1], ['mkGiD', 1],
 ];
 
 /** flag bits in mkUnionA.w (a float: exact to 2^24): occluded fire lights at occShift (1 bit; which ones: mkOcc[0].w) */
@@ -88,12 +90,21 @@ layout( std140 ) uniform MkInteriors {
   uvec4 mkVolW[ ${MK_LIMITS.vol} ]; // x, y: its openings' weights (openness × brightness beyond) as half2 ( 0, 1 ), ( 2, 3 )
   vec4 mkVis;                       // the precinct AO grid: xyz its origin (world), w the cell (m)
   vec4 mkVisN;                      // xyz its cells, w the strength it is applied with (0: none yet)
+  vec4 mkGi;                        // the bounced-light grid (env/gi.js): xyz its origin (world), w the cell (m)
+  vec4 mkGiN;                       // xyz its cells, w its strength (0: not there; the open-field form below)
+  vec4 mkGiS;                       // rgb the sky's irradiance on open ground (÷ its luminance), w the sky half's maximum
+  vec4 mkGiB;                       // rgb the bounced light's colour, w the bounced half's maximum
+  vec4 mkGiH;                       // rgb how much brighter the sky is toward mkGiD.xz than away from it (irradiance on a wall)
+  vec4 mkGiD;                       // xz that direction; y the light on open ground (sky + key light) ÷ the sky's
 };
 #ifdef MK_VOLUME
 uniform highp sampler3D mkVisRoom; // per room: the share of the hemisphere each of its (≤ 4) openings fills (RGBA)
 #endif
 #ifdef MK_VIS_AO
 uniform highp sampler3D mkVisAO;   // precinct ambient obscurance, SH L1: r = a, gba = b × 0.5 + 0.5 (a + b·n)
+#endif
+#ifdef MK_GI
+uniform highp sampler3D mkGiTex;   // two halves along y (sky, bounced): r = sqrt( a / max ), gba = b / a (−2 … 2)
 #endif
 const vec3 MK_ORIGIN = vec3( ${f(origin[0])}, ${f(origin[1])}, ${f(origin[2])} );
 ${recordFn}
@@ -140,7 +151,45 @@ float mkVisOcclusion( vec3 P, vec3 N ) {
   if ( any( lessThan( q, vec3( 0.5 ) ) ) || any( greaterThan( q, D.xyz - 0.5 ) ) ) return 1.0;
   vec4 c = texture( mkVisAO, q / D.xyz );
   float a = clamp( c.r + dot( c.gba * 2.0 - 1.0, N ), 0.0, 1.0 );
+  #ifdef MK_GI
+  a = mix( 1.0, a, 0.6 );   // the bounced-light grid already holds the wide shade: the corners remain
+  #endif
   return mix( 1.0, a, D.w );
+}
+#endif
+
+#ifdef MK_GI
+// Outdoor light that does not come straight from the Sun or Moon: the sky this place sees, and what sunlit stone around it
+// throws back (env/gi.js). Both halves hold the irradiance on a surface facing n as a + b·n. Read a little out along the
+// normal, or a wall would see into the light behind it. Outside the grid: an open field under the whole sky.
+vec4 mkGiSky = vec4( 0.5, 0.0, 0.5, 0.0 ), mkGiBnc = vec4( 0.0 );  // a, b (sky half; bounced half)
+void mkGiFetch( vec3 P, vec3 N ) {
+  float g = 0.14 * mkGiD.y;   // the country's ground, albedo 0.28
+  mkGiSky = vec4( 0.5, 0.0, 0.5, 0.0 );
+  mkGiBnc = vec4( g, 0.0, - g, 0.0 );
+  vec3 q = ( P + N * ( 0.6 * mkGi.w ) - mkGi.xyz ) / mkGi.w, D = mkGiN.xyz;
+  vec3 e = min( q, D - q );
+  float k = mkGiN.w * clamp( min( e.x, min( e.y, e.z ) ) * 0.5, 0.0, 1.0 );
+  if ( k <= 0.0 ) return;
+  q = clamp( q, vec3( 0.5 ), D - 0.5 );
+  vec3 uv = vec3( q.x, 0.5 * q.y, q.z ) / D;
+  vec4 s = textureLod( mkGiTex, uv, 0.0 ), b = textureLod( mkGiTex, uv + vec3( 0.0, 0.5, 0.0 ), 0.0 );
+  float sa = s.r * s.r * mkGiS.w, ba = b.r * b.r * mkGiB.w;
+  mkGiSky = mix( mkGiSky, vec4( sa, sa * ( s.gba * 4.0 - 2.0 ) ), k );
+  mkGiBnc = mix( mkGiBnc, vec4( ba, ba * ( b.gba * 4.0 - 2.0 ) ), k );
+}
+// irradiance ÷ π on a surface facing N, in the environment map's unit (per unit sky irradiance on open ground)
+vec3 mkGiIrr( vec3 N ) {
+  float s = max( mkGiSky.x + dot( mkGiSky.yzw, N ), 0.06 * mkGiSky.x );
+  float b = max( mkGiBnc.x + dot( mkGiBnc.yzw, N ), 0.12 * mkGiBnc.x );
+  return RECIPROCAL_PI * max( s * mkGiS.rgb + 2.0 * mkGiSky.x * dot( mkGiD.xz, N.xz ) * mkGiH.rgb + b * mkGiB.rgb, vec3( 0.0 ) );
+}
+// what a rough reflection toward R finds: the sky's image where the sky is open that way, lit stone elsewhere
+vec3 mkGiRad( vec3 rad, vec3 R, float rough ) {
+  float open = clamp( ( mkGiSky.x + dot( mkGiSky.yzw, R ) ) / max( 0.5 + 0.5 * R.y, 0.12 ), 0.0, 1.0 );
+  open *= smoothstep( - 0.25, 0.1, R.y );
+  float b = max( mkGiBnc.x + dot( mkGiBnc.yzw, R ), 0.2 * mkGiBnc.x );
+  return mix( rad, rad * open + RECIPROCAL_PI * b * mkGiB.rgb, smoothstep( 0.05, 0.35, rough ) );
 }
 #endif
 
@@ -637,8 +686,14 @@ void mkIBL( vec3 geoPos, vec3 viewDir, vec3 normal, float roughness ) {
   }
   if ( rem >= 1e-3 ) {
     float g = rem * envMapIntensity;
-    vec3 irr = mkTextureCubeUV( envMap, envMapRotation * Nw, 1.0, 0.0 );
     vec3 rad = mkTextureCubeUV( envMap, envMapRotation * Rw, roughness, 0.0 );
+    #ifdef MK_GI
+    mkGiFetch( Pw, Nw );
+    vec3 irr = mkGiIrr( Nw );
+    rad = mkGiRad( rad, Rw, roughness );
+    #else
+    vec3 irr = mkTextureCubeUV( envMap, envMapRotation * Nw, 1.0, 0.0 );
+    #endif
     mkIrr += g * mkV * PI * mix( irr, LbN, mkS );
     // gate-env-render(-r2): …and the gilded room itself is no even surround. A reflection that stays in the room sees the
     // surface its ray meets, lit as THAT surface is: its sky visibility through the main opening where the ray leaves the
@@ -706,12 +761,13 @@ let parsText = '';
  * opts.origin: world point the 16-bit centimetre coordinates count from; opts.records: fire occluder records
  * ({ enc: { rect: [x0, z0, x1, z1], tops: [x−, x+, z−, z+] } | null, plate: { rect, top } | null }, world m).
  */
-export function installInteriorChunks(ShaderChunk, { probes = true, origin = [0, 0, 0], records = [], debug = false, volume = false, ao = false } = {}) {
+export function installInteriorChunks(ShaderChunk, { probes = true, origin = [0, 0, 0], records = [], debug = false, volume = false, ao = false, gi = false } = {}) {
   if (installed || ShaderChunk.__mkInt) return true;
   probesOn = !!probes;
   debugOn = !!debug;
   volumeOn = !!volume;
   aoOn = !!ao;
+  giOn = !!gi;
   const env = ShaderChunk.envmap_physical_pars_fragment;
   const begin = ShaderChunk.lights_fragment_begin;
   const maps = ShaderChunk.lights_fragment_maps;
@@ -753,9 +809,10 @@ let probesOn = true;
 let debugOn = false;
 let volumeOn = false;
 let aoOn = false;
+let giOn = false;
 // stock IBL helpers (clearcoat, anisotropy) read the sky slice of the atlas
 function envChunk(env) {
-  const defs = `${probesOn ? '#define MK_PROBES\n' : ''}${debugOn ? '#define MK_DEBUG\n' : ''}${volumeOn ? '#define MK_VOLUME\n' : ''}${aoOn ? '#define MK_VIS_AO\n' : ''}`;
+  const defs = `${probesOn ? '#define MK_PROBES\n' : ''}${debugOn ? '#define MK_DEBUG\n' : ''}${volumeOn ? '#define MK_VOLUME\n' : ''}${aoOn ? '#define MK_VIS_AO\n' : ''}${giOn ? '#define MK_GI\n' : ''}`;
   return `${defs}${parsText}\n${env.replaceAll('textureCubeUV( envMap,', 'mkSky( envMap,')}`;
 }
 

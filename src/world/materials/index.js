@@ -1132,6 +1132,8 @@ export function createMaterialLibrary(ctx) {
     has: (key) => key in SPEC,
     /** research metadata for a key: { en, sources, confidence, note } */
     info: (key) => SPEC[SPEC[key]?.alias || key]?.info || null,
+    /** the key's mean colour (sRGB hex), its look without textures: tools/bake reads albedos from it */
+    flatOf: (key) => SPEC[SPEC[key]?.alias || key]?.flat?.[0] || null,
     /**
      * texture set + physical tile of a key (for builders that need the course height etc.):
      * { tile: [w, h] m, rowH (mean course height), courses: course heights of one tile (m, bottom up) or null }

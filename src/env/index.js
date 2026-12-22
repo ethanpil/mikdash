@@ -16,6 +16,7 @@ import { AtmosphereLUTs, LUT_SCALE } from './luts.js';
 import { createSkyUniforms, createSkyMaterial, setSkyFeatures } from './sky.js';
 import { createStarfield, EQ_TO_GAL, precessionFromJ2000 } from './stars.js';
 import { installFogChunks, FogUniforms } from './fog.js';
+import { createGI } from './gi.js';
 import { createInteriors } from './interiors.js';
 import { setInteriorProbes } from './interiors-glsl.js';
 import { createProbes } from './probes.js';
@@ -268,11 +269,16 @@ export async function init(ctx) {
   let booted = false;
   let interiors = null;
   const off = (k) => ctx.params?.raw?.get?.(k) === '0';
+  // baked bounced light (env/gi.js), before any lit program compiles: its sampler joins three's ShaderLib uniforms
+  let gi = null;
+  if (!off('interiors') && !off('gi') && !off('intshader')) {
+    try { gi = createGI(ctx); } catch (e) { console.warn('[env] bounced light unavailable', e); }
+  }
   if (!off('interiors')) {
     // lowend-visuals: the visibility volume where the tier's flags ask for it (?visvol=0: the exact paths everywhere)
     const vq = ctx.quality || {};
     const visOn = !off('visvol');
-    try { interiors = createInteriors(ctx, { probes: qkey !== 'low' && !off('probes'), volume: visOn && vq.interiors === 'volume', ao: visOn && vq.ao === 'volume' }); } catch (e) { console.warn('[env] interior light unavailable', e); }
+    try { interiors = createInteriors(ctx, { probes: qkey !== 'low' && !off('probes'), volume: visOn && vq.interiors === 'volume', ao: visOn && vq.ao === 'volume', gi: !!gi }); } catch (e) { console.warn('[env] interior light unavailable', e); }
   }
   // the precinct AO is ray-marched after the first view (its worker would take CPU from the shader warm-up); a screenshot
   // starts it at once and waits for it (main.js), normal play once the boot's background compiles have drained
@@ -924,6 +930,7 @@ export async function init(ctx) {
         intEnv[c] = (0.85 * stone + 0.15 * st.horizonMean[c]) / Math.max(Esky, 1e-12);
       }
       interiors.setIntEnv(intEnv, ROOM_ALBEDO);
+      if (gi) writeGI(Esky, vis);
     }
 
     // stars & planets
@@ -1008,6 +1015,30 @@ export async function init(ctx) {
     // the key light reaches into a room only through its openings (interiors-glsl.js): where shadow maps draw the true
     // edge the mask keeps a slack round the opening; without them (low) it is the edge
     interiors?.setKey(st.keyDir, key.castShadow || ctx.post?.shadows ? 0.35 : 0.06);
+  }
+
+  // the bounced light's grid and colours for the shader, all per unit sky irradiance (it scales by environmentIntensity)
+  const giP = new Float32Array(12), giS = [1, 1, 1, 1], giB = [1, 1, 1, 1], giH = [0, 0, 0, 0], giD = [0, 1, 0, 0];
+  function writeGI(Esky, vis) {
+    const E = Math.max(Esky, 1e-12), F1 = st.fourier[1], kc = key.color;
+    const beam = (st.keyE * vis * luminance([kc.r, kc.g, kc.b])) / E;
+    gi.update(st.keyDir, beam);
+    gi.params(giP);
+    const share = gi.stats.skyShare ?? 1, la = luminance(LOCAL_ALBEDO), lk = Math.max(luminance([kc.r, kc.g, kc.b]), 1e-6);
+    let lb = 0;
+    for (let c = 0; c < 3; c++) {
+      giS[c] = (st.skyIrrRGB[c] + st.floorIrr * NIGHT_TINT[c]) / E;
+      // the stone's own colour once, and a little more for the light that has met it twice
+      giB[c] = (share * giS[c] + (1 - share) * ([kc.r, kc.g, kc.b][c] / lk)) * (LOCAL_ALBEDO[c] / la) ** 1.3
+        * (1 + (SCOTOPIC_TINT[c] - 1) * st.scotopic);
+      giH[c] = (0.47 * F1[c]) / E;
+      lb += [0.2126, 0.7152, 0.0722][c] * giB[c];
+    }
+    for (let c = 0; c < 3; c++) giB[c] /= lb;
+    giS[3] = giP[8]; giB[3] = giP[9];
+    const l = Math.hypot(st.refDir.x, st.refDir.z) || 1;
+    giD[0] = st.refDir.x / l; giD[2] = st.refDir.z / l; giD[1] = 1 + beam * Math.max(st.keyDir.y, 0);
+    interiors.setGI(giP, giS, giB, giH, giD);
   }
 
   const api = {
@@ -1119,6 +1150,8 @@ export async function init(ctx) {
     get probes() { return probes; },
     /** lowend-visuals: the visibility volume (env/visibility.js: room bricks, precinct AO) on the tiers that use it, else null */
     get visibility() { return interiors?.visibility || null; },
+    /** the baked bounced light (env/gi.js), or null */
+    get gi() { return gi; },
     dispose() {
       probes?.dispose();
       luts.dispose(); pmrem.dispose(); cubeRT.dispose(); pmremRT?.dispose();

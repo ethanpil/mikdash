@@ -349,6 +349,7 @@ async function boot() {
   if (params.shot) for (let round = 0; round < 3; round++) { const more = await discover(1); if (!more.length) break; await linked(more); }
   // lowend-visuals: the rooms' bricks of env's visibility volume (a worker started at env init, done long before this)
   await ctx.env?.visibility?.roomsReady?.();
+  await ctx.env?.gi?.ready?.();
   mark('compiled');
   setLoading('Ready', 1);
   engine.drawing = true;
