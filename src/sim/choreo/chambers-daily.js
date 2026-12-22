@@ -599,7 +599,7 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
   sh.stand(0.15, 0, { at: benchAt, ease: 0.012 });
   const tHair = Math.max(tShaved + 1.2, tPot + 6);
   sh.stand(Math.max(0.1, tHair - (tShaved + sh.T) - 0.6), 0, { pose: 'stand' });
-  sh.walkTo([benchAt, [NAZ.tend - 2.2, pit[1] + 0.6, 6], atPotN], 0.9, { pose: 'carry_walk', prop: 'bowl' });
+  sh.walkTo([benchAt, [NAZ.tend - 2.2, pit[1] + 0.6, 6], atPotN], 0.9, { pose: 'carry_walk', prop: 'bowl:water/0.4' });
   const tToss0 = tShaved + sh.T;
   sh.stand(0.4, 90, { pose: 'pour', phase: (q) => q, prop: landing('bowl:water/0.4>0', potAt[0] - 1, potAt[1], 6.4) });
   sh.stand(0.3, 90, { pose: 'toss', phase: (q) => q, prop: 'bowl' });
@@ -1081,10 +1081,10 @@ function sealsDay(state, P, seed, sim, book, ctx) {
           } else {
             // Achiyah: one of the libations from the ledge, held ready, given for the seal (Shekalim 5:4) ⚙
             const jp = jugProps(d);
-            const tFetch = Math.max(prevTake + 0.3, pay - 0.35);
+            const tFetch = Math.max(prevTake + 0.3, pay - 0.5);
             until(tFetch, S.face);
             it.walkTo([S.at, D.stock.at], 0.7);
-            it.stand(0.15, D.stock.face);
+            it.stand(0.3, D.stock.face);      // (time to take it off the ledge)
             it.walkTo([D.stock.at, S.at], 0.7, { pose: 'carry_walk', ...jp });
             until(take, S.face, { pose: 'carry', ...jp });
             until(take + 0.22, S.face, { pose: 'kemitzah' });          // the seal in his hand

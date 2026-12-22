@@ -56,9 +56,9 @@ export function vesselKohen(T = METZORA_T) {
   KB.stand(0.12, FLASK.h, { prop: 'oil_flask', left: 'mizrak_silver:none' });
   KB.walkTo([FLASK.at, [253.0, 329.2, 13.5]], 0.6, { prop: 'oil_flask', left: 'mizrak_silver:none' });
   KB.stand(Math.max(0.05, T.oil[0] - C0 - KB.T), 50, { at: [253.0, 329.2, 13.5], prop: 'oil_flask', left: 'mizrak_silver:none' });
-  KB.stand(0.3, 50, { at: [253.0, 329.2, 13.5], pose: 'pour', phase: (q) => q, prop: landing('oil_flask:oil/0.7>0.4', 253.56, 329.67, 15.7), left: 'mizrak_silver:none' });
-  KB.stand(T.oil[1] - T.oil[0] + 1.2, 70, { at: [253.0, 329.2, 13.5], prop: 'oil_flask', left: 'mizrak_silver:none' });
-  KB.walkTo([[253.0, 329.2, 13.5], [250.0, 336.0, 13.5], ...[...PINCHAS].reverse()], 1.1, { prop: 'oil_flask', left: 'mizrak_silver:none' });
+  KB.stand(0.3, 50, { at: [253.0, 329.2, 13.5], pose: 'pour', phase: (q) => q, prop: landing('oil_flask:oil/0.8>0.5', 253.56, 329.67, 15.7), left: 'mizrak_silver:none' });
+  KB.stand(T.oil[1] - T.oil[0] + 1.2, 70, { at: [253.0, 329.2, 13.5], prop: 'oil_flask:oil/0.5', left: 'mizrak_silver:none' });
+  KB.walkTo([[253.0, 329.2, 13.5], [250.0, 336.0, 13.5], ...[...PINCHAS].reverse()], 1.1, { prop: 'oil_flask:oil/0.5', left: 'mizrak_silver:none' });
   KB.done();
   return { it: KB, flask: bFlask, blood: [bBlood, bBack] };
 }

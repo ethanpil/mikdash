@@ -30,7 +30,9 @@ const days = {
     ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap((k) => at([...LAMB, 'solet'], 480 + 45 * k, 0.05, 'east', { pace: 0.5 })), ...[0, 1, 2, 3].flatMap((k) => at(['eimurim', 'eimurim_goat', 'bird_head', 'bird'], 500 + 70 * k, 9, 'east', { pace: 0.5 })),
     ...at(['limb_oketz', 'limb_chazeh', 'limb_gerah'], 1030, 11, 'east', { burn: 640, turns: [1100, 1200, 1380] })],
   'Rosh Chodesh: two bulls, a ram, seven lambs': [...at(LAMB, 440, 0.6, 'south'), ...[0, 1].flatMap((k) => at(BULL, 520 + 9 * k, 0.1, 'east')), ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap((k) => at([...LAMB, 'solet'], 545 + 6 * k, 0.07, 'east'))],
-  'a full day of the public\'s offerings': [...at(LAMB, 440, 0.6, 'south'), ...Array.from({ length: 26 }, (_, k) => at(k % 3 ? [...LAMB, 'solet'] : ['bird_head', 'bird', 'bird_head', 'bird', 'solet', 'eimurim', 'eimurim_goat', 'solet', 'bird_head', 'bird', 'eimurim'], 470 + 13 * k, k % 3 ? 0.05 : 1.1, k % 2 ? 'east' : 'south', { pace: 0.5, seed: k * 31 })).flat()],
+  'a full day of the public\'s offerings': [...at(LAMB, 440, 0.6, 'south'), ...Array.from({ length: 26 }, (_, k) => at(k % 3 ? [...LAMB, 'solet'] : ['bird_head', 'bird', 'bird_head', 'bird', 'solet', 'eimurim', 'eimurim_goat', 'solet', 'bird_head', 'bird', 'eimurim'], 470 + 13 * k, k % 3 ? 0.05 : 1.1, k % 2 ? 'east' : 'south', { pace: 0.5, seed: k * 31 })).flat(),
+    // the birds from the south-east corner (Zevachim 6:5)
+    ...Array.from({ length: 24 }, (_, k) => at(['bird_head', 'bird'], 476 + 13 * k, 0.4, 'east', { pace: 0.5, seed: k, from: [G.max[0] + 4, G.min[1] - 9.5, G.min[2] - 0.5] })).flat()],
   'the showbread\'s frankincense': [0, 1].map((k) => ({ name: 'bazichin', pile: 'incense', t: 500 + k, near: [(area.incense.min[0] + area.incense.max[0]) / 2 + 0.35 * (k ? 1 : -1), (area.incense.min[1] + area.incense.max[1]) / 2], from: [area.incense.min[0], area.incense.max[1] + 1, 27.3], key: `b${k}` })),
 };
 // --dense: at 25 moments of each part's burning instead of 4 (minutes)
@@ -43,7 +45,7 @@ for (const limbs of [false, true]) {
     P.set(items); P.upTo(1e5);
     const ms = performance.now() - t0, r = checkPlan(P, dense), f = failures(r, limbs ? 1 : 2), mx = (k) => (Math.max(...r.map((w) => w[k])) * 48).toFixed(1);
     bad += f.length;
-    console.log(`${f.length ? 'FAIL' : 'ok  '} ${name} (${limbs ? 'prepared' : 'simple'} parts): ${items.length} parts in ${ms.toFixed(0)} ms; worst: ${mx('float')} cm of air, ${mx('cut')} cm into what is under it, ${mx('out')} cm past the wood`);
+    console.log(`${f.length ? 'FAIL' : 'ok  '} ${name} (${limbs ? 'prepared' : 'simple'} parts): ${items.length} parts in ${ms.toFixed(0)} ms; worst: ${mx('float')} cm of air, ${mx('cut')} cm into what is under it, ${mx('out')} cm past the wood; held by one side with ${(r.map((w) => w.hang).sort((a, b) => a - b)[Math.floor(0.95 * r.length)] * 48).toFixed(0)} cm of air under the other: 5 % of them; highest heap ${(mx('high') / 100).toFixed(1)} m`);
     for (const w of f.slice(0, +process.env.N || 6)) console.log(`     ${w.key}: air ${(w.float * 48).toFixed(1)} cut ${(w.cut * 48).toFixed(1)} out ${(w.out * 48).toFixed(1)} at ${w.t?.toFixed(0)}/${w.tc?.toFixed(0)}`);
   }
 }

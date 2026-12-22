@@ -1243,11 +1243,12 @@ function meal(state, P, seed, sim) {
       const h = 90 + (r - 0.5) * 20;
       if (r < 0.55 || d < 1) it.stand(d, h, { pose: 'stoke', prop: 'fork', at: COOK, turn: n === 0 });
       else if (r < 0.8) it.stand(d, h, { pose: 'stand', at: COOK, turn: n === 0 });
-      else {      // a bowl of water into the cauldron
-        const a = (h * Math.PI) / 180, w = 'bowl:water/0.8';
+      else {      // water into the cauldron, from the jug that stands by him
+        const a = (h * Math.PI) / 180, w = 'wine_jug:water/0.85';
         it.stand(0.3, h, { pose: 'carry', prop: w, at: COOK, turn: n === 0 });
-        it.stand(0.1, h, { pose: 'pour', phase: (q) => q, prop: landing(`${w}>0`, COOK[0] + Math.sin(a) * 1.0, COOK[1] + Math.cos(a) * 1.0, 17.6), at: COOK, turn: false });
-        it.stand(d - 0.4, h, { pose: 'stand', prop: 'bowl', at: COOK, turn: false });
+        it.stand(0.1, h, { pose: 'pour', phase: (q) => q, prop: landing(`${w}>0.55`, COOK[0] + Math.sin(a) * 1.0, COOK[1] + Math.cos(a) * 1.0, 17.6), at: COOK, turn: false });
+        it.stand(0.15, h, { pose: 'carry', prop: 'wine_jug:water/0.55', at: COOK, turn: false });
+        it.stand(d - 0.55, h, { pose: 'stand', at: COOK, turn: false });
       }
       left -= d; n++;
     }

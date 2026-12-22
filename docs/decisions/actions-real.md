@@ -31,13 +31,19 @@ back, the prop changing at 0.55; the fitting grip (`_pan`, `_kaf`, `_limb`, `_li
 `standFor` the other way round. A script that simply changes props while a man stands gets the reach put in for him
 (`dressSteps`), and what he will take up again is drawn beside him meanwhile (`Actor.setLaid`).
 
+**What is drawn in which hand** is decided in one place, `inHands` (`people/props.js`), and the check reads it: a name in a
+script is not yet a thing on the screen. A pose of the left hand alone (`…_l`), of both (`…_2`), and a pose that needs both
+hands for one thing differ; two things in a two-handed pose need a `poses2` line for the first of them.
+
 **From hand to hand.** `handOver(from, to, prop, { pose, prop2 })` in `g5/plan.js`: two men `apart(a, b)` = 1.1 m, facing,
 `give` (a thing in the fist) or `give_limbs` (on the palms), the prop changing at `GIVE.at`. The taker of a hot pan or a
 vessel from below: `give_out`.
 
 **Casting and pouring.** `throw`, `pour` (a ledge's height), `pour_low`, `pour_out`, `pour_pan`, `toss` / `toss_limb` /
-`toss_dish`, `sprinkle`, `daub_horn` (the finger on the altar's horn), `sprinkle_palm`, `anoint_ear|hand|foot|head`. What a
-hand lets go of leaves it at `RELEASE[clip]`. Limbs leave the hand to the altar's own fire (`ctx.altarFire.lay`), which
+`toss_dish`, `sprinkle`, `daub_horn` (the finger on the altar's
+horn; `daub_horn_low` on the golden altar's), `let_fall_2` (a meal-offering's handful, from the closed right hand), `sprinkle_palm`, `anoint_ear|hand|foot|head`. What a
+hand lets go of leaves it at `RELEASE[clip]`; from a dipped finger the drops leave when the vessel is named with `>`
+(`flicked`). Limbs leave the hand to the altar's own fire (`ctx.altarFire.lay`), which
 draws the flight, the landing and the burning.
 
 **The incense**: `reach_down_kaf`, `give_out` / `give`, `cup_hands` + `handful:incense/…`, `pour_pan`, `spread_coals`,
@@ -59,7 +65,7 @@ bar. `play_kinnor`, `play_nevel` (and the seated ones).
 ## 2. The checks (no browser)
 
 - `node src/people/dev/actions-check.mjs --date <d> [--only text] [--json file]`: all rites of a day, every 4 seconds, each
-  man's pose worked out. It lists: slide, glide, turn, fast, swing, empty, nowhere, tempo, appears, unseen, through (the
+  man's pose worked out. It lists: slide, glide, turn, fast, swing, empty, nowhere, undrawn, tempo, appears, unseen, through (the
   head of the file says what each means). Look at the number of samples too: a choreography that fails to load is silent
   otherwise. `node-sim.mjs` runs the simulation without a browser and must send `firstFrame`: seven choreographies plan
   only after it.
@@ -72,7 +78,24 @@ bar. `play_kinnor`, `play_nevel` (and the seated ones).
 
 Samples with a fault, one day each, every 4 s (about 2.1 million figure samples a day).
 
-@@TABLE@@
+| fault: samples (kinds) | weekday before | weekday now | Friday | Shabbat | Shabbat, Rosh Chodesh | Yom Kippur | Chol HaMoed Pesach |
+|---|---|---|---|---|---|---|---|
+| swing | 63481 (203) | 0 | 0 | 0 | 0 | 0 | 0 |
+| empty | not measured | 0 | 0 | 0 | 0 | 0 | 0 |
+| nowhere | not measured | 0 | 0 | 0 | 0 | 0 | 0 |
+| undrawn | not measured | 0 | 0 | 0 | 0 | 2 (2) | 0 |
+| turn | 14184 (211) | 0 | 0 | 0 | 0 | 0 | 0 |
+| glide | 79 (21) | 7 (1) | 4 (1) | 2 (1) | 4 (2) | 11 (2) | 10 (4) |
+| fast | 938 (19) | 246 (15) | 216 (15) | 251 (15) | 269 (22) | 322 (12) | 346 (24) |
+| slide | 6831 (78) | 2394 (81) | 2523 (97) | 2312 (65) | 2433 (98) | 2865 (71) | 3791 (140) |
+| appears | 2687 (308) | 71 (15) | 118 (20) | 18 (15) | 17 (14) | 32 (27) | 188 (31) |
+| tempo | 695 (51) | 51 (41) | 65 (38) | 20 (18) | 37 (36) | 33 (21) | 116 (61) |
+| through | 1478 (294) | 12 (10) | 23 (16) | 35 (22) | 46 (32) | 45 (10) | 27 (15) |
+| unseen | 279 (63) | 3213 (525) | 4295 (611) | 769 (309) | 1210 (458) | 884 (399) | 6619 (858) |
+
+What is left under "fast" and "slide" is before footwork.js: frame by frame, with it, the bearing foot drifts more than 12 cm a second in 0.7 % of the frames
+(7.8 % without). "appears" now counts mostly a dish that goes from "his thing" to "the thing in his left" without leaving the palm
+(the flour while the handful is given), and coins from a purse.
 
 "unseen" counts a hand that goes to a place where nothing is drawn (a chest, a cupboard, a store behind a door): most of it is
 the kohanim's stores and the crowds' own belongings, and it is a list to read, not a fault count.
@@ -99,4 +122,15 @@ it was laid, which hand gives, where the log of oil stood.
 
 ## 5. What remains
 
-@@REMAINS@@
+- On Yom Kippur the knife held beside the innards' fat is not drawn for about four seconds (minute 522.8).
+- One todah party more than before finds no free place on 22 December, because the handling now takes its time.
+- For a moment (09:16 on 15 June 2026) two parties stand at one marble table's place; on Rosh Chodesh at 08:35 one of the
+  bull's bearers passes 0.3 m from another (so before this work too).
+- The hide on the shoulder is a stiff folded piece, not a fell that hangs.
+- The limbs' and vessels' weight is not acted: arms do not tire or give.
+- The first pictures of the incense and of Yom Kippur inside the Kodesh were almost black: a fault of the pictures, not of the
+  hall. A test must place the VISITOR (`ctx.player.setMode('fly')`, `teleport`, `setLook`), not the camera alone, or the
+  exposure is that of the place where the visitor stands. Measured at five places by the golden altar, low and high: bright.
+- The incense's smoke (render/fx/materials.js, kind 1) is a neck that opens into folded sheets; before, its noise was stretched
+  20 : 1 and read as bars of light.
+- Nobody has compared the hands on the lyres with a player's.

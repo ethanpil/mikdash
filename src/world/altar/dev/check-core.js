@@ -10,7 +10,7 @@ export function checkPlan(plan, at = null) {
   const when = at || ((it) => [0.02, 0.25, 0.6, 0.95].map((f) => it.t + FLIGHT + 0.001 + (plan.end(it) - it.t - FLIGHT) * f));
   plan.items.forEach((it, k) => {
     const small = it.pile === 'incense', F0 = small ? incenseField(A) : pileField(A), box = small ? A.incense : A.great, S = plan.shapes(it.name);
-    const w = { key: it.key, name: it.name, t: 0, float: 0, cut: 0, out: 0 };
+    const w = { key: it.key, name: it.name, t: 0, float: 0, cut: 0, out: 0, hang: 0, high: 0 };
     for (const t of when(it)) {
       if (!plan.at(k, t, o) || o.off || o.air < 1) continue;
       if (it.flips.some((p) => t > p && t < p + 0.06)) continue;    // on the fork
@@ -29,13 +29,19 @@ export function checkPlan(plan, at = null) {
         F.mesh(tilted(u, q, q.X, q.Y, q.Z), B.idx);
       }
       let gap = Infinity, cut = 0, over = 0;
+      const side = new Float32Array(8).fill(9);        // the least air under each half of it: a part held at one end only hangs
       for (let i = 0; i < v.length; i += 3) {
         const g = v[i + 2] - F.at(v[i], v[i + 1]);
         gap = Math.min(gap, g); cut = Math.max(cut, -g);
+        const dx = v[i] - o.X, dy = v[i + 1] - o.Y;
+        for (let b = 0; b < 8; b++) if (dx * Math.cos(b * 0.785) + dy * Math.sin(b * 0.785) > 0 && g < side[b]) side[b] = g;
         over = Math.max(over, box.min[0] - v[i], v[i] - box.max[0], box.min[1] - v[i + 1], v[i + 1] - box.max[1]);
       }
       if (gap > w.float) { w.float = gap; w.t = t; }
       if (cut > w.cut) { w.cut = cut; w.tc = t; }
+      if (gap < Infinity) w.high = Math.max(w.high, o.Z - S.r * s * 0.5 - F0.at(o.X, o.Y));   // on how high a heap
+      const hang = Math.max(...side);
+      if (hang > w.hang) { w.hang = hang; w.th = t; }
       w.out = Math.max(w.out, over);
     }
     out.push(w);

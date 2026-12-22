@@ -93,10 +93,10 @@ export function buildGeo(ctx) {
     tableMarble: st('table-marble', [206.9, 286, D16], 270),
     deshen: st('beit-hadeshen', [228.4, 285.5, D16], 270),
     salting: st('kevesh-salting', [214.4, 283.5, K(283.5)], 270),
-    hornSE: st('horn-se', [231.5, 307, SOV], 135),
-    hornNE: st('horn-ne', [231.5, 336, SOV], 45),
-    hornNW: st('horn-nw', [202.5, 336, SOV], 315),
-    hornSW: st('horn-sw', [202.5, 307, SOV], 225),
+    hornSE: st('horn-se', [231.5, 307, SOV], 315),
+    hornNE: st('horn-ne', [231.5, 336, SOV], 225),
+    hornNW: st('horn-nw', [202.5, 336, SOV], 135),
+    hornSW: st('horn-sw', [202.5, 307, SOV], 45),
   };
   // the SW corner from the pavement. The open amah channel runs south from the corner at X 198.5–199.5 (site.js
   // azarah.amah-channel) and the small ramp's landing to the yesod fills X 201–209, Y 303.5–305.5, so the corner is
