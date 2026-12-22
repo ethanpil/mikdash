@@ -42,7 +42,7 @@ export default [
     title: { en: 'A bridge for the goat', he: 'כבש עשו לו' },
     text: { en: 'The goat walks out over the heads of the crowd, on a ramp of its own. They built it because people used to pull its hair and shout, “Take it and go!” The way to the cliff in the desert is about twelve kilometres.', he: 'השעיר יוצא מעל ראשי הקהל, על כבש מיוחד. עשו אותו מפני אלה שהיו תולשים בשערו ואומרים: ״טול וצא, טול וצא!״ הדרך עד הצוק שבמדבר היא שנים עשר מיל.' },
     sources: ['Yoma 6:4', 'Yoma 67a'] },
-  { event: 'yk-signal', t: 'sunrise+253.8', stay: 28, at: [184, 336, 21], look: [179.3, 341, 26.5],
+  { event: 'yk-signal', t: 'sunrise+253.8', stay: 28, at: [182.2, 338.2, 22], look: [179.25, 341, 27.2],
     title: { en: 'Red turns to white', he: 'מאדום ללבן' },
     text: { en: 'A strip of red wool hangs at the door. How will they know that the goat has reached the desert? Watchmen along the road wave cloths to one another, all the way back. And Rabbi Yishmael says: the wool turned white.', he: 'לשון של צמר אדום תלויה בפתח. כיצד יידעו שהגיע השעיר למדבר? שומרים לאורך הדרך מניפים בסודרים מזה לזה, עד ירושלים. ורבי ישמעאל אומר: הלשון הייתה מלבינה.' },
     sources: ['Yoma 6:8', 'Yeshayahu 1:18'] },

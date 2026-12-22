@@ -168,8 +168,8 @@ export function buildService(C, T, K) {
   K.walk([[205.4, 309.1, 25], [209.6, 309.6, 25], ...rampWay(P2, true), ...go('T1', 'AS'), [201.4, 326, Z], [201.2, 330.5, Z], ...W.steps, W.top], { speed: 1.2 });
 
   // ---- the two handfuls (Yoma 5:1; 47b): the ladle and a vessel full of incense are brought out to him
-  const hs = 180, panR = restOf(PAN, W.top, 90), incR = restOf('mizrak_gold', W.top, 340), kafR = restOf('kaf', W.top, 200);
-  const kaf = C.start('men', M.KAF, t3 - 5, [170, 336.4, ZH], 90, ['mizrak_silver:incense/0.95', 'kaf']);
+  const hs = 180, panR = restOf(PAN, W.top, 90), incR = restOf('bowl', W.top, 340), kafR = restOf('kaf', W.top, 200);
+  const kaf = C.start('men', M.KAF, t3 - 5, [170, 336.4, ZH], 90, ['bowl:incense/0.95', 'kaf']);
   void hs;
   kaf.walk([[176.4, 334.4, ZH], [181.3, 333.6, ZH]]);
   const iDown = reach(kaf, [null, 'kaf'], { face: incR.at });
@@ -177,7 +177,7 @@ export function buildService(C, T, K) {
   kaf.walk([[179.6, 330.8, ZH], [180.3, 327.2, ZH]]);
   const kDown = reach(kaf, null, { face: kafR.at });
   kaf.walk([[177.8, 327.4, ZH], [176.6, 334.6, ZH]]);
-  C.prop('mizrak_silver:incense/0.95', iDown, t3 + 4.2, incR.at, 0);
+  C.prop('bowl:incense/0.95', iDown, t3 + 4.2, incR.at, 0);
   const pDown = reach(K, null, { heading: 90 });
   K.until(Math.max(K.now(), t3 + 2.5), { pose: 'stand', heading: 340 });
   let u = K.now();
@@ -199,9 +199,9 @@ export function buildService(C, T, K) {
   { // the kohen takes the vessel of incense away
     kaf.until(t3 + 4.0, { pose: 'stand', heading: 90 });
     kaf.walk([[181.3, 333.6, ZH]]);
-    const g = reach(kaf, ['mizrak_silver:incense/0.4', null], { face: incR.at });
+    const g = reach(kaf, ['bowl:incense/0.4', null], { face: incR.at });
     C.items[C.items.length - 1].show[1] += 0; void g;
-    C.prop('mizrak_silver:incense/0.4', t3 + 4.2, g, incR.at, 0);
+    C.prop('bowl:incense/0.4', t3 + 4.2, g, incR.at, 0);
     kaf.walk([[176.4, 335.4, ZH], [170, 338, ZH]]);
   }
 
