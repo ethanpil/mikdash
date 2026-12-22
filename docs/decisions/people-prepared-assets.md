@@ -19,8 +19,14 @@ pooling, batches, LOD thresholds, setters, grips.
 - Same vertex layout and the same programs: patterns 41…48 in `material.js` read two atlases (`uPCol` colour ratio + hair cover,
   `uPCloth` fold normal + shade + woven-stripe mask; from medium up also `uPNrm`, skin and fleece relief, define `P_SKN`), then cloth
   goes through the existing weave, slub and translucency code. No new batch, no new program per figure.
-- Loading (`index.js prepare`): after `firstFrame`, in idle time: files, then one texture upload a call, then one archetype's
-  geometries a call. Shot mode waits for them. `?prepared=0` keeps the procedural figures.
+- Loading (`index.js prepare`): after `firstFrame`. A worker (`workshop.js`, `build.worker.js`) reads the files and builds the figures
+  already drawn from them; the page only hands over a texture or puts one finished figure in per idle moment. Built here, a figure was 80
+  to 460 ms: a hitch. Without module workers, or if the worker fails, the page builds one level per idle moment. Nothing is put in while a
+  photo is made (the frames stand still, and a new mesh is empty until the next update). A tier change starts again whenever its parts
+  are not the ones loaded or being loaded. Shot mode waits for everything. `?prepared=0` keeps the procedural figures.
+  A figure first needed later in play is still built on the page, as the procedural ones are.
+- Stoutness: tunics carry their fullness from the bake; mantle, me'il and the bare trunk have none, and take the body's under them
+  (`prepared.js swell`), so the tunic does not come through on a stout man.
 
 ## Budget
 Six file levels (`parts.json`: triangles per part); `prepared.js LEVELS` maps a tier's drawn LODs to them. Low's nearest figure has
@@ -34,6 +40,11 @@ LOD that has a face. The bake measures the opening between the lids (`head.py li
 iris and the upper one covers its top, and paints the lashes along it. The shader draws the eye at every LOD: dark to mid brown for most,
 some hazel, a few grey-green. Where the head is too coarse to have lids (level e, procedural LOD1 and 2) the open eye is an almond a
 little before the face. Sheep and goats have the level oblong pupil; cattle and birds a large, dark, round-looking one.
+
+## Other checks
+- `src/people/dev/layercheck.mjs [--prepared low|medium|high]`: the garments stay in their order from the slightest build to the stoutest, and
+  no forearm is missing (the bare trunk has the arms on, and what hides the skin under the breeches once cut them off).
+- `src/people/dev/loadcheck.mjs`: tier changes during loading, the photo pause, and the longest step on the page's own thread.
 
 ## Sources and what is reconstruction
 - Bodies: MakeHuman's core base mesh and targets (CC0, `docs/ASSETS.md`), fitted bone by bone to our rigs (`fit.py`). The faces

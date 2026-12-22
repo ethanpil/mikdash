@@ -10,8 +10,8 @@ import {
 import { AnimAtlas } from './anim.js';
 import { LocalPose, blendPose } from './pose.js';
 import { ARCHETYPES, ROLES, ANIMALS, GARB } from './roles.js';
-import { buildHumanGeometry } from './human.js';
-import { buildAnimalGeometry, halterPoint } from './animals.js';
+import { buildFigure } from './build.js';
+import { halterPoint } from './animals.js';
 import { gripOffset } from './clips.js';
 import { PROPS, HELD_VESSELS, buildPropGeometry, propAttach, propTip } from './props.js';
 import { createPeopleMaterial, createPeopleDepthMaterials, HUMAN_RIG_ID } from './material.js';
@@ -271,7 +271,7 @@ class Arch {
     if (this.batches[lod]) return this.batches[lod];
     const sys = this.sys;
     if (!this.geos[lod]) {
-      this.geos[lod] = this.isAnimal ? buildAnimalGeometry(this.def, this.rig, lod, sys.lib?.level(lod)) : buildHumanGeometry(this.def.recipe, this.rig, lod, sys.lib?.level(lod));
+      this.geos[lod] = this.make(lod);
     }
     const o = figureMatOpts(sys.detail, lod, this.isAnimal ? 'BEAST' : this.key === 'kg_gold' ? 'KG' : 'FIG');
     const mat = createPeopleMaterial({ atlas: sys.atlas, palette: this.def.palette, ...o });
@@ -292,24 +292,25 @@ class Arch {
     if (this.proxy) return this.proxy;
     const sys = this.sys;
     if (!figuresCastShadows(sys.quality) || this.isAnimal) return null;
-    if (!this.geos[1]) this.geos[1] = buildHumanGeometry(this.def.recipe, this.rig, 1, sys.lib?.level(1));
+    if (!this.geos[1]) this.geos[1] = this.make(1);
     const b = new Batch(sys, `${this.key}:shadow`, this.geos[1], sys.proxyMat, sys.depthFig, { castShadow: true, cap: 16 });
     b.mesh.receiveShadow = false;
     this.proxy = b;
     sys.batches.push(b);
     return b;
   }
-  /** the prepared parts have come (sys.lib): the geometries already drawn are built again with them, same programs and batches */
-  rebuild() {
-    for (let l = 0; l < 4; l++) {
+  /** the geometry of one level, from the prepared parts where they are there (tens of milliseconds) */
+  make(l) { return buildFigure(this.def, this.isAnimal, this.rig, l, this.sys.lib?.level(l)); }
+  /** the levels made so far */
+  levels() { return [0, 1, 2, 3].filter((l) => this.geos[l]); }
+  /** draw these geometries from now on ([level, geometry], …), with the same programs and batches */
+  swap(made) {
+    for (const [l, g] of made) {
       const old = this.geos[l];
-      if (!old) continue;
-      this.geos[l] = null;
-      const lib = this.sys.lib?.level(l);
-      const g = this.geos[l] = this.isAnimal ? buildAnimalGeometry(this.def, this.rig, l, lib) : buildHumanGeometry(this.def.recipe, this.rig, l, lib);
+      this.geos[l] = g;
       this.batches[l]?.setGeometry(g);
       if (l === 1) this.proxy?.setGeometry(g);
-      old.dispose();
+      old?.dispose();
     }
   }
   dispose() {
@@ -952,15 +953,6 @@ export class PeopleSystem {
     this._makeShared();
   }
 
-  /**
-   * Draw the prepared parts from now on (prepared.js; null = the procedural figures again). Returns a stepper: each call
-   * builds one archetype's drawn geometries again, true when all are done — run in idle time, so no frame builds them all.
-   */
-  setPrepared(lib) {
-    this.lib = lib;
-    const todo = [...this.archs.values()];
-    return () => { const a = todo.shift(); a?.rebuild(); return !todo.length; };
-  }
   _makeShared() {
     this.depthFig = createPeopleDepthMaterials(this.atlas, false);
     this.depthProp = createPeopleDepthMaterials(this.atlas, true);

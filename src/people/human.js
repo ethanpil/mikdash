@@ -2530,12 +2530,11 @@ export function michnasayim(B, rig, lod) {
  *  just inside them, so neither shows through the other and no gap stands round the waist */
 function tuck(B, rig, rings, gap) {
   const [a, b] = B.prepTorso || [0, 0], arm = rig.names.map((n) => /^(uarm|farm|hand|clav)/.test(n)), k = rig.dims.H / 1.67, top = rings[0].c.y;
+  // (the trunk has the arms on, and they hang past the cloth: what goes with an arm is left as it is)
+  const armed = (v) => { let w = 0; for (let j = 0; j < 4; j++) if (arm[B.si[v * 4 + j]]) w += B.sw[v * 4 + j]; return w > 0.45; };
   for (let i = a; i < b; i++) {
     const x = B.pos[i * 3], y = B.pos[i * 3 + 1], z = B.pos[i * 3 + 2], t = 1 - smooth(top + 0.012 * k, top + 0.075 * k, y);
-    if (t <= 0) continue;
-    let w = 0;
-    for (let j = 0; j < 4; j++) if (arm[B.si[i * 4 + j]]) w += B.sw[i * 4 + j];
-    if (w > 0.45) continue;
+    if (t <= 0 || armed(i)) continue;
     let j = 0;
     while (j < rings.length - 2 && y < rings[j + 1].c.y) j++;
     const p = rings[j], q = rings[j + 1], u = clamp((p.c.y - y) / (p.c.y - q.c.y)), cz = lerp(p.c.z, q.c.z, u), zz = z - cz, g = gap + 0.022 * smooth(top + 0.006, top - 0.012, y);
@@ -2543,7 +2542,7 @@ function tuck(B, rig, rings, gap) {
     B.pos[i * 3] = x * f; B.pos[i * 3 + 2] = cz + zz * f;
   }
   // (what lies wholly under the cloth is not drawn)
-  const under = (v) => v >= a && v < b && B.pos[v * 3 + 1] < top - 0.006;
+  const under = (v) => v >= a && v < b && B.pos[v * 3 + 1] < top - 0.006 && !armed(v);
   let n = 0;
   for (let i = 0; i < B.idx.length; i += 3) {
     if (under(B.idx[i]) && under(B.idx[i + 1]) && under(B.idx[i + 2])) continue;

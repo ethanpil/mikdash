@@ -67,6 +67,7 @@ import { QUAD_CLIPS, BIRD_CLIPS } from './animal-clips.js';
 import { poseAlongPath } from './util.js';
 import { pickShape } from './pick.js';
 import { loadPrepared } from './prepared.js';
+import { openWorkshop } from './workshop.js';
 
 function matHex(ctx, key) {
   try {
@@ -91,24 +92,63 @@ export async function init(ctx) {
     for (const a of sys.actors) { a.fade = 0; a.prev = null; }
     for (const c of sys.crowds) c.fade = 0;
   });
-  // the prepared figures (prepared.js): fetched once the first view is up, so they never delay it, and put in piece by piece
-  // in idle time; a still (shot mode) waits for them. Whatever fails, the procedural figures stay. ?prepared=0 turns them off
+  // the prepared figures (prepared.js): fetched once the first view is up, so they never delay it, built in a worker
+  // (workshop.js) and put in one figure at a time in idle time; a still (shot mode) waits for them. Whatever fails, the
+  // procedural figures stay. ?prepared=0 turns them off
   const later = typeof requestIdleCallback === 'function' ? (f) => requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 40);
-  let turn = 0;
+  const detailNow = () => ctx.quality?.detail ?? 1;
+  let turn = 0, asked = null;      // the run that counts, and the detail it loads (null: none asked for yet)
   const prepare = async (now) => {
     if (ctx.params?.raw?.get?.('prepared') === '0' || typeof document === 'undefined') return;
     const mine = ++turn;
-    let lib;
-    try { lib = await loadPrepared({ quality: ctx.quality, renderer: ctx.renderer }); } catch (e) { console.info('[people] prepared figures not loaded, the procedural ones stay:', e?.message || e); return; }
-    if (mine !== turn) return;
-    if (now) { while (!lib.uploadStep()); const step = sys.setPrepared(lib); while (!step()); return; }
-    const run = (f, done) => later(() => { if (mine !== turn) return; if (f()) done(); else run(f, done); });
-    run(() => lib.uploadStep(), () => run(sys.setPrepared(lib), () => {}));
+    asked = detailNow();
+    const shop = now ? null : openWorkshop();
+    // an idle moment, or null when a later run has taken over. Never while a photo is being made: the updates stand still
+    // then, and a mesh just put in stays empty until the next one
+    const idle = async () => {
+      for (;;) {
+        const d = await new Promise((r) => later(r));
+        if (mine !== turn) return null;
+        if (!ctx.photo?.session) return d || {};
+        await new Promise((r) => { const off = ctx.bus.on('photo:close', () => { off(); r(); }); });
+      }
+    };
+    try {
+      const lib = await loadPrepared({ quality: ctx.quality, renderer: ctx.renderer, shop });
+      if (mine !== turn) return;
+      if (now) {
+        while (!lib.uploadStep());
+        sys.lib = lib;
+        for (const a of sys.archs.values()) a.swap(a.levels().map((l) => [l, a.make(l)]));
+        return;
+      }
+      do { if (!await idle()) return; } while (!lib.uploadStep());
+      sys.lib = lib;
+      for (const a of [...sys.archs.values()]) {
+        const made = [];
+        for (const l of a.levels()) {
+          let g = await shop?.build(a.key, l, lib.file(l)).catch(() => null);
+          if (mine !== turn) return;
+          if (!g) {
+            // (no worker: one level at a time here, in an idle moment with some time left in it)
+            let d;
+            do { d = await idle(); if (!d) return; } while (d.timeRemaining && !d.didTimeout && d.timeRemaining() < 8);
+            g = a.make(l);
+          }
+          made.push([l, g]);
+        }
+        if (!await idle()) return;
+        a.swap(made);
+      }
+    } catch (e) { console.info('[people] prepared figures not loaded, the procedural ones stay:', e?.message || e); } finally { shop?.close(); }
   };
   const still = !!ctx.params?.shot;
   const loading = still ? prepare(true) : null;
   if (!still) ctx.bus.on('firstFrame', () => later(() => prepare(false)));
-  ctx.bus.on('quality:change', () => { const d = sys.lib?.detail; sys.reconfigure(ctx.quality); if (sys.lib && d !== (ctx.quality?.detail ?? 1)) { sys.lib = null; prepare(false); } });
+  ctx.bus.on('quality:change', () => {
+    sys.reconfigure(ctx.quality);
+    if (asked != null && asked !== detailNow()) { sys.lib = null; prepare(false); }
+  });
   // perf-1: the figure programs the first view most likely needs are issued now — the GPU process links them on its
   // worker threads while the boot goes on (each costs 1.5–5 s on ANGLE/D3D11) — and every other variant once the
   // first view is up, so a figure or prop that comes near later finds its program ready

@@ -75,18 +75,18 @@ export function parseParts(buf) {
   return out;
 }
 
-async function get(f) {
-  const r = await fetch(url(f));
-  if (!r.ok) throw new Error(`${f}: ${r.status}`);
+async function get(u) {
+  const r = await fetch(u);
+  if (!r.ok) throw new Error(`${u.split('/').pop()}: ${r.status}`);
   return r;
 }
-const files = new Map();        // level → promise of its parts (kept over a change of tier)
-const level = (l) => { if (!files.has(l)) files.set(l, get(`people-${l}.bin`).then((r) => r.arrayBuffer()).then(inflate).then(parseParts).catch((e) => { files.delete(l); throw e; })); return files.get(l); };
+/** the parts in the file at `u` */
+export const readLevel = (u) => get(u).then((r) => r.arrayBuffer()).then(inflate).then(parseParts);
 
 const texs = new Map();
 function texture(name, srgb) {
   if (texs.has(name)) return texs.get(name);
-  const p = get(`${name}.webp`).then((r) => r.blob()).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((im) => {
+  const p = get(url(`${name}.webp`)).then((r) => r.blob()).then((b) => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).then((im) => {
     const t = new Texture(im);
     t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
     t.flipY = false;                                    // (the files' first row is v = 0)
@@ -117,9 +117,11 @@ export function hemOf(B, name) {
   return P.hem.map(([x, y, z]) => new Vector3(q.x + (x - a.x) * k, q.y + (y - a.y) * k, q.z + (z - a.z) * k));
 }
 
-export async function loadPrepared({ quality, renderer = null }) {
+/** `shop`: the worker that reads the parts (workshop.js); without it, or if it fails, they are read here */
+export async function loadPrepared({ quality, renderer = null, shop = null }) {
   const d = Math.max(0, Math.min(2, quality?.detail ?? 1)), lv = LEVELS[d], size = d ? 2 : 1;
   const need = [...new Set(lv)];
+  const level = (l) => { const u = url(`people-${l}.bin`); return shop ? shop.read(l, u).catch(() => readLevel(u)) : readLevel(u); };
   const [col, cloth, nrm, ...parts] = await Promise.all([texture(`skin-col-${size}k`, true), texture(`cloth-${size}k`, false), d ? texture(`skin-nrm-${size}k`, false) : null, ...need.map(level)]);
   const byLevel = Object.fromEntries(need.map((l, i) => [l, parts[i]]));
   for (const t of [col, cloth, nrm]) if (t) { t.anisotropy = d ? 4 : 1; }
@@ -127,6 +129,7 @@ export async function loadPrepared({ quality, renderer = null }) {
   return {
     detail: d,
     level: (lod) => byLevel[lv[Math.min(3, lod)]],
+    file: (lod) => lv[Math.min(3, lod)],
     /** hands the textures to the materials (one a call, so no frame uploads them all): true when done */
     uploadStep() {
       const u = upload.shift();
@@ -172,7 +175,7 @@ export function usePart(B, name, o = {}) {
   const cls = o.cls ?? P.cls, pat = o.pat ?? P.pat, rough = o.rough ?? P.rough, code = cls + 8 * (o.grp ?? P.grp ?? 0), c = o.color || null;
   const from = B.count, nr = [];
   const girth = o.girth && !same ? trunk(rig, src, k) : null;
-  if (P.mo && !B.mo) B.mo = new Array(from * 4).fill(0);
+  if ((P.mo || B.morph) && !B.mo) B.mo = new Array(from * 4).fill(0);
   let at = from;
   for (let i = 0; i < P.n; i++) {
     if (use) { if (use[i] < 0) continue; use[i] = at; }
@@ -201,7 +204,7 @@ export function usePart(B, name, o = {}) {
     B.mat.push(rough, pat < 41 ? 0 : 0.05 + (P.ed ? P.ed[i] * 0.9 / 255 : 0) + (P.flat ? 0 : 1), pat, code);
     B.si.push(map[P.bi[i * 4]], map[P.bi[i * 4 + 1]], map[P.bi[i * 4 + 2]], map[P.bi[i * 4 + 3]]);
     B.sw.push(P.bw[i * 4] / 255, P.bw[i * 4 + 1] / 255, P.bw[i * 4 + 2] / 255, P.bw[i * 4 + 3] / 255);
-    if (B.mo) { if (P.mo) B.mo.push(P.mo[i * 4] * sx, P.mo[i * 4 + 1], P.mo[i * 4 + 2], P.mo[i * 4 + 3]); else B.mo.push(0, 0, 0, 0); }
+    if (B.mo) { if (P.mo) B.mo.push(P.mo[i * 4] * sx, P.mo[i * 4 + 1], P.mo[i * 4 + 2], P.mo[i * 4 + 3]); else B.mo.push(0, 0, 0, B.morph ? swell(B, x * sx, y, z, P.nr[i * 3] * sx, P.nr[i * 3 + 2]) * (1 - armShare(P, src, i)) : 0); }
     nr.push(P.nr[i * 3] * sx, P.nr[i * 3 + 1], P.nr[i * 3 + 2]);
   }
   for (let i = 0; i < ix.length; i += 3) {
@@ -223,6 +226,18 @@ export function usePart(B, name, o = {}) {
     }
   }
   return true;
+}
+
+/**
+ * How far a part without fullness of its own (mantle, me'il, bare trunk) goes out along its normal on a stout figure: as far as
+ * the body under it does there (human.js bodyMorph, read just over the skin: it fades out to the sides), and by the way the
+ * normal faces, so that a fold's flank and the cloth's inner face go with the body too.
+ */
+const _s = new Vector3();
+function swell(B, x, y, z, nx, nz) {
+  const d = B.rig.dims, r = Math.hypot(x / (d.hips[0] * 1.08), z / (d.hips[1] * 1.15)), f = Math.min(1, 1.1 / Math.max(r, 1e-6)), l = Math.hypot(x, z) || 1;
+  const m = B.morph(_s.set(x * f, y, z * f))[3], c = (nx * x + nz * z) / l;
+  return m * Math.max(-1, Math.min(1, c / 0.7));
 }
 
 /** how much of a vertex goes with an arm (0…1) */
