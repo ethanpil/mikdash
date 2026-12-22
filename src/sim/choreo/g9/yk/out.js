@@ -133,7 +133,7 @@ export function reading(C, K, t0) {
 
 /** crowds of the places outside the court: made once, shown by the plan's windows */
 export function crowdsOut(sim) {
-  const P = { israelite: 5, elder: 1, child: 0.6 }, W = { woman: 5, girl: 0.8 };
+  const P = { israelite: 5, elder: 1, child: 0.6 }, W = { woman: 5, child: 0.6 };
   const c = (min, max, z, heading, count, seed, roles = P) => new CourtCrowd(sim, { min, max, z, heading }, { count, seed, roles });
   return {
     ramp: [c([436, 315], [470, 326.5], 0, 10, 34, 110), c([432, 335], [474, 346], 0, 170, 34, 111)],

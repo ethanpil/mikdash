@@ -29,7 +29,7 @@ function innerWay(C) {
     steps: upSteps(P, 330.5).slice(0, 2),
     kodesh: [[176, 330.5, ZH], ...intoKodesh(P, 329.4), [138.2, 328.6, ZH], [133.4, 327.5, ZH], [127, 327.2, ZH], [122.4, 324.6, ZH]],
     // the outer curtain is hooked back on the south, the inner on the north: he walks between them northward
-    between: [[118.4, 321.7, ZH], [116.5, 321.7, ZH], [116.5, 339.3, ZH]],
+    between: [[118.4, 321.7, ZH], [116.35, 321.7, ZH], [116.35, 339.3, ZH]],
     inside: [[115, 339.4, ZH], [112.6, 337.6, ZH]],
     out: outOfKodesh(P, 330.5),
   };
@@ -211,8 +211,8 @@ export function buildService(C, T, K) {
   const enter = (speed = 1) => { K.walk([...W.kodesh], { speed }); const a = K.now(); K.walk(W.between, { speed: 0.85 * speed }); const b = K.now(); return [a, b]; };
   // out by the way he went in, backwards, his face to the holy place
   const leave = () => {
-    K.walk([[112.6, 337.6, ZH], [115, 339.4, ZH], [116.5, 339.3, ZH]], { speed: 0.55, back: true });
-    K.walk([[116.5, 321.7, ZH], [118.4, 321.7, ZH]], { speed: 0.6 });
+    K.walk([[112.6, 337.6, ZH], [115, 339.4, ZH], [116.35, 339.3, ZH]], { speed: 0.55, back: true });
+    K.walk([[116.35, 321.7, ZH], [118.4, 321.7, ZH]], { speed: 0.6 });
   };
   enter(0.95);
   K.walk([...W.inside, [102, 332.4, ZH], kIn], { speed: 0.75 });
