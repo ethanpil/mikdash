@@ -28,7 +28,9 @@ typedef std::complex<float> cf;
 static const float PI_F = 3.14159265358979f;
 
 // ------------------------------------------------------------------------------------------------ grid
+#ifndef FLAME   // (flame.cpp includes this file for its solver, with a grid of its own)
 static const int NX = 96, NY = 192, NZ = 96;   // y is up and repeats; so do x and z (far from the plume)
+#endif
 static const size_t NC = (size_t)NX * NY * NZ;
 static const float R = 15.f;                   // the plume's radius in cells (≈ the ribbon's local radius r)
 static const float RIB = 1.6f;                 // the ribbon reaches ± RIB · R (fx/materials.js SMOKE_SIM_VS)
@@ -433,6 +435,7 @@ static void save(const std::string& path, const std::vector<float>& a) {
   std::fclose(f);
 }
 
+#ifndef FLAME
 int main(int argc, char** argv) {
   if (argc < 2) { std::fprintf(stderr, "usage: smoke <outdir> [seed]\n"); return 2; }
   std::string out = argv[1];
@@ -484,3 +487,4 @@ int main(int argc, char** argv) {
   std::printf("{\"period\": %.4f}\n", NY / R);
   return 0;
 }
+#endif

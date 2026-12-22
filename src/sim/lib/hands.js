@@ -5,6 +5,7 @@ import { baseProp, landing, RELEASE } from '../../people/contents.js';
 import { HUMAN_CLIPS } from '../../people/clips.js';
 import { SITE } from '../../data/site.js';
 import { clamp } from './core.js';
+import { RELEASE as LETGO, emptied } from './throw.js';
 
 const LIMB = /^(limb|entrails|eimurim|solet$|chavitin$)/, LONG = /^(log|gizrin|branch|fork|magrefah|torch|shovel)/;
 const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|fork)$/.test(n || '') ? '_tool' : '');
@@ -51,8 +52,8 @@ export function fitReaches(steps) {
 
 const AMAH_M = 0.48;
 /** what is left in his hands when a dish has been emptied onto the fire (the rest goes with what it carried) */
-const DISH = { bowl: 'bowl', entrails_bazach: 'bowl', solet: 'bowl', chavitin: 'machavat', marcheshet: 'marcheshet', eimurim: 'bowl', eimurim_goat: 'bowl' };
-export const dishLeft = (prop) => DISH[baseProp(prop)] || null;
+const DISH = { bowl: 'bowl', marcheshet: 'marcheshet' };
+export const dishLeft = (prop) => DISH[baseProp(prop)] || emptied(prop);
 /** what a vessel of the service holds, by the vessel (mizrak: from the receiving on), and how full */
 const HOLDS = { mizrak_gold: ['blood', 0.8, 0], mizrak_silver: ['blood', 0.8, 0], wine_jug: ['wine', 0.85, 0], oil_flask: ['oil', 0.8, 0.45] };
 const EMPTIES = /^(throw|pour|pour_low|pour_out)$/, CAST = /^(toss|toss_limb|toss_dish)$/;
@@ -103,7 +104,7 @@ export function fitVessels(views, alt = SITE.elements['altar.yesod'].box) {
   }
   for (const v of views) {
     if (v.pose === 'throw' && v.r && !/^(mizrak|bowl|bazach|kuz|cup)/.test(v.r)) v.pose = 'toss';     // no vessel: cast off the palms
-    if (CAST.test(v.pose) && (v.r || v.l) && !(v.b <= 0.5) && !(v.a >= 0.5)) v.drop = { ph: 0.5, r: dishLeft(v.r), l: null };
+    if (CAST.test(v.pose) && (v.r || v.l) && !(v.b <= LETGO + 1e-6) && !(v.a >= LETGO - 1e-6)) v.drop = { ph: LETGO, r: dishLeft(v.r), l: null };
   }
   return views;
 }
@@ -166,7 +167,7 @@ export function dressSteps(views) {
     if (u.phase) { u.pose = handPose(u.pose, u.phase, u.table ? 2 : 0); u.a = u.phase[0]; u.b = u.phase[1]; }
     return [Object.assign(u, { whole: true })];
   });
-  const base = (u) => [baseProp(u.r), baseProp(u.l)].filter(Boolean);
+  const base = (u) => [baseProp(u.r), baseProp(u.l)].filter(Boolean).map((n) => n.replace(/_empty$/, ''));
   const reach = (from, pose, a, b, d, r, l) => ({ ...from, whole: false, pose, phase: [a, b], a, b, d, r, l });
   const less = (a, b) => { const B = [...b]; return a.filter((n) => { const k = B.indexOf(n); if (k >= 0) B.splice(k, 1); return k < 0; }); };
   for (let i = 1; i < views.length; i++) {
@@ -183,7 +184,7 @@ export function dressSteps(views) {
       continue;
     }
     if (!what || [...came, ...went].every((n) => ABOUT_HIM.test(n)) || !(p.whole || !p.phase)) continue;
-    if (p.drop && !came.length && !baseProp(p.drop.r)) continue;      // (cast from his hands: nothing of it is left to lay by)
+    if (CAST.test(p.pose) && !came.length && (p.drop ? !baseProp(p.drop.r) : v.pose === p.pose)) continue;      // (cast from his hands: nothing of it is left to lay by)
     // on the floor beside him when he bows down or kneels, his face turned from it again
     const prone = PRONE.test(v.pose) || PRONE.test(p.pose), pose = !prone && (views[i].table ?? !LOW.test(what)) ? 'reach_table' : 'reach_down';
     const long = (u) => u.still && u.d > (STILL.test(u.pose) ? 2 : 2.5) * (DOWN + UP), q = long(v) && STILL.test(v.pose) && (!p.still || STILL.test(p.pose)) ? v : long(p) && STILL.test(p.pose) ? p : long(v) && !BUSY.test(v.pose) ? v : long(p) && !BUSY.test(p.pose) ? p : null;

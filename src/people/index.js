@@ -67,6 +67,7 @@ import { QUAD_CLIPS, BIRD_CLIPS } from './animal-clips.js';
 import { poseAlongPath } from './util.js';
 import { pickShape } from './pick.js';
 import { loadPrepared } from './prepared.js';
+import { loadLimbs } from './limbs.js';
 import { openWorkshop } from './workshop.js';
 
 function matHex(ctx, key) {
@@ -143,8 +144,10 @@ export async function init(ctx) {
     } catch (e) { console.info('[people] prepared figures not loaded, the procedural ones stay:', e?.message || e); } finally { shop?.close(); }
   };
   const still = !!ctx.params?.shot;
-  const loading = still ? prepare(true) : null;
-  if (!still) ctx.bus.on('firstFrame', () => later(() => prepare(false)));
+  // the parts of the offerings (limbs.js): likewise after the first view; the props already drawn are built again
+  const limbs = async () => { if (await loadLimbs()) { sys.rebuildProps((p) => p.flesh); ctx.bus.emit('limbs:ready'); } };
+  const loading = still ? Promise.all([prepare(true), limbs()]) : null;
+  if (!still) ctx.bus.on('firstFrame', () => later(() => { prepare(false); limbs(); }));
   ctx.bus.on('quality:change', () => {
     sys.reconfigure(ctx.quality);
     if (asked != null && asked !== detailNow()) { sys.lib = null; prepare(false); }
@@ -209,7 +212,7 @@ export async function init(ctx) {
       carriers: [
         { right: 'limb_head', left: 'limb', pose: 'carry_limbs' }, { right: 'limb_foreleg', left: 'limb_foreleg', pose: 'carry_limbs' },
         { right: 'limb_oketz', left: 'limb', pose: 'carry_limbs' }, { right: 'limb_chazeh', left: 'limb_gerah', pose: 'carry_limbs' },
-        { right: 'limb_dofen', left: 'limb_dofen', pose: 'carry_limbs' }, { right: 'entrails_bazach', left: null, pose: 'carry' },
+        { right: 'limb_dofen', left: 'limb_dofen_l', pose: 'carry_limbs' }, { right: 'entrails_bazach', left: null, pose: 'carry' },
         { right: 'solet', left: null, pose: 'carry' }, { right: 'chavitin', left: null, pose: 'carry' }, { right: 'wine_jug', left: null, pose: 'carry' },
       ],
     },

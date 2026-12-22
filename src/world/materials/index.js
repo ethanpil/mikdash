@@ -593,6 +593,12 @@ export const SPEC = {
     set: 'logend', burn: BURN_WOOD, macro: MAC.wood, detail: DET.wood, flat: ['#6a5c4c', 0.8, 0],
     info: { en: 'The cut ends of the burning billets — the end grain charred and ashed toward the fire', sources: ['Tamid 2:3'], confidence: 'reconstruction' },
   },
+  // altar-fire: the logs of the ma'arachot, mapped on a prepared atlas (world/altar/wood-tex.js puts it on once loaded; until
+  // then the walnut bark); the same program as the keys above
+  firewood: {
+    set: 'bark_walnut', burn: BURN_WOOD, macro: MAC.none, detail: DET.wood, flat: ['#6a6054', 0.85, 0],
+    info: { en: 'Firewood of the ma\'arachot — branches of fig, walnut and oil-tree, round and riven, their cut ends ringed; charring from the fire\'s heart, ash-crusted, glowing in the cracks (Tamid 2:3–4)', sources: ['Tamid 2:3', 'Tamid 2:4'], confidence: 'reconstruction' },
+  },
   // the ash floor and the ash beds of the ma'arachot: wood ash, darkened with soot and strewn with charcoal toward each
   // arrangement (x), the coal bed's glow at the heart of each bed (z)
   ash_burn: {

@@ -19,6 +19,7 @@
 // exact; legs over stairs (the Ulam's steps, the duchan) query the floor.
 import { Script, jit, SPEED, wrap, since, walkMin, seedFrom, landMin, ahead } from './lib.js';
 import { restOf } from '../../lib/hands.js';
+import { emptied } from '../../lib/throw.js';
 import { GIVE } from '../../../people/clips.js';
 import { altarCorner, southernYesod, markItems, thrown } from './blood.js';
 import { landing } from '../../../people/contents.js';
@@ -45,7 +46,7 @@ export const N_IN = 15;
 export const CARRIERS_FALLBACK = [
   { right: 'limb_head', left: 'limb', pose: 'carry_limbs' }, { right: 'limb_foreleg', left: 'limb_foreleg', pose: 'carry_limbs' },
   { right: 'limb_oketz', left: 'limb', pose: 'carry_limbs' }, { right: 'limb_chazeh', left: 'limb_gerah', pose: 'carry_limbs' },
-  { right: 'limb_dofen', left: 'limb_dofen', pose: 'carry_limbs' }, { right: 'entrails_bazach', left: null, pose: 'carry' },
+  { right: 'limb_dofen', left: 'limb_dofen_l', pose: 'carry_limbs' }, { right: 'entrails_bazach', left: null, pose: 'carry' },
   { right: 'solet', left: null, pose: 'carry' }, { right: 'chavitin', left: null, pose: 'carry' }, { right: 'wine_jug', left: null, pose: 'carry' },
 ];
 
@@ -362,7 +363,7 @@ export function buildTamid(ctx, P, cfg) {
     [['forelegs', 'limb_foreleg', 'limb_foreleg']],
     [['tail', 'limb_oketz', null], ['lleg', 'limb_oketz', 'limb']],
     [['breast', 'limb_chazeh', null], ['neck', 'limb_chazeh', 'limb_gerah']],
-    [['rflank', 'limb_dofen', null], ['lflank', 'limb_dofen', 'limb_dofen']],
+    [['rflank', 'limb_dofen', null], ['lflank', 'limb_dofen', 'limb_dofen_l']],
     [['shanks', 'bazach', null]],
   ];
   const holdPose = (pr) => (!pr ? 'stand' : /^limb/.test(pr[0] || '') || /^limb/.test(pr[1] || '') ? 'carry_limbs' : 'carry');
@@ -636,8 +637,7 @@ export function buildTamid(ctx, P, cfg) {
 /** minutes of the hand-over between two of its phases */
 const giveMin = (a, b) => ((b - a) * 4) / 60;
 /** what stays in a bearer's hands when his part is on the fire: the dish it lay in */
-const DISH = { entrails_bazach: 'bowl', solet: 'bowl', chavitin: 'machavat' };
-export const leftIn = (c) => (DISH[c.right] ? [DISH[c.right], null] : null);
+export const leftIn = (c) => { const e = emptied(c.right); return e ? [e, null] : null; };
 
 /**
  * Up onto the fire (Tamid 7:3; Yoma 33a): each bearer picks up what lies on the ramp's lower west half, crosses to the
@@ -670,41 +670,15 @@ export function limbsUp(P, plan, scripts, order, times, from, into) {
     const at = [A.great.min[0] + 0.9 + (n % 5) * 1.15, A.great.min[1] - 1.1, ZT];
     s.walk([[ex, y1, R.kevZ(y1)], [ex, R.head - 0.8, R.kevZ(R.head - 0.8)], [ex, R.head + 0.6, ZT], [Math.max(ex + 1, at[0] - 1.2), A.wk.S + 0.6, ZT], at], { speed: SPEED.ramp, pose: walkPose, props });
     s.act(0.06, { pose: c.pose, heading: 0, props });
-    // put on the fire with a throw (Tamid 7:3 "zorkan"; Zevachim 62b): out of his hands at the clip's middle
-    s.once('toss', { phase: [0, 0.5], heading: 0, props });
-    tossAt[k] = s.now();
-    s.once('toss', { phase: [0.5, 1], heading: 0, props: leftIn(c) });
+    // put on the fire with a throw (Tamid 7:3 "zorkan"; Zevachim 62b): out of his hands at lib/throw.js RELEASE
+    s.once('toss', { heading: 0, props });
+    tossAt[k] = s.thrown[s.thrown.length - 1].t;
     s.act(0.05, { pose: 'stand', heading: 0, props: leftIn(c) });
     // on round to the right and down the west half (Zevachim 6:3)
     s.walk([[A.wk.E, A.wk.S, ZT], ...circuit(P, 'ne', 'sw'), [R.west, A.wk.S, ZT]], { speed: SPEED.walk, props: leftIn(c) });
     s.walk(rampDown(P, R.west + jit(0x75, 0.5, 'dw', k)), { speed: 1.05, props: leftIn(c) });
   });
   return { picks, tossAt };
-}
-
-/**
- * The parts of a tamid on the great pile once thrown on (Tamid 7:3): each limb from its toss for `burn` minutes
- * (altar-night's LIMB_BURNS convention ⚙), spread over the east of the pile where they are thrown. The innards (their
- * bazach is not burnt), the flour and the chavitin are not shown on the fire. Keys: absolute (unwrapped) minutes.
- */
-export function pileItems(P, plan, tossAt, burn = 240, salt = 0) {
-  const g = P.altar.great, Zp = g.max[2] + 0.03;
-  const out = [];
-  let j = 0;
-  for (let k = 0; k < 5; k++) {
-    const ta = tossAt?.[k];
-    if (!Number.isFinite(ta)) continue;
-    const c = plan.carriers[k];
-    for (const nm of [c.right, c.left]) {
-      if (!nm) continue;
-      // on the pile's south part, where they are thrown from (limbsUp), in front of the flames' heart ⚙
-      const X = g.min[0] + 0.9 + 1.15 * (j % 5) + jit(0x7069 + salt, 0.2, 'px', j);
-      const Y = g.min[1] + 0.75 + 0.5 * Math.floor(j / 5) + 0.22 * (j % 2) + jit(0x7069 + salt, 0.12, 'py', j);
-      out.push({ name: nm, show: [ta + 0.1, ta + burn], keys: [{ t: ta + 0.1, X, Y, Z: Zp, h: (60 * j + 25 + salt * 37) % 360 }] });
-      j++;
-    }
-  }
-  return out;
 }
 
 /** the configuration of the morning or afternoon tamid for the current date (both modules build from this) */
@@ -941,9 +915,8 @@ export function kohenGadol(P, plan, scripts, upWin, from) {
     kg.once('give', { phase: [GIVE.at, 1], face: firstAt, props });
     kg.act(0.07, { pose: 'carry_limbs', heading: toFire, props });
     kg.act(0.28, { pose: 'semichah', heading: toFire, props });
-    kg.once('toss', { phase: [0, 0.5], heading: toFire, props });
-    tossAt[k] = kg.now();
-    kg.once('toss', { phase: [0.5, 1], heading: toFire, props: leftIn(c) });
+    kg.once('toss', { heading: toFire, props });
+    tossAt[k] = kg.thrown[kg.thrown.length - 1].t;
   }
   sg.until(tH[5] + 0.75, { pose: 'stand', face: kgAt, sway: 6, seed: 0x78 });
   // round the altar: SE, NE, NW, SW (Tamid 7:3); the segan with him

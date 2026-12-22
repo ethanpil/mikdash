@@ -17,6 +17,7 @@
 // Evaluation: SetCast poses these tracks per frame as private-offerings does (planted feet, the rope from an animal to
 // the hand leading it, the slain lamb carried in the arms, props, turning at a natural rate), on the calling module's
 // own pools. The free props hung on the hooks are spawned here.
+import { layThrown } from '../../lib/throw.js';
 import { buildGeo } from '../g5/geo.js';
 import { Track, dressSegs, one, part, fix, cyc, segAt, sampleSeg, phaseOf, HOLD, WALK, CARRIED, WALKPH, tableOrder, carcassOf, WAVE_P } from '../g5/track.js';
 import { createSource } from '../g5/dynamic.js';
@@ -475,7 +476,7 @@ function animal(B, G, t, o) {
  * g5/plan.js for a lamb) */
 function limbsUp(B, G, t, H, title, r) {
   const S = G.S;
-  const pairs = [['limb_head', 'limb'], ['limb_foreleg', 'limb_foreleg'], ['limb_oketz', 'limb'], ['limb_chazeh', 'limb_gerah'], ['limb_dofen', 'limb_dofen'], ['entrails_bazach', null]];
+  const pairs = [['limb_head', 'limb'], ['limb_foreleg', 'limb_foreleg'], ['limb_oketz', 'limb'], ['limb_chazeh', 'limb_gerah'], ['limb_dofen', 'limb_dofen_l'], ['entrails_bazach', null]];
   const n = pairs.length;
   const C = pairs.map((_, k) => new Track(null, `${B.role}C${k}`, 'kohen'));
   B.tracks.push(...C);
@@ -1030,8 +1031,9 @@ export class SetCast {
     this.o = {}; this.tmp = {};
     this.free = new Map();
     this.missing = 0;
+    this.fire = `sets${SetCast.n = (SetCast.n || 0) + 1}`; this.lines = [];      // what its figures throw on the altar's fire (lib/throw.js)
   }
-  reset() { for (const k of Object.keys(this.slots)) for (const l of this.slots[k]) l.length = 0; this.props = []; this.missing = 0; }
+  reset() { this.lines = []; layThrown(this.ctx, this.fire, []); for (const k of Object.keys(this.slots)) for (const l of this.slots[k]) l.length = 0; this.props = []; this.missing = 0; }
   /** give each track a slot (forced: { track → slot index } for figures that must be a given slot) */
   assign(B, forced = new Map()) {
     const byRole = {};
@@ -1049,6 +1051,8 @@ export class SetCast {
       if (!ANIMAL_POOLS.has(tr.pool)) tr.segs = dressSegs(tr.segs);
       for (const sg of tr.segs) sg.pkey = sg.prop2 ? `${sg.prop}|${sg.prop2}` : `${sg.prop || ''}|${sg.hand || 'right'}`;
     }
+    this.lines.push(...B.tracks);
+    layThrown(this.ctx, this.fire, this.lines, { pace: 0.5 });
     for (const p of B.props) this.props.push(p);
     this.props.sort((a, b) => a.t0 - b.t0);
   }
