@@ -22,6 +22,10 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
 
 ## Non-obvious choices (keep updated)
 - Site frame X east / Y north / Z up in amot; world frame meters with −z north. Default amah 48 cm (R' Chaim Naeh).
+- Figures draw prepared parts (heads, hands, feet, hair, tunics, mantles, mitres, beasts: `tools/bake/people`,
+  `src/people/prepared.js`) fitted to the same rigs, through the same recipes, batches and programs; a part that is missing is
+  modelled procedurally as before. They load after 'firstFrame'; `?prepared=0` leaves them out. Rebuild and lessons:
+  docs/decisions/people-prepared-assets.md. Checks that build figures take `--prepared low|medium|high`.
 - Procedural first, for size, licensing and load speed; prepared assets are allowed when made by our own scripts
   (`tools/bake/`, runtime files in `public/assets/`) or CC0, each noted in `docs/ASSETS.md`.
 - Outdoor bounced light is baked (`tools/bake/gi.cpp` → `public/assets/gi/`, `src/env/gi.js`): one small 3D texture replaces

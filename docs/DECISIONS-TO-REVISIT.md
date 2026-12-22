@@ -97,10 +97,9 @@ The thirteen choices with the largest effect on accuracy, on what a visitor sees
     colliders, I2), and he can climb the cedar posts to the Heichal roof (B31). *Alt:* stop the observer at a chosen
     rung, or fade at the threshold and offer a view from outside. *engineering* (a values choice). *Change:* the
     restricted-place notice in `src/ui/hud.js`, collision rules in `src/player/`.
-11. **Everything is procedural: no downloaded textures, models, HDRIs or recordings.** Stone, gold, cloth, people,
-    animals, sky and sound are generated in the browser. This keeps the page small, licence-clean and fast. It is why
-    the people are stylised rather than photoreal (the faces remain a stylised average after the QA rounds, E1), and
-    why the voices and instruments are synthesised. The Levites' melodies are a modal reconstruction either way: they
+11. **Nearly everything is procedural: no recordings, and only CC0 or self-made prepared files (docs/ASSETS.md).** Gold, sky and
+    sound are generated in the browser. This keeps the page small, licence-clean and fast. It is why
+    the voices and instruments are synthesised. The Levites' melodies are a modal reconstruction either way: they
     are not preserved (G2). *Alt:* licensed scanned figures and recorded instruments (size, licensing and load time).
     *engineering.* *Change:* ARCHITECTURE.md §2 rule.
 12. **Only traditional Jewish sources count as evidence (A1).** No Josephus, no Christian or modern reconstruction, no
@@ -476,9 +475,9 @@ of a public history (K2), and fonts loaded from Google Fonts (K3).
 
 ## E. People, attire and animals
 
-- **E1. Figures are procedural and stylised:** sculpted heads with modelled eyes close up and painted eyes at mid
-  range, LOD silhouettes far off, fabric patterns faded to their average where they would alias. This follows from
-  Top 11. *engineering.* *Change:* `src/people/`.
+- **E1. Figures are prepared offline:** four faces mixed from MakeHuman's CC0 targets and varied by figure, draped tunics and
+  mantles, modelled beasts; what is not prepared (the Kohen Gadol's golden garments, props, birds) is procedural.
+  *engineering.* *Change:* `tools/bake/people/`, docs/decisions/people-prepared-assets.md.
 - **E2. Kohanim wear exactly the four white linen garments, barefoot; the ketonet in a boxed weave, sleeves to the
   wrist; the migba'at a dome "like a hat"; the avnet 3 etzba'ot wide, wound over the heart, its wool embroidery design
   ours; the avnet is worn only in the avodah** (Rambam Klei HaMikdash 8:11: it is sha'atnez). The michnasayim are drawn

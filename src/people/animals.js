@@ -16,6 +16,7 @@
 // lead end, and the akedah cord (foreleg to hindleg).
 import { Vector3, Matrix4 } from 'three';
 import { MeshBuilder, envelope, normW, CLS, PAT } from './builder.js';
+import { useBeast } from './prepared.js';
 import { smooth, lerp, clamp } from './util.js';
 
 const V = (x, y, z) => new Vector3(x, y, z);
@@ -462,7 +463,7 @@ function head(B, rig, lod, kind, faceSet, bodySet, def = {}) {
       const c = r0.c.clone().addScaledVector(fwd, (eyeT - r0.t) * len).add(V(sg * r0.rx * 0.8, 0, 0)).addScaledVector(up, r0.rz * 0.3);
       const rot = new Matrix4().makeRotationY(sg * 1.05).multiply(new Matrix4().makeRotationX(-pitch * 0.4));
       B.set({ cls: CLS.FIX, pat: PAT.AEYE, rough: 0.05, metal: 0, color: bull ? '#2e1a0e' : goat ? '#a77b26' : '#7c5321', grp: 0 });
-      B.ellipsoid(c, [er, er, er], { nu: sgL(lod, 14, 7), nv: sgL(lod, 10, 5), bone: hb, xf: rot, uvFn: (q) => [q.x / er, q.y / er] });
+      B.ellipsoid(c, [er, er, er], { nu: sgL(lod, 14, 7), nv: sgL(lod, 10, 5), bone: hb, xf: rot, uvFn: (q) => [q.x / er + (bull ? 4 : 0), q.y / er] });
       B.set({ ...faceSet, color: [0.42, 0.42, 0.42] });
       B.ellipsoid(c, [er * 1.1, er * 1.1, er * 1.1], { nu: sgL(lod, 14, 8), nv: 4, bone: hb, xf: rot, lat: [0, 0.4] });
       if (lod === 0) B.ellipsoid(c, [er * 1.08, er * 1.08, er * 1.08], { nu: 12, nv: 3, bone: hb, xf: rot, lat: [0.72, 1] });
@@ -707,10 +708,10 @@ function bird(B, rig, lod, kind) {
   for (const sg of [-1, 1]) {
     const c = hd.clone().add(V(sg * 0.0145, 0.009, -0.009));
     B.set({ cls: CLS.FIX, pat: PAT.AEYE, rough: 0.05, metal: 0, color: turtle ? '#7a2a14' : '#d0761e', grp: 0 });
-    B.ellipsoid(c, [0.0042, 0.0042, 0.0042], { nu: 8, nv: 6, bone: I.head, xf: new Matrix4().makeRotationY(sg * 1.4), uvFn: (q) => [q.x / 0.0042, q.y / 0.0042] });
+    B.ellipsoid(c, [0.0042, 0.0042, 0.0042], { nu: 8, nv: 6, bone: I.head, xf: new Matrix4().makeRotationY(sg * 1.4), uvFn: (q) => [q.x / 0.0042 + 4, q.y / 0.0042] });
     if (turtle && lod === 0) {
       B.set({ cls: CLS.FIX, pat: PAT.NONE, rough: 0.5, metal: 0, color: '#b0473a', grp: 0 });
-      B.ellipsoid(c.clone().add(V(-sg * 0.0008, 0, 0)), [0.0052, 0.0052, 0.0052], { nu: 8, nv: 3, bone: I.head, xf: new Matrix4().makeRotationY(sg * 1.4), lat: [0.35, 0.65] });
+      B.ellipsoid(c.clone().add(V(-sg * 0.0008, 0, 0)), [0.0052, 0.0052, 0.0052], { nu: 8, nv: 3, bone: I.head, xf: new Matrix4().makeRotationZ(-sg * Math.PI / 2), lat: [0.24, 0.42] });   // (round the eye, not over it)
     }
   }
   // beak with the cere at its base
@@ -745,8 +746,16 @@ function bird(B, rig, lod, kind) {
   }
 }
 
-export function buildAnimalGeometry(def, rig, lod) {
+/** lib: the prepared parts of this LOD (prepared.js), or null — the carcasses and carried animals (props.js) pass none */
+export function buildAnimalGeometry(def, rig, lod, lib = null) {
   const B = new MeshBuilder(rig);
+  B.lib = lib;
+  const kind = def.part;
+  if (lib && kind && useBeast(B, kind)) {
+    // the halter, lead and akedah cord (mask groups) are laid over it from the procedural build
+    if (def.build !== 'dove') { const X = new MeshBuilder(rig); quad(X, rig, lod, def.build, def); B.mergeGroups(X); }
+    return B.build();
+  }
   if (def.build === 'dove') bird(B, rig, lod, def.kind || 'pigeon');
   else quad(B, rig, lod, def.build, def);
   return B.build();

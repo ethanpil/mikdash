@@ -14,6 +14,7 @@ import { BLOCK_W, BLOCK_ROWS } from './anim.js';
 import { AVNET_AVG } from './human.js';
 import { MANTLE_ARMS } from './builder.js';
 import { getRig } from './rig.js';
+import { PREP_TEX } from './prepared.js';
 
 const lin = (hex) => { const c = new Color(hex); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
 // qa-r2: figures write their shadow-map depth this far behind their surface (m, away from the light). people cast by
@@ -302,6 +303,12 @@ varying vec3 vPStripe;
 varying vec3 vPHair;
 varying float vPSeed;
 uniform sampler2D uPGlyph;
+// the prepared parts' atlases (prepared.js): colour ratio / 2 + hair cover; normal + roughness (P_SKN); cloth normal + shade
+uniform sampler2D uPCol;
+uniform sampler2D uPCloth;
+#ifdef P_SKN
+uniform sampler2D uPNrm;
+#endif
 const vec3 P_GOLD = ${lin('#e2b552')};
 const vec3 P_TECH = ${lin('#183b74')};
 const vec3 P_ARG = ${lin('#6b2752')};
@@ -423,6 +430,64 @@ vec2 pGx = dFdx(vPUv), pGy = dFdy(vPUv);
 // before a colour aliases, so bump terms finer than ~3 mm fade between 8 and 4 px per period
 #define P_NYB(P) (1.0 - smoothstep(0.125 * (P), 0.25 * (P), pPx))
 int pat = int(vPMat.z + 0.5);
+vec2 pUv = vPUv;
+// prepared parts (41…48): their colour, hair and relief come from the atlases; then they go through the cloth's own pattern
+// code (weave, slub, translucency) with the cloth's metres for uv
+#ifdef P_PROP
+const bool pPrep = false;
+#else
+bool pPrep = pat >= 41 && pat <= 48;
+#endif
+vec3 pNt = vec3(0.0, 0.0, 1.0);      // the normal map's vector
+float pNk = 0.0;                     // … and whether it counts
+if (pPrep) {
+  // (the second channel: 0.05 + 0.9 × edge or darkness, + 1 where the normal map counts; prepared.js)
+  float k = step(1.0, vPMat.y), ed = max(0.0, vPMat.y - k - 0.05) * 1.1;
+  pMetal = 0.0;
+  if (pat == 45 || pat == 46) {
+    // fleece and short coat: a repeating tile of the skin atlas (parts.py FLEECE, COAT; uv in tiles), faded to its mean
+    // (ratio 1, level) before the mips would mix it with its neighbours
+    vec4 rc = pat == 45 ? vec4(0.75, 0.5, 0.25, 0.015625) : vec4(0.5, 0.75, 0.125, 0.03125);
+    float inn = rc.z * (1.0 - 2.0 * rc.w), nr = 1.0 - smoothstep(0.012, 0.04, pPx);
+    vec2 at = rc.xy + rc.z * rc.w + fract(vPUv) * inn;
+    vec4 t = textureGrad(uPCol, at, pGx * inn, pGy * inn);
+    pCol *= mix(vec3(1.0), t.rgb * 2.0, nr);
+#ifdef P_SKN
+    pNt.xy = textureGrad(uPNrm, at, pGx * inn, pGy * inn).xy * 2.0 - 1.0; pNk = nr;
+#endif
+    if (pat == 45) { pRough = 0.95; pSheen = 0.5; pWrap = 0.5; pSSS = vec3(1.0, 0.95, 0.85); }
+    else { pRough = vPMat.x + 0.12 * (t.a - 0.5) * nr; pSheen = clamp(0.03 / max(dot(pCol, vec3(0.3, 0.59, 0.11)), 0.02), 0.2, 1.5); pWrap = 0.25; pSSS = vec3(1.0, 0.85, 0.75); }
+  } else if (pat == 41 || pat == 43) {
+    // hair and beard repeat a tile of strands (parts.py: their uv starts at 8), across and, folded, along; a bird's plumage and the
+    // skin are painted for their place. Far away the tile fades to its mean before the mips mix it with its neighbours
+    bool hr = pat == 43 && vPUv.x > 4.0;
+    float inn = 0.25 * 0.96875, nr = hr ? 1.0 - smoothstep(0.012, 0.04, pPx) : 1.0;
+    vec2 at = hr ? vec2(0.5) + 0.25 * 0.015625 + vec2(fract(vPUv.x), abs(1.0 - 2.0 * fract(vPUv.y * 0.5))) * inn : pUv, gx = hr ? pGx * inn : pGx, gy = hr ? pGy * inn : pGy;
+    vec4 t = textureGrad(uPCol, at, gx, gy);
+#ifdef P_DETAIL
+    // hair: strand by strand at the roots' edge; opaque inside. Farther than the strands resolve the edge is the shell's own
+    if (pat == 43 && t.a < ed) discard;
+#endif
+    pCol *= mix(vec3(1.0), t.rgb * 2.0, nr);
+    if (pat == 41 && vPHair.x >= 0.0) pCol = mix(pCol, vPHair, t.a);
+    if (pat == 43) { pRough = 0.62; pWrap = 0.22; pSSS = vec3(1.0, 0.8, 0.65); }
+#ifdef P_SKN
+    vec3 n = textureGrad(uPNrm, at, gx, gy).xyz;
+    pRough = n.z;
+    pNt.xy = (n.xy * 2.0 - 1.0); pNk = pat == 43 ? 0.7 * nr : k;
+#endif
+  } else {
+    vec4 n = textureGrad(uPCloth, pUv, pGx, pGy);
+    if (pat == 48) pCol = mix(vPStripe, pCol, n.a);        // the woven stripes (clavi)
+    pNt.xy = n.xy * 2.0 - 1.0; pNk = k;
+    // the hollows of the folds and the inner faces hold less light
+    pCol *= mix(0.42, 1.0, n.z) * (1.0 - 0.75 * ed);
+    float m = pat >= 47 ? 4.85 : 3.0;                      // metres of cloth to the atlas (parts.py WOOL_M, CLOTH_M)
+    pUv *= m; pPx *= m;
+    pat = pat == 42 ? 2 : pat == 44 ? 8 : 3;
+  }
+  pNt.z = sqrt(max(0.05, 1.0 - dot(pNt.xy, pNt.xy)));
+}
 // specular colour override (F0) for cloth that mixes metal and dyed strands; < 0 = the material's own
 vec3 pSpec = vec3(-1.0);
 #if defined(P_G_KG)
@@ -432,15 +497,15 @@ if (pat == 7) pSpec = mix(vec3(0.04), P_GOLD, 0.5);
 // derivatives are taken here, never inside a pattern branch (gradients in flow control make the D3D compiler
 // flatten every branch — compile times of many seconds per program on ANGLE)
 
-if (pat == 1 || pat == 19 || pat == 25 || pat == 34) {
+if (pat == 1 || pat == 19 || pat == 25 || pat == 34 || pat == 41) {
   // skin: light scattered under it carries past the terminator, red-shifted (blood) — qa-r1 a little wider and redder
-  pWrap = 0.52; pSSS = vec3(1.0, 0.36, 0.22);
-  pCol *= mix(vec3(1.035, 0.985, 0.95), vec3(0.975, 1.0, 1.0), vPSeed); // per-figure undertone: ruddy … olive
+  pWrap = 0.52; pSSS = vec3(1.0, 0.56, 0.42);
+  pCol *= mix(vec3(1.0, 0.985, 0.955), vec3(0.955, 1.0, 0.955), vPSeed); // per-figure undertone: tan … olive
 }
 #ifdef P_DETAIL
 {
-  vec2 uv = vPUv;
-  float fold = pNoise(vec2(uv.x * 13.0 + vPSeed * 7.0, uv.y * 1.4));
+  vec2 uv = pUv;
+  float fold = pPrep ? 0.5 : pNoise(vec2(uv.x * 13.0 + vPSeed * 7.0, uv.y * 1.4));   // (a draped garment has its own folds)
 #if defined(P_G_BEAST) || defined(P_G_FIG) || defined(P_G_FLESH)
   if (pat == 1) { // skin: pores and mottling, slightly sheened
     float f = P_NY(0.007);
@@ -457,17 +522,18 @@ if (pat == 1 || pat == 19 || pat == 25 || pat == 34) {
 #ifndef P_PROP
     if (uv.y > 5.0) { float zv = uv.y - (uv.y > 15.0 ? 20.0 : 10.0); pH += P_NY(0.027) * (uv.y > 15.0 ? pGatherH(uv.x, zv) : pElbowH(uv.x, zv)); uv.y = zv; }
 #endif
-    float cell = pat == 2 ? 0.0085 : 0.003;
+    // (the chequer is of a fine twisted linen: checks of 4 mm, faint; at 8.5 mm it read as graph paper)
+    float cell = pat == 2 ? 0.004 : 0.003;
     vec2 c = uv / cell;
     vec2 f = abs(fract(c) - 0.5);
     float box = max(f.x, f.y);
     // each 'box' a softly raised cushion of floats, the boxes set off by shallow sunken lines
     float groove = smoothstep(0.3, 0.5, box);
     float fade = P_NY(cell * 0.4);
-    pCol *= 1.0 - 0.07 * mix(0.38, groove, fade);   // 0.38 = the groove's mean coverage
+    pCol *= 1.0 - 0.045 * mix(0.38, groove, fade);   // 0.38 = the groove's mean coverage
     // (gate-people: 0.18 mm, was 0.45 — an amplitude that never shaded before pPerturb was fixed; at full height the boxes read
     // as quilting within arm's reach)
-    pH += 0.00018 * (1.0 - groove) * (1.0 - box) * fade;
+    pH += 0.00007 * (1.0 - groove) * (1.0 - box) * fade;
     pH += 0.0035 * fold;
     // the fine thread texture and the slight slub of hand-spun linen
     float th = pNoise(vec2(uv.x * 900.0, uv.y * 60.0));
@@ -849,19 +915,24 @@ if (pat == 22) { // eyeball: sclera, iris with radial fibres and a dark limbal r
   vec2 uv = vPUv;
   float r = length(uv);
   float aa = max(pPx * 0.75, 0.015);
-  float ir = 0.47, pr = 0.17;
+  float ir = 0.5, pr = 0.19;
   float iris = 1.0 - smoothstep(ir - aa, ir + aa, r);
   float pupil = 1.0 - smoothstep(pr - aa, pr + aa, r);
   float ang = atan(uv.y, uv.x);
   float fib = 0.82 + 0.36 * pNoise(vec2(ang * 7.0, r * 16.0));
-  vec3 irisC = mix(vec3(0.045, 0.024, 0.012), vec3(0.17, 0.09, 0.035) * (0.7 + 0.6 * vPSeed), smoothstep(pr, ir * 0.9, r)) * fib;
-  irisC *= 1.0 - 0.65 * smoothstep(ir - 0.09, ir, r);
-  // (qa-r1: a duller sclera, more shaded by the lid — a bright white all round read as a doll's stare)
-  vec3 sclera = vec3(0.5, 0.46, 0.42) * (1.0 - 0.35 * smoothstep(0.5, 1.0, r)) * mix(vec3(1.0), vec3(1.0, 0.82, 0.78), smoothstep(0.45, 1.0, abs(uv.x)));
+  // the figure's own colour: most dark to mid brown, some hazel, a few grey-green
+  float ey = fract(vPSeed * 7.31 + 0.17);
+  vec3 own = mix(vec3(0.060, 0.030, 0.014), vec3(0.150, 0.078, 0.032), smoothstep(0.0, 0.75, ey));
+  own = mix(own, vec3(0.185, 0.125, 0.050), step(0.80, ey));
+  own = mix(own, vec3(0.120, 0.130, 0.085), step(0.94, ey));
+  vec3 irisC = mix(own * 0.45, own, smoothstep(pr, ir * 0.85, r)) * fib;
+  irisC *= 1.0 - 0.65 * smoothstep(ir - 0.10, ir, r);
+  // an off-white, veined toward the corners, darker where it turns under the lids: a bright white all round reads as a stare
+  vec3 sclera = vec3(0.60, 0.565, 0.525) * (1.0 - 0.35 * smoothstep(0.5, 1.0, r)) * mix(vec3(1.0), vec3(1.0, 0.82, 0.78), smoothstep(0.45, 1.0, abs(uv.x)));
   pCol = mix(sclera, irisC, iris);
   pCol = mix(pCol, vec3(0.006), pupil);
-  // the upper lid and lashes shade the top of the eye (a lit sclera all round reads as a stare)
-  pCol *= 1.0 - 0.62 * smoothstep(-0.12, 0.2, uv.y);
+  // the upper lid and its lashes shade the top of the eye
+  pCol *= 1.0 - 0.70 * smoothstep(-0.05, 0.34, uv.y);
   // qa-r2: the catchlight — the bright sky mirrored in the wet cornea, up and to one side over the iris (both eyes alike).
   // Never thinner than a pixel; widened, it dims to keep its energy, so far off it is a faint spark, not a white blot.
   float gr = max(0.1, pPx * 0.8);
@@ -873,9 +944,13 @@ if (pat == 22) { // eyeball: sclera, iris with radial fibres and a dark limbal r
 #if defined(P_G_BEAST) || defined(P_G_FLESH)
 if (pat == 27) { // animal eye: a large dark-amber iris, horizontal oblong pupil, wet
   vec2 uv = vPUv;
+  // sheep and goats: an oblong pupil lying level; cattle and birds (their uv lies at x = +4): a large, round-looking one
+  bool ox = uv.x > 2.0;
+  if (ox) uv.x -= 4.0;
   float r = length(uv);
   float aa = max(pPx, 0.02);
-  float pup = 1.0 - smoothstep(1.0 - aa * 4.0, 1.0 + aa * 4.0, length(vec2(uv.x / 0.46, uv.y / 0.16)));
+  float pup = ox ? 1.0 - smoothstep(0.52 - aa, 0.52 + aa, length(vec2(uv.x * 0.86, uv.y)))
+    : 1.0 - smoothstep(1.0 - aa * 4.0, 1.0 + aa * 4.0, length(vec2(uv.x / 0.46, uv.y / 0.16)));
   vec3 irisC = pCol * (0.72 + 0.4 * pNoise(vec2(atan(uv.y, uv.x) * 6.0, r * 9.0)));
   irisC *= 1.0 - 0.6 * smoothstep(0.72, 0.98, r);
   pCol = mix(irisC, vec3(0.008), pup);
@@ -1069,6 +1144,7 @@ if (projectionMatrix[3][3] > 0.5) gl_Position.z -= projectionMatrix[2][2] * ${SH
 /**
  * opts: { atlas (AnimAtlas), palette: Color[18], prop: bool, lerp: bool, detail: bool, physical: bool, morph: bool,
  *         groups: ['FIG'|'KG'|'BEAST'|'PROP'|'FLESH'] (pattern code compiled in; default FIG, or PROP for props),
+ *         skn: bool (the prepared skin's normal map: tiers above low),
  *         dither: bool (per-instance fade in pAnimA.w by ordered dither: far-cap and flowing-crowd fades) }
  */
 export function createPeopleMaterial(opts) {
@@ -1080,7 +1156,7 @@ export function createPeopleMaterial(opts) {
   mat.name = prop ? 'people-prop' : 'people-figure';
   // pattern groups compiled into this program (see FRAG_PATTERN): FIG, KG, BEAST, PROP, FLESH
   const groups = (opts.groups || (prop ? ['PROP'] : ['FIG'])).map((g) => `P_G_${g}`);
-  const defines = [prop ? 'P_PROP' : null, lerp ? 'P_LERP' : null, detail ? 'P_DETAIL' : null, dither ? 'P_DITHER' : null, opts.morph ? 'P_MORPH' : null, ...groups].filter(Boolean);
+  const defines = [prop ? 'P_PROP' : null, lerp ? 'P_LERP' : null, detail ? 'P_DETAIL' : null, dither ? 'P_DITHER' : null, opts.morph ? 'P_MORPH' : null, detail && opts.skn ? 'P_SKN' : null, ...groups].filter(Boolean);
   mat.defines = Object.fromEntries(defines.map((d) => [d, '']));
   const palette = { value: opts.palette || Array.from({ length: 18 }, () => new Color(1, 1, 1)) };
   const glyph = { value: glyphTexture() };
@@ -1089,6 +1165,7 @@ export function createPeopleMaterial(opts) {
     shader.uniforms.uPBones = atlas.uniform;
     shader.uniforms.uPPal = palette;
     shader.uniforms.uPGlyph = glyph;
+    shader.uniforms.uPCol = PREP_TEX.col; shader.uniforms.uPCloth = PREP_TEX.cloth; shader.uniforms.uPNrm = PREP_TEX.nrm;
     if (!prop) shader.uniforms.uPArm = ARM_TABLE.uniform;
     shader.vertexShader = patchVertex(shader.vertexShader, { depth: false });
     let f = shader.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_PARS}`);
@@ -1103,6 +1180,15 @@ export function createPeopleMaterial(opts) {
     f = f.replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pMetal;');
     f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 #ifdef P_DETAIL
+{
+  // the prepared parts' normal maps: the frame from the derivatives of position and uv (three's getTangentFrame)
+  vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition);
+  vec3 a1 = cross(q1, normal), a0 = cross(normal, q0);
+  vec3 T = a1 * pGx.x + a0 * pGy.x, Bt = a1 * pGx.y + a0 * pGy.y;
+  float dt = max(dot(T, T), dot(Bt, Bt));
+  float sc = dt == 0.0 ? 0.0 : faceDirection * inversesqrt(dt) * pNk;
+  normal = normalize(T * (pNt.x * sc) + Bt * (pNt.y * sc) + normal * pNt.z);
+}
 normal = pPerturb(-vViewPosition, normal, vec2(dFdx(pH), dFdy(pH)), faceDirection);
 #endif`);
     f = f.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
@@ -1116,7 +1202,7 @@ material.sheenRoughness = 0.6;
     }
     shader.fragmentShader = f;
   };
-  const key = `people:${defines.join(',')}:${physical ? 'phys' : 'std'}:v9`;
+  const key = `people:${defines.join(',')}:${physical ? 'phys' : 'std'}:v13`;
   mat.customProgramCacheKey = () => key;
   return mat;
 }

@@ -140,7 +140,8 @@ The Hebrew of the psalms and songs is from the Westminster Leningrad Codex (publ
 [Sefaria](https://www.sefaria.org/); no Sefaria text is bundled.
 
 Prepared files were made by the scripts in `tools/bake/`, some of them from public-domain (CC0) scans by ambientCG and
-Poly Haven; [docs/ASSETS.md](docs/ASSETS.md) lists each with its source and licence. No recordings are used.
+Poly Haven; [docs/ASSETS.md](docs/ASSETS.md) lists each with its source and licence. The faces, hands
+and feet are shaped from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s base mesh (CC0 1.0). No recordings are used.
 
 This repository has no licence for its own code and content yet, so all rights are reserved by the author until one is
 added.

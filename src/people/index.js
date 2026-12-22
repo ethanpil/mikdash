@@ -1,4 +1,4 @@
-// people/ — procedural, research-grounded people and animals (ARCHITECTURE.md §10).
+// people/ — research-grounded people and animals (ARCHITECTURE.md §10).
 //
 //   ctx.people.spawn({ role, seed, site?, heading?, pose?, phase?, prop?, hand? }) -> Actor
 //   ctx.people.spawnAnimal('lamb'|'ram'|'goat'|'bull'|'dove'|'pigeon'|'turtledove', { seed }) -> Actor
@@ -66,6 +66,7 @@ import { HUMAN_CLIPS, MITRE_GRASP, STAFF, WINDLASS, WINDLASS_RAISE, CRANK, WAVE_
 import { QUAD_CLIPS, BIRD_CLIPS } from './animal-clips.js';
 import { poseAlongPath } from './util.js';
 import { pickShape } from './pick.js';
+import { loadPrepared } from './prepared.js';
 
 function matHex(ctx, key) {
   try {
@@ -90,7 +91,24 @@ export async function init(ctx) {
     for (const a of sys.actors) { a.fade = 0; a.prev = null; }
     for (const c of sys.crowds) c.fade = 0;
   });
-  ctx.bus.on('quality:change', () => sys.reconfigure(ctx.quality));
+  // the prepared figures (prepared.js): fetched once the first view is up, so they never delay it, and put in piece by piece
+  // in idle time; a still (shot mode) waits for them. Whatever fails, the procedural figures stay. ?prepared=0 turns them off
+  const later = typeof requestIdleCallback === 'function' ? (f) => requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 40);
+  let turn = 0;
+  const prepare = async (now) => {
+    if (ctx.params?.raw?.get?.('prepared') === '0' || typeof document === 'undefined') return;
+    const mine = ++turn;
+    let lib;
+    try { lib = await loadPrepared({ quality: ctx.quality, renderer: ctx.renderer }); } catch (e) { console.info('[people] prepared figures not loaded, the procedural ones stay:', e?.message || e); return; }
+    if (mine !== turn) return;
+    if (now) { while (!lib.uploadStep()); const step = sys.setPrepared(lib); while (!step()); return; }
+    const run = (f, done) => later(() => { if (mine !== turn) return; if (f()) done(); else run(f, done); });
+    run(() => lib.uploadStep(), () => run(sys.setPrepared(lib), () => {}));
+  };
+  const still = !!ctx.params?.shot;
+  const loading = still ? prepare(true) : null;
+  if (!still) ctx.bus.on('firstFrame', () => later(() => prepare(false)));
+  ctx.bus.on('quality:change', () => { const d = sys.lib?.detail; sys.reconfigure(ctx.quality); if (sys.lib && d !== (ctx.quality?.detail ?? 1)) { sys.lib = null; prepare(false); } });
   // perf-1: the figure programs the first view most likely needs are issued now — the GPU process links them on its
   // worker threads while the boot goes on (each costs 1.5–5 s on ANGLE/D3D11) — and every other variant once the
   // first view is up, so a figure or prop that comes near later finds its program ready
@@ -171,6 +189,7 @@ export async function init(ctx) {
 
   // the clips baked in the worker since the boot began (prebake.js): figures spawned from here on find their rig ready
   await whenPrebaked(10000);
+  await loading;
 
   if (ctx.params?.debug?.has?.('people')) {
     try {

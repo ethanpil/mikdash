@@ -11,6 +11,7 @@ import { Vector3, Matrix4 } from 'three';
 import { MeshBuilder, envelope, normW, CLS, PAT, lin, MANTLE_ARMS } from './builder.js';
 import { smooth, clamp, lerp } from './util.js';
 import { AMAH } from '../core/units.js';
+import { usePart, cornersOf, hemOf } from './prepared.js';
 
 const V = (x, y, z) => new Vector3(x, y, z);
 const R = (rig, n) => rig.rest[rig.index[n]];
@@ -229,9 +230,15 @@ function bodyMorph(rig) {
   };
 }
 
+/** the prepared face of each rig */
+const FACE_OF = { man: 'man', elder: 'elder', woman: 'woman', boy: 'boy', child: 'boy' };
+
 export function head(B, rig, lod, o = {}) {
   const H = headFrame(rig, lod);
   if (B.noHead) return H;            // a body-only build (props.js sleeperField: the head lies outside the cover)
+  // a prepared head with its neck (prepared.js); H.prep then tells the hair, beard and headgear to take theirs
+  const face = FACE_OF[rig.dims.type];
+  if (face && usePart(B, `head_${face}`)) { usePart(B, `eyes_${face}`); H.prep = face; return H; }
   const shape = headShape(H);
   const hb = rig.index.head;
   if (lod <= 1) B.morph = headMorph(H);
@@ -256,7 +263,7 @@ export function head(B, rig, lod, o = {}) {
       - 0.08 * sk(l, 0.012, f.eyeY - 0.012 * hs, 0.004, 0.012) - (H.young ? 0 : 0.07) * sk(l, 0.024, f.mouthY + 0.012 * hs, 0.004, 0.012)
       - 0.1 * g2(l.x, l.y, 0, f.mouthY - 0.011 * hs, 0.012 * hs, 0.0035 * hs) - 0.12 * g2(l.x, l.y, 0, f.nTip - 0.006 * hs, 0.012 * hs, 0.0035 * hs) : 1) : null,
   });
-  if (lod === 0) eyes(B, rig, H);
+  if (lod === 0) eyes(B, rig, H); else if (lod < 3) farEyes(B, rig, lod, H, shape);
   if (lod <= 1 && o.ears !== false) ears(B, rig, lod, H);
   const nk = R(rig, 'neck');
   const nr = rig.dims.neckR;
@@ -302,6 +309,17 @@ export function head(B, rig, lod, o = {}) {
   return H;
 }
 
+/** LOD1/2: the open eye alone, an almond a millimetre before the face (a head without eyes is a mannequin's, however far) */
+function farEyes(B, rig, lod, H, shape) {
+  B.set({ cls: CLS.FIX, pat: PAT.EYE, rough: 0.07, metal: 0, color: [1, 1, 1], grp: 0 });
+  const n = lod === 1 ? 6 : 4, hs = H.hs;
+  for (const sg of [-1, 1]) B.grid(n, 2, (i, j) => {
+    const a = i / n * 2 - 1, k = Math.sqrt(1 - a * a), x = a * 0.0148, y = 0.0006 + 0.001 * a + (j - 1 > 0 ? 0.0043 : j - 1 < 0 ? -0.0058 : 0) * k;
+    const X = sg * (0.031 + x) * hs, Y = H.f.eyeY + y * hs;
+    const z = lod === 1 ? frontPoint(H, shape, X, Y).z - (0.0024 + 0.0016 * k) * hs : -H.r[2] * Math.sqrt(1 - (X / H.r[0]) ** 2 - (Y / H.r[1]) ** 2) - 0.001;
+    return { p: V(X, Y, z).add(H.C), u: sg * x / 0.0119, v: y / 0.0119, w: rig.index.head };
+  }, { inside: H.C });
+}
 /** modelled eyeballs (wet, with iris and pupil) in deep sockets, behind upper and lower lids */
 function eyes(B, rig, H) {
   const hb = rig.index.head;
@@ -379,6 +397,14 @@ function ears(B, rig, lod, H) {
 /** hair cap (and long hair falling to the shoulders — the nazir lets it grow); LOD0 adds strand shells */
 export function hair(B, rig, lod, H, o = {}) {
   if (B.noHead) return;
+  if (H.prep) {
+    // the prepared hair follows the skull closely; under a mitre only what shows below its rim, the crown (underHat) in the
+    // group shown when it is lifted off
+    if (o.shellsOnly) return;
+    const cut = (z) => H.f.eyeY + H.C.y + lerp(0.062, 0.012, clamp((z + 0.07) / 0.22)) * H.hs;
+    const keep = o.napeOnly ? (x, y, z) => y >= cut(z) : o.covered ? (x, y, z) => y < cut(z) && (z > H.C.z + 0.0 || y < H.f.eyeY + H.C.y - 0.004 * H.hs) : null;
+    if (usePart(B, `scalp_short_${H.prep}`, { grp: o.grp || 0, keep })) { if (o.long) longHair(B, rig, lod, H, o); return; }
+  }
   const shape = headShape(H);
   const hb = rig.index.head;
   B.set({ cls: CLS.HAIR, pat: PAT.HAIR, rough: 0.7, metal: 0, color: [1, 1, 1], grp: o.grp || 0 });
@@ -536,31 +562,44 @@ export function hair(B, rig, lod, H, o = {}) {
       }
     }
   }
-  if (o.long && !o.shellsOnly) {
-    B.set({ cls: CLS.HAIR, pat: PAT.HAIR, rough: 0.7, metal: 0, color: [1, 1, 1], grp: o.grp || 0 });
-    const sh = R(rig, 'uarm_r');
-    const rings = [];
-    const n = lod === 0 ? 6 : 4;
-    for (let j = 0; j <= n; j++) {
-      const t = j / n;
-      const y = lerp(H.C.y + H.f.mouthY + 0.01, sh.y + 0.0, t);
-      rings.push({ c: V(0, y, H.C.z + lerp(0.01, 0.035, t)), rx: lerp(H.r[0] * 0.98, rig.dims.shX * 0.78, t), rz: lerp(H.r[2] * 0.86, rig.dims.chest[1] * 1.1, t) });
+  if (o.long && !o.shellsOnly) longHair(B, rig, lod, H, o);
+}
+
+/** grown hair: the mass that falls behind and at the sides from the cap to the shoulders */
+function longHair(B, rig, lod, H, o) {
+  const wild = o.wild ?? 1, v0 = B.count;
+  B.set({ cls: CLS.HAIR, pat: PAT.HAIR, rough: 0.7, metal: 0, color: [1, 1, 1], grp: o.grp || 0 });
+  const sh = R(rig, 'uarm_r');
+  const rings = [];
+  const n = lod === 0 ? 6 : 4;
+  for (let j = 0; j <= n; j++) {
+    const t = j / n;
+    const y = lerp(H.C.y + H.f.mouthY + 0.01, sh.y + 0.0, t);
+    rings.push({ c: V(0, y, H.C.z + lerp(0.01, 0.035, t)), rx: lerp(H.r[0] * 0.98, rig.dims.shX * 0.78, t), rz: lerp(H.r[2] * 0.86, rig.dims.chest[1] * 1.1, t) });
+  }
+  const mass = {
+    seg: L3(lod, 18, 8, 4), arc: [0.12, Math.PI - 0.12],
+    weights: (p) => envelope(rig, p, { head: 1, neck: 0.9, chest: 0.5 }, 3),
+    radial: wild > 1
+      // unkempt: uneven locks, but held to the mass (≤ ±9 %), calm toward the sheet's side edges and the edges tucked in
+      // to the neck and shoulders - seen from the front a free edge stood off beside the neck as a shard (people-4-fix)
+      ? (th, j) => {
+        const win = smooth(0.12, 0.7, th) * smooth(Math.PI - 0.12, Math.PI - 0.7, th);
+        return (1 - 0.24 * (1 - win)) * (1 + (j ? Math.min(1, j / 2) * win * (0.055 * Math.sin(th * 11) + 0.035 * Math.sin(th * 23 + j * 2.3)) : 0));
+      }
+      : (th, j) => 1 + (j ? 0.06 * wild * Math.sin(th * 11) * Math.min(1, j / 2) : 0),
+  };
+  B.tube(rings, mass);
+  // unkempt hair is a mass, not a sheet: its inner face too (from the front a sheet showed only as its edge)
+  if (wild > 1 && lod <= 1) B.tube(rings.map((q) => ({ ...q, rx: q.rx * 0.965, rz: q.rz * 0.965 })), { ...mass, invert: true, shade: () => 0.72 });
+  // over a prepared head: the prepared strands (their tile in the skin atlas), thinning to separate locks at the ends
+  if (H.prep) {
+    const top = H.C.y + H.f.mouthY + 0.01, low = R(rig, 'uarm_r').y;
+    for (let i = v0; i < B.count; i++) {
+      const x = B.pos[i * 3], y = B.pos[i * 3 + 1], z = B.pos[i * 3 + 2] - H.C.z, t = clamp((top - y) / (top - low));
+      B.uv[i * 2] = 0.505 + 0.24 * (Math.abs(Math.atan2(x, z)) / 1.6 % 1); B.uv[i * 2 + 1] = 0.5 + 0.25 * lerp(0.3, 0.97, t);
+      B.mat[i * 4 + 1] = 0.05 + 0.7 * smooth(0.72, 1, t); B.mat[i * 4 + 2] = PAT.P_HAIR;
     }
-    const longHair = {
-      seg: L3(lod, 18, 8, 4), arc: [0.12, Math.PI - 0.12],
-      weights: (p) => envelope(rig, p, { head: 1, neck: 0.9, chest: 0.5 }, 3),
-      radial: wild > 1
-        // unkempt: uneven locks, but held to the mass (≤ ±9 %), calm toward the sheet's side edges and the edges tucked in
-        // to the neck and shoulders - seen from the front a free edge stood off beside the neck as a shard (people-4-fix)
-        ? (th, j) => {
-          const win = smooth(0.12, 0.7, th) * smooth(Math.PI - 0.12, Math.PI - 0.7, th);
-          return (1 - 0.24 * (1 - win)) * (1 + (j ? Math.min(1, j / 2) * win * (0.055 * Math.sin(th * 11) + 0.035 * Math.sin(th * 23 + j * 2.3)) : 0));
-        }
-        : (th, j) => 1 + (j ? 0.06 * wild * Math.sin(th * 11) * Math.min(1, j / 2) : 0),
-    };
-    B.tube(rings, longHair);
-    // unkempt hair is a mass, not a sheet: its inner face too (from the front a sheet showed only as its edge)
-    if (wild > 1 && lod <= 1) B.tube(rings.map((q) => ({ ...q, rx: q.rx * 0.965, rz: q.rz * 0.965 })), { ...longHair, invert: true, shade: () => 0.72 });
   }
 }
 
@@ -614,6 +653,7 @@ function beardTop(H, aa) {
  *  shells so its edge is soft. Men did not shave the corners of the beard (Vayikra 19:27). */
 export function beard(B, rig, lod, H, o = {}) {
   if (B.noHead) return;
+  if (H.prep && usePart(B, `beard_${(o.len ?? 0.04) > 0.07 ? 'long' : 'short'}_${H.prep}`, { grp: o.grp || 0 })) return;
   const shape = headShape(H);
   const hb = rig.index.head, nb = rig.index.neck;
   const { f, hs } = H;
@@ -706,6 +746,7 @@ export function beard(B, rig, lod, H, o = {}) {
  */
 export function shavenScalp(B, rig, lod, H, o = {}) {
   if (B.noHead || lod >= 3) return;
+  if (H.prep && usePart(B, `scalp_bald_${H.prep}`, { grp: o.grp ?? GRP.SHAVEN })) return;
   const shape = headShape(H);
   const hb = rig.index.head;
   const nu = L3(lod, 28, 12, 6), nv = L3(lod, 7, 4, 2);
@@ -730,7 +771,7 @@ export function shavenScalp(B, rig, lod, H, o = {}) {
  *  darker with the stubble's shadow, fading at its edge (the metzora's seventh day: "all his hair: his head, his beard
  *  and his eyebrows", Vayikra 14:9 - the brows are taken off in the face shader by the same mask bit) */
 export function shavenFace(B, rig, lod, H, o = {}) {
-  if (B.noHead || lod >= 2) return;
+  if (B.noHead || lod >= 2 || H.prep) return;     // (the prepared face shows the roots of a shaven beard itself)
   const shape = headShape(H);
   const hb = rig.index.head;
   const { f, hs } = H;
@@ -836,6 +877,7 @@ function wound(B, rig, lod, H, prof, o = {}) {
 
 /** migba'at: the kohen hedyot's 16-amah linen winding, worn "like a hat" — a rounded dome (Rambam KhM 8:2) */
 export function migbaat(B, rig, lod, H, o = {}) {
+  if (H.prep && usePart(B, 'migbaat', { grp: o.grp })) return;
   wound(B, rig, lod, H, [
     [0.0, 1.08, 1.06], [0.02, 1.15, 1.12], [0.05, 1.18, 1.14], [0.08, 1.16, 1.12], [0.104, 1.08, 1.04],
     [0.122, 0.94, 0.9], [0.136, 0.74, 0.71], [0.146, 0.48, 0.46], [0.152, 0.12, 0.12],
@@ -845,6 +887,7 @@ export function migbaat(B, rig, lod, H, o = {}) {
 /** mitznefet: the Kohen Gadol's turban, wound "like one who bandages a fracture" — lower, broader, the windings
  *  nearly level (Rambam KhM 8:2) */
 export function mitznefet(B, rig, lod, H, o = {}) {
+  if (H.prep && usePart(B, 'mitznefet', { grp: o.grp, cls: o.cls, color: o.color && lin(o.color) })) return;
   wound(B, rig, lod, H, [
     [0.0, 1.13, 1.1], [0.02, 1.23, 1.17], [0.05, 1.27, 1.21], [0.078, 1.25, 1.19],
     [0.098, 1.15, 1.09], [0.11, 0.9, 0.86], [0.117, 0.45, 0.43], [0.12, 0.08, 0.08],
@@ -885,6 +928,11 @@ export function headCloth(B, rig, lod, H, o = {}) {
   const shape = headShape(H);
   const { hs, f } = H;
   const sh = R(rig, 'uarm_r'), ch = R(rig, 'chest'), nk = R(rig, 'neck');
+  if (H.prep && !o.wrap) {
+    const top = nk.y + 0.1 * hs;
+    const weigh = (q) => { const t = clamp((top - q.y) / Math.max(0.1, top - ch.y)); return envelope(rig, q, { head: 1.0 - 0.75 * smooth(0.12, 0.65, t), neck: 0.8, chest: t > 0 ? 0.9 : 0.05, clav_l: 0.4 + 0.4 * t, clav_r: 0.4 + 0.4 * t }, 4); };
+    if (usePart(B, o.short || o.grp ? 'headcloth' : 'veil', { cls: o.cls ?? CLS.GB, grp: o.grp || 0, weigh })) return;
+  }
   B.set({ cls: o.cls ?? CLS.GB, pat: o.pat ?? PAT.WOOL, rough: 0.9, metal: 0, color: [1, 1, 1], grp: o.grp || 0 });
   const nu = L3(lod, 34, 14, 7);
   const nv = L3(lod, 16, 9, 4);
@@ -1090,6 +1138,7 @@ function armBody(B, rig, lod, s, o) {
 }
 
 export function hand(B, rig, lod, s) {
+  if (usePart(B, 'hand', { side: s })) return;
   const sg = s === 'l' ? -1 : 1;
   const hs = rig.dims.handS;
   const w = R(rig, `hand_${s}`), kn = R(rig, `fing_${s}`), k2 = R(rig, `fing2_${s}`), ix = R(rig, `idx_${s}`), i2 = R(rig, `idx2_${s}`), th = R(rig, `thb_${s}`);
@@ -1291,6 +1340,11 @@ export function foot(B, rig, lod, s, o = {}) {
   const fb = rig.index[`foot_${s}`], tb = rig.index[`toe_${s}`];
   B.set({ cls: CLS.SKIN, pat: PAT.SKIN, rough: 0.6, metal: 0, color: [1, 1, 1], grp: 0 });
   const to = Math.min(o.to ?? an.y + 0.16, sn.y + 0.06);
+  // (the prepared foot reaches 17 cm over the ankle; the shin above it as far as the garment shows it)
+  if ((to < an.y + 0.17 * k || B.lib?.shin) && usePart(B, 'foot', { side: s })) {
+    if (to > an.y + 0.16 * k) usePart(B, 'shin', { side: s, keep: (x, y) => y * k < to + 0.02 });
+    return;
+  }
   const legW = (p) => envelope(rig, p, { [`shin_${s}`]: 1, [`foot_${s}`]: 0.6, [`thigh_${s}`]: 0.3 }, 4);
   if (to > an.y + 0.2 && lod <= 1) bareShin(B, rig, lod, s, to, legW);   // a bare shin to the knee (breeches, the bather)
   else {
@@ -1545,6 +1599,10 @@ function garmentBody(B, rig, lod, hemY, o = {}) {
  *  weave; it hangs low and straight (meshulshalim — Rambam KhM 8:4, 8:16–17) and blouses softly at the avnet */
 export function ketonet(B, rig, lod, o = {}) {
   const hemY = R(rig, 'foot_r').y + 0.04 * rig.dims.H / 1.67;
+  if (usePart(B, 'ketonet', { cls: o.cls, color: o.color && lin(o.color), keep: o.noBody ? (x, y, z, arm) => arm > 0.45 : null })) {
+    for (const s of ['l', 'r']) hand(B, rig, lod, s);
+    return hemY;
+  }
   B.set({ cls: o.cls ?? CLS.GA, pat: PAT.LINEN_BOX, rough: 0.82, metal: 0, color: o.color || [1, 1, 1], grp: 0 });
   if (!o.noBody) garmentBody(B, rig, lod, hemY, { folds: 0.05, nFolds: 11, flare: 0.05, thick: 0.005, foldFrom: 'ribs', seed: o.seed ?? 2.1, gatherY: R(rig, 'chest').y - 0.035 * rig.dims.H / 1.67 });
   for (const s of ['l', 'r']) arm(B, rig, lod, s, { sleeveTo: 'wrist', cls: o.cls ?? CLS.GA, pat: PAT.LINEN_BOX, color: o.color });
@@ -1558,6 +1616,7 @@ export function ketonet(B, rig, lod, o = {}) {
 export function avnet(B, rig, lod, o = {}) {
   const d = rig.dims, k = d.H / 1.67;
   const ch = R(rig, 'chest');
+  if (usePart(B, 'avnet', { pat: o.white ? PAT.LINEN : undefined, color: o.white ? lin(COL.linenKG) : AVNET_AVG, grp: o.white ? 0 : GRP.AVNET })) return;
   const yc = ch.y - 0.035 * k, hh = AMAH / 16;            // 3 etzba'ot = 1/8 amah wide
   B.set({ cls: CLS.FIX, pat: o.white ? PAT.LINEN : PAT.AVNET, rough: 0.8, metal: 0, color: o.white ? COL.linenKG : AVNET_AVG, grp: o.white ? 0 : GRP.AVNET });
   const t = 0.0055;                                         // ~16 windings of fine linen: a flat band, not a roll
@@ -1587,6 +1646,7 @@ export function avnet(B, rig, lod, o = {}) {
 
 /** plain cloth belt at the waist (Israelites / Levites / women) */
 export function belt(B, rig, lod, o = {}) {
+  if (B.prepTunic && usePart(B, `belt_${B.prepTunic}`, { cls: o.cls, color: o.color || [0.9, 0.9, 0.9], grp: o.grp, girth: true })) return;
   const d = rig.dims, k = d.H / 1.67;
   const sp = R(rig, 'spine');
   const yc = sp.y - 0.01 * k, hh = 0.022 * k;
@@ -1610,6 +1670,12 @@ export function belt(B, rig, lod, o = {}) {
 export function tunic(B, rig, lod, o = {}) {
   const d = rig.dims, k = d.H / 1.67;
   const hemY = o.hemY ?? R(rig, 'shin_r').y - 0.17 * k;
+  const len = o.sleeve === 'wrist' ? 'long' : 'short';
+  if (!o.rent && usePart(B, `tunic_${len}`, { cls: o.cls, pat: o.pat === PAT.WOOL ? PAT.P_WOOL : undefined, hemY, girth: true })) {
+    B.prepTunic = len;
+    for (const s of ['l', 'r']) { hand(B, rig, lod, s); if (len === 'short') usePart(B, 'farm', { side: s }); }
+    return hemY;
+  }
   B.set({ cls: o.cls ?? CLS.GA, pat: o.pat ?? PAT.WOOL_CLAVI, rough: 0.9, metal: 0, color: [1, 1, 1], grp: 0 });
   const rent = o.rent && lod <= 2 ? rentShape(rig) : null;
   // (every tunic is girded: belt() at the spine's height − 1 cm — the gather zone is there)
@@ -1754,7 +1820,7 @@ export function mantle(B, rig, lod, o = {}) {
   // so nothing sinks into the tunic. The hem follows the folds (a wavy edge, ±1 cm), the front edges cascade (a slow
   // zigzag), valleys are shaded. The old drape (13 + 22 folds round the body as radial ripples and crease shade) aliased on
   // LOD1's 32 columns into streaks: flat panels with "fold shading" (gate round 2). LOD3 keeps a plain sheet.
-  const Am = (lod === 0 ? 0.046 : lod === 1 ? 0.042 : lod === 2 ? 0.034 : 0) * k;
+  const Am = o.plain ? 0 : (lod === 0 ? 0.046 : lod === 1 ? 0.042 : lod === 2 ? 0.034 : 0) * k;
   const rf = prng(o.seed ?? 3.7);
   const fs1 = rf() * 6.28, fs2 = rf() * 6.28, fs3 = rf() * 6.28;
   const foldAmp = (y) => Am * smooth(sh.y + 0.03 * k, sh.y - 0.5 * k, y);
@@ -1784,6 +1850,34 @@ export function mantle(B, rig, lod, o = {}) {
   // LOD2 14 × 6 with its inner face, was 7 × 4 single — low draws it from ~9 m, and there it was a flat board with a panel
   // missing where its inside faced the camera; LOD3 5 × 3)
   const nu = lod === 0 ? 56 : lod === 1 ? 40 : lod === 2 ? 14 : 5, nv = lod === 0 ? 15 : lod === 1 ? 12 : lod === 2 ? 6 : 3;
+  const angleOf = (p) => { const a = Math.atan2((p.z - bodyAt(p.y).cz), p.x); return a < -Math.PI / 2 ? a + 2 * Math.PI : a; };
+  // the tzitzit of one corner, hung from `base`
+  const fringe = (base, th) => {
+    const tang = V(-Math.sin(th), 0, Math.cos(th));
+    const out = V(Math.cos(th), 0, Math.sin(th));
+    const wts = (p) => W(p, 0);
+    const gl = 0.045 * k;
+    const v0 = B.count;
+    B.set({ cls: CLS.FIX, pat: PAT.CORD, rough: 0.85, metal: 0, color: COL.techelet, grp });
+    B.tube([{ c: base.clone().addScaledVector(out, 0.004), rx: 0.0035, rz: 0.0035 }, { c: base.clone().addScaledVector(out, 0.006).add(V(0, -gl, 0)), rx: 0.0032, rz: 0.0032 }],
+      { seg: 5, weights: wts, capB: 'flat' });
+    // the eight strands (LOD0); at LOD1 the hanging tassel as one bundle, white with its techelet strand beside it —
+    // three strands of 1.6 mm were sub-pixel there and broke into flickering dashes at the hems (qa-r2)
+    const n = lod === 0 ? 8 : 2;
+    for (let q = 0; q < n; q++) {
+      const blue = q === n - 1;
+      B.set({ cls: CLS.FIX, pat: PAT.CORD, rough: 0.85, metal: 0, color: blue ? COL.techelet : COL.tzitzit, grp });
+      const off = lod === 0 ? (q - (n - 1) / 2) * 0.0022 : (blue ? 0.0036 : -0.001);
+      const top0 = base.clone().addScaledVector(out, 0.006).add(V(0, -gl, 0)).addScaledVector(tang, off * 0.4);
+      const pts = [0, 0.5, 1].map((u) => top0.clone().addScaledVector(tang, off * u * 1.6).addScaledVector(out, 0.004 * u).add(V(0, -u * 0.1 * k, 0)));
+      B.ribbon(pts, lod === 0 ? 0.0016 : blue ? 0.0022 : 0.0065, { side: tang, weights: wts });
+    }
+    // plumb: each vertex carries its height h below the knot (material.js VERT_BEGIN) — the strings hang from the
+    // corner straight down in any pose and lie on the floor where they reach it — and the corner's hang share q/20 (so
+    // the knot stays on the corner): metalness channel = −1 − q − h
+    const q = Math.round(hangAt(th) * 20);
+    for (let i = v0; i < B.count; i++) B.mat[i * 4 + 1] = -1 - q - Math.min(0.95, Math.max(0, base.y - B.pos[i * 3 + 1]));
+  };
   const cols = [];
   const store = [[], []];     // each sheet's vertices { p, w, hang } by j·(nu+1)+i, for the rolled edges below
   B.set({ cls: CLS.GB, pat: PAT.WOOL, rough: 0.93, metal: 0, color: [1, 1, 1], grp });
@@ -1794,6 +1888,20 @@ export function mantle(B, rig, lod, o = {}) {
     const arm = envelope(rig, p, { [`clav_${s}`]: 0.5, [`uarm_${s}`]: 1, [`farm_${s}`]: 0.6 }, 4);
     return normW([...base.map(([b, w]) => [b, w * (1 - side)]), ...arm.map(([b, w]) => [b, w * side])]);
   };
+  const sideAt = (p, th) => smooth(0.62, 0.95, Math.abs(Math.cos(th))) * smooth(el.y + 0.02 * k, el.y + 0.16 * k, p.y) * 0.42;
+  const s1 = B.count;
+  if (!o.plain && usePart(B, 'mantle', { cls: CLS.GB, grp, girth: true, hemY: hemLow, weigh: (p) => W(p, sideAt(p, angleOf(p))) })) {
+    // the draped cloth (prepared.js): the same place, weights, hang and arm clearance as the sheet below, with real folds
+    const q = V(0, 0, 0), end = B.count;
+    for (let v = s1; v < end; v++) {
+      q.fromArray(B.pos, v * 3);
+      const th = angleOf(q), hang = q.y <= ySeat ? hangAt(th) : 0;
+      if (hang > 0.01) B.mat[v * 4 + 1] = -0.98 * hang;
+      if (lod <= 2) B.mat[v * 4 + 2] += MANTLE_ARMS;
+    }
+    if (lod < 2 && o.tzitzit !== false) for (const c of cornersOf(B, 'mantle', s1)) fringe(c.add(V(0, 0.01, 0)), angleOf(c));
+    return;
+  }
   const sheet = (inner) => B.grid(nu, nv, (i, j) => {
     const th = lerp(a0, a1, i / nu);
     // (gate-people-r2: rows gathered toward the shoulders, where the cloth turns over the trapezius — with the top edge on the
@@ -1915,30 +2023,7 @@ export function mantle(B, rig, lod, o = {}) {
       const fo = foldAmp(y) * foldF(th, y, 1), tp = th + edgeShift(th, y);
       const rx = Math.max(body.rx + 0.022 * k + fo, need);
       const base = V(Math.cos(tp) * rx * 1.02, y + 0.012, body.cz + Math.sin(tp) * (body.rz + 0.022 * k + fo) * 1.02);
-      const tang = V(-Math.sin(th), 0, Math.cos(th));
-      const out = V(Math.cos(th), 0, Math.sin(th));
-      const wts = (p) => W(p, 0);
-      const gl = 0.045 * k;
-      const v0 = B.count;
-      B.set({ cls: CLS.FIX, pat: PAT.CORD, rough: 0.85, metal: 0, color: COL.techelet, grp });
-      B.tube([{ c: base.clone().addScaledVector(out, 0.004), rx: 0.0035, rz: 0.0035 }, { c: base.clone().addScaledVector(out, 0.006).add(V(0, -gl, 0)), rx: 0.0032, rz: 0.0032 }],
-        { seg: 5, weights: wts, capB: 'flat' });
-      // the eight strands (LOD0); at LOD1 the hanging tassel as one bundle, white with its techelet strand beside it —
-      // three strands of 1.6 mm were sub-pixel there and broke into flickering dashes at the hems (qa-r2)
-      const n = lod === 0 ? 8 : 2;
-      for (let q = 0; q < n; q++) {
-        const blue = q === n - 1;
-        B.set({ cls: CLS.FIX, pat: PAT.CORD, rough: 0.85, metal: 0, color: blue ? COL.techelet : COL.tzitzit, grp });
-        const off = lod === 0 ? (q - (n - 1) / 2) * 0.0022 : (blue ? 0.0036 : -0.001);
-        const top0 = base.clone().addScaledVector(out, 0.006).add(V(0, -gl, 0)).addScaledVector(tang, off * 0.4);
-        const pts = [0, 0.5, 1].map((u) => top0.clone().addScaledVector(tang, off * u * 1.6).addScaledVector(out, 0.004 * u).add(V(0, -u * 0.1 * k, 0)));
-        B.ribbon(pts, lod === 0 ? 0.0016 : blue ? 0.0022 : 0.0065, { side: tang, weights: wts });
-      }
-      // plumb: each vertex carries its height h below the knot (material.js VERT_BEGIN) — the strings hang from the
-      // corner straight down in any pose and lie on the floor where they reach it — and the corner's hang share q/20 (so
-      // the knot stays on the corner): metalness channel = −1 − q − h
-      const q = Math.round(hangAt(th) * 20);
-      for (let i = v0; i < B.count; i++) B.mat[i * 4 + 1] = -1 - q - Math.min(0.95, Math.max(0, base.y - B.pos[i * 3 + 1]));
+      fringe(base, th);
     }
   }
 }
@@ -1948,17 +2033,20 @@ export function meil(B, rig, lod) {
   const d = rig.dims, k = d.H / 1.67;
   const hemY = R(rig, 'foot_r').y + 0.085 * k;
   B.set({ cls: CLS.FIX, pat: PAT.TECHELET, rough: 0.88, metal: 0, color: COL.techelet, grp: 0 });
-  const rings = garmentBody(B, rig, lod, hemY, { folds: 0.065, nFolds: 10, flare: 0.07 * k, thick: 0.014, foldFrom: 'waist', seed: 5.3 });
+  const prep = usePart(B, 'meil', { color: lin(COL.techelet) }) && hemOf(B, 'meil');
+  const rings = prep ? skirtRings(rig, hemY, { lod }) : garmentBody(B, rig, lod, hemY, { folds: 0.065, nFolds: 10, flare: 0.07 * k, thick: 0.014, foldFrom: 'waist', seed: 5.3 });
   // woven binding at the neck opening (Shemot 28:32)
   const nk = rings[0];
-  B.tube([-1, 0, 1].map((u) => ({ c: nk.c.clone().add(V(0, u * 0.008, 0)), rx: nk.rx + 0.006 - Math.abs(u) * 0.003, rz: nk.rz + 0.006 - Math.abs(u) * 0.003 })),
+  if (!prep) B.tube([-1, 0, 1].map((u) => ({ c: nk.c.clone().add(V(0, u * 0.008, 0)), rx: nk.rx + 0.006 - Math.abs(u) * 0.003, rz: nk.rz + 0.006 - Math.abs(u) * 0.003 })),
     { seg: L3(lod, 20, 12, 6), weights: torsoW(rig, 0) });
   const hem = rings[rings.length - 1];
   const ySeat = R(rig, 'thigh_r').y - 0.06 * k;
   const W = skirtW(rig, ySeat, hemY);
+  const far = prep && lod >= 2 ? prep.filter((_, i) => i % 12 === 0) : null;
   if (lod >= 2) {
     B.set({ cls: CLS.FIX, pat: PAT.METAL, rough: 0.3, metal: 1, color: COL.gold });
-    B.tube([0, 1].map((u) => ({ c: hem.c.clone().add(V(0, -0.012 - u * 0.02, 0)), rx: hem.rx + 0.006, rz: hem.rz + 0.006 })), { seg: 9, weights: W });
+    if (far) for (let i = 0; i < far.length; i++) B.ribbon([far[i], far[(i + 1) % far.length]].map((p) => p.clone().add(V(0, -0.012, 0))), 0.02, { side: V(0, 1, 0), weights: W });
+    else B.tube([0, 1].map((u) => ({ c: hem.c.clone().add(V(0, -0.012 - u * 0.02, 0)), rx: hem.rx + 0.006, rz: hem.rz + 0.006 })), { seg: 9, weights: W });
     return;
   }
   // bells (gold) and pomegranates (techelet, argaman, tola'at shani wool) alternating — 72 bells (Rambam KhM 9:3)
@@ -1968,8 +2056,8 @@ export function meil(B, rig, lod) {
   if (lod === 1) { // a fringe of small alternating tabs reads the same at mid range
     for (let i = 0; i < 72; i++) {
       const th = (i / 72) * Math.PI * 2;
-      const p = hem.c.clone().add(V(Math.cos(th) * (hem.rx * rad(th) + 0.004), -0.004, Math.sin(th) * (hem.rz * rad(th) + 0.004)));
-      const tang = V(-Math.sin(th), 0, Math.cos(th));
+      const p = prep ? prep[i * 2].clone() : hem.c.clone().add(V(Math.cos(th) * (hem.rx * rad(th) + 0.004), -0.004, Math.sin(th) * (hem.rz * rad(th) + 0.004)));
+      const tang = prep ? prep[(i * 2 + 1) % 144].clone().sub(prep[i * 2]).setY(0).normalize() : V(-Math.sin(th), 0, Math.cos(th));
       if (i % 2 === 0) B.set({ cls: CLS.FIX, pat: PAT.METAL, rough: 0.25, metal: 1, color: COL.gold });
       else B.set({ cls: CLS.FIX, pat: PAT.WOOL, rough: 0.9, metal: 0, color: pomCols[(i >> 1) % 3] });
       B.ribbon([p, p.clone().add(V(0, -0.026 * k, 0))], 0.02 * k, { side: tang, weights: W });
@@ -1979,7 +2067,7 @@ export function meil(B, rig, lod) {
   const N = 72;
   for (let i = 0; i < N * 2; i++) {
     const th = (i / (N * 2)) * Math.PI * 2;
-    const p = hem.c.clone().add(V(Math.cos(th) * hem.rx * rad(th), -0.004, Math.sin(th) * hem.rz * rad(th)));
+    const p = prep ? prep[i].clone() : hem.c.clone().add(V(Math.cos(th) * hem.rx * rad(th), -0.004, Math.sin(th) * hem.rz * rad(th)));
     const s = 0.011 * k;
     if (i % 2 === 0) {
       B.set({ cls: CLS.FIX, pat: PAT.METAL, rough: 0.22, metal: 1, color: COL.gold });
@@ -2015,8 +2103,8 @@ export function ephod(B, rig, lod) {
     weights: (p, j) => (j < nTop - 1 ? torsoW(rig, 0)(p) : SW(p)),
     radial: dr.radial, shade: dr.shade,
   });
-  const yb = ch.y - 0.035 * k;
-  B.tube((lod >= 2 ? [-1, 1] : [-1, 0, 1]).map((u) => ({ c: V(0, yb + u * 0.026 * k, 0.0), rx: d.chest[0] * 0.95 + 0.03 - Math.abs(u) * 0.003, rz: d.chest[1] * 0.97 + 0.03 - Math.abs(u) * 0.003 })),
+  const yb = ch.y - 0.035 * k, out = B.lib?.meil ? 0.037 : 0.03;      // (over the me'il, whose draped folds are deeper)
+  B.tube((lod >= 2 ? [-1, 1] : [-1, 0, 1]).map((u) => ({ c: V(0, yb + u * 0.026 * k, 0.0), rx: d.chest[0] * 0.95 + out - Math.abs(u) * 0.003, rz: d.chest[1] * 0.97 + out - Math.abs(u) * 0.003 })),
     { seg: L3(lod, 32, 14, 7), weights: torsoW(rig, 0) });
   for (const sg of [-1, 1]) {
     const sh = R(rig, sg < 0 ? 'uarm_l' : 'uarm_r');
@@ -2151,13 +2239,21 @@ function deltArc(rig, deg) {
  * read as a post set in a collar). The shoulder line stays inside the deltoid caps (bareArm). H: head() frame.
  */
 export function bareTorso(B, rig, lod, until = 'waist', H = headFrame(rig, lod)) {
+  if (H.prep && until === 'waist') {
+    const w = { pelvis: 0.5, spine: 1, chest: 1, neck: 0.6 };
+    const side = (s) => ({ ...w, [`clav_${s}`]: 0.5, [`uarm_${s}`]: 1, [`farm_${s}`]: 1, [`hand_${s}`]: 0.7 });
+    const L = side('l'), Rt = side('r');
+    const from = B.count;
+    if (usePart(B, 'torso', { weigh: (p) => envelope(rig, p, p.x < 0 ? L : Rt, 4) })) { B.prepTorso = [from, B.count]; return; }
+  }
   const d = rig.dims, k = d.H / 1.67;
   const ch = R(rig, 'chest'), sh = R(rig, 'uarm_r'), nk = R(rig, 'neck');
   const base = torsoRings(rig, { thick: -0.001 });
   const end = base.findIndex((q) => q.tag === until);
   const nr = d.neckR;
   const tl = trapLine(rig);
-  const neck = lod >= 3 ? [] : neckRings(rig, H);
+  // (a prepared head brings its own neck: the torso's own stands inside it, down to where it flares into the shoulders)
+  const neck = lod >= 3 ? [] : neckRings(rig, H).map((q) => (H.prep ? { ...q, rx: q.rx * 0.86, rz: q.rz * 0.84 } : q));
   // the shoulder carries the deltoid (one skin over the joint): over the acromion, its widest ≈ 4 cm lower, then in
   // under it to the armpit — the arm (bareArm) grows out from inside this mass below its widest. (A dome on the arm's
   // tube read as a lid set on a pipe, with a seam where it met the torso.) The trapezius falls gently toward the back.
@@ -2270,6 +2366,7 @@ export function bareTorso(B, rig, lod, until = 'waist', H = headFrame(rig, lod))
 /** a bare arm: from inside the shoulder's deltoid (bareTorso carries its top) — the deltoid's lower part, its
  *  insertion, biceps and triceps, the narrower part above the elbow, the elbow's bones, the forearm's bulk, the hand */
 export function bareArm(B, rig, lod, s) {
+  if (B.prepTorso) { hand(B, rig, lod, s); return; }      // (the prepared trunk has the arms on)
   const morph = B.morph;
   B.morph = null;
   const k = rig.dims.H / 1.67, sg = s === 'l' ? -1 : 1;
@@ -2346,6 +2443,7 @@ export function michnasayim(B, rig, lod) {
     { c: V(0, pv.y - 0.03 * k, 0.006), rx: d.hips[0] + 0.02, rz: d.hips[1] + 0.02 },               // filling out over the hips
     seat,
   ];
+  tuck(B, rig, rings, 0.009);
   const nr = lod >= 2 ? [rings[0], rings[2], rings[4]] : rings;
   const seg = L3(lod, 40, 16, 7);
   // folds: fine pleats under the string that open into a few soft folds falling over the hips (none at the seat ring,
@@ -2428,6 +2526,32 @@ export function michnasayim(B, rig, lod) {
 
 /** the bather's linen sheet, wrapped round from the waist to mid-calf and tucked in at the front-left; it stands for
  *  the towel of "he came up and dried himself" (Tamid 1:1) — the immersion itself is without garments */
+/** the prepared trunk meets the cloth girded round it: toward the cloth's top ring and below it the skin follows the cloth's rings,
+ *  just inside them, so neither shows through the other and no gap stands round the waist */
+function tuck(B, rig, rings, gap) {
+  const [a, b] = B.prepTorso || [0, 0], arm = rig.names.map((n) => /^(uarm|farm|hand|clav)/.test(n)), k = rig.dims.H / 1.67, top = rings[0].c.y;
+  for (let i = a; i < b; i++) {
+    const x = B.pos[i * 3], y = B.pos[i * 3 + 1], z = B.pos[i * 3 + 2], t = 1 - smooth(top + 0.012 * k, top + 0.075 * k, y);
+    if (t <= 0) continue;
+    let w = 0;
+    for (let j = 0; j < 4; j++) if (arm[B.si[i * 4 + j]]) w += B.sw[i * 4 + j];
+    if (w > 0.45) continue;
+    let j = 0;
+    while (j < rings.length - 2 && y < rings[j + 1].c.y) j++;
+    const p = rings[j], q = rings[j + 1], u = clamp((p.c.y - y) / (p.c.y - q.c.y)), cz = lerp(p.c.z, q.c.z, u), zz = z - cz, g = gap + 0.022 * smooth(top + 0.006, top - 0.012, y);
+    const m = 1 / Math.max(1e-6, Math.hypot(x / (lerp(p.rx, q.rx, u) - g), zz / (lerp(p.rz, q.rz, u) - g))), f = 1 + (m - 1) * t;
+    B.pos[i * 3] = x * f; B.pos[i * 3 + 2] = cz + zz * f;
+  }
+  // (what lies wholly under the cloth is not drawn)
+  const under = (v) => v >= a && v < b && B.pos[v * 3 + 1] < top - 0.006;
+  let n = 0;
+  for (let i = 0; i < B.idx.length; i += 3) {
+    if (under(B.idx[i]) && under(B.idx[i + 1]) && under(B.idx[i + 2])) continue;
+    for (let j = 0; j < 3; j++) B.idx[n++] = B.idx[i + j];
+  }
+  B.idx.length = n;
+}
+
 export function bathWrap(B, rig, lod) {
   const k = rig.dims.H / 1.67;
   const hemY = R(rig, 'shin_r').y - 0.17 * k;
@@ -2435,6 +2559,7 @@ export function bathWrap(B, rig, lod) {
   // wrapped snug (thick 0.008): a towel stands off the skin only by its own thickness, so the back's curve in the
   // immersion crouch does not lift its rolled top off the lower back
   const rings = garmentBody(B, rig, lod, hemY, { from: 'waist', folds: 0.06, nFolds: 9, flare: 0.045 * k, thick: 0.008, foldFrom: 'hips', seed: 3.7 });
+  tuck(B, rig, rings, 0.007);
   if (lod <= 1) {
     // the tucked end: a vertical fold standing a little proud at the front-left, laid on the wrap's own drape (on plain
     // rings it cut in and out of the folds); and the rolled top edge, close round the waist
@@ -2602,13 +2727,14 @@ export const RECIPES = {
   },
   woman(B, rig, lod) {
     const H = head(B, rig, lod);
-    hair(B, rig, lod, H, { hairline: 0.05, covered: true });
+    if (!H.prep) hair(B, rig, lod, H, { hairline: 0.05, covered: true });   // (a married woman's hair is covered whole: Ketubot 7:6, 72a)
     let hemY;
     withBody(B, rig, lod, () => {
       hemY = tunic(B, rig, lod, { hemY: R(rig, 'foot_r').y + 0.05 * rig.dims.H / 1.67, sleeve: 'wrist', pat: PAT.WOOL, flare: 0.09, folds: 0.07, nFolds: 10, seed: 4.4 });
       belt(B, rig, lod, { thick: 0.008 });
       mantle(B, rig, lod, { hemY: R(rig, 'shin_r').y - 0.02, gap: 0.55, tzitzit: false, grp: 0, seed: 6.1 });
     });
+    if (H.prep) usePart(B, 'kerchief', { color: lin('#e3d8c2') });      // under the veil (Rambam Ishut 24:12)
     headCloth(B, rig, lod, H, { cls: CLS.GB, open: 0.92, backY: R(rig, 'pelvis').y - 0.05 });
     for (const s of ['l', 'r']) foot(B, rig, lod, s, { to: hemY + 0.12 });
   },
@@ -2634,8 +2760,10 @@ export const RECIPES = {
   },
 };
 
-export function buildHumanGeometry(key, rig, lod) {
+/** lib: the parts of this LOD (prepared.js lib.level(lod)), or null */
+export function buildHumanGeometry(key, rig, lod, lib = null) {
   const B = new MeshBuilder(rig);
+  B.lib = lib;
   if (lod >= 2) B.maxInfluences = 2; // far crowd / silhouettes: half the skinning fetches
   const recipe = RECIPES[key];
   if (!recipe) throw new Error(`[people] no recipe ${key}`);

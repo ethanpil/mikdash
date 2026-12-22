@@ -9,6 +9,8 @@ Everything under `public/assets/` is made by the scripts in `tools/bake/` from t
 | `scan/dressed` | ambientCG Rock054 | CC0 1.0 |
 | `scan/cream`, `veined`, `bedded` | ambientCG Marble014, Marble012, Travertine009 | CC0 1.0 |
 | `scan/plaster`, `rock`, `soil` | Poly Haven plastered_wall_04, aerial_rocks_02, rocky_terrain_02 | CC0 1.0 |
+| `people/people-a…f.bin` | MakeHuman core base mesh, targets and default weights (heads, hands, feet; `tools/bake/people`); garments, headgear, hair and animals modelled by our scripts | CC0 1.0 (MakeHuman's assets); ours |
+| `people/skin-*.webp`, `people/cloth-*.webp` | Painted, simulated and baked by our scripts, no photographs (`tools/bake/people`) | ours |
 | `clouds/` (three skies, 1024 and 2048 px; 3.9 MB in all, one sky of one size loaded) | Our own renderer (`clouds.py`, `clouds.cpp`) | ours |
 | `room/kodesh` | Our own scene (`room-mirror.mjs`, `room-mirror-pack.py`) | ours |
 

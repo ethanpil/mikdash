@@ -1,0 +1,91 @@
+# Prepared people and animals (tools/bake/people, src/people/prepared.js)
+
+The procedural figures read as mannequins: a plain face, sausage fingers, flat robes, a lamb that was a blob from most
+sides. Heads, hands, feet, hair, beards, tunics, girdles, mitres and the beasts are now modelled offline and drawn in place
+of the procedural shapes. Everything the choreography stands on is unchanged: rigs, rest poses, clips, mask groups,
+pooling, batches, LOD thresholds, setters, grips.
+
+## How it plugs in
+- A *part* (`head_man`, `hand`, `ketonet`, `lamb_wool` …) is a mesh in a rig's rest pose with that rig's bone weights. The
+  recipes in `human.js` / `animals.js` ask `usePart(B, name, …)` where they would model the piece; without it they model it as
+  before. So a file that does not load, or a piece not prepared (ephod, choshen, breeches, props; for now the goats, the ram, the
+  bull and the birds too), leaves the
+  procedural shape, and one recipe can mix both.
+- One part serves every rig: each vertex goes with its bones from the source rig's rest joints to the target's, scaled by the
+  figures' heights (`trunk` widens cloth to a rig's chest, waist and hips; `hemY` fits the hem). Right hands and feet are the left
+  ones mirrored. The ram is the lamb's shape on the ram's rig with its own horns; the ewe lamb is the lamb without horns.
+- The loose cloths (mantle, veil, head-cloth) are single sheets draped over the dressed body. They keep the procedural cloths' weights,
+  so the mantle still rises with the arm and swings with the stride, and its corners tell where the tzitzit hang.
+- Same vertex layout and the same programs: patterns 41…48 in `material.js` read two atlases (`uPCol` colour ratio + hair cover,
+  `uPCloth` fold normal + shade + woven-stripe mask; from medium up also `uPNrm`, skin and fleece relief, define `P_SKN`), then cloth
+  goes through the existing weave, slub and translucency code. No new batch, no new program per figure.
+- Loading (`index.js prepare`): after `firstFrame`, in idle time: files, then one texture upload a call, then one archetype's
+  geometries a call. Shot mode waits for them. `?prepared=0` keeps the procedural figures.
+
+## Budget
+Six file levels (`parts.json`: triangles per part); `prepared.js LEVELS` maps a tier's drawn LODs to them. Low's nearest figure has
+about 5k triangles (the procedural one had 12 to 20k), medium's 10k, high's 20k. Low loads levels c–f and the 1024² pair of
+atlases (no skin normal map); medium and up the 2048² set.
+
+## Eyes
+Eyes are what makes a face, so they are checked: `src/people/dev/eyecheck.mjs` (with `--prepared low|high`, and without for the
+procedural figures) rasterises each face and fails if a pupil, the iris, the white beside it or the level of the two is missing, at every
+LOD that has a face. The bake measures the opening between the lids (`head.py lids()`), puts the pupil so that the lower lid touches the
+iris and the upper one covers its top, and paints the lashes along it. The shader draws the eye at every LOD: dark to mid brown for most,
+some hazel, a few grey-green. Where the head is too coarse to have lids (level e, procedural LOD1 and 2) the open eye is an almond a
+little before the face. Sheep and goats have the level oblong pupil; cattle and birds a large, dark, round-looking one.
+
+## Sources and what is reconstruction
+- Bodies: MakeHuman's core base mesh and targets (CC0, `docs/ASSETS.md`), fitted bone by bone to our rigs (`fit.py`). The faces
+  are target mixtures (`faces.py`): a man in his forties, an elder, a youth, a woman; each carries a second shape along which
+  every figure's face varies. The men are meant as Judeans of the Land: olive to brown skin, dark eyes and hair, full beards with
+  the corners kept (Vayikra 19:27). Skin is painted here (`head.py`, `limbs.py`), no photograph is used.
+- The ketonet: to just above the heel, sleeves to the wrist, girded over the heart, hanging low and straight (Rambam Klei
+  HaMikdash 8:4, 8:16–17; Zevachim 18a); cut and folds are reconstruction: a tunic pattern sewn and draped on the body by a cloth
+  solver (`cloth.cpp`, `garment.py`). The box weave (tashbetz) stays the material's.
+- Skin: olive to tan (`roles.js SKIN`), little red in the texture and in the light carried past the terminator: with more, a low sun
+  made orange faces.
+- A married woman's hair is covered (Ketubot 7:6; 72a): her veil lies along the brows and close before the ears to under the jaw, over a
+  mantle; under it a kerchief tied close hides what the veil's sides leave open (Rambam Ishut 24:12: a mitpachat, and over it the redid).
+  The men's head-cloth lies at the hair line. How the cloths were laid is reconstruction.
+- The me'il: techelet, without sleeves, to the feet, a doubled woven edge at the neck (Shemot 28:32), draped wide and ungirded but for the
+  ephod's belt; the bells and pomegranates follow its draped hem. The cut of the armholes is reconstruction.
+- The migba'at and the mitznefet: long linen bands wound pass over pass (Rambam 8:2, 8:19: sixteen amot), the first tall and rounded,
+  the second lower and broader (`headgear.py`); the exact winding is reconstruction.
+- The birds (`birds.py`): the young pigeon, blue-grey with two wing bars and a pale rump, as the wild rock dove of the land; the
+  turtledove (tor), smaller, with rufous scalloped wings and the striped patch on its neck. The species are the usual identification.
+- The sheep: a local fat-tailed breed (the alyah of Vayikra 3:9 is a limb of its own); long convex face, pendulous ears, brown face
+  and legs. Breed and colours are reconstruction. The animals are modelled as smooth unions of muscles and bones (`beasts.py`,
+  `sdf.py`) on our quadruped rigs; the fleece's relief is wool fibres drawn along a curling field.
+
+## Rebuilding
+```
+node tools/bake/people/rigs.mjs > rigs.json                       # our rigs' rest poses
+g++ -O3 -march=native -fopenmp tools/bake/people/cloth.cpp -o cloth
+node tools/bake/people/sheets.mjs <work>                          # the mantle's plain sheet, from human.js
+python drapes.py <makehuman dir> rigs.json ./cloth <work>         # bpy; some minutes a garment
+python bake.py <makehuman dir> rigs.json <work> <stage> [steps]   # parts and atlases
+node pack.mjs <stage> public/assets/people parts.json             # MESHOPT=<dir with meshoptimizer>
+node images.mjs <stage> public/assets/people                      # SHARP=<dir with sharp>
+```
+
+## Lessons
+- `computeVertexNormals` on a reduced mesh undoes the normal map: levels a–c keep the smooth normals the maps were baked against
+  (`builder.js normals`), the farther ones their true normals.
+- Two values packed in one interpolated channel need a gap between them: 1.0 interpolates to 0.99999, which unpacked as "0, fully
+  dark" and peppered the cloth (`prepared.js`, 0.05 + 0.9 × value).
+- sharp premultiplies alpha when it resizes: colour and alpha are resized apart (`images.mjs`), or the skin goes black where no hair
+  grows.
+- A fleece drawn from cells (Voronoi) looks like cracked mud. Direction is what says wool: fibres and locks along a flow field.
+- Reducing a closed thin cloth (two faces) pushes one face through the other: dark hard-edged polygons. Cloths are baked as their outer
+  face alone; `pack.mjs` reduces that, turns the faces the reduction folded over (`tidy`), then gives it thickness (`thicken`).
+- A reduced head must carry eased normals: the pores' own, picked up at single vertices, stand on it as facets. Its triangles are kept
+  in front by weighting the normals there (`meta.face`).
+- A cloth reduced to a few flat triangles lets the head under it through at their middles. `pack.mjs` (`clear`, `meta.over`) tests the
+  reduced cloth against the reduced head and hair of the same level and moves it out until all lies inside.
+- The same reduction made a tent of a veil's crown: the hundred small folds outweigh one round dome, and the clearing then drew its
+  few corners out to points. Now a sheet's normals count little, the edges at neck and brow and the crown keep points at even steps
+  (`fine`, `hold`), the clearing moves nothing more than 3.5 cm, and from level d on head cloths are not reduced at all but sampled as
+  whole loops, close together over the skull (`parts.py CAPS`).
+- Hair and beard are one repeating tile of drawn strands (`hair.py strands`): the skin atlas had too few pixels for them and smeared
+  like carved wood. A second, jagged card with free ends hangs below the beard's edge (`parts.py fringe`), so it never ends in a line.

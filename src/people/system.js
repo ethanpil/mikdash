@@ -146,7 +146,7 @@ function figureMatOpts(detailTier, lod, group) {
   const detail = lod === 0 || (lod === 1 && detailTier >= 1);
   if (!detail) return { lerp: true, detail: false, physical: false, dither: true, morph: true, groups: ['FIG', 'KG', 'BEAST'] };
   return {
-    lerp: true, detail: true, physical: detailTier >= 2, dither: lod >= 1 || detailTier >= 1, morph: group !== 'BEAST',
+    lerp: true, detail: true, physical: detailTier >= 2, skn: detailTier >= 1, dither: lod >= 1 || detailTier >= 1, morph: group !== 'BEAST',
     groups: group === 'BEAST' ? ['BEAST'] : ['FIG', 'KG'],
   };
 }
@@ -206,6 +206,15 @@ class Batch {
     og.dispose();      // frees pAnimA / pAnimB / pTint
     mesh.dispose();    // frees instanceMatrix (WebGLObjects listens for the mesh's 'dispose')
   }
+  /** draw another geometry from now on (the instances are written again every frame) */
+  setGeometry(src) {
+    const cap = this.cap;
+    this.mesh && this._release(this.mesh);
+    this.mesh = null;
+    this.src = src;
+    this.n = 0;
+    this._alloc(cap);
+  }
   begin() { this.n = 0; }
   push(e16, a0, a1, a2, a3, b0, b1, b2, b3, t0, t1, t2, t3) {
     if (this.n >= this.cap) this._alloc(this.cap * 2);
@@ -262,7 +271,7 @@ class Arch {
     if (this.batches[lod]) return this.batches[lod];
     const sys = this.sys;
     if (!this.geos[lod]) {
-      this.geos[lod] = this.isAnimal ? buildAnimalGeometry(this.def, this.rig, lod) : buildHumanGeometry(this.def.recipe, this.rig, lod);
+      this.geos[lod] = this.isAnimal ? buildAnimalGeometry(this.def, this.rig, lod, sys.lib?.level(lod)) : buildHumanGeometry(this.def.recipe, this.rig, lod, sys.lib?.level(lod));
     }
     const o = figureMatOpts(sys.detail, lod, this.isAnimal ? 'BEAST' : this.key === 'kg_gold' ? 'KG' : 'FIG');
     const mat = createPeopleMaterial({ atlas: sys.atlas, palette: this.def.palette, ...o });
@@ -283,12 +292,25 @@ class Arch {
     if (this.proxy) return this.proxy;
     const sys = this.sys;
     if (!figuresCastShadows(sys.quality) || this.isAnimal) return null;
-    if (!this.geos[1]) this.geos[1] = buildHumanGeometry(this.def.recipe, this.rig, 1);
+    if (!this.geos[1]) this.geos[1] = buildHumanGeometry(this.def.recipe, this.rig, 1, sys.lib?.level(1));
     const b = new Batch(sys, `${this.key}:shadow`, this.geos[1], sys.proxyMat, sys.depthFig, { castShadow: true, cap: 16 });
     b.mesh.receiveShadow = false;
     this.proxy = b;
     sys.batches.push(b);
     return b;
+  }
+  /** the prepared parts have come (sys.lib): the geometries already drawn are built again with them, same programs and batches */
+  rebuild() {
+    for (let l = 0; l < 4; l++) {
+      const old = this.geos[l];
+      if (!old) continue;
+      this.geos[l] = null;
+      const lib = this.sys.lib?.level(l);
+      const g = this.geos[l] = this.isAnimal ? buildAnimalGeometry(this.def, this.rig, l, lib) : buildHumanGeometry(this.def.recipe, this.rig, l, lib);
+      this.batches[l]?.setGeometry(g);
+      if (l === 1) this.proxy?.setGeometry(g);
+      old.dispose();
+    }
   }
   dispose() {
     for (const b of this.batches) { if (b) { b.dispose(); b.material.dispose(); } }
@@ -930,6 +952,15 @@ export class PeopleSystem {
     this._makeShared();
   }
 
+  /**
+   * Draw the prepared parts from now on (prepared.js; null = the procedural figures again). Returns a stepper: each call
+   * builds one archetype's drawn geometries again, true when all are done — run in idle time, so no frame builds them all.
+   */
+  setPrepared(lib) {
+    this.lib = lib;
+    const todo = [...this.archs.values()];
+    return () => { const a = todo.shift(); a?.rebuild(); return !todo.length; };
+  }
   _makeShared() {
     this.depthFig = createPeopleDepthMaterials(this.atlas, false);
     this.depthProp = createPeopleDepthMaterials(this.atlas, true);

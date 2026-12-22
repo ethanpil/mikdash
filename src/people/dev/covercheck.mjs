@@ -2,7 +2,7 @@
 // Checks the sleepers' bedding covers (props.js cover / sleeperField) against the figures they cover: every bedding
 // prop × lay (lie / sleep) × figure LOD × clip phase is posed exactly as the atlas bakes it, the cover's top surface
 // is rasterised to a 1 cm height map in model space, and every visible body vertex that rises above it is a poke.
-//   node src/people/dev/covercheck.mjs [--fullness 0..1]
+//   node src/people/dev/covercheck.mjs [--fullness 0..1] [--prepared low|medium|high]
 import { Vector3, Quaternion, Matrix4 } from 'three';
 import { getRig, MAX_BONES } from '../rig.js';
 import { PoseBuilder, poseToSkin } from '../pose.js';
@@ -10,8 +10,10 @@ import { HUMAN_CLIPS } from '../clips.js';
 import { clothCage, clothSkin } from '../cloth.js';
 import { buildHumanGeometry } from '../human.js';
 import { buildPropGeometry, propAttach } from '../props.js';
+import { partsFor } from './parts-node.mjs';
 
 const args = process.argv.slice(2);
+const lib = partsFor(args);
 const fullness = args.includes('--fullness') ? +args[args.indexOf('--fullness') + 1] : 1;
 const CASES = [
   { prop: 'folded_garments_ledge', rig: 'elder', recipe: 'elder', who: 'kohen_elder (ledge)' },
@@ -27,7 +29,7 @@ for (const c of CASES) {
     const covers = [0, 1].map((l) => buildPropGeometry(c.prop, cls, 'r', l));
     for (const lod of [0, 1, 2]) {
       const cover = covers[Math.min(lod, 1)];       // a figure's props are drawn at its LOD (LOD2 with the LOD1 geometry)
-      const g = buildHumanGeometry(c.recipe, rig, lod);
+      const g = buildHumanGeometry(c.recipe, rig, lod, lib(lod));
       const pos = g.attributes.position.array, si = g.attributes.pIdx.array, sw = g.attributes.pW.array, mat = g.attributes.pMat.array;
       const mo = g.attributes.pMorph?.array, nrm = g.attributes.normal.array;
       let worst = 0, n = 0;

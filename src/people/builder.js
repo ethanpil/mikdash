@@ -15,6 +15,8 @@ export const PAT = {
   FLEECE: 10, WOOD: 11, HORN: 12, GEM: 13, TZITZ: 14, WOOL_CLAVI: 15, REED: 16, MEAT: 17, CORD: 18, FACE: 19,
   FAT: 20, COAT: 21, EYE: 22, HAIR_SHELL: 23, FLEECE_SHELL: 24, FACE1: 25, WOUND: 26, AEYE: 27, ROPE: 28, SALT: 29,
   BREAD: 30, FLOUR: 31, LIQUID: 32, FEATHER: 33, NAIL: 34, COAT_LONG: 35, MUZZLE: 36, HIDE: 38, CHAR: 39, BARK: 40,
+  // prepared parts (prepared.js; their uv lie in the atlases): skin; linen in the box weave; hair; plain linen; fleece; coat; wool
+  P_SKIN: 41, P_BOX: 42, P_HAIR: 43, P_LINEN: 44, P_FLEECE: 45, P_COAT: 46, P_WOOL: 47, P_CLAVI: 48,
 };
 // qa-r2: added to a vertex's pattern id: the cloth is kept outside the arms in the vertex shader (mantles; material.js)
 export const MANTLE_ARMS = 64;
@@ -143,6 +145,8 @@ export class MeshBuilder {
    * enters (bare shoulders).
    */
   normalFix(from, to, fn) { (this.nfix ||= []).push([from, to, fn]); return this; }
+  /** given normals for the vertices from `from` on (prepared parts): used in place of the computed ones */
+  normals(from, arr) { (this.nset ||= []).push([from, arr]); return this; }
   tri(a, b, c) { this.idx.push(a, b, c); }
   quad(a, b, c, d) { this.idx.push(a, b, c, a, c, d); }
 
@@ -375,7 +379,27 @@ export class MeshBuilder {
     }
     for (const i of o.idx) this.idx.push(i + base);
     for (const [a, b] of o.seams) this.seams.push([a + base, b + base]);
+    if (o.nset) for (const [f, a] of o.nset) this.normals(f + base, a);
     if (o.nfix) for (const [f, t, fn] of o.nfix) this.normalFix(f + base, t + base, fn);
+  }
+
+  /** append only what another builder drew in mask groups (a halter over an animal modelled otherwise) */
+  mergeGroups(o) {
+    const map = new Map();
+    for (let t = 0; t < o.idx.length; t += 3) {
+      if (o.mat[o.idx[t] * 4 + 3] < 8) continue;
+      for (let c = 0; c < 3; c++) {
+        const i = o.idx[t + c];
+        if (!map.has(i)) {
+          map.set(i, this.count);
+          this.pos.push(...o.pos.slice(i * 3, i * 3 + 3)); this.uv.push(o.uv[i * 2], o.uv[i * 2 + 1]); this.col.push(...o.col.slice(i * 3, i * 3 + 3));
+          this.mat.push(...o.mat.slice(i * 4, i * 4 + 4)); this.si.push(...o.si.slice(i * 4, i * 4 + 4)); this.sw.push(...o.sw.slice(i * 4, i * 4 + 4));
+          if (this.mo) this.mo.push(0, 0, 0, 0);
+        }
+        this.idx.push(map.get(i));
+      }
+    }
+    for (const [a, b] of o.seams) if (map.has(a) && map.has(b)) this.seams.push([map.get(a), map.get(b)]);
   }
 
   /** mirror across x (for left-hand prop variants): x → -x and flip winding */
@@ -430,6 +454,7 @@ export class MeshBuilder {
       N.setXYZ(a, x / l, y / l, z / l);
       N.setXYZ(b, x / l, y / l, z / l);
     }
+    if (this.nset) for (const [from, arr] of this.nset) N.array.set(arr, from * 3);
     if (this.nfix) {
       const pp = new Vector3(), nn = new Vector3();
       for (const [from, to, fn] of this.nfix) {
