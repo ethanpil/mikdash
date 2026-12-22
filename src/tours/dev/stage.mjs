@@ -42,6 +42,8 @@ export async function openStage(date = '2026-11-02') {
     },
     settle: (stop) => settle(ctx, stop),
     at: (t) => S.at(t),
+    /** at t with every module begun: the first call after a jump makes the plans, the second shows them */
+    go(t) { S.at(t); rt.plans?.flush?.(); S.at(t); S.at(t); return X; },
     /** play on by dt minutes, sounds and captions included */
     play(dt) {
       T.frameDelta = dt; T.t = wrap(T.t + dt);

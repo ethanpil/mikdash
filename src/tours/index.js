@@ -22,7 +22,7 @@ export const TOURS = [
   { id: 'midday', group: 'day', minutes: 5, stops: 12, cover: 6, load: () => import('./data/midday.js'),
     title: { en: 'Midday in the courts', he: 'צהריים בעזרות' },
     lead: { en: 'Between the two daily offerings the Temple is full of people: visitors, mothers, judges, and a man with a handful of flour.', he: 'בין שני התמידים מלא המקדש באנשים: עולים, יולדות, דיינים, ועני עם קומץ סולת.' } },
-  { id: 'afternoon', group: 'day', minutes: 3, stops: 9, cover: 8, load: () => import('./data/afternoon.js'),
+  { id: 'afternoon', group: 'day', minutes: 4, stops: 9, cover: 8, load: () => import('./data/afternoon.js'),
     title: { en: 'The afternoon offering', he: 'תמיד של בין הערביים' },
     lead: { en: 'The last private offerings, a voice that calls everyone to his place, and the second lamb of the day.', he: 'אחרוני קרבנות היחידים, קול שקורא לכולם למקומם, והכבש השני של היום.' } },
   { id: 'evening', group: 'day', minutes: 4, stops: 10, cover: 5, load: () => import('./data/evening.js'),

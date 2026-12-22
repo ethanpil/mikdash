@@ -181,7 +181,7 @@ async function stage(list) {
           const c = begins(X, s.act, t - 1.5, E, 240);
           errors.push(`${at}: ${s.act} ${b.t0 == null ? `does not begin within ${s.stay} s` : `begins ${b.after.toFixed(1)} s after arrival`}${c.t0 != null ? `; it begins at ${clockName(X, c.t0)}: arrive at ${clockName(X, c.t0 - LEAD / 60)}` : `${b.why ? ` (${b.why})` : ''}; not in the four minutes around either`}`);
           if (c.t0 == null) continue;
-          b = c;
+          b = { ...c, after: c.after - 90 };
         }
         let line = `${def.id} ${i + 1}`.padEnd(16) + `${from}  ${T.format(b.t0)}  ${s.act} +${b.after.toFixed(1)} s`;
         if (b.who) {
@@ -194,7 +194,7 @@ async function stage(list) {
           const bad = [];
           if (!v.seen) bad.push(`he is not seen${v.why ? `: ${v.why}` : ''}`);
           else {
-            if (!s.wide && v.share < 0.33) bad.push(`he fills only ${Math.round(v.share * 100)} % of the height`);
+            if (!s.wide && v.share < 0.33 && v.dist > 3) /* (nearer: he bends, or is a lamb) */ bad.push(`he fills only ${Math.round(v.share * 100)} % of the height`);
             if (v.share > 0.68) bad.push(`he fills ${Math.round(v.share * 100)} % of the height`);
             if (v.side > 125) bad.push('he is seen from behind');
             if (!v.hands && !m.f.animal) bad.push(`his hands are not seen: ${v.why}`);
