@@ -136,7 +136,7 @@ export class BurnPlan {
       near = [f[0] + dx / d * reach * 0.6 + (rnd() - 0.5) * 0.9, f[1] + dy / d * reach + (rnd() - 0.5) * 0.4];
     }
     const act = [];
-    for (const o of all) { if (o === it) break; if (o.pose && (o.pile === 'incense') === small && this.end(o) > it.t) act.push(o); }
+    for (const o of all) { if (o === it) break; if (o.pose && (o.pile === 'incense') === small && this.end(o) > it.t && !(o.aside?.on === null && o.aside.off <= it.t)) act.push(o); }
     // the free place nearest to it: inside the pile with the whole part, on top of the wood, clear of what lies there
     const inset = small ? 0.1 : 0.12, cand = [];
     for (let n = 0; n < 90; n++) {
@@ -179,7 +179,7 @@ export class BurnPlan {
     it.flips = (it.turns || []).filter((tt) => tt > it.t + 5 && tt < end - 8);
     // when its place is settled anew: now and then as it burns; oftener where it lies on others; as it or they are turned,
     // and as one of them is gone
-    const on = act.filter((o) => Math.hypot(o.pose.X - best.X, o.pose.Y - best.Y) < S.r + this.shapes(o.name).r), n = on.length ? 24 : 8, T = [];
+    const on = act.filter((o) => Math.hypot(o.pose.X - best.X, o.pose.Y - best.Y) < S.r + this.shapes(o.name).r), n = on.length ? 32 : 8, T = [];
     for (let i = 0; i <= n; i++) T.push(land + life * i / n);
     it.moves = it.flips.flatMap((q) => [q, q + TURN]);
     for (const o of on) {
@@ -264,7 +264,7 @@ export class BurnPlan {
     it.at = n;
     let a = it.keys[n] || this._key(it, S0, n), b = it.keys[n + 1] || this._key(it, S0, n + 1);
     // (where it sinks fast as something under it falls in, measured oftener)
-    while (T[n + 1] - T[n] > 0.5 && Math.abs(a.Z - b.Z) > 0.05) {
+    while (T[n + 1] - T[n] > 0.5 && Math.abs(a.Z - b.Z) + 0.5 * (Math.abs(a.sx - b.sx) + Math.abs(a.sy - b.sy)) > 0.05) {
       T.splice(n + 1, 0, (T[n] + T[n + 1]) / 2); it.keys.splice(n + 1, 0, undefined);
       const m = this._key(it, S0, n + 1);
       if (t < T[n + 1]) b = m; else { a = m; n++; }
