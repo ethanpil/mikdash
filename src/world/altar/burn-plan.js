@@ -126,14 +126,15 @@ export class BurnPlan {
     const S = this.shapes(it.name), A = this.area, small = it.pile === 'incense';
     const box = small ? A.incense : A.great, F0 = small ? incenseField(A) : pileField(A);
     const rnd = stream((Math.imul(it.seed ?? 1, 7919) + Math.round((((it.t % 1440) + 1440) % 1440) * 10)) ^ 0x51d);
-    const { min: [x0, y0, Z], max: [x1, y1] } = box, R = Math.min(S.r, small ? 0.4 : 1.6);
+    const { min: [x0, y0, Z], max: [x1, y1] } = box, R = Math.min(S.r, small ? 0.4 : 1.9);
     const heart = small ? [(x0 + x1) / 2, (y0 + y1) / 2] : greatBed(A).heart;
     // where it is thrown: over the pile's edge and in among the flames, short of the heart
     let near = it.near;
     if (!near) {
       const f = it.from || [heart[0], y0 - 1.1], dx = heart[0] - f[0], dy = heart[1] - f[1], d = Math.hypot(dx, dy) || 1;
-      const reach = Math.min(d, 2.3 + 2.1 * rnd());
-      near = [f[0] + dx / d * reach * 0.6 + (rnd() - 0.5) * 0.9, f[1] + dy / d * reach + (rnd() - 0.5) * 0.4];
+      // where the throw comes over the pile's edge (a bird is thrown from the south-east horn, ten amot off), and on from there
+      const edge = Math.max(0, dx > 0 ? (x0 - f[0]) / dx : (x1 - f[0]) / (dx || -1e9), dy > 0 ? (y0 - f[1]) / dy : (y1 - f[1]) / (dy || -1e9)) * d, reach = Math.min(d, edge + 1.2 + 2.1 * rnd());
+      near = [f[0] + dx / d * reach + (rnd() - 0.5) * 0.9, f[1] + dy / d * reach + (rnd() - 0.5) * 0.4];
     }
     const act = [];
     for (const o of all) { if (o === it) break; if (o.pose && (o.pile === 'incense') === small && this.end(o) > it.t && !(o.aside?.on === null && o.aside.off <= it.t)) act.push(o); }
@@ -146,7 +147,7 @@ export class BurnPlan {
       let lo = h0, hi = h0, bare = 0;                   // bare: how much of its round has no wood under it
       for (let b = 0; b < 8; b++) { const v = F0.at(X + Math.cos(b * 0.785) * R * 0.8, Y + Math.sin(b * 0.785) * R * 0.8); lo = Math.min(lo, v); hi = Math.max(hi, v); if (v < Z + (small ? 0.15 : 0.7)) bare++; }
       let c = 0.5 * Math.hypot(X - near[0], Y - near[1]) + 1.1 * (hi - lo) + 2.5 * Math.max(0, Z + (small ? 0.3 : 1.15) - lo);
-      c += 1.2 * bare;
+      c += 9 * bare;
       for (const o of act) {
         const d = Math.hypot(X - o.pose.X, Y - o.pose.Y), left = 1 - 0.55 * cl(this.burnt(o, it.t) / o.burn), m = (R + this.shapes(o.name).r * left) * 0.86;
         if (d < m) c += 6 * (1 - d / m) + 0.6;

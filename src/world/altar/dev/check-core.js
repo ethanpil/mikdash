@@ -10,7 +10,7 @@ export function checkPlan(plan, at = null) {
   const when = at || ((it) => [0.02, 0.25, 0.6, 0.95].map((f) => it.t + FLIGHT + 0.001 + (plan.end(it) - it.t - FLIGHT) * f));
   plan.items.forEach((it, k) => {
     const small = it.pile === 'incense', F0 = small ? incenseField(A) : pileField(A), box = small ? A.incense : A.great, S = plan.shapes(it.name);
-    const w = { key: it.key, name: it.name, t: 0, float: 0, cut: 0, out: 0, hang: 0 };
+    const w = { key: it.key, name: it.name, t: 0, float: 0, cut: 0, out: 0, hang: 0, high: 0 };
     for (const t of when(it)) {
       if (!plan.at(k, t, o) || o.off || o.air < 1) continue;
       if (it.flips.some((p) => t > p && t < p + 0.06)) continue;    // on the fork
@@ -39,6 +39,7 @@ export function checkPlan(plan, at = null) {
       }
       if (gap > w.float) { w.float = gap; w.t = t; }
       if (cut > w.cut) { w.cut = cut; w.tc = t; }
+      if (gap < Infinity) w.high = Math.max(w.high, o.Z - S.r * s * 0.5 - F0.at(o.X, o.Y));   // on how high a heap
       const hang = Math.max(...side);
       if (hang > w.hang) { w.hang = hang; w.th = t; }
       w.out = Math.max(w.out, over);
