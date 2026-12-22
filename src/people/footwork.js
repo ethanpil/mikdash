@@ -3,7 +3,7 @@
 // The clips move the feet only in a walk along the way he faces. Turning on the spot, a side step, a step back or the
 // first pace of a walk begun while he still faces elsewhere would slide them over the floor. Here each foot of such a man
 // stays where it stood in the world until his body has moved on from it, then steps to its new place while the other
-// bears him; the legs reach the feet by the clips' own two-bone solution, everything above the hips is the pose's. It
+// bears him; and a walk's phase follows the ground he covers (stridePhase). The legs reach the feet by the clips' own two-bone solution, everything above the hips is the pose's. It
 // works on whatever moves the figure (every script, crowd-free), engages only while he moves so, costs two number
 // compares a figure otherwise, and writes a scratch frame of the animation atlas like a cross-fade.
 import { Vector3, Quaternion } from 'three';
@@ -11,6 +11,7 @@ import { PoseBuilder } from './pose.js';
 import { clothCage } from './cloth.js';
 import { smooth } from './util.js';
 
+export const isRun = (clip) => (clip.base || clip.name).startsWith('run');
 const JUMP = 0.6;            // m in one frame: a jump of the clock, not a step
 const wrapPi = (a) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
 const _v = new Vector3(), _t = new Vector3(), _q = new Quaternion(), _k = new Vector3();
@@ -19,7 +20,24 @@ const _pb = new Map();
 const builder = (rig) => { const k = rig.key || rig.type; let P = _pb.get(k); if (!P || P.rig !== rig) _pb.set(k, (P = new PoseBuilder(rig))); return P; };
 const yawOf = (q) => { _k.set(0, 0, -1).applyQuaternion(q); return Math.atan2(-_k.x, -_k.z); };
 
-const foot = () => ({ x: 0, z: 0, yaw: 0, sx: 0, sz: 0, syaw: 0, k: -1, lx: 0, lz: 0, lyaw: 0, T: 0.4 });
+const foot = () => ({ x: 0, z: 0, yaw: 0, sx: 0, sz: 0, syaw: 0, k: -1, y0: 0, lx: 0, lz: 0, lyaw: 0, T: 0.4 });
+
+/**
+ * A walk's phase from the way he has really come: whatever moves him (a file closing up, a lane left or joined, a corner
+ * cut), his legs answer for the ground he covers and the bearing foot stays put. phase: the script's own (kept after a
+ * jump and wherever it already fits); S: the stride at his size, m. Call before watchFeet.
+ */
+export function stridePhase(a, clip, phase, S, dt) {
+  const w = a._fw;
+  if (!w) return phase;
+  const p = a.object3D.position, yaw = a.object3D.rotation.y, dx = p.x - w.x, dz = p.z - w.z, d = Math.hypot(dx, dz);
+  if (w.clip !== clip || dt <= 0 || d > JUMP || d > (isRun(clip) ? 4.5 : 2.6) * dt + 0.02) { w.clip = clip; w.sp = phase; w.dp = 0; return phase; }
+  w.dp += (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / S - (phase - w.sp - Math.round(phase - w.sp));
+  w.sp = phase;
+  if (Math.abs(w.dp) < 1e-3) return phase;
+  const q = phase + w.dp;
+  return q - Math.floor(q);
+}
 
 /**
  * Follow one figure this frame. a: the actor; loco: its clip walks; returns true while the feet need placing (then call
@@ -28,10 +46,13 @@ const foot = () => ({ x: 0, z: 0, yaw: 0, sx: 0, sz: 0, syaw: 0, k: -1, lx: 0, l
 export function watchFeet(a, loco, run, dt) {
   const o = a.object3D, p = o.position, yaw = o.rotation.y;
   let w = a._fw;
-  if (!w) { a._fw = w = { x: p.x, y: p.y, z: p.z, yaw, on: false, still: 0, w: 1, vx: 0, vz: 0, r: 0, L: foot(), R: foot(), px: p.x, pz: p.z, pyaw: yaw, fresh: false }; return false; }
+  if (!w) { a._fw = w = { x: p.x, y: p.y, z: p.z, yaw, on: false, still: 0, w: 1, vx: 0, vz: 0, r: 0, L: foot(), R: foot(), px: p.x, pz: p.z, pyaw: yaw, fresh: false, clip: null, sp: 0, dp: 0, loco, run, halt: 0 }; return false; }
   const dx = p.x - w.x, dz = p.z - w.z, dyaw = wrapPi(yaw - w.yaw);
   w.px = w.x; w.pz = w.z; w.pyaw = w.yaw;
   w.x = p.x; w.z = p.z; w.yaw = yaw;
+  // he comes to a halt out of a walk: he closes his stride with a step, his feet are not drawn together under him
+  if (w.loco && !loco && !w.run && a.fade > 0.5 && dt > 0) { w.halt = 0.45; if (!w.on) { w.on = true; w.fresh = true; w.w = 1; w.still = 0; } } else if (w.halt > 0) w.halt = loco ? 0 : w.halt - dt;
+  w.loco = loco; w.run = run;
   if (dx === 0 && dz === 0 && dyaw === 0 && !w.on) return false;
   const d = Math.hypot(dx, dz);
   if (run || dt <= 0 || d > JUMP || d > 2.6 * dt + 0.02 || Math.abs(p.y - w.y) > 0.5) { w.on = false; w.y = p.y; return false; }
@@ -43,7 +64,7 @@ export function watchFeet(a, loco, run, dt) {
   if (loco) {
     // across or against the way he faces (a walk's own feet carry him along it)
     const along = (-Math.sin(yaw) * w.vx - Math.cos(yaw) * w.vz);
-    off = v > 0.08 && along < 0.86 * v;
+    off = (v > 0.08 && along < 0.86 * v) || Math.abs(w.r) > (w.on ? 0.9 : 1.5);    // (or round a corner sharper than a walk bends)
   } else off = v > 0.015 || Math.abs(w.r) > 0.12;
   if (!w.on) {
     if (!off) return false;
@@ -63,16 +84,19 @@ export function placeFeet(a, P, rig, loco, dt) {
     const at = P.world(b);
     _v.copy(at.p || P._wp[b]);
     const fy = yawOf(at.q || P._wq[b]);
-    if (!loco && _v.y > ankle + 0.06) { w.on = false; return false; }
+    if (!loco && _v.y > ankle + 0.06 && !(w.halt > 0)) { w.on = false; return false; }
     if (w.fresh) { // planted where the last frame drew it
       F.x = w.px + (pc * _v.x + ps * _v.z) * sc; F.z = w.pz + (-ps * _v.x + pc * _v.z) * sc; F.yaw = w.pyaw + fy; F.k = -1;
+      if (loco || w.halt > 0) { F.x = w.x + (c * _v.x + s * _v.z) * sc; F.z = w.z + (-s * _v.x + c * _v.z) * sc; F.yaw = w.yaw + fy; }   // (in mid-walk: where this frame's stride has it)
       F.y0 = Math.max(0, _v.y - ankle);
     }
     if (loco) { F.lx = sg * d.hipX * 0.92; F.lz = -0.03; F.lyaw = -sg * 0.09; } else { F.lx = _v.x; F.lz = _v.z; F.lyaw = fy; }
   }
+  // (a man taken in mid-stride: the foot in the air goes on to its place, it does not stop there)
+  if (w.fresh && (loco || w.halt > 0) && Math.abs(w.L.y0 - w.R.y0) > 0.015) { const F = w.L.y0 > w.R.y0 ? w.L : w.R; F.sx = F.x; F.sz = F.z; F.syaw = F.yaw; F.k = 0; F.T = 0.24; }
   w.fresh = false;
   const v = Math.hypot(w.vx, w.vz);
-  const T = Math.max(0.24, Math.min(0.42, 0.42 - 0.16 * v)), lead = Math.min(0.32, v * T * 0.75), lr = Math.max(-0.5, Math.min(0.5, w.r * T * 0.75));
+  const T = Math.max(0.19, Math.min(0.42, 0.42 - 0.17 * v)), lead = Math.min(0.32, v * T * 0.75), lr = Math.max(-0.5, Math.min(0.5, w.r * T * 0.75));
   let worst = null, werr = 0, busy = false;
   for (const F of [w.L, w.R]) {
     const y2 = w.yaw + (F.k >= 0 || v > 0 || w.r ? lr : 0), c2 = Math.cos(y2), s2 = Math.sin(y2);
@@ -80,8 +104,8 @@ export function placeFeet(a, P, rig, loco, dt) {
     F.tz = w.z + (-s2 * F.lx + c2 * F.lz) * sc + (v > 1e-3 ? (w.vz / v) * lead : 0);
     F.tyaw = y2 + F.lyaw;
     if (F.k >= 0) {
-      F.k += dt / F.T;
-      if (F.k >= 1) { F.x = F.tx; F.z = F.tz; F.yaw = F.tyaw; F.k = -1; } else busy = true;
+      F.k += dt / Math.min(F.T, T);   // (a man setting off quickens his step)
+      if (F.k >= 1) { F.y0 = 0; F.x = F.tx; F.z = F.tz; F.yaw = F.tyaw; F.k = -1; } else busy = true;
     } else {
       const e = Math.hypot(F.tx - F.x, F.tz - F.z) + Math.abs(wrapPi(F.tyaw - F.yaw)) * 0.3;
       if (e > werr) { werr = e; worst = F; }
@@ -102,7 +126,7 @@ export function placeFeet(a, P, rig, loco, dt) {
     if (F.k >= 0) {
       const e = smooth(0, 1, F.k);
       x = F.sx + (F.tx - F.sx) * e; z = F.sz + (F.tz - F.sz) * e; fy = F.syaw + wrapPi(F.tyaw - F.syaw) * e;
-      y = 0.055 * Math.sin(Math.PI * F.k); pitch = -14 * Math.sin(Math.PI * Math.min(1, F.k * 1.6)) * (1 - F.k);
+      y = Math.max(0.055 * Math.sin(Math.PI * F.k), (F.y0 || 0) * (1 - F.k)); pitch = -14 * Math.sin(Math.PI * Math.min(1, F.k * 1.6)) * (1 - F.k);
     }
     const rx = (x - w.x) / sc, rz = (z - w.z) / sc;
     _t.set(c * rx - s * rz, ankle + y, s * rx + c * rz);

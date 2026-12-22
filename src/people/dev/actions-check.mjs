@@ -1,0 +1,95 @@
+// node src/people/dev/actions-check.mjs [--date 2026-12-22] [--from min] [--to min] [--step s] [--json file] [--only text]
+// Every rite of a day, sampled densely without a browser (node-sim.mjs), each figure's pose worked out and held against what
+// it is doing (docs/decisions/actions-real.md). It counts, by scene, pose and thing held:
+//   slide     the bearing foot drifts over the floor (footwork.js answers for men who turn or shift where they stand)
+//   glide     he is carried along in a pose that has no walk (turn: he turns on his heels like a post); footwork.js answers
+//             for small shifts and turns, so with it only what is faster than 0.4 m/s counts
+//   fast      he is moved faster than his legs can answer for, or a walk's stride does not match the way he goes
+//   swing     something held that has no carrying pose of its own: it hangs at his side or swings with the arm
+//   empty     a vessel that pours, throws or is carried full in this rite, with nothing in it
+//   nowhere   a cast or a pouring whose landing place the script does not name, or which is out of reach
+//   tempo     a gesture of the hands played far slower or faster than a man makes it
+//   appears   a thing that comes into a hand or leaves it with nothing there to be taken up from or put down on
+//   unseen    … his hands go to a place to take it or leave it, but nothing is seen lying there before or after
+//   through   two figures in one place
+import { writeFileSync } from 'node:fs';
+import { Vector3 } from 'three';
+import { openSim } from './node-sim.mjs';
+
+const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]; };
+const S = await openSim({ date: arg('date', '2026-12-22') });
+if (S.errors.length) console.log(S.errors.join('\n').slice(0, 2000));
+const { PoseBuilder } = await S.load('/src/people/pose.js'), { INSIDE, RELEASE } = await S.load('/src/people/contents.js');
+const T0 = +arg('from', 0), T1 = +arg('to', 1440), STEP = +arg('step', 4) / 60, DT = 0.12, only = arg('only', '');
+const PB = new Map(), pb = (rig) => { if (!PB.has(rig)) PB.set(rig, new PoseBuilder(rig)); return PB.get(rig); };
+const F = {};
+const flag = (kind, f, t, v, extra = '') => {
+  const k = `${f.owner}|${f.pool}|${f.clip}|${f.prop?.name || ''}|${f.prop2?.name || ''}${extra ? `|${extra}` : ''}`;
+  const o = (F[kind] ||= {})[k] ||= { n: 0, max: 0, t: +t.toFixed(3), i: f.i, at: [f.X, f.Y, f.Z].map((x) => +x.toFixed(1)) };
+  o.n++; if (v > o.max) { o.max = +v.toFixed(3); o.t = +t.toFixed(3); o.i = f.i; }
+};
+const place = (f, p) => { const a = (-f.h * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return new Vector3(f.x + (c * p.x + s * p.z) * f.scale, f.y + p.y * f.scale, f.z + (-s * p.x + c * p.z) * f.scale); };
+const pose = (f) => { const P = pb(f.rig); P.reset(); f.C.fn(P, f.rig, Number.isNaN(f.phase) ? 0 : f.phase); return P; };
+const palm = (f, s) => { const P = pose(f), w = P.world(P.i(`hand_${s}`)); return place(f, new Vector3(0, -0.08, 0).applyQuaternion(w.q).add(w.p)); };
+const STEPS = await S.load('/src/people/footwork.js').then(() => true, () => false);   // footwork.js: he steps round where he stands
+const wrapd = (x) => x - Math.round(x), angd = (a) => ((a + 540) % 360) - 180;
+const TOOL = /^(knife|razor|fork|torch|trumpet|magrefah|taper|staff|key)/;
+const seen = new Set(), prev = new Map(), tick = new Map();
+let samples = 0;
+const t0 = Date.now();
+for (let t = T0; t < T1; t += STEP) {
+  S.at(t); const A = S.figures().filter((f) => !only || `${f.owner}|${f.pool}`.includes(only)).map((f) => ({ ...f }));
+  const FP = S.props().map((p) => ({ name: p.name, x: p.X * S.AMAH, y: p.Z * S.AMAH, z: -p.Y * S.AMAH }));
+  S.at(t + DT / 60); const B = new Map(S.figures().map((f) => [f.slot, { ...f }]));
+  const people = [];
+  for (const f of A) {
+    samples++;
+    if (f.animal) continue;
+    people.push(f);
+    const b = B.get(f.slot);
+    if (b && b.clip === f.clip) {
+      const dx = b.x - f.x, dz = b.z - f.z, d = Math.hypot(dx, dz), v = d / DT;
+      if (f.C.stride && !Number.isNaN(f.phase)) {
+        const slip = Math.abs(d - Math.abs(wrapd(b.phase - f.phase)) * f.stride) / DT, sideways = v > 0.08 ? -(dz * Math.cos((f.h * Math.PI) / 180) - dx * Math.sin((f.h * Math.PI) / 180)) / d : 1;
+        if (sideways > 0.86 && slip > 0.09) flag('slide', f, t, slip);
+        if (sideways <= 0.86 && v > 1.5) flag('fast', f, t, v, 'across');
+        if (v > (f.clip.startsWith('run') ? 4 : 1.9)) flag('fast', f, t, v);
+      } else if (!f.C.stride && v > (STEPS ? 0.4 : 0.03)) flag('glide', f, t, v);
+      if (!STEPS && d < 0.01 && Math.abs(angd(b.h - f.h)) / DT > 25 && !f.C.stride) flag('turn', f, t, Math.abs(angd(b.h - f.h)) / DT);
+      if (!f.C.loop && !Number.isNaN(f.phase)) { const r = Math.abs(wrapd(b.phase - f.phase)) / DT / f.C.rate; if (r > 0.01 && (r < 0.45 || r > 2.2) && !/prostrate|kneel|bow|bathe|circle_lot/.test(f.clip)) flag('tempo', f, t, r < 1 ? 1 / r : r, r < 1 ? 'slow' : 'fast'); }
+    }
+    for (const [p, side] of [[f.prop, 'r'], [f.prop2, 'l']]) {
+      if (!p) continue;
+      if (/^(stand|walk|bow|run)(~\d)?$/.test(f.clip)) flag('swing', f, t, 1);
+      if (INSIDE[p.name] && RELEASE[f.clip] && RELEASE[f.clip].kind !== 'fill' && !p.content && !p.none && !/^cup_gold$/.test(p.name)) flag('empty', f, t, 1);
+      if (p.content && RELEASE[f.clip] && p.f1 < p.f0 && !p.to && RELEASE[f.clip].kind !== 'sift' && f.clip !== 'scoop_ash') flag('nowhere', f, t, 1);
+      if (p.to && RELEASE[f.clip]) { const w = palm(f, side), D = Math.hypot(w.x - p.to.x, w.z - p.to.z); if (D > (RELEASE[f.clip].kind === 'throw' ? 3.4 : 1)) flag('nowhere', f, t, D, 'far'); }
+    }
+    // hands changing what they hold
+    const q = prev.get(f.slot);
+    if (q && t - q.t < STEP * 1.5) for (const [k, side] of [['prop', 'r'], ['prop2', 'l']]) {
+      const a = q.f[k]?.name || null, c = f[k]?.name || null;
+      if (a === c || (k === 'prop2' && f.prop?.name === a)) continue;
+      const who = a ? q.f : f, name = a || c, w = palm(who, side);
+      const near = (L) => L.some((p) => p.name.replace(/_open|_l$/, '') === name.replace(/_open|_l$/, '') && Math.hypot(p.x - w.x, p.y - w.y, p.z - w.z) < 0.75);
+      const hands = (L) => L.some((g) => g.slot !== f.slot && !g.animal && (g.prop?.name === name || g.prop2?.name === name) && Math.hypot(g.x - f.x, g.z - f.z) < 1.7);
+      if (near(FP) || near(tick.get('fp') || []) || hands(A) || hands(tick.get('A') || [])) continue;
+      flag(/reach|toss|give|receive|scoop|lift_mitre|hold_legs|lay_/.test(q.f.clip + f.clip) ? 'unseen' : 'appears', { ...f, clip: `${q.f.clip}>${f.clip}`, prop: { name: a || '-' }, prop2: { name: c || '-' } }, t, 1);
+    }
+    prev.set(f.slot, { t, f });
+  }
+  tick.set('fp', FP); tick.set('A', A);
+  for (let i = 0; i < people.length; i++) for (let j = i + 1; j < people.length; j++) {
+    const a = people[i], b = people[j], d = Math.hypot(a.x - b.x, a.z - b.z);
+    if (d < 0.3 && Math.abs(a.y - b.y) < 1) flag('through', a, t, 0.3 - d, `${b.owner}|${b.pool}|${b.i}`);
+  }
+}
+void seen;
+console.log(`${arg('date', '2026-12-22')} ${S.ctx.time.dayType} ${S.ctx.time.occasions}: ${samples} figure samples, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+for (const k of ['slide', 'glide', 'turn', 'fast', 'swing', 'empty', 'nowhere', 'tempo', 'appears', 'unseen', 'through']) {
+  const L = Object.entries(F[k] || {}).sort((a, b) => b[1].n - a[1].n);
+  console.log(`${k.padEnd(8)} ${L.length} kinds, ${L.reduce((s, x) => s + x[1].n, 0)} samples`);
+  if (process.argv.includes('--list')) for (const [n, o] of L.slice(0, +arg('max', 40))) console.log(`   ${n}  x${o.n} max ${o.max} t ${o.t} #${o.i} @${o.at}`);
+}
+if (arg('json')) writeFileSync(arg('json'), JSON.stringify(F));
+await S.close(); process.exit(0);

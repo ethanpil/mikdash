@@ -80,6 +80,7 @@ const signed = (t, t0, lead) => { const m = wrap(t - t0); return m >= 1440 - lea
  * through it and on low it casts no shadow. Stand views clear of it, and keep people's paths off it by hand.
  */
 export function datedSet(ctx, name, build) {
+  if (!ctx.materials) { const g = new Group(), none = { group: g, show: () => none, moved: () => none, dispose() {} }; return none; }   // no world (the checks without a browser)
   const batch = new StaticBatcher(ctx, name);
   const opt = { collide: false };
   build({

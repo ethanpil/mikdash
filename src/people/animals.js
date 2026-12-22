@@ -25,7 +25,9 @@ const sgL = (lod, a, b) => (lod === 0 ? a : b);
 const g2 = (x, y, sx, sy) => Math.exp(-((x / sx) ** 2) - ((y / sy) ** 2));
 
 // optional parts (mask groups; see system.js): bit 3 halter, bit 4 the hanging lead end, bit 5 the akedah cord
-export const AGRP = { HALTER: 4, LEAD: 5, CORD: 6 };
+// bits 6 and 7: the strand of crimson wool on the head of the goat sent away and at the neck of the goat to be slaughtered
+// (Yoma 4:2; Yom Kippur only: actor.setWool)
+export const AGRP = { HALTER: 4, LEAD: 5, CORD: 6, WOOL_HEAD: 7, WOOL_NECK: 8 };
 
 // deterministic value noise (2D and 3D) for geometry: fleece locks, coat tufts
 const hash3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -593,6 +595,26 @@ function head(B, rig, lod, kind, faceSet, bodySet, def = {}) {
     const chin = nose.c.clone().addScaledVector(up, -nose.rz * 1.05);
     tubeAlong(B, [chin, chin.clone().add(V(0.01, -0.08, 0.02)), chin.clone().add(V(0.015, -0.16, 0.06)), chin.clone().add(V(0.012, -0.2, 0.12))],
       [0.006, 0.006, 0.006, 0.005].map((r) => r * (bull ? 1.5 : 1)), 5, { weights: () => normW([[hb, 0.7], [rig.index.neck2, 0.3]]), capB: 'flat' });
+    if (goat) {
+      const wool = { cls: CLS.FIX, pat: PAT.ROPE, rough: 0.95, metal: 0, color: '#a8202d' }, n = sgL(lod, 14, 8);
+      // wound between the horns, its ends hanging before the ears
+      B.set({ ...wool, grp: AGRP.WOOL_HEAD });
+      const pc = poll.c.clone().addScaledVector(fwd, 0.012);
+      for (const o of [0, 0.02]) {
+        const pts = [];
+        for (let i = 0; i <= n; i++) { const a = -0.55 + (i / n) * (Math.PI + 1.1); pts.push(pc.clone().addScaledVector(fwd, o).add(V(Math.cos(a) * poll.rx * 1.22, 0, 0)).addScaledVector(up, Math.sin(a) * poll.rz * 1.2)); }
+        for (const e of [0, n]) { const end = pts[e].clone(), t = [0.05, 0.1].map((d) => end.clone().add(V(Math.sign(end.x) * 0.006, -d, 0.004))); if (e) pts.push(...t); else pts.unshift(...t.reverse()); }
+        tubeAlong(B, pts, pts.map(() => 0.0095), 5, { bone: hb, capA: 'flat', capB: 'flat' });
+      }
+      // round the neck, "opposite the place of its slaughter"
+      B.set({ ...wool, grp: AGRP.WOOL_NECK });
+      const n1 = R(rig, 'neck2').clone(), h0 = R(rig, 'head').clone(), dir = h0.clone().sub(n1).normalize(), side = V(1, 0, 0), nrm = new Vector3().crossVectors(dir, side).normalize();
+      for (const o of [0.3, 0.42]) {
+        const c = n1.clone().lerp(h0, o), pts = [];
+        for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2; pts.push(c.clone().addScaledVector(side, Math.cos(a) * d.H * 0.105).addScaledVector(nrm, Math.sin(a) * d.H * 0.135)); }
+        tubeAlong(B, pts, pts.map(() => 0.0095), 5, { bone: rig.index.neck2 });
+      }
+    }
   }
 }
 

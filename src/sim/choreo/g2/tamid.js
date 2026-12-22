@@ -18,6 +18,8 @@
 // Every Script here stands at its authored Z (Script.exact): the pavement, the ramp's slope and the altar top are
 // exact; legs over stairs (the Ulam's steps, the duchan) query the floor.
 import { Script, jit, SPEED, wrap, since, walkMin, seedFrom, landMin, ahead } from './lib.js';
+import { restOf } from '../../lib/hands.js';
+import { GIVE } from '../../../people/clips.js';
 import { altarCorner, southernYesod, markItems, thrown } from './blood.js';
 import { landing } from '../../../people/contents.js';
 import { rampUp, rampDown, circuit } from './places.js';
@@ -545,16 +547,16 @@ export function buildTamid(ctx, P, cfg) {
     const wp = c.pose === 'carry_limbs' ? 'carry_limbs_walk' : 'carry_walk';
     const sp = spot(k);
     s.walk([...file, [sp[0], R.foot, Z], [sp[0], sp[1], R.kevZ(sp[1])]], { speed: 1.0, pose: wp, props });
-    s.act(0.1, { pose: c.pose, heading: 270, props });
-    // laid on the ramp, on its west ⚙ pose (bending to lay them down)
-    s.act(0.14, { pose: 'bow', phase: [0, 0.42], heading: 270, props });
+    s.act(0.05, { pose: c.pose, heading: 270, props });
+    // laid on the ramp, on its west ⚙ pose (down on bent knees, both hands under them)
+    s.act(0.045, { pose: 'reach_down', phase: [0, 0.55], heading: 270, props });
     tLaid[k] = s.now();
-    s.act(0.12, { pose: 'bow', phase: [0.7, 1], heading: 270 });
+    s.act(0.035, { pose: 'reach_down', phase: [0.55, 1], heading: 270 });
     const names = [c.right, c.left].filter(Boolean);
     names.forEach((nm, j) => {
-      const y = sp[1] + (names.length > 1 ? (j === 0 ? 0.3 : -0.3) : 0);
-      const x = names.length > 1 ? placeX[j] : (placeX[0] + placeX[1]) / 2;
-      items.push({ name: nm, show: [tLaid[k], null], keys: [{ t: tLaid[k], X: x, Y: y, Z: R.kevZ(y) + 0.07, h: 90 + jit(SEED, 12, 'ph', k * 2 + j) }], part: k });
+      // as his hands leave them: side by side, the end that was at his fingers away from him
+      const [x, y] = restOf(nm, [sp[0], sp[1], 0], 270, 0, false, names.length > 1 ? (j ? -1 : 1) : 0).at;
+      items.push({ name: nm, show: [tLaid[k], null], keys: [{ t: tLaid[k], X: x, Y: y, Z: R.kevZ(y) + 0.02, h: 270 + jit(SEED, 5, 'ph', k * 2 + j) }], part: k });
     });
   }
   // and salted them (Tamid 4:3 "and they salted them"): everything that goes on the altar is salted except the wine of
@@ -572,7 +574,7 @@ export function buildTamid(ctx, P, cfg) {
     for (const q of qs) {
       const sp = spot(q);
       s.walk([[sp[0], sp[1], R.kevZ(sp[1])]], { speed: SPEED.slow, props: [null, 'salt'] });
-      s.act(0.2, { pose: 'salt', heading: 270, props: [null, 'salt'] });
+      s.act(0.1, { pose: 'salt', heading: 270, props: [null, 'salt'] });
     }
     tSalted = Math.max(tSalted, s.now());
   }
@@ -606,6 +608,12 @@ export function buildTamid(ctx, P, cfg) {
   return { crew, fetch, lamb, leads, items, use, t, spot, placeX, carriers, hook, hookStand, waterAt, lambWater, ring, lambSpot, waitSpot, waitC, slotOf, after: cfg.after };
 }
 
+/** minutes of the hand-over between two of its phases */
+const giveMin = (a, b) => ((b - a) * 4) / 60;
+/** what stays in a bearer's hands when his part is on the fire: the dish it lay in */
+const DISH = { entrails_bazach: 'bowl', solet: 'bowl', chavitin: 'machavat' };
+export const leftIn = (c) => (DISH[c.right] ? [DISH[c.right], null] : null);
+
 /**
  * Up onto the fire (Tamid 7:3; Yoma 33a): each bearer picks up what lies on the ramp's lower west half, crosses to the
  * east half, goes up, turns right to the great pile, puts his parts on the fire with a throw, goes round and down the
@@ -627,23 +635,24 @@ export function limbsUp(P, plan, scripts, order, times, from, into) {
     const go = times[n] - walkMin(s.cur, pts, SPEED.walk);
     if (go > s.now() + 0.02) s.until(go, { pose: 'stand', ...(plan.waitC && plan.after === 'wait' ? { face: plan.waitC } : { face: [R.mid, R.halfY] }), sway: 14, seed: 0x75 + 7 * k });
     s.walkBy(times[n], pts);
-    s.act(0.12, { pose: 'bow', phase: [0, 0.42], heading: 270 });
+    s.act(0.035, { pose: 'reach_down', phase: [0, 0.5], heading: 270 });
     picks[k] = s.now();
-    s.act(0.12, { pose: 'bow', phase: [0.7, 1], heading: 270, props });
+    s.act(0.045, { pose: 'reach_down', phase: [0.5, 1], heading: 270, props });
     // across to the east half and up it (Zevachim 6:3), turning right to the great pile — the first of it he reaches
     // is its south side, toward the SE corner ⚙ (where on the pile is not stated)
     const ex = R.east + jit(0x75, 0.5, 'ex', k);
     const y1 = sp[1] + 1.2;
-    const at = [A.great.min[0] + 0.9 + (n % 5) * 1.15, A.great.min[1] - 1.45, ZT];
+    const at = [A.great.min[0] + 0.9 + (n % 5) * 1.15, A.great.min[1] - 1.1, ZT];
     s.walk([[ex, y1, R.kevZ(y1)], [ex, R.head - 0.8, R.kevZ(R.head - 0.8)], [ex, R.head + 0.6, ZT], [Math.max(ex + 1, at[0] - 1.2), A.wk.S + 0.6, ZT], at], { speed: SPEED.ramp, pose: walkPose, props });
-    s.act(0.1, { pose: c.pose, heading: 0, props });
-    tossAt[k] = s.now() + 0.18;
-    // put on the fire with a throw (Tamid 7:3 "zorkan"; Zevachim 62b) ⚙
-    s.act(0.32, { pose: 'toss', phase: [0, 1], heading: 0, props });
-    s.act(0.15, { pose: 'stand', heading: 0 });
+    s.act(0.06, { pose: c.pose, heading: 0, props });
+    // put on the fire with a throw (Tamid 7:3 "zorkan"; Zevachim 62b): out of his hands at the clip's middle
+    s.once('toss', { phase: [0, 0.5], heading: 0, props });
+    tossAt[k] = s.now();
+    s.once('toss', { phase: [0.5, 1], heading: 0, props: leftIn(c) });
+    s.act(0.05, { pose: 'stand', heading: 0, props: leftIn(c) });
     // on round to the right and down the west half (Zevachim 6:3)
-    s.walk([[A.wk.E, A.wk.S, ZT], ...circuit(P, 'ne', 'sw'), [R.west, A.wk.S, ZT]], { speed: SPEED.walk });
-    s.walk(rampDown(P, R.west + jit(0x75, 0.5, 'dw', k)), { speed: 1.05 });
+    s.walk([[A.wk.E, A.wk.S, ZT], ...circuit(P, 'ne', 'sw'), [R.west, A.wk.S, ZT]], { speed: SPEED.walk, props: leftIn(c) });
+    s.walk(rampDown(P, R.west + jit(0x75, 0.5, 'dw', k)), { speed: 1.05, props: leftIn(c) });
   });
   return { picks, tossAt };
 }
@@ -729,7 +738,8 @@ export function planAfternoon(ctx, P, Wall) {
       s.walk([[ex, R.foot - 1.2, Z], [ex, R.foot, R.z(R.foot)]], { speed: SPEED.walk, pose: 'carry_shoulder_walk', props: ['log', null] });
       s.walk(rampUp(P, ex), { speed: SPEED.ramp, pose: 'carry_shoulder_walk', props: ['log', null] });
       s.walkBy(tLay - 0.12, [[P.altar.wk.E, P.altar.wk.S, P.altar.ZT], [P.altar.greatFace[0], P.altar.greatFace[1] + (j ? 1.2 : -1.2), P.altar.ZT]], { pose: 'carry_shoulder_walk', props: ['log', null] });
-      s.act(0.3, { pose: 'toss', phase: [0, 1], heading: 270, props: ['log', null] });
+      s.once('toss', { phase: [0, 0.5], heading: 270, props: ['log', null] });
+      s.once('toss', { phase: [0.5, 1], heading: 270 });
       s.walk([[P.altar.wk.E, P.altar.wk.N, P.altar.ZT], [P.altar.wk.W, P.altar.wk.N, P.altar.ZT], [P.altar.wk.W, P.altar.wk.S, P.altar.ZT], [R.west, P.altar.wk.S, P.altar.ZT]], { speed: SPEED.walk });
       s.walk(rampDown(P, R.west), { speed: 1.05 });
       s.walk(back, { speed: SPEED.walk });
@@ -823,15 +833,16 @@ export function buildReturn(P, up1, extend) {
  * altar from the SE corner to the NE, the NW and the SW, where the wine is given him to pour (libation-song's scene).
  * scripts[0..5]: the six bearers (positioned where they appear); upWin: limbs-up [t0, t1] (unwrapped).
  */
-export function kohenGadol(P, plan, scripts, upWin, from) {
+export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
   const Z = P.Z, R = P.ramp, A = P.altar, ZT = A.ZT;
   const [u0, u1] = upWin;
   const head = R.head - 1.4;
   const at = (x, y) => [x, y, R.kevZ(y)];
-  const kgAt = at(R.east - 0.3, head);                     // near the head of the ramp, its east half ⚙
-  const sgAt = at(R.east + 1.1, head - 0.7);               // the segan at his right
-  const firstAt = at(R.east - 1.8, head - 1.0);            // the first bearer at his left, handing up ⚙
-  const nextAt = at(R.east - 2.3, head - 2.5);             // each next one behind the first
+  const N = o.n || 6, GAP = o.gap || 0.95, RE = o.mid ? R.mid : R.east;   // Yom Kippur: all eight parts, and the middle of the ramp (Yoma 4:5)
+  const kgAt = at(RE - 0.3, head);                         // near the head of the ramp, its east half ⚙
+  const sgAt = at(RE + 1.1, head - 0.7);                   // the segan at his right
+  const firstAt = at(RE - 2.2, head - 1.25);               // the first bearer at his left, handing up, GIVE.apart from him ⚙
+  const nextAt = at(RE - 2.9, head - 3.4);                 // each next one behind the first
   const toFire = 18;                                       // heading of the throw: the great pile is north-north-east ⚙
   // G3 (g3/morning.js) brings them from the Ulam's steps to the apron's north end, its scripts ending at limbs-up t0;
   // at t1 its libation takes them over at the SW corner (g3/song.js). Ours start just after t0 and end just before t1,
@@ -840,21 +851,22 @@ export function kohenGadol(P, plan, scripts, upWin, from) {
   const kg = Script.from(u0 + 0.002, apron, 180, 'kohen-gadol').exact();
   const sg = Script.from(u0 + 0.002, [apron[0], apron[1] + 1.2, Z], 180, 'segan').exact();
   const way = [[P.apronX, 321, Z], ...P.way.westDown];
-  kg.walkBy(u0 + 1.3, [...way, [R.east - 0.3, R.foot - 1.4, Z]], { speed: 0.8 });
-  sg.walkBy(u0 + 1.3, [[P.apronX, 322.2, Z], ...P.way.westDown.map((p) => [p[0] + 0.45, p[1] - 0.9, p[2]]), [R.east + 1.1, R.foot - 1.6, Z]]);
+  kg.walkBy(u0 + 1.3, [...way, [RE - 0.3, R.foot - 1.4, Z]], { speed: 0.8 });
+  sg.until(u0 + 0.06, { pose: 'stand', heading: 180 });    // a pace behind him ⚙
+  sg.walkBy(u0 + 1.38, [[P.apronX, 322.2, Z], ...P.way.westDown.map((p) => [p[0] + 0.45, p[1] - 0.9, p[2]]), [RE + 1.1, R.foot - 1.6, Z]]);
   // up to the middle of the ramp, the segan at his right (Tamid 7:3)
   const mid = R.halfY;
-  kg.walkBy(u0 + 1.95, [[R.east - 0.3, R.foot, R.z(R.foot)], at(R.east - 0.3, R.foot + 0.6), at(R.east - 0.3, mid)]);
-  sg.walkBy(u0 + 1.95, [[R.east + 1.1, R.foot, R.z(R.foot)], at(R.east + 1.1, R.foot + 0.6), at(R.east + 1.1, mid)]);
+  kg.walkBy(u0 + 1.95, [[RE - 0.3, R.foot, R.z(R.foot)], at(RE - 0.3, R.foot + 0.6), at(RE - 0.3, mid)]);
+  sg.walkBy(u0 + 1.95, [[RE + 1.1, R.foot, R.z(R.foot)], at(RE + 1.1, R.foot + 0.6), at(RE + 1.1, mid)]);
   const tMid = kg.now();
   kg.act(0.2, { pose: 'stand', heading: 0 });
   sg.act(0.2, { pose: 'lead', heading: 300 });            // turning to him, his right hand in the segan's ⚙ pose
   kg.walkBy(u0 + 2.75, [kgAt]);
   sg.walkBy(u0 + 2.75, [sgAt], { pose: 'lead_walk' });
   // the handing: the head and leg first, then each part through the first's hands (⚙ minutes)
-  const tH = [0, 1, 2, 3, 4, 5].map((k) => u0 + 3.4 + 0.95 * k);
+  const tH = Array.from({ length: N }, (_, k) => u0 + 3.4 + GAP * k);
   const picks = [], tossAt = [];
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < N; k++) {
     const s = scripts[k];
     const c = plan.carriers[k], sp = plan.spot(k);
     const props = [c.right, c.left];
@@ -864,54 +876,64 @@ export function kohenGadol(P, plan, scripts, upWin, from) {
     const go = tAt - 0.25 - walkMin(s.cur, pts, SPEED.walk);
     if (go > s.now() + 0.02) s.until(go, { pose: 'stand', face: [R.mid, R.halfY], sway: 12, seed: 0x75 + 7 * k });
     s.walkBy(tAt - 0.25, pts);
-    s.act(0.12, { pose: 'bow', phase: [0, 0.42], heading: 270 });
+    s.act(0.035, { pose: 'reach_down', phase: [0, 0.5], heading: 270 });
     picks[k] = s.now();
-    s.act(0.12, { pose: 'bow', phase: [0.7, 1], heading: 270, props });
+    s.act(0.045, { pose: 'reach_down', phase: [0.5, 1], heading: 270, props });
     const dest = k === 0 ? firstAt : nextAt;
-    s.walkBy(tH[k] - (k === 0 ? 0.15 : 0.55), [at(R.east - 1.0, sp[1] + 1.2), at(dest[0], dest[1] - 1.2), dest], { pose: walkPose, props });
+    s.walkBy(tH[k] - (k === 0 ? 0.15 : 0.55), [at(RE - 1.0, sp[1] + 1.2), at(dest[0], dest[1] - 1.2), dest], { pose: walkPose, props });
     if (k === 0) {
-      s.until(tH[0], { pose: c.pose, face: kgAt, props });
-      s.act(0.15, { pose: 'carry_limbs', face: kgAt });
+      s.until(tH[0] - giveMin(0, GIVE.at), { pose: c.pose, face: kgAt, props });
+      s.once('give', { phase: [0, GIVE.at], face: kgAt, props });
+      s.once('give', { phase: [GIVE.at, 1], face: kgAt });
     } else {
       // to the first, who passes them on (Tamid 7:3); then he slips away
-      s.until(tH[k] - 0.42, { pose: c.pose, face: firstAt, props });
-      s.act(0.12, { pose: 'carry_limbs', face: firstAt });
-      s.act(0.1, { pose: 'stand', face: firstAt });
+      s.until(tH[k] - 0.42 - giveMin(0, GIVE.at), { pose: c.pose, face: firstAt, props });
+      s.once('give', { phase: [0, GIVE.at], face: firstAt, props });
+      s.once('give', { phase: [GIVE.at, 1], face: firstAt });
       s.walk([at(R.west, nextAt[1] - 1.5), ...rampDown(P).slice(2)], { speed: 1.0 });
     }
   }
   // the first: passing each part on to him
   {
     const s = scripts[0];
-    for (let k = 1; k < 6; k++) {
+    for (let k = 1; k < N; k++) {
       const c = plan.carriers[k];
-      s.until(tH[k] - 0.42, { pose: 'stand', face: nextAt, sway: 5, seed: 0x76 + k });
-      s.act(0.12, { pose: 'carry_limbs', face: nextAt, props: [c.right, c.left] });
-      s.walk([firstAt], { speed: 0.5, pose: 'carry_limbs_walk', props: [c.right, c.left] });
-      s.until(tH[k], { pose: c.pose, face: kgAt, props: [c.right, c.left] });
-      s.act(0.15, { pose: 'carry_limbs', face: kgAt });
+      const got = [c.right, c.left];
+      s.until(tH[k] - 0.42 - giveMin(0, GIVE.at), { pose: 'stand', face: nextAt, sway: 5, seed: 0x76 + k });
+      s.once('give', { phase: [0, GIVE.at], face: nextAt });
+      s.once('give', { phase: [GIVE.at, 1], face: nextAt, props: got });
+      s.until(tH[k] - giveMin(0, GIVE.at), { pose: c.pose, face: kgAt, props: got });
+      s.once('give', { phase: [0, GIVE.at], face: kgAt, props: got });
+      s.once('give', { phase: [GIVE.at, 1], face: kgAt });
     }
-    s.until(tH[5] + 0.6, { pose: 'stand', face: kgAt });
+    s.until(tH[N - 1] + 0.6, { pose: 'stand', face: kgAt });
     s.walk([at(R.west, firstAt[1] - 1.0), ...rampDown(P).slice(2)], { speed: 1.0 });
   }
   // he leans on them and throws them (Tamid 7:3)
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < N; k++) {
     const c = plan.carriers[k];
     const props = [c.right, c.left];
-    kg.until(tH[k], { pose: 'stand', heading: toFire - 25, sway: 6, seed: 0x77 + k });
-    kg.act(0.12, { pose: 'carry_limbs', heading: toFire - 40, props });
-    kg.act(0.28, { pose: 'semichah', heading: toFire, props });
-    tossAt[k] = kg.now() + 0.15;
-    kg.act(0.32, { pose: 'toss', phase: [0, 1], heading: toFire, props });
+    kg.until(tH[k] - giveMin(0, GIVE.at), { pose: 'stand', heading: toFire - 25, sway: 6, seed: 0x77 + k });
+    kg.once('give', { phase: [0, GIVE.at], face: firstAt });
+    kg.once('give', { phase: [GIVE.at, 1], face: firstAt, props });
+    kg.act(0.07, { pose: k > 5 ? 'carry' : 'carry_limbs', heading: toFire, props });
+    if (k < 6) kg.act(0.28, { pose: 'semichah', heading: toFire, props });
+    kg.once('toss', { phase: [0, 0.5], heading: toFire, props });
+    tossAt[k] = kg.now();
+    kg.once('toss', { phase: [0.5, 1], heading: toFire, props: leftIn(c) });
   }
-  sg.until(tH[5] + 0.75, { pose: 'stand', face: kgAt, sway: 6, seed: 0x78 });
+  sg.until(tH[N - 1] + 0.75, { pose: 'stand', face: kgAt, sway: 6, seed: 0x78 });
+  if (o.down) {                                            // the wine waits (the afternoon of Yom Kippur): down again by the way he came
+    for (const [S, dx] of [[kg, -0.3], [sg, 1.1]]) { S.until(tH[N - 1] + (dx > 0 ? 1.08 : 1), { pose: 'stand', heading: 180 }); S.walk([at(RE + dx, mid), at(RE + dx, R.foot + 0.6), [RE + dx, R.foot - 1.4, Z], ...P.way.westUp, [P.apronX, 321 - dx, Z]], { speed: 1 }); }
+    return { kg, segan: sg, up: { picks, tossAt }, cue: {}, swAt: null };
+  }
   // round the altar: SE, NE, NW, SW (Tamid 7:3); the segan with him
   const tRound = kg.now() + 0.1;
   const swAt = [A.wk.W + 0.4, A.wk.S + 0.6, ZT];
-  kg.walk([[R.east + 1.5, R.head + 0.6, ZT], ...circuit(P, 'se', 'sw'), swAt], { speed: 0.7 });
+  kg.walk([[RE + 1.5, R.head + 0.6, ZT], ...circuit(P, 'se', 'sw'), swAt], { speed: 0.7 });
   // the segan a few paces behind him on the same walkway (the west side passes the incense pile closely)
   sg.until(Math.max(sg.now(), tRound + 0.06), { pose: 'stand', face: kgAt, sway: 4, seed: 0x7b });
-  sg.walk([[R.east + 2.4, R.head + 0.6, ZT], ...circuit(P, 'se', 'sw'), [swAt[0] + 1.2, swAt[1] + 0.3, ZT]], { speed: 0.7 });
+  sg.walk([[RE + 2.4, R.head + 0.6, ZT], ...circuit(P, 'se', 'sw'), [swAt[0] + 1.2, swAt[1] + 0.3, ZT]], { speed: 0.7 });
   kg.until(u1 - 0.002, { pose: 'stand', heading: 225, sway: 4, seed: 0x79 });
   sg.until(u1 - 0.002, { pose: 'stand', face: swAt, sway: 4, seed: 0x7a });
   return { kg, segan: sg, up: { picks, tossAt }, cue: { mid: wrap(tMid + 0.05), first: wrap(tH[0] + 0.2), round: wrap(tRound) }, swAt };

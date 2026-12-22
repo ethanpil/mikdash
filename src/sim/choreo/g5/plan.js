@@ -10,8 +10,9 @@
 // day only, in the morning (Rambam Pesulei HaMukdashin 19:4–5). Minutes and traffic are reconstruction.
 import { OFFERING_TYPES, OFFERING_RULES, NESACHIM, offeringWindows } from '../../../data/offerings.js';
 import { hashStr, rand, rng } from '../../lib/core.js';
-import { Track, one, cyc, fix, WALK, tableOrder, carcassOf, WAVE_P, sampleSeg } from './track.js';
+import { Track, dressSegs, one, part, cyc, fix, WALK, tableOrder, carcassOf, WAVE_P, sampleSeg } from './track.js';
 import { SitePath } from '../../lib/path.js';
+import { restOf } from '../../lib/hands.js';
 import { vesselAt } from '../g4/metzora.js';
 
 const AM = 0.48;
@@ -485,6 +486,7 @@ function finish(P) {
   // per-frame keys computed once (no strings built while posing)
   let k = 0;
   for (const tr of P.tracks) {
+    if (!ANIMALS.has(tr.pool)) tr.segs = dressSegs(tr.segs);
     for (const sg of tr.segs) {
       sg.pkey = sg.prop2 ? `${sg.prop}|${sg.prop2}` : `${sg.prop || ''}|${sg.hand || 'right'}`;
       // idle variation: who stands a while shifts his gaze a little (a seeded slow sway, a pure function of t) ⚙
@@ -694,7 +696,7 @@ function scriptAnimal(P, job, lane) {
   K2.hold(tShEnd + 0.1, { pose: 'hold_legs', h: 200 });
   K2.hold(Math.max(K2.t, tBloodEnd), { pose: 'stand', h: 200 });
   K2.step(add(bound, 0.9, 0.2), { pose: 'walk', speed: 0.7 });
-  K2.holdFor(0.12, { pose: 'kneel', ph: fix(0.32), h: 270 });
+  K2.holdFor(0.12, { pose: 'kneel', ph: part(0, 0.55), h: 270 });
   const tLift = K2.t;
   A.hold(tLift, { pose: 'bound', h: 180 });
   const CC = carcassOf(sp);
@@ -868,9 +870,13 @@ function scriptAnimal(P, job, lane) {
     // one place, north of the olah's limbs, kept by one kohen at a time (P.hot 'salt')
     const sy = S.saltE[1], saltE = S.saltE;
     Ke.walk(G, saltE, { speed: SPEED.carry, pose: 'carry_walk', prop: CC.eimurim, to: 'K_FW' });
-    Ke.holdFor(0.08, { pose: 'kneel', ph: fix(0.3), h: 90, prop: CC.eimurim });
+    Ke.holdFor(0.06, { pose: 'reach_down', ph: part(0, 0.55), h: 90, prop: CC.eimurim });
+    Ke.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: 90, prop: 'salt', hand: 'left' });
+    const tDown = Ke.t - 0.05;
     Ke.holdFor(0.3 + 0.1 * r(), { pose: 'salt', h: 90, prop: 'salt', hand: 'left' });
-    Ke.holdFor(0.08, { pose: 'kneel', ph: fix(0.3), h: 90 });
+    Ke.holdFor(0.06, { pose: 'reach_down', ph: part(0, 0.55), h: 90, prop: 'salt', hand: 'left' });
+    Ke.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: 90, prop: CC.eimurim });
+    { const at = restOf(CC.eimurim, saltE, 90); B.props.push({ kind: 'lie', lane, name: CC.eimurim, t0: tDown, t1: Ke.t - 0.05, at: at.at, h: at.h }); }
     mark(B, 'haalaah', t0, Ke.t, { zone: 'kevesh', view: view(G.V.westRamp), label: 'The eimurim brought to the ramp and salted' });
     const tUp = Ke.t;
     Ke.step([220.6 - (lane % 2) * 0.9, sy + 1.2, G.kevZ(sy + 1.2)], { pose: 'carry_walk', prop: CC.eimurim, speed: 0.9 });
@@ -1104,11 +1110,13 @@ function scriptBird(P, job, lane) {
     if (fromChest) mark(B, 'kinnin', 0, K.t, { type: 'bird', zone: 'bein-haulam-lamizbeach', view: view(G.V.sw), parent: 'bird-offerings', label: kinninLabel(job.kind), sources: ['Shekalim 6:5'] });
     const t0 = K.t;
     const hCage = headTo(SB.pos, SB.cage);
-    K.holdFor(0.12, { pose: 'kneel', ph: fix(0.3), h: hCage, prop: cage });
+    K.holdFor(0.07, { pose: 'reach_down', ph: part(0, 0.55), h: hCage, prop: cage });
+    K.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: hCage, prop: 'dove_held', hand: 'left' });
     const d = minutes('chatat-haof', 'melikah', r, [1, 2]);
     K.holdFor(d, { pose: 'melikah', h: SB.heading, prop: 'dove_held', hand: 'left' });
-    K.holdFor(0.12, { pose: 'kneel', ph: fix(0.3), h: hCage });
-    B.props.push({ kind: 'cage', lane, name: cage, t0: t0 + 0.1, t1: K.t - 0.02, at: SB.cage, h: 60 });
+    K.holdFor(0.07, { pose: 'reach_down', ph: part(0, 0.55), h: hCage });
+    K.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: hCage, prop: cage });
+    B.props.push({ kind: 'cage', lane, name: cage, t0: t0 + 0.07, t1: K.t - 0.05, at: SB.cage, h: 60 });
     B.cues.push({ t: t0 + 0.1, kind: 'sound', key: 'doves-sw', id: 'doves', pos: SB.pos });
     mark(B, 'melikah', t0, K.t, { type: 'chatat-haof', zone: 'bein-haulam-lamizbeach', view: view(G.V.sw), parent: 'bird-offerings',
       label: 'The chatat bird nipped at the SW corner; its blood sprinkled below the red line, the rest squeezed onto the yesod' });
@@ -1123,7 +1131,8 @@ function scriptBird(P, job, lane) {
     if (fromChest && !doChatat) mark(B, 'kinnin', 0, K.t, { type: 'bird', zone: 'mizbeach', view: view(G.V.sovev), parent: 'bird-offerings', label: 'A bird bought with the money of the chest marked "gozlei olah", brought by the kohen', sources: ['Shekalim 6:5'] });
     const t0 = K.t;
     const hCage = headTo(SE.pos, SE.cage);
-    K.holdFor(0.1, { pose: 'kneel', ph: fix(0.3), h: hCage, prop: cage });
+    K.holdFor(0.07, { pose: 'reach_down', ph: part(0, 0.55), h: hCage, prop: cage });
+    K.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: hCage, prop: 'dove_held', hand: 'left' });
     const d = minutes('olat-haof', 'melikah', r, [1, 2]);
     K.holdFor(d, { pose: 'melikah', h: SE.heading, prop: 'dove_held', hand: 'left' });
     mark(B, 'melikah', t0, K.t, { type: 'olat-haof', zone: 'mizbeach', view: view(G.V.sovev), parent: 'bird-offerings',
@@ -1132,8 +1141,9 @@ function scriptBird(P, job, lane) {
     K.holdFor(0.12, { pose: 'throw', ph: one(), h: headTo(SE.pos, [224, 321.5]), prop: 'dove_held' });
     K.holdFor(0.12, { pose: 'throw', ph: one(), h: headTo(SE.pos, S.deshenTarget) });
     K.holdFor(0.14, { pose: 'throw', ph: one(), h: headTo(SE.pos, [224, 321.5]), prop: 'dove_held' });
-    K.holdFor(0.1, { pose: 'kneel', ph: fix(0.3), h: hCage });
-    B.props.push({ kind: 'cage', lane, name: cage, t0: t0 + 0.08, t1: K.t - 0.02, at: SE.cage, h: 300 });
+    K.holdFor(0.07, { pose: 'reach_down', ph: part(0, 0.55), h: hCage });
+    K.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: hCage, prop: cage });
+    B.props.push({ kind: 'cage', lane, name: cage, t0: t0 + 0.07, t1: K.t - 0.05, at: SE.cage, h: 300 });
     mark(B, 'haktarah', tH, K.t, { type: 'olat-haof', zone: 'mizbeach', view: view(G.V.sovev), parent: 'bird-offerings' });
     B.cues.push({ t: tH + 0.15, kind: 'caption', key: 'olat-haof', pos: SE.pos, range: 30,
       text: { en: 'From the sovev the kohen throws the salted head onto the fire, and flings the crop and feathers to the ash place east of the ramp (Zevachim 6:5; 64a)', he: 'סְפָגוֹ בְמֶלַח וּזְרָקוֹ עַל גַּבֵּי הָאִשִּׁים' } });
@@ -1361,7 +1371,8 @@ function scriptBikkurim(P, job, lane) {
   O.step(WB.ownerIn, { pose: 'carry_walk', speed: 0.9, prop: 'basket' });
   O.walk(G, down, { speed: 1.0, pose: 'carry_walk', prop: 'basket', from: 'E_M' });
   const tD = O.t;
-  O.holdFor(0.15, { pose: 'kneel', ph: fix(0.3), h: 0, prop: 'basket' });
+  O.holdFor(0.08, { pose: 'reach_down', ph: part(0, 0.55), h: 0, prop: 'basket' });
+  O.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: 0 });
   O.holdFor(0.2, { pose: 'bow', ph: one(), h: 0 });
   mark(B, 'hanachah', tD, O.t, { type: 'bikkurim', zone: 'azarah', view: view(G.V.sw), parent: 'tenufah' });
   const bk = [202.7, 303.3, 16];
@@ -1371,8 +1382,9 @@ function scriptBikkurim(P, job, lane) {
   K.walk(G, add(down, 1.6, 0.5), { speed: SPEED.kohen });
   K.hold(Math.max(K.t, tBow + 1.4), { pose: 'stand', h: 290 });
   K.step([203.6, 302.6, 16], { pose: 'walk', speed: 0.8 });
-  K.holdFor(0.15, { pose: 'kneel', ph: fix(0.3), h: headTo([203.6, 302.6], bk) });
-  B.props.push({ kind: 'basket', lane: 0, name: 'basket', t0: tD + 0.15, t1: K.t - 0.02, at: bk, h: 0 });
+  K.holdFor(0.08, { pose: 'reach_down', ph: part(0, 0.55), h: headTo([203.6, 302.6], bk) });
+  K.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: headTo([203.6, 302.6], bk), prop: 'basket' });
+  B.props.push({ kind: 'basket', lane: 0, name: 'basket', t0: tD + 0.08, t1: K.t - 0.05, at: bk, h: 0 });
   K.walk(G, 'MOK_X', { speed: SPEED.kohen, pose: 'carry_walk', prop: 'basket' });
   B.res.lane = [0, K.t];
   B.lim.end = Math.max(...B.steps.map((s) => s.t1));

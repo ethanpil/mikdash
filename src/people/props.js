@@ -16,6 +16,7 @@
 //   free     — standing/lying on its own (no bone).
 //   palm / pour / rims — hand classes like fist with their own seating: on the open palm; upright for tipping over the
 //              lip (pour_low); a basket held by its rims (wave_basket). A prop without one falls back to its fist grip.
+import { festivalProps } from './yk-props.js';
 import { Vector3, Matrix4, Euler, Quaternion, Color } from 'three';
 import { MeshBuilder, PAT, CLS, envelope } from './builder.js';
 import { contentProps, markProps, INSIDE } from './contents.js';
@@ -195,7 +196,6 @@ const KAF_POSES = { stand: 'stand_hold', walk: 'walk_hold' };
 const BOWL_POSES = { stand: 'hold_bowl', walk: 'hold_bowl_walk' };
 const JUG_POSES = { stand: 'hold_jug', walk: 'hold_jug_walk' };
 const PAN_POSES = { stand: 'hold_pan', walk: 'hold_pan_walk' };
-const TOOL_POSES = { stand: 'hold_tool', walk: 'hold_tool_walk' };
 
 /** the tailpiece let into the belly's foot, and the strings from it over the bridge to the yoke (lyres.js) */
 function lyreStrings(B, lod, L) {
@@ -266,7 +266,7 @@ export const PROPS = {
       if (lod === 0) { S(B, 'woodDark'); for (let i = 0; i < 7; i++) { const x = L.yoke.x(i); rod(B, V(x - 0.005, 0.405, 0), V(x + 0.005, 0.405, 0), 0.016, 6); } }
       lyreStrings(B, lod, L);
     },
-    poses: { stand: 'hold_kinnor', walk: 'hold_kinnor_walk' },
+    poses: { stand: 'hold_kinnor', walk: 'hold_kinnor_walk', run: 'run_kinnor', bow: 'bow_kinnor' },
     grips: { lyre: { rot: lyreRot(LYRES.kinnor) }, fist: { grip: [0.135, 0.29, 0], rot: eul(0, 180, 0) }, free: { rot: eul(-80, 0, 0), pos: [0, 0.03, 0] } },
   },
   nevel: { // the larger lyre with a jar-shaped (nevel) sound-body, ten strings ("nevel asor", Tehillim 33:2),
@@ -284,7 +284,7 @@ export const PROPS = {
       if (lod === 0) { S(B, 'woodDark'); for (let i = 0; i < 10; i++) { const x = L.yoke.x(i); rod(B, V(x - 0.005, 0.69, 0), V(x + 0.005, 0.69, 0), 0.0195, 6); } }
       lyreStrings(B, lod, L);
     },
-    poses: { stand: 'hold_nevel', walk: 'hold_nevel_walk' },
+    poses: { stand: 'hold_nevel', walk: 'hold_nevel_walk', run: 'run_nevel', bow: 'bow_nevel' },
     grips: { lyre: { rot: lyreRot(LYRES.nevel) }, fist: { grip: [0.15, 0.52, 0], rot: eul(0, 180, 0) }, free: { rot: eul(-80, 0, 0), pos: [0, 0.07, 0] } },
   },
   cymbal: { // Ben Arza's bronze cymbal (held as a pair)
@@ -1456,7 +1456,7 @@ export const OFFERING_PROPS = {
   limb_chazeh: { flesh: true, build(B, lod) { limbChazeh(B, lod); }, grips: palmGrip([0, 0, 0]) },
   limb_gerah: { flesh: true, build(B, lod) { limbGerah(B, lod); }, grips: palmGrip([0, 0, -0.01]) },
   limb_dofen: { flesh: true, big: true, build(B, lod) { limbDofen(B, lod); }, grips: palmGrip([0, 0, 0]) },
-  entrails_bazach: { flesh: true, build(B, lod) { entrailsBazach(B, lod); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  entrails_bazach: { flesh: true, build(B, lod) { entrailsBazach(B, lod); }, grips: { palm: { grip: [0, 0, 0], rot: PALM }, tray: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
   lamb_hung: { flesh: true, big: true, build(B, lod) { lambHung(B, lod); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
   carcass_flaying: { flesh: true, big: true, build(B, lod) { carcassFlaying(B, lod); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
   carcass_hung: { flesh: true, big: true, build(B, lod) { carcassHungBody(B, lod, { opened: true }); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
@@ -2844,17 +2844,40 @@ export const HELD_VESSELS = new Set(['mizrak_gold', 'mizrak_silver', 'machtah_si
 // props that can stand on the palms in a two-handed carry
 for (const k of ['solet', 'chavitin', 'salt', 'wine_jug', 'marcheshet', 'machavat', 'entrails_bazach', 'cup_gold', 'kaf_covered']) VESSELS.add(k);
 
+// what the fingertips hold: nothing but its contents (contents.js; system.js draws the salt so)
+PROPS._pinch = { grips: palmGrip([0, 0, 0.075]), build(B) { S(B, 'salt'); B.ellipsoid(V(0, 0, 0), [0.004, 0.003, 0.004], { nu: 4, nv: 3, bone: 0 }); } };
 // a plucked string while it swings: its two outermost lines, one unit long (y), one unit wide at the middle (system.js)
 PROPS._string = { cache: true, grips: { free: { rot: ID(), pos: [0, 0, 0] } }, build(B, lod) {
   S(B, 'string');
   for (const s of [-1, 1]) B.ribbon(Array.from({ length: lod ? 5 : 9 }, (_, i, n = lod ? 4 : 8) => V(s * Math.sin((i / n) * Math.PI), i / n, 0)), 0.25, { side: V(1, 0, 0), weights: 0 });
 } };
-Object.assign(PROPS, OFFERING_PROPS, SERVICE_PROPS, PEOPLE4_PROPS, BULL_PROPS, contentProps(S, sg), markProps(S));
+Object.assign(PROPS, OFFERING_PROPS, SERVICE_PROPS, PEOPLE4_PROPS, BULL_PROPS, contentProps(S, sg), markProps(S), festivalProps({ S, sg, curve, eul }));
 for (const [poses, names] of [
   [{ stand: 'cup_hands' }, ['handful']],
   [BOWL_POSES, ['mizrak_gold', 'mizrak_silver', 'bowl', 'cup_gold', 'teni', 'bazach', 'bazach_open']],
   [JUG_POSES, ['kuz', 'wine_jug', 'flask', 'oil_flask']],
   [PAN_POSES, ['machtah_silver', 'machtah_gold', 'machtah_gold_yk']],
+]) for (const k of names) PROPS[k].poses = { ...poses, ...PROPS[k].poses };
+// a part on open palms: alone on both hands, or one on each (Tamid 4:3), standing, walking, thrown
+const ON_PALMS = { stand: 'carry_limb', walk: 'carry_limb_walk', carry: 'carry_limb', carry_walk: 'carry_limb_walk', carry_limbs: 'carry_limb', carry_limbs_walk: 'carry_limb_walk', toss: 'toss_limb' };
+// … and a dish on them, its contents cast from it
+for (const k of ['entrails_bazach', 'solet', 'chavitin', 'eimurim', 'eimurim_goat', 'entrails']) PROPS[k].poses = { ...ON_PALMS, toss: 'toss_dish', ...PROPS[k].poses };
+for (const k of Object.keys(PROPS)) if (/^limb(_|$)/.test(k)) {
+  PROPS[k].poses = ON_PALMS;
+  PROPS[k].poses2 = { stand: 'carry_limbs', walk: 'carry_limbs_walk', carry: 'carry_limbs', carry_walk: 'carry_limbs_walk', carry_limbs: 'carry_limbs', carry_limbs_walk: 'carry_limbs_walk', toss: 'toss' };
+}
+// everything else that is carried about has its own way of being held too: nothing swings with an arm
+const held = (stand, walk = `${stand}_walk`) => ({ stand, walk });
+for (const [poses, names] of [
+  [held('hold_blade'), ['knife', 'knife_flay', 'razor']],
+  [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'taper', 'sudar', 'cymbal', 'lot']],
+  [held('hold_over'), ['magrefah', 'fork']],
+  [held('hold_tool'), ['keys', 'bird_cage', 'bird_cage_pigeons']],
+  [held('hold_palm'), ['salt', 'coins', 'bread_piece', 'wipe_cloth']],
+  [held('torch'), ['torch']],
+  [held('carry_limb'), ['dove_held', 'measure']],
+  [held('carry'), ['scroll', 'migbaat', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'lamb_carcass', 'lamb_dead']],
+  [held('carry_shoulder'), ['log', 'hide', 'hide_goat']],
 ]) for (const k of names) PROPS[k].poses = { ...poses, ...PROPS[k].poses };
 
 // what can stand in them (contents.js): the pans' floors, whose sizes follow the amah; the kaf

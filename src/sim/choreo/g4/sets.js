@@ -18,11 +18,12 @@
 // the hand leading it, the slain lamb carried in the arms, props, turning at a natural rate), on the calling module's
 // own pools. The free props hung on the hooks are spawned here.
 import { buildGeo } from '../g5/geo.js';
-import { Track, one, fix, cyc, segAt, sampleSeg, phaseOf, HOLD, WALK, CARRIED, WALKPH, tableOrder, carcassOf, WAVE_P } from '../g5/track.js';
+import { Track, dressSegs, one, part, fix, cyc, segAt, sampleSeg, phaseOf, HOLD, WALK, CARRIED, WALKPH, tableOrder, carcassOf, WAVE_P } from '../g5/track.js';
 import { createSource } from '../g5/dynamic.js';
 import { SPURS, SPUR_SUB } from './mount.js';
 import { OFFERING_TYPES, NESACHIM } from '../../../data/offerings.js';
 import { SitePath, angleDiff } from '../../lib/path.js';
+import { restOf } from '../../lib/hands.js';
 import { rng, hashStr, smooth, upperBound } from '../../lib/core.js';
 
 const AM = 0.48;
@@ -376,7 +377,7 @@ function animal(B, G, t, o) {
   K2.hold(tShEnd + 0.1, { pose: 'hold_legs', h: 200 });
   K2.hold(Math.max(K2.t, o.out.blood), { pose: 'stand', h: 200 });
   K2.step(add(bound, 0.9, 0.2), { pose: 'walk', speed: 0.7 });
-  K2.holdFor(0.12, { pose: 'kneel', ph: fix(0.32), h: 270 });
+  K2.holdFor(0.12, { pose: 'kneel', ph: part(0, 0.55), h: 270 });
   const tLift = K2.t;
   A.hold(tLift, { pose: 'bound', h: 180 });
   ringUse.b = tLift + 0.1;
@@ -505,9 +506,13 @@ function eimurimUp(B, G, t, H, title, o = {}) {
   Ke.holdFor(0.2, { pose: 'carry', h: 180, prop: EI });
   const t0 = Ke.t;
   Ke.walk(G, S.saltE, { speed: SPEED.carry, pose: 'carry_walk', prop: EI, to: 'K_FW' });
-  Ke.holdFor(0.08, { pose: 'kneel', ph: fix(0.3), h: 90, prop: EI });
+  Ke.holdFor(0.06, { pose: 'reach_down', ph: part(0, 0.55), h: 90, prop: EI });
+  Ke.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: 90, prop: 'salt', hand: 'left' });
+  const tDown = Ke.t - 0.05, atDown = Ke.p.slice();
   Ke.holdFor(0.35, { pose: 'salt', h: 90, prop: 'salt', hand: 'left' });
-  Ke.holdFor(0.08, { pose: 'kneel', ph: fix(0.3), h: 90 });
+  Ke.holdFor(0.06, { pose: 'reach_down', ph: part(0, 0.55), h: 90, prop: 'salt', hand: 'left' });
+  Ke.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: 90, prop: EI });
+  { const at = restOf(EI, atDown, 90); B.props.push({ name: EI, hook: 'salt', t0: tDown, t1: Ke.t - 0.05, at: at.at, h: at.h }); }
   const sy = S.saltE[1];
   Ke.step([220.6, sy + 1.2, G.kevZ(sy + 1.2)], { pose: 'carry_walk', prop: EI, speed: 0.9 });
   Ke.walk(G, [S.pileFaceX, 321.5 + 2.4, 25], { speed: SPEED.carry, pose: 'carry_walk', prop: EI, from: 'KE_MID', to: 'TP_SE' });
@@ -731,7 +736,8 @@ export function scriptWaving(G, k, seed, sy, place, F = null) {
   const dDown = down.length / SPEED.kohen / 60;
   K1.at(-dDown, [G.N.MOK_X.X, G.N.MOK_X.Y, G.N.MOK_X.Z], 180);
   K1.walkRoute(down, { speed: SPEED.kohen });
-  K1.holdFor(0.25, { pose: 'kneel', ph: fix(0.35), h: 90 });
+  K1.holdFor(0.12, { pose: 'reach_down', ph: part(0, 0.55), h: 90 });
+  K1.holdFor(0.13, { pose: 'reach_down', ph: part(0.55, 1), h: 90, prop: 'limb_foreleg' });
   K1.holdFor(0.2, { pose: 'carry', h: 90, prop: 'limb_foreleg' });
   const tTake = K1.t;
   mark(B, 'nikanor', 0, tTake, { type: 'nazir', zone: 'en-chamber-nazirites', view: { at: [380, 283, 6], heading: 170 }, label: 'A kohen takes the cooked foreleg from the pot, and a loaf and a wafer from the basket (Nazir 6:9)' });
@@ -766,8 +772,13 @@ export function scriptWaving(G, k, seed, sy, place, F = null) {
     Kx.at(tt, K2.p, K2.h);
     const t0 = Kx.t;
     Kx.walk(G, G.S.saltE, { speed: SPEED.carry, pose: 'carry_walk', prop: 'eimurim', to: 'K_FW' });
-    Kx.holdFor(0.08, { pose: 'kneel', ph: fix(0.3), h: 90, prop: 'eimurim' });
+    Kx.holdFor(0.06, { pose: 'reach_down', ph: part(0, 0.55), h: 90, prop: 'eimurim' });
+    Kx.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: 90, prop: 'salt', hand: 'left' });
+    const tDown = Kx.t - 0.05, atDown = Kx.p.slice();
     Kx.holdFor(0.35, { pose: 'salt', h: 90, prop: 'salt', hand: 'left' });
+    Kx.holdFor(0.06, { pose: 'reach_down', ph: part(0, 0.55), h: 90, prop: 'salt', hand: 'left' });
+    Kx.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: 90, prop: 'eimurim' });
+    { const at = restOf('eimurim', atDown, 90); B.props.push({ name: 'eimurim', hook: 'salt', t0: tDown, t1: Kx.t - 0.05, at: at.at, h: at.h }); }
     const syE = G.S.saltE[1];
     Kx.step([220.6, syE + 1.2, G.kevZ(syE + 1.2)], { pose: 'carry_walk', prop: 'eimurim', speed: 0.9 });
     Kx.walk(G, [G.S.pileFaceX, 321.5 + 2.4, 25], { speed: SPEED.carry, pose: 'carry_walk', prop: 'eimurim', from: 'KE_MID', to: 'TP_SE' });
@@ -1000,6 +1011,7 @@ export class SetCast {
       tr.slot = k;
       lists[k].push(tr);
       lists[k].sort((a, b) => a.t0 - b.t0);
+      if (!ANIMAL_POOLS.has(tr.pool)) tr.segs = dressSegs(tr.segs);
       for (const sg of tr.segs) sg.pkey = sg.prop2 ? `${sg.prop}|${sg.prop2}` : `${sg.prop || ''}|${sg.hand || 'right'}`;
     }
     for (const p of B.props) this.props.push(p);

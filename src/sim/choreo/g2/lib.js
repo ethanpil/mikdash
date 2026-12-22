@@ -14,6 +14,7 @@ import { clamp, since, within, wrap, rand, smooth } from '../../lib/core.js';
 import { m2w, AMAH } from '../../../core/units.js';
 import { HUMAN_CLIPS } from '../../../people/clips.js';
 import { RELEASE, landsAfter, baseProp } from '../../../people/contents.js';
+import { dressSteps, handPose, partPhase } from '../../lib/hands.js';
 
 export const SPEED = { walk: 1.2, slow: 0.9, carry: 1.0, ramp: 0.85, run: 3.0, lamb: 0.8 };   // m/s ⚙
 const DEG = 180 / Math.PI;
@@ -108,7 +109,7 @@ export class Script {
     let h = this.h;
     if (opts.face) h = headingOf(this.cur[0], this.cur[1], opts.face[0], opts.face[1]);
     else if (Number.isFinite(opts.heading)) h = opts.heading;
-    const st = { kind: 'act', d: min, pos: this.cur.slice(), pose: opts.pose || 'stand', phase: opts.phase ?? null, h, props: opts.props || null,
+    const st = { kind: 'act', d: min, pos: this.cur.slice(), pose: handPose(opts.pose || 'stand', opts.phase, opts.table ? 2 : (opts.face?.[2] ?? NaN) - this.cur[2]), phase: opts.phase ?? null, h, props: opts.props || null,
       sway: opts.sway ?? 0, seed: opts.seed ?? 0, turn: opts.turn ?? TURN, zx: !!(opts.zExact ?? this.exactZ) };
     this._push(st);
     this.h = h;
@@ -166,6 +167,26 @@ export const ahead = (p, h, fwd, right, Z) => {
   return [p[0] + Math.sin(a) * f + Math.cos(a) * q, p[1] + Math.cos(a) * f - Math.sin(a) * q, Z ?? p[2]];
 };
 
+/** the whole script dressed for what the hands do (lib/hands.js dressSteps), once it is written */
+function fitScript(S) {
+  const steps = [];
+  dressSteps(S.steps.map((st) => ({ d: st.d, still: st.kind === 'act', pose: st.pose, h: st.kind === 'act' ? st.h : null, pos: st.kind === 'act' ? st.pos : null, r: st.props?.[0], l: st.props?.[1], table: st.table,
+    phase: Array.isArray(st.phase) && st.kind === 'act' ? st.phase : null, hide: st.kind === 'hide' }))).forEach((parts, i) => {
+    const st = S.steps[i];
+    let u0 = st.u0;
+    parts.forEach((u, q) => {
+      const n = parts.length === 1 ? st : { ...st, d: u.d, u0, u1: u0 + u.d, ...(q ? { hIn: st.h } : {}) };
+      u0 += u.d;
+      n.pose = u.pose;
+      if (partPhase(u, 0) !== null) n.play = u;
+      if ((u.r || null) !== (st.props?.[0] || null) || (u.l || null) !== (st.props?.[1] || null)) n.props = [u.r, u.l];
+      steps.push(n);
+    });
+  });
+  S.steps = steps;
+  S._fit = steps.length;
+}
+
 const _q = {}, _q2 = {};
 /**
  * The figure at time t → out { vis, X, Y, Z, h, pose, ph (number | undefined), pr, pl, k (step index) }.
@@ -174,6 +195,7 @@ const _q = {}, _q2 = {};
 export function evalScript(S, t, out, phaseFor) {
   out.vis = false;
   if (!S || !S.steps.length) return out;
+  if (S._fit !== S.steps.length) fitScript(S);
   let u = since(t, S.t0);
   const total = S.u;
   if (u > total + 1e-9) return out;              // gone (or a time before the start)
@@ -216,7 +238,7 @@ export function evalScript(S, t, out, phaseFor) {
   const el = u - st.u0;
   out.h = st.turn > 0 && el < st.turn ? lerpH(st.hIn, h, smooth(0, st.turn, el)) : ((h % 360) + 360) % 360;
   out.pose = st.pose;
-  out.ph = phaseOf(st.phase, k, el, t);
+  out.ph = st.play ? partPhase(st.play, el) : phaseOf(st.phase, k, el, t);
   return out;
 }
 
