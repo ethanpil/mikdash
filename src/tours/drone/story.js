@@ -14,6 +14,7 @@ const WORK = /^(throw|pour|sprinkle|slaughter|receive|semichah|kemitzah|melikah|
 const BUSY = /^(carry|lead|torch|point|hold_legs|kneel|bow|sing|eat|warm|drink|stand_hold|walk_hold)/;
 const LOW = /^(prostrate|sleep|lie|sit|sit_floor|bound)/;
 const REST = /^(sleep|lie|sit|sit_floor|bound)/;
+const BATH = /bathing|breeches/;
 const SEE = 26;         // metres round the focus in which the event's people count
 const SWITCH = 2.4;     // what passing the view to another man costs, in half seconds of being the most interesting
 const hyp = Math.hypot;
@@ -65,6 +66,9 @@ export function* tellStory(ctx, probe, stop, { t0, speed = 1, n = 45, step = 0.5
   entries.length = Math.min(entries.length, 4);
   yield;
 
+  // (the stop waits for what the crowd does: the crowd is the subject)
+  if (/^cue:crowd/.test(stop.act || '')) { crowdsOf(ctx, entries, story); return story; }
+
   // ---- where they will be
   const reg = new Map(), tracks = story.tracks;
   const P = new Float64Array(PT);
@@ -76,6 +80,8 @@ export function* tellStory(ctx, probe, stop, { t0, speed = 1, n = 45, step = 0.5
       if (i && k % 2 && n > 1) continue;
       probe.read(e, t, (s, q, real) => {
         if (hyp(s.pos.x - focus.x, s.pos.z - focus.z) > SEE + 14 || Math.abs(s.pos.y - focus.y) > 14) return;
+        // (a man at the bath is not followed)
+        if (BATH.test(s.actor?.role || s.pool.spec?.role || '')) return;
         const key = e.id + '/' + q;
         let tr = reg.get(key);
         if (!tr) {
@@ -94,25 +100,30 @@ export function* tellStory(ctx, probe, stop, { t0, speed = 1, n = 45, step = 0.5
 
   // ---- how much each is worth watching
   const actPose = /^pose:(.+)$/.exec(stop.act || '')?.[1] || null, want = /^(pose|pool):(.+)$/.exec(hint.subject || '');
+  let known = 0; // how many the module puts at this very event
   for (const tr of tracks) {
     // is he at this very event? (the module's own account of its people, as Inspect reads it)
-    let match = 1;
+    tr.match = 1;
     const fn = tr.e.mod.describe;
     if (typeof fn === 'function' && ev && tr.own) {
       const spec = tr.slot.pool.spec || {};
       const s = tr.slot;
       try {
         const d = fn(ctx, tr.e.state, { kind: spec.animal ? 'animal' : 'person', poolName: tr.pool, index: s.index, slot: s, role: spec.animal ? undefined : s.actor?.role || spec.role, animal: spec.animal || undefined }, ctx.time.t, tr.e.sim);
-        if (d?.eventId) match = d.eventId === ev.id ? 1.5 : 0.6;
-      } catch { match = 1; }
+        if (d?.eventId) { tr.match = d.eventId === ev.id ? 1.5 : 0.6; if (d.eventId === ev.id) known++; }
+      } catch { /* the module does not say */ }
     }
+  }
+  for (const tr of tracks) {
+    // (a chamber's men, once they are known, are not passed over for those who walk by outside)
+    const match = tr.match < 1 && known ? 0.15 : tr.match;
     let acts = false;
     if (actPose) for (let k = 0; k < n; k++) if (tr.on[k] && tr.pose[k] === actPose) { acts = true; break; }
     for (let k = 0; k < n; k++) {
       if (!tr.on[k]) continue;
       const o = k * PT, d = hyp(tr.at[o] - focus.x, tr.at[o + 2] - focus.z, (tr.at[o + 1] + 1.2 - focus.y) * 1.5);
-      let w = weightOf(tr.pose[k], tr.prop[k]) * match * (tr.own ? 1 : 0.45) * (0.12 + Math.exp(-((d / 9) ** 2)));
-      if (tr.animal) w *= actPose === tr.pose[k] ? 1 : 0.4;
+      let w = weightOf(tr.pose[k], tr.prop[k]) * match * (tr.own ? 1 : 0.45) * (0.05 + Math.exp(-((d / 9) ** 2)));
+      if (tr.animal) w *= 0.3; // (the man who tends it shows both)
       if (acts) w *= tr.pose[k] === actPose ? 3 : 1.7;
       if (want && (want[1] === 'pose' ? tr.pose[k] === want[2] : tr.pool === want[2])) w *= 5;
       if (wasLead === tr.key && k < 6) w *= 1.5;
@@ -120,6 +131,8 @@ export function* tellStory(ctx, probe, stop, { t0, speed = 1, n = 45, step = 0.5
     }
   }
   yield;
+  // (only somebody far off who has nothing to do with it: the place itself)
+  if (!tracks.some((tr) => tr.I.some((x) => x > 0.2))) { story.tracks = []; crowdsOf(ctx, entries, story); return story; }
   choose(story);
   gather(story);
   if (!story.any) crowdsOf(ctx, entries, story);

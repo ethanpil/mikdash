@@ -3,13 +3,15 @@
 //
 //   createSight(ctx) -> {
 //     refresh(near, r)            read the doors, curtains and fires round a world point again (they move)
+//     survey(center, r)           generator: what is drawn near by but is no wall (racks, jars, benches, the wheel)
 //     clear(ax, ay, az, bx, by, bz, slack = 0.12)   nothing solid between two world points (but the last `slack` metres)
 //     gap(x, y, z)                metres to the nearest wall, floor, leaf or curtain, at most GAP
 //     free(x, y, z, room)         a place a camera may be: open air, not over a flame, not a forbidden place
 //     smoke(ax, ay, az, bx, by, bz)   the view passes through a column of smoke
 //     roomAt(x, y, z)             the roofed room of a point (env/interiors.js volume) or null
 //   }
-import { Box3, Matrix4, Ray, Vector3, DoubleSide } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Matrix4, Ray, Vector3, DoubleSide } from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
 import { zoneGeometry } from '../../data/site.js';
 import { m2w } from '../../core/units.js';
 
@@ -18,6 +20,7 @@ const FLAT = /leaf|leaves|curtains|drape|parochet/i, NOT = /vine/i;
 const FIRE_R = { pyre: 3.2, hearth: 1.5, brazier: 1.0, torch: 0.7, lamp: 0.45 };
 const VESSELS = ['heichal.menorah', 'heichal.shulchan', 'heichal.mizbach-hazahav'];
 const BINS = 14;
+const CRUMB = 5e-4;     // square metres: triangles smaller than this (hooks, rings) hide nobody
 
 export function createSight(ctx) {
   const ray = new Ray(), hit = { point: new Vector3(), distance: 0, faceIndex: 0 }, v = new Vector3(), m = new Matrix4();
@@ -46,7 +49,7 @@ export function createSight(ctx) {
     ctx.scene.traverse((o) => { if (o.isMesh && FLAT.test(o.name) && !NOT.test(o.name)) meshes.push(o); });
     ctx.movables?.forEach?.((o, id) => { if (/^(door|curtain):/.test(id)) o.traverse?.((c) => { if (c.isMesh && !meshes.includes(c)) meshes.push(c); }); });
   }
-  function refresh(near, r = 45) {
+  function refresh(by, r = 45) {
     if (!meshes?.length) gather();
     boxes = [];
     for (const o of meshes) {
@@ -55,7 +58,7 @@ export function createSight(ctx) {
       for (let i = 0, n = o.isInstancedMesh ? o.count : 1; i < n; i++) {
         if (o.isInstancedMesh) { m.fromArray(o.instanceMatrix.array, 16 * i); m.premultiply(o.matrixWorld); } else m.copy(o.matrixWorld);
         const e = m.elements;
-        if (near && Math.hypot(e[12] - near.x, e[14] - near.z) > r) continue;
+        if (by && Math.hypot(e[12] - by.x, e[14] - by.z) > r) continue;
         if (Math.abs(m.determinant()) < 1e-9) continue;
         const inv = m.clone().invert().elements;
         for (const b of parts) boxes.push({ inv, a: b.min, b: b.max });
@@ -63,10 +66,46 @@ export function createSight(ctx) {
     }
     fires = [];
     for (const f of ctx.fx?.list?.() || []) {
-      if (!(f.intensity > 0.02) || (near && f.pos.distanceTo(near) > r + 20)) continue;
+      if (!(f.intensity > 0.02) || (by && f.pos.distanceTo(by) > r + 20)) continue;
       const R = FIRE_R[f.kind] ?? 0.6;
       if (R > 0) fires.push({ x: f.pos.x, y: f.pos.y, z: f.pos.z, r: R, smoke: f.kind === 'pyre' });
     }
+  }
+  // Furniture is drawn but is no collider: its triangles near the subject in a small tree of their own
+  let near = null, nearAt = null, nearR = 0, things = null;
+  function* survey(c, R) {
+    if (nearAt && Math.hypot(c.x - nearAt.x, c.y - nearAt.y, c.z - nearAt.z) < nearR - R + 3.5) return;
+    if (!things) { things = []; const w = ctx.scene.getObjectByName('world'); for (const g of w?.children || []) if (g.name !== 'terrain') g.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && !FLAT.test(o.name) && !/water|vine|flame/i.test(o.name) && !o.material?.transparent) things.push(o); }); }
+    const out = [], a = new Vector3(), b = new Vector3(), d = new Vector3(), box = new Box3(), R2 = R * R;
+    let done = 0;
+    for (const o of things) {
+      const g = o.geometry, p = g?.attributes.position, ix = g?.index;
+      if (!p || !o.visible || !o.parent?.visible) continue;
+      if (!g.boundingBox) g.computeBoundingBox();
+      for (let i = 0, n = o.isInstancedMesh ? o.count : 1; i < n; i++) {
+        if (o.isInstancedMesh) { m.fromArray(o.instanceMatrix.array, 16 * i); m.premultiply(o.matrixWorld); } else m.copy(o.matrixWorld);
+        box.copy(g.boundingBox).applyMatrix4(m);
+        if (box.distanceToPoint(c) > R) continue;
+        const k = ix ? ix.count : p.count;
+        for (let t = 0; t + 2 < k; t += 3) {
+          if (!(++done % 3000)) yield;
+          a.fromBufferAttribute(p, ix ? ix.getX(t) : t).applyMatrix4(m);
+          if (a.distanceToSquared(c) > R2 * 2.2) continue;
+          b.fromBufferAttribute(p, ix ? ix.getX(t + 1) : t + 1).applyMatrix4(m);
+          d.fromBufferAttribute(p, ix ? ix.getX(t + 2) : t + 2).applyMatrix4(m);
+          const mx = (a.x + b.x + d.x) / 3 - c.x, my = (a.y + b.y + d.y) / 3 - c.y, mz = (a.z + b.z + d.z) / 3 - c.z;
+          if (mx * mx + my * my + mz * mz > R2) continue;
+          const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, wx = d.x - a.x, wy = d.y - a.y, wz = d.z - a.z;
+          if (0.5 * Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) < CRUMB) continue;
+          out.push(a.x, a.y, a.z, b.x, b.y, b.z, d.x, d.y, d.z);
+        }
+      }
+    }
+    yield;
+    near = null;
+    if (out.length) { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(out), 3)); near = new MeshBVH(g); }
+    nearAt = { x: c.x, y: c.y, z: c.z }; nearR = R;
+    yield;
   }
   /** does the segment cross one of the boxes? */
   function crosses(ax, ay, az, bx, by, bz) {
@@ -92,6 +131,7 @@ export function createSight(ctx) {
     if (boxes.length && crosses(ax, ay, az, ax + dx * k, ay + dy * k, az + dz * k)) return false;
     const bvh = ctx.physics?.bvh;
     if (!bvh) return true;
+    if (near) { ray.origin.set(ax, ay, az); ray.direction.set(dx / L, dy / L, dz / L); if (near.raycastFirst(ray, DoubleSide, 0.01, L - slack)) return false; }
     ray.origin.set(ax, ay, az); ray.direction.set(dx / L, dy / L, dz / L);
     return !bvh.raycastFirst(ray, DoubleSide, 0.01, L - slack);
   }
@@ -99,6 +139,7 @@ export function createSight(ctx) {
     const bvh = ctx.physics?.bvh;
     let d = GAP;
     if (bvh) { v.set(x, y, z); const h = bvh.closestPointToPoint(v, hit, 0, GAP); if (h) d = Math.min(d, h.distance); }
+    if (near) { v.set(x, y, z); const h = near.closestPointToPoint(v, hit, 0, d); if (h) d = Math.min(d, h.distance); }
     for (let i = 0; i < boxes.length; i++) {
       const q = boxes[i], e = q.inv, lo = q.a, hi = q.b;
       const X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14];
@@ -107,15 +148,17 @@ export function createSight(ctx) {
     }
     return d;
   }
-  /** the way out of a wall: the unit vector from the nearest surface to the point, into out; → its distance */
+  /** the way out of a wall, a leaf or a thing: the unit vector along which there is more room, into out; → the room there is */
+  const H = 0.06;
   function away(x, y, z, out) {
-    const bvh = ctx.physics?.bvh;
-    v.set(x, y, z);
-    const h = bvh?.closestPointToPoint(v, hit, 0, GAP);
-    if (!h) { out.x = out.y = out.z = 0; return GAP; }
-    const d = Math.max(1e-6, h.distance);
-    out.x = (x - h.point.x) / d; out.y = (y - h.point.y) / d; out.z = (z - h.point.z) / d;
-    return h.distance;
+    const d = gap(x, y, z);
+    out.x = out.y = out.z = 0;
+    if (d >= GAP) return d;
+    let X = gap(x + H, y, z) - gap(x - H, y, z), Y = gap(x, y + H, z) - gap(x, y - H, z), Z = gap(x, y, z + H) - gap(x, y, z - H);
+    const l = Math.hypot(X, Y, Z);
+    if (l < 1e-5) { Y = 1; X = Z = 0; } else { X /= l; Y /= l; Z /= l; }
+    out.x = X; out.y = Y; out.z = Z;
+    return d;
   }
   const inBox = (b, x, y, z) => x > b.min.x && x < b.max.x && y > b.min.y && y < b.max.y && z > b.min.z && z < b.max.z;
   function free(x, y, z) {
@@ -139,5 +182,5 @@ export function createSight(ctx) {
   }
   const at = { V: 1, vol: null, s: 0 }, q = new Vector3();
   const roomAt = (x, y, z) => { const I = ctx.env?.interiors; if (!I?.at) return null; I.at(q.set(x, y, z), at); return at.vol && at.s > 0.5 ? at.vol : null; };
-  return { refresh, clear, gap, away, free, smoke, roomAt, get boxes() { return boxes; }, get fires() { return fires; }, open: (id) => ctx.movables?.get?.(id)?.userData?.openAmount };
+  return { refresh, survey, clear, gap, away, free, smoke, roomAt, get boxes() { return boxes; }, get fires() { return fires; }, open: (id) => ctx.movables?.get?.(id)?.userData?.openAmount };
 }

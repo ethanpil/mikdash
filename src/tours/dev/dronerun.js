@@ -99,8 +99,11 @@ export async function fly(ctx, { stop, day, from, secs = 22, fps = 12, shots = [
     }
   }
   out.stats = { ...D.stats };
-  D.stats.sliceMax = 0; D.stats.ms = 0; D.stats.plans = 0;
-  out.poses = null;
+  D.stats.sliceMax = 0; D.stats.sliceFly = 0; D.stats.ms = 0; D.stats.plans = 0;
+  // whom it could have followed: the best of each pool
+  const by = new Map();
+  for (const t of S0?.tracks || []) { let m = 0, k = 0; t.I.forEach((v, i) => { if (v > m) { m = v; k = i; } }); const o = by.get(t.pool); if (!o || o.m < m) by.set(t.pool, { m, s: `${t.pool}#${t.slot.index} ${t.pose[k]} ${m.toFixed(2)}${t.match > 1 ? '!' : t.match < 1 ? '-' : ''}` }); }
+  out.who = [...by.values()].sort((a, b) => b.m - a.m).slice(0, 9).map((x) => x.s);
   drone.stop();
   P.setMode('walk');
   E.drawing = true;

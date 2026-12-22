@@ -47,7 +47,7 @@ before its end the next stretch is planned from the point where it will take ove
 
 ## The check
 
-`node src/tours/dev/dronecheck.mjs [tour …] [--sheet DIR] [--stops 3,7] [--phone] [--still]` flies every stop with the clock
+`node src/tours/dev/dronecheck.mjs [tour or tour:3,7 …] [--sheet DIR] [--phone] [--still]` flies every stop with the clock
 stepped by hand and measures, from the figures as they are (not as planned): the share of the time in which the head and a
 hand are in the free part of the picture with nothing before them, frames inside something solid, the least distance to
 walls and people, the greatest speed and turn. Look at the sheets too: numbers do not see a dull picture.

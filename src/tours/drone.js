@@ -35,7 +35,7 @@ export function createDrone(app) {
   const slip = { x: 0, y: 0, z: 0, X: 0, Y: 0, Z: 0, on: 0 }; // where the last line was when this one took over, less this one: it dies away
   let s = 0, zoom = 1, zoomNow = 1, offX = 0, offY = 0, lens0 = 0, blind = 0, clock = 0, retry = 0;
   const pos = { x: 0, y: 0, z: 0 }, aim = { x: 0, y: 0, z: 0 }, P7 = new Float64Array(PT);
-  const stats = { plans: 0, ms: 0, peak: 0, blind: 0, sliceMax: 0 };
+  const stats = { plans: 0, ms: 0, peak: 0, blind: 0, sliceMax: 0, sliceFly: 0 };
 
   // ---------------- planning, in slices
   function* work({ t0, from, opening, wasLead }) {
@@ -43,7 +43,14 @@ export function createDrone(app) {
     const story = yield* tellStory(ctx, probe, stop, { t0, speed, n: N, step: STEP, stand, heading: standHeading, wasLead });
     const f = story.focus;
     sight.refresh(f, 60);
-    yield;
+    // (the middle of where he goes, and as far round as the camera will be)
+    let c = f, reach = 14;
+    if (story.kind === 'people') {
+      const C = story.chest, m = 3 * (N - 1), h = 3 * (N >> 1);
+      c = f.clone().set((C[0] + C[m] + C[h]) / 3, (C[1] + C[m + 1] + C[h + 1]) / 3, (C[2] + C[m + 2] + C[h + 2]) / 3);
+      reach = Math.min(24, 12 + 0.5 * hyp(C[m] - C[0], C[m + 2] - C[2]));
+    } else reach = Math.min(24, 8 + story.radius);
+    yield* sight.survey(c, reach);
     const others = [];
     // (those of other modules and of the crowds near by stand still for the plan)
     const mine = new Set(story.tracks.map((x) => x.slot));
@@ -68,7 +75,7 @@ export function createDrone(app) {
     let r = null;
     try { do r = job.gen.next(); while (!r.done && performance.now() - t0 < most); } catch (e) { console.error('[drone] plan', e); const j = job; job = null; retry = 3; j.resolve?.(false); return; }
     const ms = performance.now() - t0;
-    job.ms += ms; stats.ms += ms; stats.sliceMax = Math.max(stats.sliceMax, ms);
+    job.ms += ms; stats.ms += ms; stats.sliceMax = Math.max(stats.sliceMax, ms); if (cur) stats.sliceFly = Math.max(stats.sliceFly, ms);
     if (!r.done) return;
     const j = job;
     job = null;

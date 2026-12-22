@@ -1,12 +1,13 @@
 // Flies the drone ("Follow the action") at every stop of the tours and measures it. A browser with a WebGL context is
 // needed, no window; the clock is stepped by hand and only a few pictures are drawn.
 //
-//   node src/tours/dev/dronecheck.mjs [tour id …]
-//       --stops 3,7     only these stops (from 1)          --secs 22     how long at each
+//   node src/tours/dev/dronecheck.mjs [tour id or id:3,7 …]
+//       --secs 22       how long at each stop
 //       --sheet DIR     four pictures of each stop, a sheet for each tour (DIR/<tour>.jpg)
 //       --shots 1,5,10,17   at these seconds                --size 480x270
 //       --still         as with reduced motion             --phone       an upright phone with the card under the picture
 //       --from 2026-11-02   the kinds of day are looked for from this date   --json FILE   the numbers
+//       --eval FILE     this script's body first, with ctx (to look into something)
 //       --each FILE     one line a stop is added to FILE as it is done (to go on after a break: --skip N stops)
 // seen: the share of the time in which his head and a hand are in the free part of the picture with no wall, door, curtain
 // or other person before them (for a place or a door: that it is). in: frames inside something solid. gap, body: the least
@@ -20,9 +21,9 @@ import { launchBrowser, GPU_ARGS } from '../../../tools/browser.mjs';
 import { TOURS } from '../index.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const VAL = new Set(['--stops', '--secs', '--sheet', '--shots', '--size', '--from', '--json', '--each', '--skip', '--q', '--cols', '--eval']);
+const VAL = new Set(['--secs', '--sheet', '--shots', '--size', '--from', '--json', '--each', '--skip', '--q', '--cols', '--eval']);
 const opt = {}, ids = [];
-for (let i = 2; i < process.argv.length; i++) { const a = process.argv[i]; if (VAL.has(a)) opt[a.slice(2)] = process.argv[++i]; else if (a.startsWith('--')) opt[a.slice(2)] = true; else ids.push(a); }
+for (let i = 2; i < process.argv.length; i++) { const a = process.argv[i]; if (VAL.has(a)) opt[a.slice(2)] = process.argv[++i]; else if (a.startsWith('--')) opt[a.slice(2)] = true; else ids.push(a.split(':')); }
 const [w, h] = (opt.size || (opt.phone ? '270x480' : '480x270')).split('x').map(Number);
 const shots = opt.sheet ? (opt.shots || '1.2,5,10,17').split(',').map(Number) : [];
 const free = opt.phone ? { l: 0, r: 0, t: Math.round(h * 0.06), b: Math.round(h * 0.42) } : null;
@@ -39,10 +40,11 @@ await page.exposeFunction('__snap', async () => `data:image/png;base64,${(await 
 await page.waitForFunction(() => globalThis.__mikdashReady === true, null, { timeout: 500000, polling: 400 });
 console.log('booted');
 
-const only = opt.stops ? new Set(opt.stops.split(',').map((n) => +n - 1)) : null;
+if (opt.eval) console.log(await page.evaluate(`(async (ctx) => { ${fs.readFileSync(opt.eval, 'utf8')} })(globalThis.__mikdash)`));
 const all = [];
 let skip = +(opt.skip || 0);
-for (const def of TOURS.filter((d) => !ids.length || ids.includes(d.id))) {
+for (const def of TOURS.filter((d) => !ids.length || ids.some((x) => x[0] === d.id))) {
+  const some = ids.find((x) => x[0] === def.id)?.[1], only = some ? new Set(some.split(',').map((n) => +n - 1)) : null;
   const stops = (await def.load()).default, pics = [];
   console.log(`\n${def.id}`);
   for (let i = 0; i < stops.length; i++) {
@@ -53,9 +55,9 @@ for (const def of TOURS.filter((d) => !ids.length || ids.includes(d.id))) {
     let r;
     try { r = await run(); } catch (e) { console.log(`${i + 1} ${s.title.en}: ${e.message.slice(0, 600)}`); continue; }
     const pc = (x) => `${String(Math.round((100 * x) / Math.max(1, r.n))).padStart(3)}%`;
-    const line = `${String(i + 1).padStart(3)} ${s.title.en.slice(0, 28).padEnd(28)} ${(r.kind || '-').padEnd(6)} seen ${pc(r.seen)} head ${pc(r.head)} hand ${pc(r.hand)} frame ${pc(r.frame)}  in ${r.inside} gap ${r.gap.toFixed(2)} body ${r.body.toFixed(2)}  v ${r.v.toFixed(1)}@${(r.vAt || 0).toFixed(1)} w ${r.w.toFixed(0)}@${(r.wAt || 0).toFixed(1)} cuts ${r.cuts}  plan ${Math.round(r.stats.ms)} ms/${r.stats.plans}, slice ${Math.round(r.stats.sliceMax)}`;
+    const line = `${String(i + 1).padStart(3)} ${s.title.en.slice(0, 28).padEnd(28)} ${(r.kind || '-').padEnd(6)} seen ${pc(r.seen)} head ${pc(r.head)} hand ${pc(r.hand)} frame ${pc(r.frame)}  in ${r.inside} gap ${r.gap.toFixed(2)} body ${r.body.toFixed(2)}  v ${r.v.toFixed(1)}@${(r.vAt || 0).toFixed(1)} w ${r.w.toFixed(0)}@${(r.wAt || 0).toFixed(1)} cuts ${r.cuts}  plan ${Math.round(r.stats.ms)} ms/${r.stats.plans}, slice ${Math.round(r.stats.sliceMax)}, in flight ${Math.round(r.stats.sliceFly)}`;
     console.log(line);
-    if (r.kind === 'people') console.log(`      ${r.lead.join(' → ').slice(0, 300)}`);
+    if (r.kind === 'people') console.log(`      ${r.lead.join(' → ').slice(0, 300)}\n      of: ${r.who.join(', ')}`);
     if (r.seen < 0.95 * r.n) console.log(`      not seen: ${r.why.slice(0, 40).join(' ')}`);
     while (logs.length) console.log(`      ! ${logs.shift()}`);
     for (const x of r.shots) pics.push({ png: x.png, cap: `${i + 1} ${s.title.en} +${x.s.toFixed(0)}s` });
@@ -76,7 +78,7 @@ for (const def of TOURS.filter((d) => !ids.length || ids.includes(d.id))) {
         for (let i = 0; i < list.length; i++) { const im = new Image(); im.src = list[i].png; await im.decode(); const x = (i % cols) * w, y = Math.floor(i / cols) * (h + bar); g.drawImage(im, x, y); g.fillText(list[i].cap, x + 4, y + h + 12); }
         return c.toDataURL('image/jpeg', 0.85);
       }, { list: pics.slice(a, a + per), w, h, cols: +(opt.cols || shots.length) });
-      const f = path.join(opt.sheet, `${def.id}${only ? `-s${opt.stops.replace(/,/g, '_')}` : ''}${pics.length > per ? `-${no}` : ''}${opt.still ? '-still' : ''}${opt.phone ? '-phone' : ''}.jpg`);
+      const f = path.join(opt.sheet, `${def.id}${some ? `-s${some.replace(/,/g, '_')}` : ''}${pics.length > per ? `-${no}` : ''}${opt.still ? '-still' : ''}${opt.phone ? '-phone' : ''}.jpg`);
       fs.writeFileSync(f, Buffer.from(jpg.split(',')[1], 'base64'));
       console.log(`  ${f}`);
     }

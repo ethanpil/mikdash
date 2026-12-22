@@ -58,7 +58,8 @@ export function* planShot(S, sight, o) {
       const i = 3 * k + c, m = S.mates[k].length >= 2 ? 0.75 : 0.4;
       G[i] = S.group[4 * k + c] * m + S.chest[i] * (1 - m);
       const f = c === 0 ? S.focus.x : c === 1 ? S.focus.y : S.focus.z;
-      E[i] = f * 0.4 + G[i] * 0.6;
+      // (from above: towards the place of the rite, but never so far that he leaves the picture)
+      E[i] = G[i] + (f - G[i]) * 0.4 * Math.min(1, 9 / (hyp(S.focus.x - G[3 * k], S.focus.z - G[3 * k + 2]) + 1e-6));
       C[i] = S.low[k] ? S.chest[i] : S.head[i] * 0.42 + S.work[i] * 0.58;
     }
     const chest = smooth(S.chest, n, 3, 2.4, jump), g = smooth(G, n, 3, 3, jump), e = smooth(E, n, 3, 5, jump);
@@ -165,10 +166,17 @@ export function* planShot(S, sight, o) {
     const head = see(x, y, z, H[i], H[i + 1], H[i + 2]) && !across(k, x, y, z, H[i], H[i + 1], H[i + 2], id);
     const hand = see(x, y, z, W[i], W[i + 1], W[i + 2]) && !across(k, x, y, z, W[i], W[i + 1], W[i + 2], id);
     if (!head) c += 4.5;
+    // (his body too: a lying man is all body, and a post before a standing one is in the way)
+    if (!see(x, y, z, S.chest[i], S.chest[i + 1], S.chest[i + 2])) c += S.low[k] ? 2.5 : 1.2;
     if (!hand) c += act ? 4 : 2; else if (s < 2 && !S.low[k]) {
       // his own back between the camera and his hands
       const bx = S.chest[i], bz = S.chest[i + 2], dx = W[i] - x, dz = W[i + 2] - z, L2 = dx * dx + dz * dz || 1e-9, t = ((bx - x) * dx + (bz - z) * dz) / L2;
       if (t > 0 && t < 0.97 && hyp(x + dx * t - bx, z + dz * t - bz) < 0.17) c += act ? 1.5 : 0.4;
+    }
+    // some of the place round him, or he is only seen through a slit
+    if (s >= 1) {
+      const lx = z - S.chest[i + 2], lz = S.chest[i] - x, l = hyp(lx, lz) || 1, w = s === 1 ? 0.8 : s === 2 ? 1.5 : 2.4, Y = S.chest[i + 1] + 0.2;
+      for (const q of [-w, w]) { const X = S.chest[i] + (lx / l) * q, Z = S.chest[i + 2] + (lz / l) * q; if (!see(x, y, z, X, Y, Z)) c += s === 1 ? 0.35 : 0.7; }
     }
     if (s >= 2 && S.mates[k].length) {
       let hid = 0;
@@ -249,6 +257,67 @@ export function* planShot(S, sight, o) {
     return { dt: DT, m, pos, aim: aims, cut, seen, fov: o.fov, still: true, room };
   }
 
+  // ---------------- a place, a door, a crowd: one slow glide, chosen whole
+  if (!people) return yield* glide();
+  function* glide() {
+    const F = S.focus, R = S.radius, D = Math.max(dStand, 0.5), vista = S.kind === 'place' && dStand > 25, T = (n - 1) * step, m = Math.round(T / DT) + 1;
+    const fx = -Math.sin(azStand), fz = Math.cos(azStand), LOOKS = 9;
+    const way = (g, u, out) => {
+      const e = u * (1.35 - 0.35 * u); // (under way at once, slower towards the end)
+      if (vista) {
+        const f = g.f0 + (g.f1 - g.f0) * e, l = g.l0 + (g.l1 - g.l0) * e, h = g.u0 + (g.u1 - g.u0) * e;
+        out[0] = S.stand.x + fx * f - fz * l; out[1] = S.stand.y + h; out[2] = S.stand.z + fz * f + fx * l;
+      } else {
+        const az = azStand + (g.a0 + (g.a1 - g.a0) * e) * DEG, d = g.d0 + (g.d1 - g.d0) * e, el = (g.e0 + (g.e1 - g.e0) * e) * DEG;
+        out[0] = F.x + Math.sin(az) * Math.cos(el) * d; out[1] = F.y + Math.sin(el) * d; out[2] = F.z - Math.cos(az) * Math.cos(el) * d;
+      }
+      if (o.from) { const w = (1 - u) ** 3; out[0] += (o.from.pos.x - g.o[0]) * w; out[1] += (o.from.pos.y - g.o[1]) * w; out[2] += (o.from.pos.z - g.o[2]) * w; }
+      return out;
+    };
+    const list = [], slow = Math.min(1, T / 20);
+    if (vista) {
+      const run = Math.min(0.22 * D, 24) * slow;
+      for (const f0 of [-6, 0, 6]) for (const l0 of [-10, -5, 0, 5, 10]) for (const u0 of room ? [1.7, 2.4, 3.4] : [2, 4, 7, 11, 16]) for (const dl of [-6, 6]) for (const k of [0.4, 0.7, 1]) {
+        list.push({ f0, f1: f0 + run, l0, l1: l0 + dl * slow, u0, u1: Math.max(1.8, u0 * k), c: 0.3 * Math.abs(Math.log(u0 / (room ? 2.4 : 10))) + 0.03 * Math.abs(l0 + dl / 2) + (k === 1 ? 0.1 : 0) + (k === 0.4 ? 0.05 : 0) });
+      }
+    } else {
+      const d0 = clamp(scale * fit(2.3 * R, 2.3 * R), 1.6, Math.max(2.4, D * 1.25));
+      for (const a0 of [-62, -46, -32, -20, -8, 8, 20, 32, 46, 62]) for (const da of [-20, -11, 11, 20]) for (const q of [0.62, 0.8, 1, 1.3, 1.7]) for (const e0 of [-20, -8, 2, 12, 24, 38]) for (const de of [0, -9]) {
+        list.push({ a0, a1: a0 + da * slow, d0: d0 * q * 1.12, d1: d0 * q * 0.92, e0, e1: e0 + de * slow, c: 0.5 * ((a0 + da / 2) / 45) ** 2 + 2 * Math.log(q) ** 2 + 0.5 * ((e0 + de / 2 - (room ? 4 : 10)) / 22) ** 2 + (Math.abs(da) < 15 ? 0 : 0.08) });
+      }
+    }
+    if (o.from) for (const g of list) { const P = way({ ...g, o: [0, 0, 0] }, 0, [0, 0, 0]); g.o = [0, 0, 0]; const back = o.from; o.from = null; way(g, 0, P); o.from = back; g.o = P; g.c += 0.12 * hyp(P[0] - back.pos.x, P[1] - back.pos.y, P[2] - back.pos.z); }
+    list.sort((a, b) => a.c - b.c);
+    const p = [0, 0, 0], q = [0, 0, 0];
+    let best = null, bc = Infinity, looked = 0;
+    for (const g of list) {
+      if (g.c >= bc || looked > 420) break;
+      looked++;
+      let c = g.c;
+      for (let j = 0; j < LOOKS && c < bc; j++) {
+        const u = j / (LOOKS - 1);
+        way(g, u, p);
+        c += full(Math.round(u * (n - 1)), p[0], p[1], p[2], 2) / LOOKS * 1.6;
+        if (nearest(Math.round(u * (n - 1)), p[0], p[1], p[2]) < 1) c += 0.5;
+        if (sun) { const L = hyp(F.x - p[0], F.y - p[1], F.z - p[2]), a = Math.acos(clamp(((F.x - p[0]) * sun.x + (F.y - p[1]) * sun.y + (F.z - p[2]) * sun.z) / L, -1, 1)) / DEG; if (a < 25) c += 0.12 * (1 - a / 25); }
+        if (j && c < bc && !sight.clear(q[0], q[1], q[2], p[0], p[1], p[2], 0)) c = Infinity;
+        q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
+      }
+      if (c < bc) { bc = c; best = g; }
+      if (!(looked % 2)) yield;
+    }
+    const pos = new Float32Array(3 * m), aims = new Float32Array(3 * m), cut = new Uint8Array(m);
+    let still = null;
+    if (!best) { still = o.from?.pos || fallback(0); }
+    for (let j = 0; j < m; j++) {
+      if (best) way(best, j / (m - 1), p); else { p[0] = still.x; p[1] = still.y; p[2] = still.z; }
+      pos.set(p, 3 * j);
+      aims[3 * j] = F.x; aims[3 * j + 1] = F.y; aims[3 * j + 2] = F.z;
+      if (o.from?.aim) { const w = Math.max(0, 1 - (j * DT) / 5) ** 2; aims[3 * j] += (o.from.aim.x - F.x) * w; aims[3 * j + 1] += (o.from.aim.y - F.y) * w; aims[3 * j + 2] += (o.from.aim.z - F.z) * w; }
+    }
+    return { dt: DT, m, pos, aim: aims, cut, seen: new Float32Array(n).fill(1), fov: o.fov, room };
+  }
+
   // ---------------- the chain of places
   const chain = [], extra = new Map();
   function* weigh() {
@@ -263,15 +332,33 @@ export function* planShot(S, sight, o) {
         const f = full(k, p.x, p.y, p.z, p.s);
         if (!(looked % 5)) yield;
         if (f === Infinity) continue;
-        p.c += f;
+        p.c += f; p.full = f;
         good.push(p);
         if (f < 1.5) open++;
+      }
+      // (men stand close round him: looked for more finely, from nearer and higher, between their shoulders)
+      if (people && !good.some((p) => p.full < 1.5)) {
+        let looks = 0;
+        for (const p of between(k)) {
+          if (looks++ > 160 || good.filter((q) => q.full < 1.5).length > 6) break;
+          p.full = full(k, p.x, p.y, p.z, p.s);
+          if (!(looks % 5)) yield;
+          if (p.full < Infinity) { p.c += p.full; good.push(p); }
+        }
       }
       if (!good.length) good.push(fallback(k));
       good.sort((a, b) => a.c - b.c);
       good.length = Math.min(good.length, TAKE + 8);
       chain[q] = good;
     }
+  }
+  function between(k) {
+    const out = [], i = 3 * k, B = base[1], d1 = dist(k, 1);
+    for (const q of [0.55, 0.75, 1, 1.35, 1.8]) for (const el of [8, 16, 26, 38, 50, 62]) for (let a = 0; a < 32; a++) {
+      const d = d1 * q, az = (a / 32) * 2 * Math.PI, ce = Math.cos(el * DEG) * d, x = B[i] + Math.sin(az) * ce, y = B[i + 1] + Math.sin(el * DEG) * d, z = B[i + 2] - Math.cos(az) * ce, c = cheap(k, x, y, z, 1);
+      if (c < Infinity) out.push({ x, y, z, s: 1, c: c + 0.5 * Math.abs(Math.log(q)), k });
+    }
+    return out.sort((a, b) => a.c - b.c);
   }
   /** everything is blocked: over the heads, or close to the man himself, from wherever there is air */
   function fallback(k) {
@@ -295,7 +382,7 @@ export function* planShot(S, sight, o) {
     let hop = 0;
     for (let k = ka + 1; k <= kb; k++) hop |= jump[k];
     const top = first ? 9.5 : 4.6;
-    let c = v > top || w > 34 ? Infinity : (first ? (v / 7) ** 2 : 0.7 * Math.max(0, v - 1.3) ** 2) + (w / 22) ** 2 + (Math.abs(a.s - b.s) ? 0.12 : 0);
+    let c = hop || v > top || w > 34 ? Infinity : (first ? (v / 7) ** 2 : 0.7 * Math.max(0, v - 1.3) ** 2) + (w / 22) ** 2 + (Math.abs(a.s - b.s) ? 0.12 : 0);
     if (c < Infinity && !linked(a, b, ka)) c = Infinity;
     // a cut has to change the picture, or it looks like a slip
     const other = w * SPAN > 32 || Math.abs(a.s - b.s) >= 1 || hop;
@@ -351,7 +438,7 @@ export function* planShot(S, sight, o) {
   // ---------------- the chain drawn as one way
   const m = Math.round(((n - 1) * step) / DT) + 1;
   const at = (a, t, c) => { const i = Math.min(n - 2, Math.floor(t)), f = t - i; return a[3 * i + c] * (1 - f) + a[3 * i + 3 + c] * f; };
-  function* draw(way) {
+  function* draw(way, sway) {
     const pos = new Float64Array(3 * m), am = new Float64Array(3 * m), cut = new Uint8Array(m);
     // when each cut falls: at the subject's own jump, else half way between the two places
     const cuts = way.map((p, q) => { if (!q || !p.cutIn) return null; for (let k = (q - 1) * KEY + 1; k <= q * KEY; k++) if (jump[k]) return k * step; return (q - 0.5) * SPAN; });
@@ -362,7 +449,8 @@ export function* planShot(S, sight, o) {
       const ct = cuts[q + 1];
       if (ct != null) { if (t < ct - 1e-6) b = a; else { a = b; if (t - DT < ct - 1e-6) cut[j] = 1; } }
       if (a === b) f = 0;
-      const az = a.az + turn(b.az, a.az) * f, d = a.d + (b.d - a.d) * f, y = a.y + (b.y - a.y) * f;
+      // (never quite at rest: a slow arc of a few degrees, and a little nearer)
+      const az = a.az + turn(b.az, a.az) * f + sway * 6 * DEG * Math.sin((t * 2 * Math.PI) / 26), d = (a.d + (b.d - a.d) * f) * (1 - sway * 0.07 * Math.sin((t * Math.PI) / 26)), y = a.y + (b.y - a.y) * f;
       const v = [0, 0, 0];
       for (let c = 0; c < 3; c++) { v[c] = at(base[a.s], k, c) * (1 - f) + at(base[b.s], k, c) * f; am[3 * j + c] = at(aim[a.s], k, c) * (1 - f) + at(aim[b.s], k, c) * f; }
       pos[3 * j] = v[0] + Math.sin(az) * d; pos[3 * j + 1] = v[1] + y; pos[3 * j + 2] = v[2] - Math.cos(az) * d;
@@ -370,12 +458,12 @@ export function* planShot(S, sight, o) {
     if (o.from) { pos[0] = o.from.pos.x; pos[1] = o.from.pos.y; pos[2] = o.from.pos.z; if (o.from.aim) { am[0] = o.from.aim.x; am[1] = o.from.aim.y; am[2] = o.from.aim.z; } }
     let p = pos;
     const w = { x: 0, y: 0, z: 0 };
-    for (let it = 0; it < 5; it++) {
-      p = smooth(p, m, 3, it ? 1.6 : 3.2, cut);
+    for (let it = 0; it < 6; it++) {
+      p = smooth(p, m, 3, it === 5 ? 0.7 : it ? 1.6 : 3.2, cut);
       if (o.from) for (let c = 0; c < 3; c++) p[c] = pos[c];
       for (let j = o.from ? 1 : 0; j < m; j++) {
         const i = 3 * j, d = sight.gap(p[i], p[i + 1], p[i + 2]);
-        if (d < 0.42) { sight.away(p[i], p[i + 1], p[i + 2], w); const u = 0.46 - d; p[i] += w.x * u; p[i + 1] += w.y * u; p[i + 2] += w.z * u; }
+        if (d < (it === 5 ? 0.3 : 0.44)) { sight.away(p[i], p[i + 1], p[i + 2], w); const u = (it === 5 ? 0.32 : 0.48) - d; p[i] += w.x * u; p[i + 1] += w.y * u; p[i + 2] += w.z * u; }
         // and off the people it passes
         if (people) {
           const B = bodies(Math.min(n - 1, Math.round((j * DT) / step)));
@@ -400,7 +488,7 @@ export function* planShot(S, sight, o) {
   let done = null, seen = null;
   for (let round = 0; round < 3; round++) {
     const way = yield* best();
-    const line = yield* draw(way);
+    const line = yield* draw(way, 1 - round / 2);
     const s = new Float32Array(n).fill(1);
     let sum = 0, bad = 0;
     for (let k = 0; k < n; k++) {
