@@ -21,7 +21,7 @@ export const handPose = (pose, phase, tz) => (pose === 'bow' && PART(phase) ? (t
  */
 /** gestures of the hands: played at a man's own pace */
 export const isGesture = (pose) => GESTURE.has(pose);
-const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_pan', 'strike', 'lay_heavy', 'toss_heavy', 'give', 'give_limb', 'give_limbs', 'give_out', ...['down', 'table'].flatMap((w) => ['', '_pan', '_kaf', '_limb', '_limbs'].map((s) => `reach_${w}${s}`))]);
+const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_high', 'pour_pan', 'strike', 'lay_heavy', 'toss_heavy', 'give', 'give_limb', 'give_limbs', 'give_out', ...['down', 'table'].flatMap((w) => ['', '_pan', '_kaf', '_limb', '_limbs'].map((s) => `reach_${w}${s}`))]);
 export function gesturePhase(pose, a, b, elMin, dMin) {
   const even = a + (b - a) * (dMin > 1e-9 ? clamp(elMin / dMin) : 1);
   if (!GESTURE.has(pose)) return even;
@@ -54,7 +54,7 @@ const DISH = { entrails_bazach: 'bowl', solet: 'bowl', chavitin: 'machavat', mar
 export const dishLeft = (prop) => DISH[baseProp(prop)] || null;
 /** what a vessel of the service holds, by the vessel (mizrak: from the receiving on), and how full */
 const HOLDS = { mizrak_gold: ['blood', 0.8, 0], mizrak_silver: ['blood', 0.8, 0], wine_jug: ['wine', 0.85, 0], oil_flask: ['oil', 0.8, 0.45] };
-const EMPTIES = /^(throw|pour|pour_low|pour_out)$/, CAST = /^(toss|toss_limb|toss_dish)$/;
+const EMPTIES = /^(throw|pour|pour_low|pour_out|pour_high)$/, CAST = /^(toss|toss_limb|toss_dish)$/;
 
 /** where a cast or a pouring of a man at [X, Y, Z] facing h lands: on the altar's face when it is before him, else below */
 function landsAt(alt, pos, h, cast) {

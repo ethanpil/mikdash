@@ -2,11 +2,11 @@
 // going home with the offering in its hide. The hours are the events' own (src/data/schedule-festivals.js: seasonal hours);
 // what a stop tells of begins a few seconds after its `t`. The meal at night is in the city: told as out of sight.
 export default [
-  { event: 'ep-two-loaves', t: 'd3.998', stay: 22, act: 'pose:carry_arms', at: [248.5, 447, 0], look: [250, 478.4, 19.5],
+  { event: 'ep-two-loaves', t: 'd3.998', stay: 22, act: 'pose:carry_arms', at: [242, 481.4, 20], look: [249.5, 478.8, 20.6],
     title: { en: 'Two loaves on a roof', he: 'שתי חלות על הגג' },
     text: { en: 'It is the morning before Pesach. Two loaves of bread lie on the roof of the colonnade where everyone on the Mount can see them. While both are there, people still eat bread. Now one is taken down: stop eating, but do not burn it yet.', he: 'בוקר ערב פסח. שתי חלות מונחות על גג האיצטבא, במקום שכל העולים להר הבית רואים אותן. כל זמן ששתיהן מונחות אוכלים חמץ. עכשיו ניטלה אחת: אין אוכלים, ועדיין אין שורפים.' },
     sources: ['Pesachim 1:4–5', 'Pesachim 13b'] },
-  { event: 'ep-two-loaves', t: 'd4.998', stay: 22, act: 'pose:carry_arms', at: [248.5, 447, 0], look: [250, 478.4, 19.5],
+  { event: 'ep-two-loaves', t: 'd4.998', stay: 22, act: 'pose:carry_arms', at: [247.6, 481.6, 20], look: [253.4, 479, 20.6],
     title: { en: 'Burn it now', he: 'עכשיו שורפים' },
     text: { en: 'An hour later the second loaf goes too. It is a signal a whole city can read without a word. All over Jerusalem people light a fire and burn the last of their bread.', he: 'שעה אחר כך ניטלת גם השנייה. זהו סימן שכל העיר מבינה בלי מילים. בכל ירושלים מדליקים אש ושורפים את החמץ האחרון.' },
     sources: ['Pesachim 1:5'] },
@@ -14,7 +14,7 @@ export default [
     title: { en: 'An hour early', he: 'מקדימים בשעה' },
     text: { en: 'The afternoon lamb is offered an hour earlier than on any other day, to leave time for what is coming. When the eve of Pesach falls on a Friday it is earlier still.', he: 'את תמיד של בין הערביים מקריבים היום שעה מוקדם מן הרגיל, כדי שיישאר זמן למה שעומד לבוא. כשערב פסח חל בערב שבת מקדימים עוד יותר.' },
     sources: ['Pesachim 5:1'] },
-  { event: 'ep-group-1', t: 'd8.7314', stay: 30, act: 'pose:blow_trumpet', at: [229.5, 339.5, 16], look: [246, 325, 17],
+  { event: 'ep-group-1', t: 'd8.7314', stay: 30, act: 'pose:blow_trumpet', at: [234.6, 309.4, 16], look: [241, 318, 18],
     title: { en: 'The gates close', he: 'נעלו את הדלתות' },
     text: { en: 'They come in three groups, for the Torah calls them “assembly, congregation, Israel”. Men stream in with their lambs until the courtyard is full. Then the gates are shut and the trumpets sound: a long note, a broken one, a long one.', he: 'הפסח נשחט בשלוש כיתות, שנאמר ״קהל עדת ישראל״. האנשים נכנסים עם כבשיהם עד שהעזרה מתמלאת. אז נועלים את הדלתות ותוקעים בחצוצרות: תקיעה, תרועה ותקיעה.' },
     sources: ['Pesachim 5:5', 'Shemot 12:6', 'Pesachim 64b'] },
@@ -30,7 +30,7 @@ export default [
     title: { en: 'Hallel over and over', he: 'גמרו, שנו' },
     text: { en: 'All this time the Levites sing Hallel, the psalms of thanks, and a flute plays before the altar. If they finish and the people are not ready, they sing it again. They never once needed a third time.', he: 'כל אותו זמן קוראים הלויים את ההלל, והחליל מכה לפני המזבח. גמרו את ההלל ועדיין לא סיימו לשחוט, קוראים אותו שוב. ומעולם לא הגיעו לפעם שלישית.' },
     sources: ['Pesachim 5:7', 'Arachin 2:3'] },
-  { event: 'ep-group-1', t: 'd8.8592', stay: 26, act: 'pose:staff_flay', at: [234.6, 378.4, 16], look: [240.2, 377.4, 18.6],
+  { event: 'ep-group-1', t: 'd8.8523', stay: 28, act: 'pose:staff_flay', at: [234.6, 378.4, 16], look: [240.2, 377.6, 18.4],
     title: { en: 'No hook left', he: 'אין מקום לתלות' },
     text: { en: 'Iron hooks are fixed in the walls and pillars, but there are never enough. So two men lay a smooth stick across their shoulders, hang the lamb between them, and prepare it standing. Not one of its bones may be broken.', he: 'אונקליות של ברזל קבועות בכותלים ובעמודים, אבל לכולם אין מקום. לכן מניחים שני אנשים מקל דק וחלק על כתפיהם, תולים עליו את הכבש ביניהם ומפשיטים. ועצם לא ישברו בו.' },
     sources: ['Pesachim 5:9', 'Shemot 12:46'] },

@@ -2407,16 +2407,16 @@ const Z2X = () => new Matrix4().makeBasis(V(0, 0, -1), V(0, 1, 0), V(1, 0, 0)); 
 // the 'palm' grip of a heavy part (clips.js carry_heavy at scale 1, 'man' rig): the right palm's anchor posed once, the
 // part's frame turned so that it lies level whatever the hand's own rotation (rot = (hand · fist→hand)⁻¹, as the basket's
 // rims), its origin on the palms' line at his middle, 2.2 cm above the anchor (the palm's surface over the fist centre)
-let _heavyGrip = null;
-function heavyGrip() {
-  if (_heavyGrip) return _heavyGrip;
+/** the 'palm' grip that seats a thing level on both palms of a pose (its fn): y = its origin over the palm's surface */
+function levelGrip(fn, y = 0.022) {
   const rig = getRig('man'), P = new PoseBuilder(rig);
-  P.reset(); BULL_CLIPS.carry_heavy.fn(P, rig, 0);
+  P.reset(); fn(P, rig, 0);
   const q = P.worldQ('hand_r'), a = P.worldPos('hand_r').add(gripOffset(rig, 'r').applyQuaternion(q));
   const rot = M_R.clone().invert().multiply(new Matrix4().makeRotationFromQuaternion(q).invert());
-  _heavyGrip = { grip: [a.x, -0.022, 0], rot };
-  return _heavyGrip;
+  return { grip: [a.x, -y, 0], rot };
 }
+let _heavyGrip = null;
+const heavyGrip = () => (_heavyGrip ||= levelGrip(BULL_CLIPS.carry_heavy.fn));
 const HEAVY_GRIPS = { get palm() { return heavyGrip(); }, free: { rot: ID(), pos: [0, 0, 0] } };
 
 /** the bull as it lies bound for the slaughter and the flaying (animal-clips 'bound', phase 0), its skinning matrices */
@@ -3045,4 +3045,4 @@ export const PROP_NAMES = Object.keys(PROPS).filter((k) => k[0] !== '_');   // (
 export const _bedding = { sleeperField, coverHeights, sampleH, COVER };
 export { Color, Quaternion };
 /** what festival-props.js builds its things from */
-export const PROP_KIT = { S, vessel, rod, rodY, curve, sg, eul, PALM, ID };
+export const PROP_KIT = { S, vessel, rod, rodY, curve, sg, eul, PALM, ID, levelGrip };

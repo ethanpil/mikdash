@@ -283,9 +283,9 @@ const BEASTS = {
   pigeon: [['pigeon', null]], turtledove: [['turtledove', null]],
 };
 /** the parts of a prepared animal; false when the library lacks one of its groups */
-export function useBeast(B, kind) {
+export function useBeast(B, kind, each = null) {   // each(name, from): after a part's vertices from `from` on were added
   const sets = BEASTS[kind], names = Object.keys(B.lib || {});
   if (!sets?.every(([p]) => names.some((n) => n.startsWith(`${p}_`)))) return false;
-  for (const [p, not] of sets) for (const n of names) if (n.startsWith(`${p}_`) && !not?.test(n)) usePart(B, n);
+  for (const [p, not] of sets) for (const n of names) if (n.startsWith(`${p}_`) && !not?.test(n)) { const from = B.count; usePart(B, n); each?.(n, from); }
   return true;
 }

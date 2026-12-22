@@ -177,6 +177,7 @@ export const RELEASE = {
   pour: { at: [0.4, 0.66], kind: 'pour', fall: [0.05, 0.32] },
   pour_low: { at: [0.4, 0.62], kind: 'pour', fall: [0.05, 0.3] },
   pour_out: { at: [0.4, 0.62], kind: 'pour', fall: [0.05, 0.35] },
+  pour_high: { at: [0.4, 0.62], kind: 'pour', fall: [0.02, 0.1] },
   throw: { at: [0.445, 0.5], kind: 'throw', fall: [1.5, 0.35] },
   // the other way: what runs into the vessel from the prop's point (the lamb's neck), its level rising (f0 < f1)
   receive: { at: [0.1, 0.86], kind: 'fill' },

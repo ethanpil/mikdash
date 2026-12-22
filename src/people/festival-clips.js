@@ -29,7 +29,7 @@ export const STAFF_PAIR = { apart: 1.22, side: 0.17, y: 1.405 };
 /** where a load lies on the forearms (m, figure frame, scale 1) and how far the waving carries it (scenes place it) */
 export const ARMS_LOAD = { y: 0.9, z: -0.4, fwd: 0.1, up: 0.11 };
 /** the hand mill and the pierced pipe before a kneeling man (m) */
-export const MILL = { z: -0.52, r: 0.12, y: 0.36 };
+export const MILL = { z: -0.46, r: 0.1, y: 0.375 };
 export const PIPE = { x: 0.1, y: 0.42, z: -0.5, r: 0.055 };
 export const wavePhase = (ph) => ({ fwd: ph < 0.5 ? sin(ph * 2 * TAU) : 0, up: ph >= 0.5 ? sin((ph - 0.5) * 2 * TAU) : 0 });
 
@@ -180,14 +180,24 @@ export function festivalClips({ stance, armHang, fist, openHand, walkBody, breat
         openHand(P, 'l', V(-0.16 * k, 0.5 * k, -0.2 * k), V(0, 0.2, -1), V(0, -1, -0.35), { curl: 22, elbow: [0.5, -0.5, 1] });
       },
     },
+    pour_high: {                               // a jug or bowl tipped into a vessel another man holds before him (its rim ≈ 1.13 m)
+      frames: 40, loop: false, rate: 1 / 5, grip: 'pour', hand: 'r',
+      fn(P, r, ph) {
+        const k = r.dims.H / 1.67, D = Math.PI / 180;
+        const up = smooth(0, 0.28, ph) * (1 - smooth(0.78, 1, ph)), a = 74 * D * smooth(0.32, 0.5, ph) * (1 - smooth(0.62, 0.76, ph));
+        stance(P, r, { lean: -4 * up, chest: -3 * up, neck: 2 * up, head: -10 * up });
+        fist(P, r, 'r', V(0.17 * k, r.dims.H * 0.58, -0.28 * k).lerp(V(0.06 * k, 1.46 * k, -0.47 * k), up), V(0, -sin(a), -cos(a)), V(0.12, -cos(a), sin(a)), { elbow: [0.9, -0.5, 0.3] });
+        armHang(P, 'l', { flex: 6 + 6 * up, elbow: 16 + 8 * up });
+      },
+    },
     grind: {
       frames: 32, loop: true, rate: 0.55,
       fn(P, r, ph) {
         const k = r.dims.H / 1.67, a = ph * TAU, x = MILL.r * cos(a), z = MILL.z + MILL.r * sin(a);
-        kneelWork(P, r, -17 - 4 * -sin(a), -16);
+        kneelWork(P, r, -25 + 6 * sin(a), -8);
         P.rot('chest', -10, -5 * cos(a), 0);
         fist(P, r, 'r', V(x * k, (MILL.y + 0.045) * k, z * k), UP, V(-0.6, 0, -1), { elbow: [0.8, -0.5, 0.4] });
-        fist(P, r, 'l', V(x * k, (MILL.y + 0.115) * k, z * k), UP, V(0.6, 0, -1), { elbow: [0.8, -0.5, 0.4] });
+        fist(P, r, 'l', V(x * k, (MILL.y + 0.1) * k, z * k), UP, V(0.6, 0, -1), { elbow: [0.8, -0.5, 0.4] });
       },
     },
     turn_pipe: {

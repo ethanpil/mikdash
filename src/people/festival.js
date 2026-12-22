@@ -11,7 +11,7 @@ export function addFestivalPeople(ctx) {
   if (!clips) {
     clips = festivalClips(CLIP_KIT);
     Object.assign(SERVICE_CLIPS, clips); Object.assign(HUMAN_CLIPS, clips);   // (a rig baked from now on has them too)
-    Object.assign(PROPS, festivalProps({ ...PROP_KIT, PROPS }));
+    Object.assign(PROPS, festivalProps({ ...PROP_KIT, PROPS, clips }));
   }
   ctx?.people?.system?.atlas?.extend(['man', 'elder'], clips);
 }

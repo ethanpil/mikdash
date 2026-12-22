@@ -134,7 +134,7 @@ function planWave(e) {
   const helper = (t0, start, h, prop, to, tPour, seed) => {
     const at = ahead(vat, h, -0.6, 0, Z), s = S16(t0, start, h, 'helper').walkAt(tPour - 0.3, [ahead(at, h, -0.9, 0.2, Z), at], { speed: 0.8, pose: 'carry_walk', props: [prop, null], wait: { pose: 'stand', heading: h, props: [prop, null] } });
     s.until(tPour, { pose: 'stand', heading: h, props: [prop, null] });
-    s.once('pour_out', { heading: h, tempo: 0.8, props: [landing(to, vat[0], vat[1], vat[2]), null] });
+    s.once('pour_high', { heading: h, tempo: 0.8, props: [landing(to, vat[0], vat[1], vat[2]), null] });
     const left = to.split('>')[1] === '0' ? `${prop.split(':')[0]}:none` : prop.split('/')[0] + '/' + to.split('>')[1];
     s.until(tPour + 0.9, { pose: 'stand', heading: h, props: [left, null] });
     s.walk([ahead(at, h, -2.2, 0.9, Z)], { speed: 0.7, pose: 'walk', props: [left, null] });

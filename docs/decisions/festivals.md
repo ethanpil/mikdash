@@ -502,11 +502,18 @@ time such a scene loads (`AnimAtlas.extend`): an ordinary day bakes and builds n
 | `fest-table-shown` | Four kohanim bring the table with its loaves to the opening of the Ulam, on poles on their shoulders, and hold it up. | Chagigah 26b; poles: Shemot 25:27–28 | The hour, the day, the number of men, that poles were used, how far it was brought |
 | `omer-brought`, `omer-prepared` | Three men with three baskets, the ears poured out, three beat them with reeds; the pierced pipe turned over a fire, the grain spread in the wind, the hand mill, the sifting; torches. | Menachot 10:1–4, 66a–b; TuM 7:11–12 | The place, between the altar and the platform; the number of workers; thirteen sieves are thirteen fillings of the mill with ten sieves waiting beside the sifters |
 | `omer-waving`, `omer-handful` | Oil and frankincense on the flour, the waving with both hands under the vessel, near the SW corner, the handful, salt on the altar's top (Menachot 21b), the fire; ten kohanim eat what is left. | Menachot 10:4, 61a–62a; TuM 7:12 | What is left is eaten as small loaves, at once |
-| `shavuot-loaves` | The two loaves, then two living lambs on the waver's forearms with the loaves on them; later the loaves with a breast and a thigh of each. | Menachot 5:6; TuM 8:11 | He stands east of the altar (as other wavings); two men lift the lambs to him; he waves both lambs at once (TuM allows one by one); loaves put on them |
+| `shavuot-loaves` | The two loaves, then two living lambs on the waver's forearms with the loaves on them; later the loaves with a breast and a thigh of each. | Menachot 5:6; TuM 8:11 | He stands east of the altar (as other wavings); the two who led the lambs take them on their forearms and lay them on his, two more lay the loaves on, take them off and hold them between the wavings; he waves both lambs at once (TuM allows one by one); loaves put on them |
 | `shavuot-bread-animals` | A bull, a ram, seven lambs and a goat of the bread, with the musaf's own staging. | TuM 8:1 | A musaf round holds one ram: the second is not shown. The two lambs' own slaughter is not shown |
 | `shavuot-loaves-divided` | The High Priest takes one loaf; pieces of the other are given out one by one, sixteen men for the twenty-four watches. | TuM 8:11; Sukkah 5:7 | The place |
 | `shavuot-bikkurim` | The ox with gilded horns and an olive wreath, a flute, three companies of six, baskets of willow (doves tied to the sides), silver and gold; officers come out; each lifts his basket to his shoulder. | Bikkurim 3:2–8; Rambam Bikkurim 4:16–17 | They come from the southern gates; numbers; the ox stays on the Mount |
 | `shavuot-bikkurim-court` | Levites sing Psalm 30; eight men stand with the basket on the shoulder, take it down, and wave it with the kohen's hands beneath; set beside the altar, bow, go out. | Bikkurim 3:4–6; Rambam Bikkurim 3:10–14 | The declaration is not heard, only told; where in the court they stand |
+
+Built on the way: `pour_high` (a jug or bowl tipped into a vessel another man holds before him; `pour_out` pours at the height of
+a ledge, which here ran under the vessel); the miller's hands follow the peg (`MILL`, the arms' reach decides it); the ox before
+the first fruits is the prepared bull with its horn vertices made gold and the wreath merged in from the procedural build
+(`animals.js` `crown`, `B.wreath`). The two loaves are looked at from the roof itself: from the court of the Mount, 8 m below,
+they are dots. The families of the western rings come in south of the rings and those who carry a lamb away go by the north, so
+that nobody walks through anybody.
 
 Not staged, and told as out of sight or not told: the reaping in the field, the market of new grain, the seder in the city,
 the craftsmen in the streets, the baking of the two loaves on the eve, the shabbat-only waiting of the three companies on

@@ -39,7 +39,7 @@ export default [
     title: { en: 'The judges are teaching', he: 'הסנהדרין יושבת בחיל' },
     text: { en: 'On a festival the great court does not judge. Its members sit on the terrace outside the wall and teach whoever comes. In a year when thousands are in the city, anyone may ask the wisest men in Israel a question.', he: 'ביום טוב אין הסנהדרין דנה. חבריה יושבים בחיל, מחוץ לחומה, ומלמדים את כל הבא. העיר מלאה באלפי עולים, וכל אדם יכול לשאול שאלה את חכמי ישראל.' },
     sources: ['Sanhedrin 88b'] },
-  { event: 'fest-table-shown', t: 'd5.0294', stay: 32, act: 'cue:fest-table', at: [186.5, 335, 18.5], look: [171, 330.6, 25],
+  { event: 'fest-table-shown', t: 'd5.0294', stay: 32, act: 'cue:fest-table', at: [178.6, 333.6, 22], look: [170.5, 330.9, 25],
     title: { en: '“See how dear you are”', he: '״ראו חיבתכם״' },
     text: { en: 'The people may not enter the Sanctuary, so the priests lift the golden table and show them the bread on it. “See how dear you are to God,” they say. The loaves are changed once a week, and when they are taken away they are as fresh as when they were set out.', he: 'העם אינו נכנס להיכל, ולכן מגביהים הכהנים את שולחן הזהב ומראים לעולי הרגל את לחם הפנים. ״ראו חיבתכם לפני המקום,״ הם אומרים. את הלחם מחליפים פעם בשבוע, וסילוקו כסידורו: הוא יוצא טרי כשם שנכנס.' },
     sources: ['Chagigah 26b', 'Menachot 11:7'] },

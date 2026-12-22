@@ -16,7 +16,7 @@ const rnd = (i, k = 0) => { const s = Math.sin(i * 91.7 + k * 47.31 + 3.1) * 913
 export const TEFACH = AMAH / 6, ETZBA = AMAH / 24;
 const circle = (R, y, n = 25) => Array.from({ length: n }, (_, i) => V(Math.cos((i / (n - 1)) * TAU) * R, y, Math.sin((i / (n - 1)) * TAU) * R));
 
-export function festivalProps({ S, vessel, rod, rodY, curve, sg, eul, PALM, ID, PROPS }) {
+export function festivalProps({ S, vessel, rod, rodY, curve, sg, eul, ID, PROPS, levelGrip, clips }) {
   // what else a vessel may hold here, and what its poses let go of
   CONTENTS.barley = { h: 0.32, color: '#c9a55c', rough: 0.9, drop: 0.0042, n: 46 };
   CONTENTS.ears = { h: 0.55, color: '#cba95c', rough: 0.9, drop: 0.0085, n: 60 };
@@ -33,7 +33,7 @@ export function festivalProps({ S, vessel, rod, rodY, curve, sg, eul, PALM, ID, 
   const flat = (B, color) => B.set({ color, rough: 0.6, metal: 0, pat: PAT.NONE, cls: CLS.FIX, grp: 0 });
   const rimFist = (r, y) => ({ grip: [r, y, 0], rot: eul(0, -90, 0) });
   // on both palms (clips carry_two / wave_pair): the right palm's grip, reaching over to the middle between the two
-  const TWO = { rot: PALM, grip: [0.13, -0.004, 0] };
+  const TWO = levelGrip(clips.carry_two.fn, 0.012);         // level on both palms, whatever the hands' own tilt
   const twoPose = { carry: 'carry_two', carry_walk: 'carry_two_walk', stand: 'carry_two', walk: 'carry_two_walk' };
   const onShoulder = { stand: 'carry_shoulder', walk: 'carry_shoulder_walk' };
   const basketGrips = (R, y) => ({

@@ -31,7 +31,7 @@ export default [
     title: { en: 'One lamb more', he: 'כבש אחד יותר' },
     text: { en: 'It is morning, the second day of Pesach. The offerings of the day are brought as yesterday: two bulls, a ram, seven lambs and a goat. But today there is one more lamb. It comes with the barley.', he: 'בוקר, יום שני של פסח. מקריבים את קרבנות היום כמו אתמול: שני פרים, איל, שבעה כבשים ושעיר. אבל היום יש עוד כבש אחד. הוא בא עם העומר.' },
     sources: ['Vayikra 23:12', 'Bamidbar 28:19–24', 'Rambam Temidin uMusafin 7:3'] },
-  { event: 'omer-waving', t: 'sunrise+173.25', stay: 20, act: 'pose:pour_out', at: [233.8, 340.4, 16], look: [237.9, 334.2, 18],
+  { event: 'omer-waving', t: 'sunrise+173.25', stay: 20, act: 'pose:pour_high', at: [233.8, 340.4, 16], look: [237.9, 334.2, 18],
     title: { en: 'Barley and oil', he: 'שמנו ולבונתו' },
     text: { en: 'A little oil is poured on the flour, and frankincense is laid on top. Nearly every flour offering is made of wheat. This one is barley, plain food, the first thing that ripens in the fields.', he: 'יוצקים על הקמח שמן ונותנים עליו לבונה. כמעט כל המנחות באות מן החיטים. זו באה מן השעורים, מאכל פשוט, הראשון שמבשיל בשדה.' },
     sources: ['Menachot 10:4', 'Sotah 2:1', 'Vayikra 23:13'] },

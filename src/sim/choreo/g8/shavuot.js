@@ -75,8 +75,8 @@ function planLoaves(e) {
   });
   // the bread, a loaf on each man's palms; laid on, taken off again, and laid on once more
   const bread = [0, 1].map((i) => {
-    // they wait before him on either side, step up to lay the loaf on, and step back
-    const at = [WAVE_AT[0] - 3.1 - i * 0.4, WAVE_AT[1] - 3.4 + i * 5.2, Z], lay = [WAVE_AT[0] - 1.75 - i * 0.55, WAVE_AT[1] - 1.05 + i * 2.2, Z], LO = { props: ['shtei_halechem', null] };
+    // they wait at his left, clear of the lambs' men, step up to lay the loaf on, and step back
+    const at = [WAVE_AT[0] - 3.1 + i * 2.1, WAVE_AT[1] - 3.4 - i, Z], lay = [WAVE_AT[0] - 1.75 + i * 1.2, WAVE_AT[1] - 1.05 - i * 0.8, Z], LO = { props: ['shtei_halechem', null] };
     const B = S16(e + 0.5 + i * 0.1, [235 + i * 0.9, 296 - i * 2, Z], 0, 'bread').walk([[236.4 + i * 0.4, 312, Z], at], { speed: 0.85, pose: 'carry_two_walk', ...LO });
     const F = { face: WAVE_AT }, on = (t) => { B.walkAt(t - 0.02, [lay], { speed: 0.5, pose: 'carry_two_walk', ...LO, wait: { pose: 'carry_two', ...F, ...LO } }); B.until(t, { pose: 'carry_two', ...F, ...LO }); B.act(0.03, { pose: 'carry_two', ...F }); B.walk([at], { speed: 0.4 }); };
     const off = (t) => { B.walkAt(t - 0.02, [lay], { speed: 0.5, wait: { pose: 'stand', ...F, sway: 5, seed: 30 + i } }); B.until(t, { pose: 'carry_two', ...F }); B.act(0.03, { pose: 'carry_two', ...F, ...LO }); B.walk([at], { speed: 0.4, pose: 'carry_two_walk', ...LO }); };
