@@ -24,7 +24,8 @@ uniform vec3 uGround;                // what a ray meets that falls past the sna
 uniform vec3 uKeyDir;                // toward the Sun or the Moon
 uniform vec3 uKey;                   // its light on a surface facing it (scene units)
 uniform float uKeyCos;               // 1 - cos of its disc's half width
-uniform int uFires;                  // fires: xyz from the camera, w flame radius; rgb candela x scene units
+uniform int uFires;                  // fires (the first uNear in the eye's room): xyz from the camera, w flame radius; rgb candela x scene units
+uniform int uNear;
 uniform vec4 uFireP[ ${MAX_FIRES} ];
 uniform vec3 uFireC[ ${MAX_FIRES} ];
 uniform int uPass;                   // sample number
@@ -152,43 +153,43 @@ vec3 cone( vec3 dir, float oneMinusCos, vec2 u ) {
 
 float lift( vec3 p ) { return 6e-4 + 2.5e-5 * length( p ); }  // off the surface: float and raster error, growing with distance
 
-// the light that reaches s straight from the Sun (or Moon) and from one fire, chosen by what each could give
-vec3 direct( Surf s, vec3 v, vec4 uKeyFire, vec4 u ) {
+// the light that reaches s straight from the Sun (or Moon) and from two fires: one of those in the eye's own room (or, out
+// of doors, in the open) and one of the rest, each chosen by what it could give if nothing stood in the way. Together, the
+// great fire on the altar would be chosen nearly always, also where walls hide it, and the lamps at hand hardly ever.
+vec3 direct( Surf s, vec3 v, vec4 kf, vec4 u, vec4 w ) {
   vec3 sum = vec3( 0.0 ), o = s.p + s.g * lift( s.p );
-  vec3 dirs[ 2 ], gain[ 2 ];
-  float far[ 2 ];
-  dirs[ 0 ] = cone( uKeyDir, uKeyCos, uKeyFire.xy );
-  gain[ 0 ] = uKey * brdf( s, v, dirs[ 0 ], 0.0 );
-  far[ 0 ] = 1e6;
-  dirs[ 1 ] = vec3( 0.0, 1.0, 0.0 ); gain[ 1 ] = vec3( 0.0 ); far[ 1 ] = 0.0;
-  float total = 0.0; int pick = -1; float share = 0.0, r = u.x;
-  for ( int i = 0; i < uFires; i ++ ) {
-    vec3 q = uFireP[ i ].xyz - s.p;
-    float d2 = dot( q, q ), rad = uFireP[ i ].w;
-    if ( dot( q, s.n ) < - rad ) continue;
-    float w = max( uFireC[ i ].r, max( uFireC[ i ].g, uFireC[ i ].b ) ) / max( d2, rad * rad );
-    total += w;
-    float take = w / total;
-    if ( r < take ) { pick = i; share = w; r /= take; } else r = ( r - take ) / max( 1.0 - take, 1e-6 );
+  float t; vec3 n;
+  if ( uKey != vec3( 0.0 ) ) {
+    vec3 d = cone( uKeyDir, uKeyCos, kf.xy ), gain = uKey * brdf( s, v, d, 0.0 );
+    if ( max( gain.r, max( gain.g, gain.b ) ) > 0.0 && trace( o, d, 1e6, true, t, n ) < 0 ) sum += gain;
   }
-  if ( pick >= 0 ) {
+  for ( int group = 0; group < 2; group ++ ) {
+    int a = group == 0 ? 0 : uNear, b = group == 0 ? uNear : uFires, pick = -1;
+    float total = 0.0, share = 0.0, r = group == 0 ? u.x : w.x;
+    for ( int i = a; i < b; i ++ ) {
+      vec3 q = uFireP[ i ].xyz - s.p;
+      float d2 = dot( q, q ), rad = uFireP[ i ].w;
+      if ( dot( q, s.n ) < - rad ) continue;
+      float k = max( uFireC[ i ].r, max( uFireC[ i ].g, uFireC[ i ].b ) ) / max( d2, rad * rad );
+      total += k;
+      float take = k / total;
+      if ( r < take ) { pick = i; share = k; r /= take; } else r = ( r - take ) / max( 1.0 - take, 1e-6 );
+    }
+    if ( pick < 0 ) continue;
     // a point in the flame's round body
     vec4 f = uFireP[ pick ];
-    float z = uKeyFire.z * 2.0 - 1.0, k = 6.2831853 * uKeyFire.w, rr = f.w * pow( u.y, 0.3333 );
+    vec3 x = group == 0 ? vec3( kf.zw, u.y ) : w.yzw;
+    float z = x.x * 2.0 - 1.0, k = 6.2831853 * x.y, rr = f.w * pow( x.z, 0.3333 );
     vec3 q = f.xyz + rr * vec3( sqrt( max( 0.0, 1.0 - z * z ) ) * vec2( cos( k ), sin( k ) ), z ).xzy - o;
     float len = max( length( q ), 1e-3 );
-    dirs[ 1 ] = q / len;
-    float width = 0.5 * f.w / max( len, 0.05 );
-    gain[ 1 ] = uFireC[ pick ] / max( len * len, f.w * f.w ) * brdf( s, v, dirs[ 1 ], width ) * ( total / share );
-    far[ 1 ] = max( len - f.w, 0.0 );     // what stands in the flame itself (its wick, its logs) does not shade it
-  }
-  for ( int i = 0; i < 2; i ++ ) {
-    if ( max( gain[ i ].r, max( gain[ i ].g, gain[ i ].b ) ) <= 0.0 || ( i == 0 && uKey == vec3( 0.0 ) ) ) continue;
-    float t; vec3 n;
-    if ( trace( o, dirs[ i ], far[ i ], true, t, n ) < 0 ) sum += gain[ i ];
+    vec3 d = q / len;
+    vec3 gain = uFireC[ pick ] / max( len * len, f.w * f.w ) * brdf( s, v, d, 0.5 * f.w / max( len, 0.05 ) ) * ( total / share );
+    // what stands in the flame itself (its wick, its logs) does not shade it
+    if ( max( gain.r, max( gain.g, gain.b ) ) > 0.0 && trace( o, d, max( len - f.w, 0.0 ), true, t, n ) < 0 ) sum += gain;
   }
   return sum;
 }
+vec3 capped( vec3 L ) { float y = max( L.r, max( L.g, L.b ) ); return y > uClamp ? L * ( uClamp / y ) : L; }
 
 // where the path goes next: off the coat (facets seen from v: Heitz 2018) or out of the body (cosine); k: what it keeps
 vec3 onward( Surf s, vec3 v, vec2 u, float pick, out vec3 k ) {
@@ -258,7 +259,7 @@ void main() {
   float nv = dot( s.n, v );
   if ( nv < 0.02 ) s.n = normalize( s.n + ( 0.02 - nv ) * v );
   vec4 kf = vec4( even2( px, 1u ), even2( px, 2u ) ), u = rnd4();
-  vec3 L = e.rgb + direct( s, v, kf, u );
+  vec3 L = min( e.rgb, vec3( 6.0e4 ) ) + capped( direct( s, v, kf, u, rnd4() ) );
   vec3 k, l = onward( s, v, even2( px, 3u ), u.z, k );
   o0 = vec4( s.p + s.g * lift( s.p ), max( k.r, max( k.g, k.b ) ) > 0.0 ? 1.0 : 0.0 );
   o1 = vec4( l, 0.0 );
@@ -280,7 +281,7 @@ void main() {
   int i = trace( o0.xyz, d, 1e7, false, t, ng );
   vec3 L;
   if ( i < 0 ) {
-    L = d.y > -0.01 ? textureLod( tSky, vec3( - d.x, d.yz ), 0.0 ).rgb : uGround;
+    L = d.y > -0.01 ? textureLod( tSky, d, 0.0 ).rgb : uGround;
     o0.w = 0.0;
   } else {
     ivec2 q = ivec2( ( i % ${TRI_ROW} ) * 3, i / ${TRI_ROW} );
@@ -288,7 +289,7 @@ void main() {
     vec3 c = vec3( floor( col / 65536.0 ), floor( mod( col, 65536.0 ) / 256.0 ), mod( col, 256.0 ) ) / 255.0;
     vec3 n = normalize( ng ), v = - d;
     Surf s = Surf( o0.xyz + d * t, n, n, c * c, mod( srf, 64.0 ) / 63.0, floor( mod( srf, 4096.0 ) / 64.0 ) / 63.0, 1.0 );
-    L = direct( s, v, u, w );
+    L = direct( s, v, u, w, rnd4() );
     vec3 k, l = onward( s, v, x.xy, x.z, k );
     o0 = vec4( s.p + s.g * lift( s.p ), uLast || max( k.r, max( k.g, k.b ) ) <= 0.0 ? 0.0 : 1.0 );
     o1 = vec4( l, 0.0 );
@@ -297,13 +298,11 @@ void main() {
     // a path that carries little goes on now and then, for the share it is worth
     float keep = clamp( 4.0 * max( o2.r, max( o2.g, o2.b ) ), 0.05, 1.0 );
     if ( x.w >= keep ) o0.w = 0.0; else o2.rgb /= keep;
-    float y = max( L.r, max( L.g, L.b ) );
-    o3.rgb += y > uClamp ? L * ( uClamp / y ) : L;
+    o3.rgb += capped( L );
     return;
   }
   L *= o2.rgb;
-  float y = max( L.r, max( L.g, L.b ) );
-  o3.rgb += y > uClamp ? L * ( uClamp / y ) : L;
+  o3.rgb += capped( L );
 }`;
 
 /** env's own aerial perspective (its fog chunk: the uniforms are uploaded by env into every program that names them) */
@@ -324,7 +323,7 @@ void main() {
   if ( a.w < 0.5 ) return;
   vFogOffset = a.xyz;
   vec3 c = mkApplyFog( texelFetch( tS3, px - uTile, 0 ).rgb ), k = texelFetch( tG1, px, 0 ).rgb;
-  if ( any( isnan( c ) ) || any( isinf( c ) ) ) c = vec3( 0.0 );
+  if ( ! ( dot( abs( c ), vec3( 1.0 ) ) < 1e9 ) ) c = vec3( 0.0 );    // (also true of what is not a number)
   float y = dot( c / ( k + ${LEAST} ), vec3( 0.2126, 0.7152, 0.0722 ) );
   o0 += vec4( c, 1.0 );
   o1 += vec4( k, y * y );
@@ -350,11 +349,11 @@ void main() {
     float m = dot( a.rgb / ( b.rgb + ${LEAST} * a.a ), Y );
     v += max( b.a / a.a - m * m, 0.0 ); w += 1.0;
   }
-  o = vec4( s.rgb / ( k.rgb + ${LEAST} * s.a ), sqrt( v / ( w * s.a ) ) );
+  o = min( vec4( s.rgb / ( k.rgb + ${LEAST} * s.a ), sqrt( v / ( w * s.a ) ) ), vec4( 6.0e4 ) );
 }`;
 
 export const SMOOTH_FS = `${HEAD}${UNOCT}
-uniform sampler2D tL; uniform sampler2D tG0; uniform sampler2D tG2; uniform int uReach;
+uniform sampler2D tL; uniform sampler2D tG0; uniform sampler2D tG2; uniform sampler2D tG3; uniform int uReach;
 out vec4 o;
 const vec3 Y = vec3( 0.2126, 0.7152, 0.0722 );
 void main() {
@@ -363,6 +362,7 @@ void main() {
   o = c;
   if ( g.w < 0.5 || c.a <= 0.0 ) return;
   vec3 n = unOct( g.w ), m = texelFetch( tG2, px, 0 ).xyz;
+  float ao = texelFetch( tG3, px, 0 ).a;
   float y = dot( c.rgb, Y ), dist = length( g.xyz ), v = c.a * c.a * 0.140625, W = 0.140625;
   vec3 L = c.rgb * W;
   float k[ 3 ] = float[ 3 ]( 0.375, 0.25, 0.0625 );
@@ -376,8 +376,10 @@ void main() {
     float off = abs( dot( a.xyz - g.xyz, n ) ) / ( 0.0015 * dist + 0.004 );
     float turn = max( dot( n, unOct( a.w ) ), 0.0 ), bump = max( dot( m, texelFetch( tG2, q, 0 ).xyz ), 0.0 );
     turn *= turn; turn *= turn; turn *= turn; turn *= turn;
-    float w = k[ abs( i ) ] * k[ abs( j ) ] * exp( - off ) * turn * bump * bump
-      * exp( - abs( dot( b.rgb, Y ) - y ) / ( 3.0 * ( c.a + b.a ) + 1e-5 * y ) );
+    bump *= bump; bump *= bump; bump *= bump; bump *= bump; bump *= bump;   // (carvings keep their relief: metal shows each turn)
+    float w = k[ abs( i ) ] * k[ abs( j ) ] * exp( - off - 16.0 * abs( texelFetch( tG3, q, 0 ).a - ao ) ) * turn * bump     // (joints and cut lines)
+      * exp( - abs( dot( b.rgb, Y ) - y ) / ( 3.0 * ( c.a + min( b.a, c.a ) ) + 1e-5 * y ) );    // (an outlier's own scatter is no pass)
+    if ( ! ( w > 0.0 ) ) continue;
     L += b.rgb * w; v += b.a * b.a * w * w; W += w;
   }
   o = vec4( L / W, sqrt( v ) / W );

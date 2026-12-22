@@ -19,7 +19,6 @@ const CLAMP = 24;                  // the most one bounce may add, × display wh
 const SMOOTHING = 5;               // filter steps, each reaching twice as far (31 pixels a side in all)
 
 const METER = [32, 18];            // cells of the light meter
-const ROOM_WB = 0.75;              // how far the eye takes a room's light for white (env/index.js WB_FIRE_GOLD)
 const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 
 const near = { minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false };
@@ -34,18 +33,19 @@ function floatTexture(data, w, h) {
 /** the R2 sequence: pixel offsets that cover the pixel evenly at any pass count */
 const jitter = (n) => [((n + 0.5) * 0.7548776662466927) % 1 - 0.5, ((n + 0.5) * 0.5698402909980532) % 1 - 0.5];
 
-/** the fires that matter to this view: [{ p (from the camera), r, c }], strongest first */
+/** the fires that matter to this view: [{ p (from the camera), r, c, near }]: the strongest, those of the eye's own room first */
 export function fireList(ctx, eye) {
   const fx = ctx.fx, gain = fx?.materials?.shared?.uP?.value;
   if (!fx?.fires || !(gain > 0)) return [];
-  const out = [];
+  const at = ctx.env.interiors?.at, room = (p) => { const a = at?.(p, {}); return a?.s > 0.5 ? a.vol : null; };
+  const here = room(eye), out = [];
   for (const f of fx.fires.values()) {
     const cd = f.lightCandela * f.cur * (f.gain ?? 1) * gain;
     if (!f.preset?.light || f.spec?.light === false || !(cd > 0)) continue;
     const p = f.lightPos.clone().sub(eye);
-    out.push({ p, r: Math.max(0.01, FLAME_R * f.size), c: [f.lightColor.r * cd, f.lightColor.g * cd, f.lightColor.b * cd], w: (f.lightCandela * f.cur) / Math.max(p.lengthSq(), 4) });
+    out.push({ p, r: Math.max(0.01, FLAME_R * f.size), c: [f.lightColor.r * cd, f.lightColor.g * cd, f.lightColor.b * cd], near: room(f.lightPos) === here, w: (f.lightCandela * f.cur) / Math.max(p.lengthSq(), 4) });
   }
-  return out.sort((a, b) => b.w - a.w).slice(0, MAX_FIRES);
+  return out.sort((a, b) => b.w - a.w).slice(0, MAX_FIRES).sort((a, b) => b.near - a.near);
 }
 
 export class PhotoTracer {
@@ -103,7 +103,7 @@ export class PhotoTracer {
       tNodes: { value: this.nodes }, tTris: { value: this.tris }, tSky: { value: this.sky.texture },
       uGround: { value: new Vector3(1.05, 1, 0.9).multiplyScalar(ground) },
       uKeyDir: { value: env.keyDir.clone().normalize() }, uKey: { value: new Vector3(kc.r, kc.g, kc.b) }, uKeyCos: { value: SUN_COS },
-      uFires: { value: fires.length }, uFireP: { value: new Float32Array(P) }, uFireC: { value: new Float32Array(C) },
+      uFires: { value: fires.length }, uNear: { value: fires.filter((f) => f.near).length }, uFireP: { value: new Float32Array(P) }, uFireC: { value: new Float32Array(C) },
       uPass: { value: 0 }, uStep: { value: 0 }, uTile: { value: new Int32Array(2) }, uClamp: { value: CLAMP / Math.max(this.ctx.post.exposureTotal, 1e-6) },
     });
     const mk = (name, fragmentShader, uniforms, extra) => new RawShaderMaterial({
@@ -115,7 +115,7 @@ export class PhotoTracer {
       next: mk('next', NEXT_FS, { ...u, ...tex('tS0', 'tS1', 'tS2', 'tS3'), uLast: { value: false } }),
       add: mk('add', addFS(), { ...tex('tSum', 'tSum1', 'tG0', 'tG1', 'tS3'), uTile: u.uTile }),
       light: mk('light', LIGHT_FS, tex('tSum', 'tSum1')),
-      smooth: mk('smooth', SMOOTH_FS, { ...tex('tL', 'tG0', 'tG2'), uReach: { value: 1 } }),
+      smooth: mk('smooth', SMOOTH_FS, { ...tex('tL', 'tG0', 'tG2', 'tG3'), uReach: { value: 1 } }),
       meter: mk('meter', METER_FS, { ...tex('tImage', 'tG0'), uCells: { value: new Vector2(...METER) } }),
       show: mk('show', SHOW_FS, { ...tex('tSum', 'tSum1', 'tL', 'tG0'), uCount: { value: 1 }, uGain: { value: new Vector3(1, 1, 1) }, uForward: { value: new Vector3() }, uNF: { value: new Vector2(this.cam.near, this.cam.far) } }, {
         // over the sky, by how much of the pixel the surfaces cover
@@ -197,7 +197,6 @@ export class PhotoTracer {
     const [jx, jy] = jitter(n);
     this.cam.setViewOffset(w, h, jx, jy, w, h);
     r.setRenderTarget(this.g);
-    r.setClearColor(0, 0);
     r.clear(true, true, false);
     r.render(this.set.surfaces, this.cam);
     for (let k = 0; k < 4; k++) M.first.uniforms[`tG${k}`].value = this.g.textures[k];
@@ -263,6 +262,7 @@ export class PhotoTracer {
     let done = false;
     const r = this.renderer, auto = r.autoClear, clear = r.getClearColor(new Color()), alpha = r.getClearAlpha();
     r.autoClear = false;
+    r.setClearColor(0, 0);         // (here, not in pass(): a pass goes on over several ticks)
     try {
       for (let i = 0; i < this.batch; i++) if (this.work.next().done) { this.work = null; done = true; break; }
     } finally {
@@ -345,8 +345,8 @@ export class PhotoTracer {
   /**
    * Inside a room the eye settles on the light there. The walk works that light out by estimate, above all what a gilded
    * room's walls pass to one another; the paths carry all of it: more light, and more golden, for the same exposure. So in
-   * a room the picture is brought to the walk's mean brightness, and what its light has beyond the walk's colour is taken
-   * for white to the degree env does it. Under the open sky (and by the share a doorway is outside) nothing is changed.
+   * a room the picture as a whole is brought to the walk's mean brightness and tint, as an eye that has settled there; how
+   * the light falls within it stays the paths' own. Under the open sky (and by a doorway's share of it) nothing changes.
    */
   adapt() {
     const { ctx } = this, gain = this.mats.show.uniforms.uGain.value.set(1, 1, 1);
@@ -381,9 +381,8 @@ export class PhotoTracer {
     r.setRenderTarget(null);
     r.autoClear = auto;
     if (!now || !this.walk) return;
-    const w = now.c.map((c, k) => (c / this.walk.c[k]) ** -ROOM_WB), n = lum(now.c.map((c, k) => c * w[k]));
     const y = Math.min(16, Math.max(1 / 64, this.walk.y / now.y));
-    gain.fromArray(w.map((v) => ((v / n) * y) ** s));
+    gain.fromArray(now.c.map((c, k) => ((this.walk.c[k] / c) * y) ** s));
   }
 
   /** the mean light so far, its grain smoothed (glsl.js LIGHT, SMOOTH), into soft[0] */
@@ -393,7 +392,7 @@ export class PhotoTracer {
     [light.uniforms.tSum.value, light.uniforms.tSum1.value] = this.sums[0].textures;
     this.draw(light, this.soft[0]);
     const S = smooth.uniforms;
-    S.tG0.value = this.g.textures[0]; S.tG2.value = this.g.textures[2];
+    S.tG0.value = this.g.textures[0]; S.tG2.value = this.g.textures[2]; S.tG3.value = this.g.textures[3];
     for (let k = 0; k < SMOOTHING; k++) {
       S.tL.value = this.soft[0].texture; S.uReach.value = 1 << k;
       this.draw(smooth, this.soft[1]);

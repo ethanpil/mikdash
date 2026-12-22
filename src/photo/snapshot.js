@@ -54,6 +54,7 @@ layout(location = 3) out highp vec4 phO3;
 uniform float phG;
 vec4 phTex( sampler2D s, vec2 u ) { return textureGrad( s, u, dFdx( u ) + phG, dFdy( u ) + phG ); }
 vec4 phTex( sampler2D s, vec2 u, float b ) { return textureGrad( s, u, ( dFdx( u ) + phG ) * exp2( b ), ( dFdy( u ) + phG ) * exp2( b ) ); }
+float phOk( float x, float other ) { return x >= 0.0 ? min( x, 1.0 ) : x < 0.0 ? 0.0 : other; }
 vec2 phOct( vec3 n ) {
   n /= abs( n.x ) + abs( n.y ) + abs( n.z );
   return n.z >= 0.0 ? n.xy : ( 1.0 - abs( n.yx ) ) * vec2( n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0 );
@@ -69,22 +70,24 @@ const FRAG_END = `
 #ifdef USE_AOMAP
   phAO = ( texture2D( aoMap, vAoMapUv ).r - 1.0 ) * aoMapIntensity + 1.0;
 #endif
-  vec3 phC = clamp( diffuseColor.rgb, 0.0, 1.0 );
-  float phR = clamp( roughnessFactor, 0.0, 1.0 ), phM = clamp( metalnessFactor, 0.0, 1.0 );
+  // (one invalid value would spread through the sums and the grain filter: a comparison with it fails, so it is replaced)
+  vec3 phC = vec3( phOk( diffuseColor.r, 0.3 ), phOk( diffuseColor.g, 0.3 ), phOk( diffuseColor.b, 0.3 ) );
+  float phR = phOk( roughnessFactor, 1.0 ), phM = phOk( metalnessFactor, 0.0 );
   if ( phG > 0.5 ) {
     gl_FragColor = vec4( phP, 1.0 + floor( phR * 63.0 + 0.5 ) + 64.0 * floor( clamp( diffuseColor.a, 0.0, 1.0 ) * 63.0 + 0.5 ) );
     phO1 = vec4( phC, phM );
     phO2 = phO3 = vec4( 0.0 );
   } else {
     vec3 phGn = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) );
-    phGn = normalize( dot( phGn, vViewPosition ) < 0.0 ? - phGn : phGn );
+    float phL = length( phGn );
+    phGn = phL > 0.0 ? phGn * ( dot( phGn, vViewPosition ) < 0.0 ? - 1.0 : 1.0 ) / phL : normalize( vViewPosition );
     phGn = ( vec4( phGn, 0.0 ) * viewMatrix ).xyz;
     vec3 phN = ( vec4( normalize( normal ), 0.0 ) * viewMatrix ).xyz;
     vec2 phE = floor( ( phOct( phGn ) * 0.5 + 0.5 ) * 4094.0 + 0.5 );
     gl_FragColor = vec4( phP, 1.0 + phE.x * 4096.0 + phE.y );      // (the face's own normal, 2 x 12 bits: exact in a float)
     phO1 = vec4( phC, phM );
-    phO2 = vec4( any( isnan( phN ) ) ? phGn : phN, phR );
-    phO3 = vec4( max( totalEmissiveRadiance, vec3( 0.0 ) ), clamp( phAO, 0.0, 1.0 ) );
+    phO2 = vec4( dot( phN, phN ) > 0.5 ? phN : phGn, phR );
+    phO3 = vec4( dot( totalEmissiveRadiance, vec3( 1.0 ) ) > 0.0 ? max( totalEmissiveRadiance, vec3( 0.0 ) ) : vec3( 0.0 ), phOk( phAO, 1.0 ) );
   }
 }
 `;
