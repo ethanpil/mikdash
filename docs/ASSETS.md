@@ -12,8 +12,14 @@ Everything under `public/assets/` is made by the scripts in `tools/bake/` from t
 | `people/people-a…f.bin` | MakeHuman core base mesh, targets and default weights (heads, hands, feet; `tools/bake/people`); garments, headgear, hair and animals modelled by our scripts | CC0 1.0 (MakeHuman's assets); ours |
 | `people/skin-*.webp`, `people/cloth-*.webp` | Painted, simulated and baked by our scripts, no photographs (`tools/bake/people`) | ours |
 | `clouds/` (three skies, 1024 and 2048 px; 3.9 MB in all, one sky of one size loaded) | Our own renderer (`clouds.py`, `clouds.cpp`) | ours |
+| `smoke/` (the plume's 24 frames; 226 KB) | Our own fluid simulation and renderer (`smoke.py`, `smoke.cpp`) | ours |
 | `room/kodesh` | Our own scene (`room-mirror.mjs`, `room-mirror-pack.py`) | ours |
 
 To rebuild the clouds (g++, Python 3 with numpy and Pillow; about 8 minutes on 4 cores, 4 GB of RAM):
 
     python3 tools/bake/clouds.py
+
+To rebuild the smoke (same needs; about 10 minutes on 4 cores, 1 GB of RAM; `--preview out.png` draws the column without
+the app):
+
+    python3 tools/bake/smoke.py

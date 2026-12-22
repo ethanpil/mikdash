@@ -9,7 +9,10 @@
 //   ctx.fx.setFire(id, intensity 0..1)    eases toward the new intensity (fuelling, dying down)
 //   ctx.fx.attachTorch(object3D, opts)    -> handle; opts { offset:[x,y,z] local m, size, intensity, kind }
 //   ctx.fx.smokeColumn({ pos, height, width, density, kind:'wood'|'incense', rise, base }) -> handle
+//     (drawn from the simulated frames of public/assets/smoke/, smoke-sim.js; ?smoke=0 the noise column)
 //                                         base: height (m) above pos where the visible smoke begins (default 0)
+//   ctx.fx.smokeVeil({ min, max, from })  -> handle { set(depth a metre, spread m, thickness m), remove() }: the smoke
+//                                         lying under a room's ceiling; one for the world (the incense's)
 //   ctx.fx.remove(handle | id)
 //   ctx.fx.emissionScale                  scene units per cd/m² of fire emission as fx's own flames, embers and beds use
 //                                         it (env.preExposure × fireScale × local fire adaptation × flame-core gain):
@@ -17,14 +20,16 @@
 //
 // Rendering: four instanced draw calls total (flames, halos, embers, smoke) in a separate scene (`fx.scene`)
 // that render/ draws AFTER ambient occlusion (so AO never darkens flames) with soft depth intersection.
-import { Scene, Vector3, Vector2, Color, Object3D } from 'three';
+import { Scene, Mesh, BoxGeometry, Vector3, Vector2, Color, Object3D } from 'three';
 import { m2w } from '../../core/units.js';
 import { InstanceBatch } from './batch.js';
-import { createFxMaterials, setFxMaterialMode } from './materials.js';
+import { createFxMaterials, setFxMaterialMode, SMOKE_SIM } from './materials.js';
 import { getNoiseTexture } from './noise.js';
 import { kindPreset } from './presets.js';
 import { FireLights, FIRE_SHADOWS } from './lights.js';
 import { createGlint } from './glint.js';
+import { loadSmokeSim } from './smoke-sim.js';
+import { compileLater, compileScene, whenReady, rendersOffscreen } from '../warmup.js';
 import { sunAltitude, sunDir, envDirLights, lightIrradiance, ambientRadiance, exposure } from '../env-link.js';
 
 /** scene units per physical unit when env does not define preExposure (three's legacy 'noon sun ≈ 3') */
@@ -127,7 +132,7 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
   const halos = new InstanceBatch('halos', { iPos: 3, iParams: 4, iColor: 3 }, 512, { x0: -1, x1: 1, y0: -1, y1: 1 });
   const embers = new InstanceBatch('embers', { iPos: 3, iParams: 4, iParams2: 2 }, 4096);
   const beds = new InstanceBatch('beds', { iPos: 3, iParams: 4, iChar: 2 }, 512, 'box');
-  const smoke = new InstanceBatch('smoke', { iPos: 3, iCol: 4, iPuff: 4, iGlow: 3, iMisc: 3 }, 256, { ribbon: SMOKE_RIBBON });
+  const smoke = new InstanceBatch('smoke', { iPos: 3, iCol: 4, iPuff: 4, iGlow: 3, iMisc: 3, iAnim: 4 }, 256, { ribbon: SMOKE_RIBBON });
   const spills = new InstanceBatch('spill', { iRect: 4, iY: 1 }, 32);
   // draw order: the coal-bed decal (it chars and lights the scene's own surfaces), smoke (alpha), additive glow, flames,
   // embers on top
@@ -157,6 +162,85 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
   let viewClock = 1e9, viewLaf = 0, viewLafSame = 0, gateLaf = 0, logGate = 0, gateClock = 1e9;
   const _vl = { same: 0 };
   let snap = true;             // first frame / time jump: no easing
+
+  // ------------------------------------------------------------------ the simulated smoke (smoke-sim.js, ?smoke=0: off)
+  // Its frames load after the first view (a screenshot: at once, and waits); the noise column is drawn until they and
+  // their program are in.
+  let sim = null, simLoad = null, disposed = false;
+  // compile a program for the fx scene (its lights: none) after the first view, on the queue
+  function compileFx(geometry, material) {
+    return compileLater(ctx, null, {
+      issue: () => {
+        const probe = new Scene();
+        probe.add(new Mesh(geometry, material));
+        return whenReady(ctx.renderer, compileScene(ctx.renderer, probe, ctx.camera, scene, rendersOffscreen(ctx)));
+      },
+    });
+  }
+  function loadSim() {
+    simLoad ||= loadSmokeSim(mats.smokeSim).then(async (d) => {
+      if (!d || disposed) return;
+      await compileFx(smoke.geometry, mats.smokeSim);
+      sim = d;
+      smoke.mesh.material = mats.smokeSim;
+    }).catch((e) => console.warn('[fx] simulated smoke unavailable', e));
+    return simLoad;
+  }
+  if (ctx.params?.raw?.get?.('smoke') !== '0') {
+    if (ctx.params?.shot) loadSim();
+    else ctx.bus?.on?.('firstFrame', () => setTimeout(loadSim, 1500));
+  }
+  // the simulated plume's motion, from the caller's rise speed: the tile rises rigidly at the rate of the smoke some
+  // metres up (the shader drifts two layers against it to the speed of each height), and the coarse layer slower
+  function animate(col, dt) {
+    if (!sim || col.kind) return;       // (the incense rises in its shader)
+    const [a, b, c] = SMOKE_SIM.rise;
+    const h = Math.min(8, 0.2 * col.h), x = Math.min(1, h / c);
+    col.rate = Math.min((col.rise * (a - b * x * x * (3 - 2 * x))) / (sim.period * (col.r0 + col.k * h)), 0.35);
+    col.ph = (col.ph + dt * col.rate) % 1;
+    col.ph3 = (col.ph3 + dt * col.rate * 0.23) % 1;
+    col.clock = (col.clock + dt / SMOKE_SIM.flow) % 24;
+  }
+
+  // ------------------------------------------------------------------ the veil under a ceiling (the incense's)
+  let veil = null, veilLoad = null;
+  function smokeVeil(o) {
+    if (!veil) {
+      const mesh = new Mesh(new BoxGeometry(1, 1, 1), mats.veil);
+      mesh.name = 'fx:veil';
+      mesh.visible = false;
+      mesh.matrixAutoUpdate = false;
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 1;
+      scene.add(mesh);
+      veil = { mesh, linked: false, depth: 0, thick: 0, min: new Vector3(), max: new Vector3() };
+      veilLoad = compileFx(mesh.geometry, mats.veil).then(() => { veil.linked = true; show(); });
+    }
+    const V = veil, U = mats.veil.uniforms;
+    const p = toWorld(o.min), q = toWorld(o.max), from = toWorld(o.from);
+    V.min.copy(p).min(q).addScalar(0.12);         // just inside the walls
+    V.max.copy(p).max(q).addScalar(-0.12);
+    function show() {
+      V.mesh.visible = V.linked && V.depth > 0.002;
+      if (!V.mesh.visible) return;
+      U.uMax.value.copy(V.max);
+      U.uMin.value.set(V.min.x, V.max.y - V.thick, V.min.z);
+      V.mesh.scale.subVectors(U.uMax.value, U.uMin.value);
+      V.mesh.position.addVectors(U.uMax.value, U.uMin.value).multiplyScalar(0.5);
+      V.mesh.updateMatrix();
+      V.mesh.matrixWorldNeedsUpdate = true;
+      if (ctx.env?.interiors?.at) U.uOpen.value = ctx.env.interiors.at(from, _smokeAt).V;
+      else U.uOpen.value = 1;
+    }
+    return {
+      set(depth, spread, thick) {
+        V.depth = depth; V.thick = thick;
+        U.uVeil.value.set(from.x, from.z, spread, depth);
+        show();
+      },
+      remove() { V.depth = 0; V.mesh.visible = false; },
+    };
+  }
 
   // ------------------------------------------------------------------ fires
   function toWorld(pos) {
@@ -356,7 +440,14 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
       open: 1, // the share of the open sky and Sun that reaches it: 1 outdoors, its room's own share within (else a white slab)
       // sky-smoke-fire: plume grouping (groupColumns): the column drawing this one's smoke, and the members it draws
       lead: null, members: null, feeder: false, centre: new Vector3(),
+      // the share of its height over which it dissolves at the top
+      diss: o.diss ?? 0.45,
+      // the simulated smoke's motion (seeded: no two plumes alike) and the column as drawn: base radius, widening, height
+      ph: 0, ph3: 0, clock: 0, rate: 0, r0: 1, k: 0, h: 1,
     };
+    col.ph = (col.seed * 13.7) % 1;
+    col.ph3 = (col.seed * 7.9) % 1;
+    col.clock = (col.seed * 29.3) % 24;
     if (col.fire) col.pos = col.fire.pos; // shares the Vector3: follows the fire
     allocColumn(col);
     columns.add(col);
@@ -407,7 +498,7 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
     const f = col.fire;
     let x = col.pos.x, y = col.pos.y, z = col.pos.z, H = col.height, r0 = Math.max(col.width / 2, 0.02);
     let k = (r0 * col.spread) / Math.max(H, 0.1), tau = col.density * TAU_PER_DENSITY * Math.min(1.25, f ? f.cur : col.intensity);
-    let sway = 0, diss = 0.45, base = col.base;
+    let sway = 0, diss = col.diss, base = col.base;
     const gl = col.glow;
     if (f && f.kind === 'pyre' && col.members) {
       // the plume of its members: at their centroid (weighted by their piles' areas, static), its smoke their summed
@@ -426,6 +517,10 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
       if (col.feeder) { H = SMOKE_FEED_H * f.size * f.preset.cardH[1]; k = 0.1; tau *= 0.5; sway = 0; diss = 0.65; }
     }
     col.centre.set(x, y, z);
+    col.r0 = r0;
+    col.k = k;
+    col.h = H;
+    smoke.set(s, 'iAnim', col.ph, col.clock, col.ph3, col.rate);
     smoke.set(s, 'iPos', x, y, z);
     smoke.set(s, 'iCol', H, r0, k, tau);
     smoke.set(s, 'iPuff', col.seed * 7.31, col.kind, col.rise, base);
@@ -551,10 +646,12 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
     }
     const at = env.interiors?.at;
     for (const col of columns) {
+      animate(col, dt);
       if (!col.fire && at) { col.open = at(col.pos, _smokeAt).V; writeColumn(col); }
       if (col.members && col.members.length > 1) for (let i = 1; i < col.members.length; i++) col.glow.add(col.members[i].glow);
       if (col.fire) writeColumn(col);
     }
+    mats.smokeSim.uniforms.uPx.value = 2 / (ctx.camera.projectionMatrix.elements[5] * Math.max(1, ctx.renderer.getDrawingBufferSize(_sz).y));
     const su = mats.smoke.uniforms;
     const dl = envDirLights(ctx);
     sunDir(ctx, su.uSunDir.value);
@@ -935,6 +1032,9 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
     add,
     attachTorch,
     smokeColumn,
+    /** resolves when the simulated smoke is drawn (or cannot be had); a screenshot waits for it */
+    smokeReady: () => Promise.all([simLoad, veilLoad]),
+    smokeVeil,
     setFire(id, intensity) {
       const f = fires.get(id);
       if (!f) { console.warn(`[fx] setFire: unknown fire "${id}"`); return; }
@@ -992,7 +1092,7 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
       return {
         fires: fires.size, columns: columns.size, lights: lights.active ?? 0, maxLights: lights.max,
         shadowLights: lights.pools[0]?.lights.length ?? 0,
-        flames: flames.count, embers: embers.count, puffs: smoke.count, P: +mats.shared.uP.value.toPrecision(3),
+        flames: flames.count, embers: embers.count, puffs: smoke.count, smokeSim: !!sim, P: +mats.shared.uP.value.toPrecision(3),
         spill: spills.mesh.visible ? [...spillTab].map((v, k) => +(v + spillTorchTab[k]).toPrecision(3)) : 0,
         adaptation: +Math.exp(logAdapt).toPrecision(3), viewLaf: +viewLaf.toPrecision(3), viewLafSame: +viewLafSame.toPrecision(3), gateLaf: +gateLaf.toPrecision(3), gateGain: +Math.exp(logGate).toPrecision(3),
         glint: glint.mesh.visible ? { I: +glint.stats.I.toPrecision(3), sparks: glint.stats.n, vis: +glint.stats.vis.toFixed(2), L0: +glint.stats.L0.toPrecision(3) } : null,
@@ -1000,7 +1100,10 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
     },
     dispose() {
       for (const b of [flames, halos, embers, smoke, beds, spills]) b.dispose();
-      for (const m of [mats.flame, mats.halo, mats.ember, mats.smoke, mats.bed, mats.glint, mats.spill]) m.dispose();
+      disposed = true;
+      for (const m of [mats.flame, mats.halo, mats.ember, mats.smoke, mats.smokeSim, mats.veil, mats.bed, mats.glint, mats.spill]) m.dispose();
+      veil?.mesh.geometry.dispose();
+      if (sim) for (const t of sim.textures) t.dispose();
       glint.dispose();
       lights.dispose();
     },

@@ -71,7 +71,11 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   date (`?clouds=0`, `?cumulus=`, `?cirrus=`); the cumulus map turns about the zenith by 0.5°/sim-minute; opacity drops
   with clock speed above 60× so a scrubbed sky does not strobe (docs/decisions/clouds-panorama.md).
 - The altar's smoke is one ribbon per plume, a straight column (Avot 5:5; Yoma 21b), lit by the key light at half
-  saturation; flames fade toward their card's sides and top (a torn tongue at a card edge tone-mapped to a pale flap on
+  saturation. Its form and self-shadow are frames of a simulated plume (`tools/bake/smoke.py` → `public/assets/smoke/`,
+  one array texture, loaded after 'firstFrame'; `?smoke=0` and the wait: the noise ribbon). Lay it up the column along
+  ∫dh / r (square texels), and get the slowing rise from two drifting layers, not by stretching the tile. The incense is
+  a noise staff to the ceiling with a veil under it (`fx.smokeVeil`, sim time). In the fx scene a program is compiled
+  against `fx.scene`'s lights (none), not `ctx.scene`'s. Flames fade toward their card's sides and top (a torn tongue at a card edge tone-mapped to a pale flap on
   low). Lamps use the `style: 'oil'` flame preset: one small steady teardrop, no sparks (docs/decisions/sky-smoke-fire.md).
 - Stars twinkle on every tier (the shader's existing term, on env's real-time clock, not sim time). Fog's surface
   aerosol follows the night's inversion: × (1 + `MORNING_HAZE` 1.5) from evening twilight until the Sun is 4° up, × 1 by

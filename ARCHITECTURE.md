@@ -162,7 +162,7 @@ Default date **2026-11-02** (Monday, 22 Cheshvan — ordinary weekday, psalm 48)
   on ultra. **FX**: `ctx.fx` turns `ctx.fires` into flames/glow/smoke + a budgeted set of real lights
   (`quality.maxFireLights`, nearest to camera win); also `ctx.fx.attachTorch(object3D) -> handle`,
   `ctx.fx.smokeColumn({pos, …})` (altar & incense smoke rise **straight up** — Avot 5:5),
-  `ctx.fx.setFire(id, intensity)`.
+  `ctx.fx.smokeVeil({min, max, from})` (the incense lying under its room's ceiling), `ctx.fx.setFire(id, intensity)`.
 * **photo** (`src/photo/`, loaded when opened): `ctx.photo.open()` stops the loop and path-traces the present view into the
   live post chain; `ctx.photo.available` follows `quality.photo`. It reads the scene as drawn, through the interface
   stated at the head of `photo/snapshot.js`: a new kind of lit mesh must keep to it (docs/decisions/photo-mode.md).

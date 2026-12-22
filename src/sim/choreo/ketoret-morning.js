@@ -22,7 +22,7 @@ import { buildAfternoon } from './g3/afternoon.js';
 import { buildSongs } from './g3/song.js';
 import { crossed, cueAt } from '../lib/cue.js';
 import { within, since, wrap, clamp, smooth } from '../lib/core.js';
-import { m2w } from '../../core/units.js';
+import { m2w, a as amot } from '../../core/units.js';
 import { followView, lastNear, stagedRetime, siteOf } from '../lib/watch.js';
 import { ketoret as inspectHooks } from './describe/sanctuary.js';
 
@@ -80,7 +80,7 @@ export default {
       crowds: [band(0, 10), band(1, 10), band(2, 10)], streamIn: stream(270, 0), streamOut: stream(90, 1),
       curtain: sim.door(CURTAIN),
       silverPan: ctx.movables?.get?.('altar.machtah') || null, panVis: null,
-      coals: null, glow: null, ledge: null, incense: null, incenseV: 0,
+      coals: null, glow: null, ledge: null, incense: null, incenseV: 0, veil: null, veilV: -1,
       plan: null, planGen: -1, out: {}, fns: {}, choir: null, choirKey: '', hushKey: '', ends, rt,
       fmt: (m) => ctx.time?.format?.(m) ?? '--',
     };
@@ -108,7 +108,7 @@ export default {
   dispose(ctx, state) {
     state.props.dispose();
     stopChoir(state);
-    try { state.incense?.remove(); } catch { /* fx gone */ }
+    try { state.incense?.remove(); state.veil?.remove(); } catch { /* fx gone */ }
   },
 
   debug(s) {
@@ -200,6 +200,31 @@ const level = (t, on, burn) => {
   return up * (b < 6 ? 1 : clamp(1 - (b - 6) / 34)) * (b < 0 ? 1 : 0.85 + 0.15 * clamp(1 - b / 6));
 };
 
+/**
+ * The smoke that has reached the ceiling spreads under it (Yoma 53a: up like a staff to the beams, then over the house):
+ * a thin layer that widens and deepens over the minutes after the kindling and then clears, a function of sim time ⚙.
+ */
+function veil(fx, S, D, t) {
+  if (!fx.smokeVeil) return;
+  let depth = 0, spread = 0, deep = 0;
+  for (const e of D.incense) {
+    const a = since(t, wrap(e.t0));
+    if (!(a < 60)) continue;
+    depth = Math.max(depth, smooth(0.4, 4, a) * (1 - smooth(14, 60, a)));
+    spread = Math.max(spread, smooth(0.3, 7, a));
+    deep = Math.max(deep, smooth(0.6, 10, a));
+  }
+  const key = Math.round(depth * 400) + 401 * Math.round(spread * 100 + 101 * Math.round(deep * 100));
+  if (key === S.veilV) return;
+  const H = S.P.heichal;
+  if (!S.veil) {
+    if (depth <= 0) return;
+    try { S.veil = fx.smokeVeil({ min: H.kod.min, max: H.kod.max, from: [H.goldC[0], H.goldC[1], H.goldC[2] + 2] }); } catch { return; }
+  }
+  S.veilV = key;
+  S.veil.set(0.2 * depth, 1.5 + 15 * spread, 0.4 + 2.4 * deep);
+}
+
 /** the coals, the incense column and the coals in the pans: this module's own fires (added at 0), wanted while they burn */
 function fires(ctx, S, D, t, sim) {
   const fx = ctx.fx;
@@ -222,10 +247,13 @@ function fires(ctx, S, D, t, sim) {
   }
   inc = Math.round(inc * 100) / 100;
   if (inc > 0 && !S.incense && fx.smokeColumn) {
-    // 9 m, dissolving toward the ceiling ⚙; fx lights it by its room's share of the sky, so one density serves every tier
-    try { S.incense = fx.smokeColumn({ pos: [H.goldC[0], H.goldC[1], H.goldC[2] + 0.15], height: 9, width: 0.5, density: 1, kind: 'incense', rise: 0.6, spread: 1.1 }); } catch { S.incense = null; }
+    // half a maneh with maaleh ashan: a full, straight staff up to the ceiling (Yoma 38a, 53a; Keritot 6a); 0.35 m at the
+    // altar, 0.8 m at the top ⚙. fx lights it by its room's share of the sky, so one density serves every tier
+    const foot = [H.goldC[0], H.goldC[1], H.goldC[2] + 0.15];
+    try { S.incense = fx.smokeColumn({ pos: foot, height: amot(H.kod.max[2] - foot[2]), width: 0.35, density: 0.85, kind: 'incense', rise: 0.6, spread: 1.3, diss: 0.07 }); } catch { S.incense = null; }
     S.incenseV = -1;
   }
+  veil(fx, S, D, t);
   if (S.incense && inc !== S.incenseV) {
     S.incenseV = inc;
     if (inc <= 0) { try { S.incense.remove(); } catch { /* */ } S.incense = null; } else S.incense.setIntensity(inc);

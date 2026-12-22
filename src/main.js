@@ -420,6 +420,7 @@ async function boot() {
     // a screenshot shows the finished frame: whatever was deferred is linked and drawn first (lowend-visuals: and env's
     // visibility volume's AO, at full strength)
     await later;
+    await ctx.fx?.smokeReady?.();
     if (ctx.env?.visibility) { await ctx.env.visibility.aoReady(); ctx.env.visibility.snapAO(); }
     // let shaders compile, textures upload and FX settle, then signal the screenshot tool
     const waitFrames = 30;

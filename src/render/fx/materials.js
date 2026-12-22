@@ -61,6 +61,22 @@ varying float vFxFog;
 
 // gate-env-render: the smoke the firelight crosses to reach a height of the column, in column widths (SMOKE_FS)
 const SMOKE_GLOW_PATH = 2.5;
+// The smoke column has two programs from one source. Without SIM: eddies from the noise basis, on screen at once. SIM
+// (the default once public/assets/smoke/ is in, fx/smoke-sim.js):
+//   wood     frames of a simulated plume (tools/bake/smoke.cpp), laid up the column along ∫dh / r so that a texel is as
+//            tall as it is wide and the billows grow both ways; they ride at a speed that slows with height (two layers
+//            that drift against a rigid rise and are renewed in turn, each then on a later frame), and a coarse third
+//            read, at its own pace, thickens and thins them: three fetches, and no repeat to be seen
+//   incense  a round, soft body streaked by long fine strands of noise rising with it: two fetches
+export const SMOKE_SIM = {
+  rib: 1.9,                 // the ribbon reaches ± so many local radii: the tile (± 1.6 of the plume's) a little stretched
+  flow: 2.4,                // s a drifting layer lives before it is renewed
+  rise: [1.22, 0.62, 45],   // the smoke rises at caller's speed × (a − b·smoothstep(0, c m, height))
+};
+// (the tile's billows and wisps cover less than the noise cylinder did: the same optical depth, gathered thicker; and it
+// thins more slowly with height than a smooth cone would, the smoke keeping to its billows)
+const SIM_BODY = 1.8, SIM_THINNING = 0.75;
+const fl = (v) => v.toFixed(2);
 // gate-env-render: the low tier's hot flame core, capped apart from the body (FLAME_FS)
 const LOW_CORE_CAP = 1.2;
 const LOW_CORE_GAIN = 0.55; // …and its share of the core emission (the rest of it saturated to a white blob by day)
@@ -721,6 +737,58 @@ void main() {
 // glow from below. The axis stays vertical: the wind never overcame the pillar of smoke (Avot 5:5 "ולא נצחה הרוח את עמוד
 // העשן"); it "came and went like a palm tree, but was not scattered" (Yoma 21b "דאזיל ואתי כדיקלי, ואבדורי לא הוה
 // מיבדר"): the upper column sways by at most ≈ 1° and slowly, never bends off or breaks up.
+// The incense's smoke lying under its room's ceiling (Yoma 53a): a box's back faces, the eye's path through the box
+// worked out per pixel, two fetches of noise for its flat, slowly drifting billows.
+const VEIL_VS = /* glsl */`
+varying vec3 vWorld;
+varying float vViewZ;
+${VCOMMON}
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vWorld = wp.xyz;
+  vec4 mv = viewMatrix * wp;
+  vViewZ = mv.z;
+  vFxFog = -mv.z;
+  gl_Position = projectionMatrix * mv;
+}
+`;
+
+const VEIL_FS = /* glsl */`
+uniform sampler2D uNoise;
+uniform vec3 uSunColor;
+uniform vec3 uSky;
+uniform vec3 uGround;
+uniform float uOpen;      // the room's share of the open sky and Sun
+uniform vec3 uMin;        // the layer's box (world)
+uniform vec3 uMax;
+uniform vec4 uVeil;       // the column's head (x, z), how far the smoke has spread from it (m), optical depth a metre
+varying vec3 vWorld;
+varying float vViewZ;
+${COMMON}
+void main() {
+  vec3 rd = normalize(vWorld - cameraPosition);
+  vec3 t0 = (uMin - cameraPosition) / rd, t1 = (uMax - cameraPosition) / rd;
+  vec3 tn = min(t0, t1), tf = max(t0, t1);
+  float near = max(max(tn.x, tn.y), max(tn.z, 0.0)), len = min(min(tf.x, tf.y), tf.z) - near;
+  if (len <= 0.0) discard;
+  vec3 p = cameraPosition + rd * (near + 0.5 * len);
+  float n1 = textureLod(uNoise, p.xz * 0.04 + uTime * vec2(0.0021, 0.0013), 0.0).r;
+  float n2 = textureLod(uNoise, p.xz * 0.075 - uTime * vec2(0.0032, 0.0), 0.0).g;
+  float n = clamp(0.9 + 1.2 * (n1 - 0.5) + 0.7 * (n2 - 0.5), 0.0, 1.8);
+  float spread = 1.0 - smoothstep(0.4 * uVeil.z, uVeil.z, length(p.xz - uVeil.xy) + (n1 - 0.5) * 5.0);
+  float up = clamp((p.y - uMin.y) / max(uMax.y - uMin.y, 0.1), 0.0, 1.0);
+  float a = min(1.0 - exp(-uVeil.w * len * spread * n * (0.3 + 1.4 * up)), 0.7);
+  vec3 sun = mix(vec3(dot(uSunColor, vec3(0.2126, 0.7152, 0.0722))), uSunColor, 0.5);
+  float light = dot(sun * 0.22 + mix(uGround, uSky, 0.6) * 0.92, vec3(0.2126, 0.7152, 0.0722));
+  vec3 col = vec3(0.84, 0.82, 0.78) * light * uOpen / mix(vec3(1.0), max(uWB, vec3(0.05)), 0.85);
+  col = mix(col, uFogColor, fogAmount());
+  a *= softFade(vViewZ, 0.05);
+  gl_FragColor = vec4(col, 1.0);
+  ${OUTPUT}
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a);
+}
+`;
+
 const SMOKE_VS = /* glsl */`
 attribute vec3 iPos;    // column foot (the fire's base)
 attribute vec4 iCol;    // height (m), base radius r0 (m), widening k (dr/dh), optical depth across the base (τ0)
@@ -737,6 +805,14 @@ varying float vViewZ;
 varying vec3 vGlow;
 varying vec3 vWorld;
 varying float vOpen;
+#ifdef SIM
+attribute vec4 iAnim;   // the billows' rigid rise (tiles, mod 1), the drifting layers' clock (cycles, mod 24), the coarse
+                        // layer's rise (mod 1), the rigid rise's rate (tiles/s)
+uniform float uPx;      // a pixel's size (m) at 1 m from the eye
+uniform vec2 uTile;     // the wood tile's height in column radii, its texels across
+varying vec2 vUv;       // across, the mip level
+varying vec4 vFlow;     // up the tile; this height's rate past the rigid one (tiles/s); the layers' clock here; the coarse v
+#endif
 ${VCOMMON}
 void main() {
   vOpen = iMisc.z;
@@ -753,11 +829,32 @@ void main() {
   vec3 dirC = lh > 1e-4 ? toCamH / lh : vec3(0.0, 0.0, 1.0);
   vec3 right = vec3(dirC.z, 0.0, -dirC.x);
   // the ribbon is a little wider than the column: the billows bulge past its mean radius
+#ifdef SIM
+  float x = position.x * (iPuff.y < 0.5 ? ${fl(SMOKE_SIM.rib)} : 1.6);
+#else
   float x = position.x * 1.45;
+#endif
   vec3 wp = c + right * (x * r);
   vQ = vec2(x, h);
   // mass conserved: concentration ∝ 1/r², the chord ∝ r: τ across ∝ r0 / r
   float tau = tau0 * r0 / r;
+#ifdef SIM
+  float texel, lod = 0.0;
+  vFlow = vec4(0.0);
+  if (iPuff.y < 0.5) {
+    tau = ${fl(SIM_BODY)} * tau0 * pow(r0 / r, ${fl(SIM_THINNING)});
+    float kk = max(k, 1e-4);
+    float v = log(1.0 + kk * h / r0) / kk / uTile.x;
+    float rate = min(iPuff.z * (${fl(SMOKE_SIM.rise[0])} - ${fl(SMOKE_SIM.rise[1])} * smoothstep(0.0, ${fl(SMOKE_SIM.rise[2])}, h)) / (uTile.x * r), 0.35);
+    vFlow = vec4(v - iAnim.x, rate - iAnim.w, iAnim.y + 0.35 * v, 0.41 * v - iAnim.z);
+    texel = ${fl(2 * SMOKE_SIM.rib)} * r / uTile.y;
+    // smoother over the fire, not yet broken into eddies; at the top into a soft haze
+    lod = 1.0 - smoothstep(0.0, 4.0 * r0, h) + 3.5 * smoothstep(0.45, 1.0, f);
+  } else {
+    tau = tau0 * pow(r0 / r, 0.6);
+    texel = r / (0.22 * 128.0);                             // (the noise's texels, fx/noise.js)
+  }
+#endif
   // dissolving at the top
   float diss = 1.0 - smoothstep(1.0 - iMisc.y, 1.0, f);
   // the viewer standing in the column: fade (no screen-filling sheet)
@@ -772,6 +869,10 @@ void main() {
   vViewZ = mv.z;
   vFxFog = -mv.z;
   gl_Position = projectionMatrix * mv;
+#ifdef SIM
+  // the mip level, chosen here: the textures are fetched inside branches, where implicit derivatives would not do
+  vUv = vec2(position.x * 0.5 + 0.5, lod + max(log2(max(uPx * -mv.z / texel, 1e-3)), 0.0));
+#endif
   // a pile whose smoke another column draws (its plume): no column of its own (clipped away whole)
   if (tau0 < 0.0) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
 }
@@ -792,11 +893,71 @@ varying float vViewZ;
 varying vec3 vGlow;
 varying vec3 vWorld;
 varying float vOpen;
+#ifdef SIM
+uniform highp sampler2DArray uWood;     // r √(optical depth), g √(light, Sun in front), b √(light, Sun above), a Sun right − left
+uniform float uTauScale;                // the wood tile's stored 1, in optical depths of its column's middle
+uniform vec3 uFitMid;                   // the light not stored, fitted from the light that is (tools/bake/smoke.py)
+uniform vec3 uFitAmb;
+uniform vec4 uFitBack;
+varying vec2 vUv;
+varying vec4 vFlow;
+#endif
 ${COMMON}
 float hg(float c, float g) { float g2 = g * g; return (1.0 - g2) / (12.566 * pow(1.0 + g2 - 2.0 * g * c, 1.5)); }
 void main() {
   float r = vCol.x, tau = vCol.y, diss = vCol.z, seed = vCol.w;
   float kind = vPuff.x, rise = vPuff.y, h = vQ.y;
+  vec3 V = normalize(vWorld - cameraPosition);
+  // sky-smoke-fire (r2): the key light's colour half desaturated on the smoke — the deep red of a sun on the horizon, scattered
+  // by grey particles and seen with the ambient's blue in the shade, read as a magenta plume; lit smoke at sunset is warm
+  // grey-orange on its lit side
+  vec3 sun = mix(vec3(dot(uSunColor, vec3(0.2126, 0.7152, 0.0722))), uSunColor, 0.5);
+#ifdef SIM
+  float dens, lit, sky, under;
+  float sx = dot(uSunDir, vRight), sy = uSunDir.y, sz = dot(uSunDir, vFwd);
+  if (kind < 0.5) {
+    float own = floor(seed * 3.1);          // the plume's own frames
+    // the coarse layer: the same frames read wider apart up the column, rising more slowly; it thickens, thins and
+    // nudges aside the billows that pass through it
+    vec4 big = textureLod(uWood, vec3((vUv.x - 0.5) * 0.6 + 0.5, vFlow.w, mod(own + 11.0, 24.0)), vUv.y + 1.0);
+    float x = vUv.x + (big.a - 0.5) * 0.16;
+    // two layers drifting at this height's own speed against the rigid rise, each renewed (unseen) in turn and then
+    // a few frames on: the billows roll over, and never twice alike
+    float ca = vFlow.z, fa = fract(ca), fb = fract(ca + 0.5);
+    float wa = 1.0 - abs(2.0 * fa - 1.0);
+    wa = smoothstep(0.25, 0.75, wa);        // (mostly one layer at a time: an even mix of the two is flat)
+    vec4 c = mix(
+      textureLod(uWood, vec3(x, vFlow.x - vFlow.y * (fb - 0.5) * ${fl(SMOKE_SIM.flow)}, mod(floor(ca + 0.5) * 5.0 + own, 24.0)), vUv.y),
+      textureLod(uWood, vec3(x, vFlow.x - vFlow.y * (fa - 0.5) * ${fl(SMOKE_SIM.flow)}, mod(floor(ca) * 5.0 + 3.0 + own, 24.0)), vUv.y), wa);
+    float billow = 0.5 + 0.55 * min(big.r * big.r * uTauScale, 1.8);
+    dens = c.r * c.r * uTauScale * mix(billow, 1.0, smoothstep(0.5, 0.9, vPuff.z));
+    float F = c.g * c.g, U = c.b * c.b, side = c.a - 0.5;
+    // the Sun's light from its direction: the baked views weighed by the squares of its components
+    float mid = max(dot(uFitMid, vec3(F, U, 1.0)), 0.0);
+    float back = max(dot(uFitBack, vec4(F, U, exp(-1.2 * c.r * c.r * uTauScale), 1.0)), 0.0);
+    lit = sx * sx * max(mid + (sx > 0.0 ? side : -side), 0.0) + sy * sy * U + sz * sz * (sz > 0.0 ? F : back);
+    sky = clamp(dot(uFitAmb, vec3(F, U, 1.0)), 0.0, 1.0);
+    under = 1.0 - U;
+  } else {
+    // a full, soft staff of smoke (Yoma 38a: it rose like a stick), barely wavering, long fine strands in it
+    vec4 n1 = textureLod(uNoise, vec2(vQ.x * 0.09 + seed * 0.37, (h - rise * uTime) * 0.05), vUv.y);
+    float x = vQ.x + (n1.r - 0.5) * 0.6 * smoothstep(0.05, 0.9, vPuff.z);
+    vec4 n2 = textureLod(uNoise, vec2(x * 0.22 + seed * 0.71, (h - 1.15 * rise * uTime) * 0.045), vUv.y);
+    dens = (1.0 - smoothstep(0.35, 1.35, abs(x))) * clamp(1.0 + 2.4 * (n2.b - 0.5) + 1.4 * (n1.g - 0.5), 0.15, 2.0);
+    lit = 0.6; sky = 0.7; under = 0.5;
+  }
+  // forming over the first metres above the flames (hot gas, little soot yet)
+  float form = kind < 0.5 ? smoothstep(0.0, 1.0 + 0.8 * r, h) : smoothstep(0.0, 0.15, h);
+  // denser low down, where it has not yet drawn the air in
+  float tauP = tau * dens * form * (kind < 0.5 ? 1.0 + 0.7 * (1.0 - smoothstep(0.0, 8.0 * r, h)) : 1.0);
+  float a = (1.0 - exp(-tauP)) * diss;
+  if (a <= 0.003) discard;
+  // behind the column its thin parts shine (forward scattering)
+  float fwd = hg(dot(V, uSunDir), 0.6) * 12.566 * exp(-0.7 * tauP);
+  vec3 direct = sun * (lit * lit * 0.62 + fwd * 0.012);   // (squared: the billows' shaded sides stand out)
+  vec3 amb = mix(uGround, uSky, 0.6) * (0.05 + 1.25 * sky);
+  float ember = 0.3 + 0.7 * under;                          // the flames light what faces down
+#else
   float t = uTime;
   // the smoke's own coordinates (m): across the column, and up it, moving up with the gas; the eddies grow with the column
   float ed = 0.6 + 0.8 * r;                                    // the large eddies' size (m)
@@ -825,29 +986,40 @@ void main() {
   if (a <= 0.003) discard;
   // the cylinder's normal here, tilted by the billows' relief
   vec3 nrm = normalize(vRight * (xe + w.x * 0.8) + vec3(0.0, w.y * 0.8, 0.0) + vFwd * chord);
-  vec3 V = normalize(vWorld - cameraPosition);
   // key light: through the column to this point (none on its sunward face, the whole width on the far side), a multiple-
   // scattering floor, and the forward-scattered rim when the light is behind
   float ndl = dot(nrm, uSunDir);
   float tauL = tau * 0.5 * (1.0 - ndl) * (0.6 + 0.8 * n);
   float diff = exp(-tauL) * clamp(ndl * 0.5 + 0.5, 0.0, 1.0) + 0.22 * exp(-0.3 * tauL);
   float fwd = hg(dot(V, uSunDir), 0.6) * 12.566 * exp(-tauL * 0.6) * (1.0 - a * 0.6);
-  // sky-smoke-fire (r2): the key light's colour half desaturated on the smoke — the deep red of a sun on the horizon, scattered
-  // by grey particles and seen with the ambient's blue in the shade, read as a magenta plume; lit smoke at sunset is warm
-  // grey-orange on its lit side
-  float sl = dot(uSunColor, vec3(0.2126, 0.7152, 0.0722));
-  vec3 direct = mix(vec3(sl), uSunColor, 0.5) * (diff * 0.318 + fwd * 0.05);
+  vec3 direct = sun * (diff * 0.318 + fwd * 0.05);
   // sky above, the lit ground below; the column's core sees less of either
   vec3 amb = mix(uGround, uSky, nrm.y * 0.5 + 0.5) * (0.55 + 0.45 * exp(-0.4 * tauP));
+  float ember = 0.4 + 0.6 * clamp(0.3 - nrm.y, 0.0, 1.0);
+#endif
   // the fire beneath lights the column from below: inverse square from the flames (physical cd × uP), through at most a few
   // widths of smoke on its way up the flanks (gate-env-render SMOKE_GLOW_PATH)
   float hb = h + vPuff.w * 0.5 + r;
   float tg = tau * 0.6 * min(h, ${SMOKE_GLOW_PATH.toFixed(1)} * 2.0 * r) / max(2.0 * r, 0.1);
-  vec3 glow = vGlow * uP * exp(-tg) / (hb * hb) * 0.318 * (0.4 + 0.6 * clamp(0.3 - nrm.y, 0.0, 1.0));
+  vec3 glow = vGlow * uP * exp(-tg) / (hb * hb) * 0.318 * ember;
+  vec3 night = vec3(0.0);
+#ifdef SIM
+  if (kind < 0.5) {
+    // by night the column is never a black cut-out: the great pyre, a broad fire, throws a faint warmth up its lower part
+    // even where the flames are hidden behind a wall, and the sky (the Moon, when up) greys what stands above
+    glow += vGlow * uP * 0.25 * ember / (h * h + 100.0);
+    float dark = 1.0 - smoothstep(0.02, 0.3, dot(uSunColor, vec3(0.2126, 0.7152, 0.0722)));
+    night = vec3(0.8, 0.9, 1.15) * dot(uSky, vec3(0.2126, 0.7152, 0.0722)) * 2.2 * dark * (0.3 + 0.7 * smoothstep(5.0, 30.0, h));
+  }
+#endif
   // wood smoke: fine grey particles (a little warm); incense paler
   vec3 albedo = mix(vec3(0.5, 0.49, 0.48), vec3(0.8, 0.81, 0.84), kind);
   vec3 ambD = mix(vec3(dot(amb, vec3(0.2126, 0.7152, 0.0722))), amb, 0.6);
-  vec3 col = albedo * ((direct + ambD) * vOpen + glow);
+  vec3 col = albedo * ((direct + ambD + night) * vOpen + glow);
+  // indoors the incense is lit by its room (gold, lamps), the colour the eye has adapted to and more than the little sky
+  // that reaches in: a pale staff, not a sky-blue one
+  vec3 room = vec3(1.05, 1.0, 0.92) * (1.0 + 0.45 * (1.0 - vOpen)) / mix(vec3(1.0), max(uWB, vec3(0.05)), 0.85);
+  col = mix(col, dot(col, vec3(0.2126, 0.7152, 0.0722)) * room, kind);
   col = mix(col, uFogColor, fogAmount());
   a *= softFade(vViewZ, 1.5);
   gl_FragColor = vec4(col, 1.0);
@@ -897,13 +1069,26 @@ export function createFxMaterials({ soft, low, noise }) {
     uSky: { value: new Color(0.1, 0.12, 0.15) },
     uGround: { value: new Color(0.04, 0.04, 0.04) },
   });
-  return { shared, flame, halo, ember, smoke, bed, glint, spill };
+  // the simulated column: the same source and light uniforms, its textures set when they arrive (fx/smoke-sim.js)
+  const smokeSim = make('fx.smokeSim', 'smoke', SMOKE_VS, SMOKE_FS, {
+    ...Object.fromEntries(['uSunDir', 'uSunColor', 'uSky', 'uGround'].map((k) => [k, smoke.uniforms[k]])),
+    uWood: { value: null }, uPx: { value: 0.001 }, uTile: { value: new Vector2() }, uTauScale: { value: 1 },
+    uFitMid: { value: new Vector3() }, uFitAmb: { value: new Vector3() }, uFitBack: { value: new Vector4() },
+  });
+  smokeSim.userData.defines = { SIM: 1 };
+  smokeSim.defines = { ...defines(soft, low), SIM: 1 };
+  const veil = make('fx.veil', 'smoke', VEIL_VS, VEIL_FS, {
+    ...Object.fromEntries(['uSunColor', 'uSky', 'uGround'].map((k) => [k, smoke.uniforms[k]])),
+    uOpen: { value: 0 }, uMin: { value: new Vector3() }, uMax: { value: new Vector3() }, uVeil: { value: new Vector4() },
+  });
+  veil.side = BackSide;
+  return { shared, flame, halo, ember, smoke, smokeSim, veil, bed, glint, spill };
 }
 
 /** Switch soft-depth / quality defines (tier change) and recompile. */
 export function setFxMaterialMode(mats, { soft, low }) {
-  for (const m of [mats.flame, mats.halo, mats.ember, mats.smoke, mats.bed, mats.glint, mats.spill]) {
-    m.defines = defines(soft, low);
+  for (const m of [mats.flame, mats.halo, mats.ember, mats.smoke, mats.smokeSim, mats.veil, mats.bed, mats.glint, mats.spill]) {
+    m.defines = { ...defines(soft, low), ...m.userData.defines };
     m.depthTest = !soft;
     setBlend(m, m.userData.fxKind, low);
     m.needsUpdate = true;

@@ -65,13 +65,41 @@ docs/decisions/clouds-panorama.md. The cirrus, the weather's chances and what th
 
 ## 2. The pillar of smoke
 
-- **One column per plume, drawn as a single ribbon (24 quads) turned to the viewer about its vertical axis and shaded as a
-  cylinder of smoke** (`fx/materials.js` SMOKE_VS/FS, `fx/batch.js` `{ ribbon }`). Radius r = r0 + k·h (an entraining plume
-  widens linearly, k = 0.085 — half-angle ≈ 5° ⚙; τ across the great pile's base ≈ 2.4 × √(burning area / a 2 m pile's) ⚙); optical depth across ∝ r0 / r (mass conserved: it thins as it widens); per pixel the
-  chord 2r√(1 − x²), billows from the fx noise basis rising with the gas (three fetches; two on low), the edge bulging with
-  them; the key light through the column (bright sunward face, shaded far side), a forward-scattered rim when backlit, sky and
-  ground light, the fire's glow from below at night (the SMOKE_GLOW_PATH law kept). The puffs (24–52 per column) were each
-  about the column's width: they read as thin streaks that faded in ≈ 15 m above the flames.
+- **One column per plume, drawn as a single ribbon (24 quads) turned to the viewer about its vertical axis**
+  (`fx/materials.js` SMOKE_VS/FS, `fx/batch.js` `{ ribbon }`). Radius r = r0 + k·h (an entraining plume widens linearly,
+  k = 0.085, half-angle ≈ 5° ⚙; τ across the great pile's base ≈ 2.4 × √(burning area / a 2 m pile's) ⚙); optical depth
+  across ∝ r0 / r (mass conserved: it thins as it widens); sky and ground light, the fire's glow from below at night (the
+  SMOKE_GLOW_PATH law). The puffs (24–52 per column) were each about the column's width: they read as thin streaks that
+  faded in ≈ 15 m above the flames.
+- **The altar column's form is a simulated plume** (`tools/bake/smoke.cpp`, `smoke.py` → `public/assets/smoke/`,
+  226 KB). Three fetches of scrolling noise read as a flat smear with wobbling edges. Offline instead: an incompressible
+  buoyant flow (96 × 192 × 96 cells repeating in height, semi-Lagrangian with vorticity confinement and a spectral
+  projection), fed unevenly along its axis, so billows roll up, pull air in and pinch off; fine eddies the grid cannot
+  hold are added as noise. 24 frames are kept in the frame of reference rising with the smoke, the axis held straight,
+  the end faded into the start. Each is seen side on: optical depth, and the light scattered to the eye with the Sun in
+  front, above, right and left (self-shadowed). The shader weighs those by the key light's direction; the light from
+  behind, the mean of the two sides and the sky's share are small fits to the stored ones. One array texture, ≈ 4 MB of
+  GPU memory, three fetches a pixel. It draws the same optical depth × 1.8 as the noise cylinder (its wisps cover less)
+  and thins as (r0 / r)^0.75. Reconstruction: the sources give the pillar, not its texture.
+- **How it is laid on the column.** Up the tile runs ∫dh / r, so a texel is as tall as it is wide at every height and the
+  billows grow both ways (laid by plain height they were drawn out into horizontal streaks as the column widened). The
+  smoke rises at 1.2 × the caller's speed by the fire, slowing to 0.6 × by 45 m (≈ 3 → 1.5 m/s for the altar ⚙). A rigid
+  tile cannot slow down, so it rises at the speed of the smoke some metres up and two layers drift against it by each
+  height's own difference, each renewed every 2.4 s while unseen and then five frames further on; a third read, coarser
+  and slower, thickens, thins and nudges the billows. So no billow comes round twice to the eye. At the top a coarser mip
+  level: a soft haze.
+- **The incense is a staff** (Yoma 38a: Avtinas's herb made it rise like a stick; half a maneh at each service, Keritot
+  6a): a full, soft column from the golden altar to the ceiling, 0.35 m wide at the altar and 0.8 m at the top ⚙, barely
+  wavering, streaked by long fine strands of noise that rise with it (two fetches; no texture of its own). From the
+  ceiling it spreads under it (Yoma 53a, of the incense of the Day of Atonement: up to the beams, then over the walls)
+  as a thin veil that widens and deepens over some ten minutes and clears within the hour ⚙: one box of the room's width,
+  the eye's path through it worked out per pixel (`fx.smokeVeil`, `ketoret-morning.js` `veil`), a function of sim time.
+- **By night** the column keeps a faint warm light up its lower part, also where the flames are hidden behind a wall (the
+  fires' dimming there does not take it away), and a grey-blue light above from the sky and the Moon, so it is never a
+  black cut-out ⚙.
+- The frames load after the first view (a screenshot waits). Until they are in, if they cannot be read, and with
+  `?smoke=0`, the column is the noise ribbon: the cylinder's chord, billows from the fx noise basis (three fetches, two on
+  low), a lit and a shaded side from the cylinder's normal.
 - **The altar's piles make one plume.** Pyre columns within 3.2 m (the great pile's two emitters) merge into one at their
   area-weighted centroid, their burning areas summed; a smaller pile within 9.5 m of a bigger plume smokes for three flame
   heights and dissolves into it. Before: four parallel columns, one per pile ("three thin vertical streaks").
