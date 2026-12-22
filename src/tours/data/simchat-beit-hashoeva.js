@@ -2,6 +2,7 @@
 // Sukkah ch. 5; Bavli Sukkah 50a–53b; Rambam Lulav 8:12–15), and the water at the gate in the morning. Staged in
 // src/sim/choreo/g10/simchat-beit-hashoeva.js; the drawing itself, at the Shiloach, is outside: told, not shown. The songs
 // have no words in the sound: a stop tells what was sung, never that it is heard.
+// (`wide` at the lighting: the priest works fifty cubits up; what is watched is the fire)
 export default [
   { event: 'sbh-lighting', t: 'tzeit+8.02', at: [326, 304, 6], look: [327, 395, 18],
     title: { en: 'A gallery for one week', he: 'תיקון גדול' },
@@ -11,11 +12,11 @@ export default [
     title: { en: 'Old trousers, new wicks', he: 'מבלאי מכנסי כהנים' },
     text: { en: 'A priest’s clothes are holy, even when they are worn out. So nothing is thrown away. These men tear up the old linen trousers and belts and roll them into wicks for tonight’s lamps.', he: 'בגדי כהונה קדושים גם כשהם בלויים, ואין משליכים אותם. מבלאי המכנסיים וההמיינים, הלוא הם האבנטים, קורעים הכהנים האלה פתילות לנרות הלילה.' },
     sources: ['Sukkah 5:3', 'Shabbat 21a'] },
-  { event: 'sbh-lighting', t: 'tzeit+8.77', stay: 30, act: 'pose:climb_jar', at: [331.5, 303.5, 6], look: [340, 301, 11],
+  { event: 'sbh-lighting', t: 'tzeit+8.77', stay: 30, act: 'pose:climb_jar', at: [344, 303.7, 6], look: [338.4, 302.6, 10.7],
     title: { en: 'Up the ladders with the oil', he: 'ארבעה סולמות' },
     text: { en: 'Each lampstand is fifty cubits high, about as tall as an eight-storey house. It carries four golden bowls, and a ladder leads to each. Young priests climb with jars of thirty log, about ten litres of oil, and pour. How many lampstands there were we are not told; here you see four.', he: 'גובהה של כל מנורה חמישים אמה, כבית של שמונה קומות. בראשה ארבעה ספלי זהב, ולכל ספל סולם. פרחי כהונה עולים ובידיהם כדים של שלושים לוג, כעשרה ליטרים שמן, ושופכים. כמה מנורות היו? לא נאמר. כאן רואים ארבע.' },
     sources: ['Sukkah 5:2', 'Sukkah 52b'] },
-  { event: 'sbh-lighting', t: 'tzeit+15.85', stay: 30, act: 'pose:light_high', at: [304, 330.5, 6], look: [320, 321, 36],
+  { event: 'sbh-lighting', t: 'tzeit+15.85', stay: 30, act: 'pose:light_high', wide: true, at: [304, 330.5, 6], look: [320, 321, 36],
     title: { en: 'Fire above the roofs', he: 'ובהן היו מדליקין' },
     text: { en: 'The torches go up, and one bowl after another catches fire. The Temple stands on the highest hill, and the walls do not hide these flames. In a moment every street around will be bright.', he: 'האבוקות עולות, וספל אחר ספל ניצת. המקדש עומד על ההר, והלהבות גבוהות מן החומה. עוד רגע יוארו כל הרחובות מסביב.' },
     sources: ['Sukkah 5:3', 'Rambam Lulav 8:12'] },
@@ -23,7 +24,7 @@ export default [
     title: { en: 'No dark courtyard in Jerusalem', he: 'לא הייתה חצר שאינה מאירה' },
     text: { en: '“There was no courtyard in Jerusalem that was not lit by the light of the water drawing.” By that light a woman could sort her wheat at night.', he: '״לא הייתה חצר בירושלים שאינה מאירה מאור בית השואבה.״ אישה הייתה בוררת חיטים בלילה לאורו.' },
     sources: ['Sukkah 5:3', 'Sukkah 53a'] },
-  { event: 'sbh-dancing', t: 'tzeit+24.35', stay: 28, act: 'pose:dance_leap', at: [309, 327, 6], look: [322, 331, 8],
+  { event: 'sbh-dancing', t: 'tzeit+24.35', stay: 28, act: 'pose:dance_leap', at: [315.6, 319.4, 6], look: [319.6, 326.4, 8.6],
     title: { en: 'Who is dancing?', he: 'חסידים ואנשי מעשה' },
     text: { en: 'Not everyone. The dancers are the greatest scholars, the heads of the academies and the elders, with burning torches in their hands. The people come to watch and to listen. “Whoever has not seen this joy has never seen joy in his life.”', he: 'לא כל אחד. הרוקדים הם גדולי חכמי ישראל, ראשי הישיבות והזקנים, ואבוקות של אור בידיהם. העם בא לראות ולשמוע. ״מי שלא ראה שמחת בית השואבה, לא ראה שמחה מימיו.״' },
     sources: ['Sukkah 5:1', 'Sukkah 5:4', 'Rambam Lulav 8:14'] },

@@ -71,7 +71,7 @@ export async function openSim({ date = '2026-12-22', q = 'medium' } = {}) {
     poses: Object.keys(HUMAN_CLIPS), root: new Object3D(), system: { actors, setSnap: noop },
   };
   const fires = new Map();
-  ctx.fx = { fires, add: (s) => { fires.set(s.id, { spec: s, target: 0 }); return fires.get(s.id); }, setFire: (id, v) => { const f = fires.get(id); if (f) f.target = v; }, snap: noop };
+  ctx.fx = { fires, add: (s) => { fires.set(s.id, { spec: s, target: 0 }); return fires.get(s.id); }, setFire: (id, v) => { const f = fires.get(id); if (f) f.target = v; }, remove: (id) => fires.delete(id?.spec?.id ?? id), snap: noop };
   // what the rites hand to the altar's fire (world/altar/burning.js), by owner
   ctx.altarFire = { items: new Map(), lay(owner, items) { this.items.set(owner, items); }, aim: () => null, aside: () => {}, top: () => 27, list: () => [] };
   ctx.player = { position: engine.camera.position, mode: 'walk', heading: 0, pitch: 0, eye: engine.camera.position };
