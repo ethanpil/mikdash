@@ -9,7 +9,9 @@ const REPEAT0 = 400, REPEAT = 90;
 
 export function createGamepad(app) {
   const { ctx } = app;
-  let pads = [...(navigator.getGamepads?.() || [])].filter(Boolean).length; // (one known before a change of language is not announced again)
+  // One known before a change of language is not announced again. In a frame that may not use pads, asking throws.
+  let pads = 0;
+  try { pads = [...(navigator.getGamepads?.() || [])].filter(Boolean).length; } catch { /* no pads here */ }
   listen(window, 'gamepadconnected', () => { pads++; });
   listen(window, 'gamepaddisconnected', () => { pads = Math.max(0, pads - 1); });
   const prev = new Map(); // button index -> pressed
