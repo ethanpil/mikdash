@@ -21,7 +21,7 @@ export default [
     title: { en: 'Today everyone is equal', he: 'בשביעי כולם שווים' },
     text: { en: 'Seven bulls on the seventh day. Count with the priests: seven bulls, two rams and a goat for ten watches, and fourteen lambs for the other fourteen. After a week of dividing, no watch has more than another.', he: 'שבעה פרים ביום השביעי. חשבו עם הכהנים: שבעה פרים, שני אילים ושעיר לעשרה משמרות, וארבעה עשר כבשים לארבעה עשר הנותרים. אחרי שבוע של חלוקה, ״בשביעי כולן שווין״.' },
     sources: ['Bamidbar 29:32–34', 'Sukkah 5:6'] },
-  { event: 'hoshana-circuits', t: 'sunrise+239.29', stay: 44, act: 'pose:branch_set', at: [198.3, 339.2, 16], look: [204.6, 338, 18.6],
+  { event: 'hoshana-circuits', t: 'sunrise+239.29', stay: 44, act: 'pose:branch_set', at: [198.3, 339.2, 17.5], look: [204.6, 338, 18.6],
     title: { en: 'Willows under the stones', he: 'והכירו בהן עמי הארץ' },
     text: { en: 'Once the seventh day fell on Shabbat, and the willows were left ready in the court on Friday. The Boethusians, who did not accept this law, hid them under stones. In the morning simple people found them and pulled them out, and the priests stood them by the altar.', he: 'פעם אחת חל יום שביעי של ערבה בשבת, והניחו את הענפים בעזרה מערב שבת. באו בייתוסים, שלא הודו בדבר, וכבשום תחת אבנים. למחר הכירו בהן עמי הארץ ושמטום, והכהנים זקפו אותם בצדי המזבח.' },
     sources: ['Sukkah 43b', 'Tosefta Sukkah 3:1', 'Sukkah 4:5'] },

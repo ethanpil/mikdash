@@ -22,7 +22,7 @@ export default [
     title: { en: 'A small meal for a dear friend', he: 'סעודה קטנה' },
     text: { en: 'Seventy bulls were offered for the nations. Today there is one, for one nation. It is like a king who told his servants to make a great feast. On the last day he said to his dear friend: “Make me a small meal, so that I can enjoy your company.”', he: 'שבעים פרים כנגד שבעים אומות, ופר יחידי כנגד אומה יחידה. משל למלך בשר ודם שאמר לעבדיו: עשו לי סעודה גדולה. ליום אחרון אמר לאוהבו: ״עשה לי סעודה קטנה, כדי שאהנה ממך.״' },
     sources: ['Sukkah 55b', 'Bamidbar 29:36–38'] },
-  { event: 'fest-musaf-goat', t: 'sunrise+135.05', stay: 30, act: 'pose:daub_horn', at: [199.8, 304.1, 16], look: [202.4, 307, 24],
+  { event: 'fest-musaf-goat', t: 'sunrise+135.05', stay: 30, act: 'pose:daub_horn', at: [198.9, 303, 16], look: [202.4, 307, 24.6],
     title: { en: 'One bull, one ram, seven lambs, one goat', he: 'רגל בפני עצמו' },
     text: { en: 'That is the whole musaf, just as on Rosh Hashana and Yom Kippur. The eighth day has its own lottery, its own offerings and its own song. Although it follows Sukkot, the Sages call it a festival by itself.', he: 'פר אחד, איל אחד, שבעה כבשים ושעיר: זה כל המוסף, כמו בראש השנה וביום הכיפורים. לשמיני פיס בפני עצמו, קרבן בפני עצמו ושיר בפני עצמו. הוא בא אחרי הסוכות, אבל חכמים אמרו: רגל בפני עצמו.' },
     sources: ['Bamidbar 29:36–38', 'Sukkah 48a', 'Bamidbar 29:2', 'Bamidbar 29:8'] },

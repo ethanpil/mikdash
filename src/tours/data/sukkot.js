@@ -34,7 +34,7 @@ export default [
     title: { en: 'Work for all twenty-four', he: 'עשרים וארבע משמרות' },
     text: { en: 'On other weeks one watch of priests serves. Now all twenty-four are here, and each has a share. Sixteen watches take the bulls, the rams and the goat. Eight are left for fourteen lambs, so six of them offer two and two of them offer one. Tomorrow the shares move on.', he: 'בכל שבוע עובד משמר אחד. ברגל באים כל עשרים וארבעה המשמרות, ולכולם יש חלק. שישה עשר מקריבים את הפרים, האילים והשעיר. נשארו ארבעה עשר כבשים לשמונה: שישה מקריבים שניים שניים, והשאר אחד אחד. ומחר חוזרים חלילה.' },
     sources: ['Sukkah 5:6', 'Rambam Temidin uMusafin 10:12–13'] },
-  { event: 'sukkot-aravah', t: 'sunrise+265.29', stay: 44, act: 'pose:branch_set', at: [198.3, 339.2, 16], look: [204.6, 338, 18.6],
+  { event: 'sukkot-aravah', t: 'sunrise+265.29', stay: 44, act: 'pose:branch_set', at: [198.3, 339.2, 17.5], look: [204.6, 338, 18.6],
     title: { en: 'Willows as tall as a house', he: 'מורביות של ערבה' },
     text: { en: 'Fresh willow branches were cut at Motza, below Jerusalem. They are eleven cubits long, more than five metres. The priests stand them on the base of the altar, and the tops bend over its edge.', he: 'ירדו למוצא שמתחת לירושלים וליקטו שם ענפי ערבה רכים. אורכם אחת עשרה אמה, יותר מחמישה מטרים. הכהנים זוקפים אותם על יסוד המזבח, וראשיהם נכפפים על גביו.' },
     sources: ['Sukkah 4:5', 'Sukkah 45a'] },
