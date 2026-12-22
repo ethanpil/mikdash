@@ -54,7 +54,7 @@ const wood = (rings, warp, pores, knots, rough, weather, rays, figure, c0, c1, c
 export const SETS = {
   // ---------------- stone ----------------
   herodian: {
-    kind: 'herodian', tile: [13, 13.2], px: [1664, 1690], seed: 11,
+    kind: 'herodian', tile: [13, 13.2], px: [1664, 1690], seed: 11, scan: ['hewn', 2.4, 0.8, 0.006],
     // (1664 px: 7.8 mm/texel on high — the boss's pits on 2.2–3.4 cm cells stay >= 3 texels)
     // courses 1.1 m, blocks 2–5 m (recon.); dry hairline joints (1 mm half-width, 4 mm deep, 4 mm rounded arris)
     layout: { rowH: 1.1, q: 0.5, minL: 2.0, maxL: 5.0, gap: 0.75, rowType: herodianRows },
@@ -62,33 +62,33 @@ export const SETS = {
   },
   // (qa-r1: 896 → 1280 px, 10 mm/texel on high, so the inner faces' margins, bevels and pecked bosses resolve; +9 MB on high)
   herodian_inner: {
-    kind: 'herodian', tile: [13, 13.2], px: [1280, 1300], seed: 11,
+    kind: 'herodian', tile: [13, 13.2], px: [1280, 1300], seed: 11, scan: ['hewn', 2.4, 0.7, 0.004],
     layout: { rowH: 1.1, q: 0.5, minL: 2.0, maxL: 5.0, gap: 0.75, rowType: herodianRows },
     u: herodianInnerU,
   },
   // course-table variants (1.00–1.20 m courses): for builders that model their set-out courses from
   // ctx.mats.courseAt(key, y) (see index.js)
   herodian_c: {
-    kind: 'herodian', tile: [13, 13.2], px: [1664, 1690], seed: 13,
+    kind: 'herodian', tile: [13, 13.2], px: [1664, 1690], seed: 13, scan: ['hewn', 2.4, 0.8, 0.006],
     layout: { rowH: 1.1, q: 0.5, minL: 2.0, maxL: 5.0, gap: 0.75, rowType: herodianRows, heights: HERODIAN_COURSES },
     u: herodianU,
   },
   herodian_inner_c: {
-    kind: 'herodian', tile: [13, 13.2], px: [1280, 1300], seed: 13,
+    kind: 'herodian', tile: [13, 13.2], px: [1280, 1300], seed: 13, scan: ['hewn', 2.4, 0.7, 0.004],
     layout: { rowH: 1.1, q: 0.5, minL: 2.0, maxL: 5.0, gap: 0.75, rowType: herodianRows, heights: HERODIAN_COURSES },
     u: herodianInnerU,
   },
   // dressed limestone: hairline joints (fill only a little darker than the stone), small cavity radius so the joints
   // do not get dark halos (materials-2: the old dark joint read as modern tiling)
   ashlar: {
-    kind: 'ashlar', tile: [9, 4.8], px: [832, 444], seed: 23, ao: [0.012, 0.008, 0.4],
+    kind: 'ashlar', tile: [9, 4.8], px: [832, 444], seed: 23, scan: ['dressed', 1.8, 1, 0.0022], ao: [0.012, 0.008, 0.4],
     layout: { rowH: 0.96, q: 0.5, minL: 1.0, maxL: 3.0, gap: 0.5 },
     u: { uP0: [0.0015, 0.004, 0.0008, 0.008], uC0: '#dccfb6', uC1: '#d3c5a9', uC2: '#cdc0a4', uC3: '#ab9f88' },
   },
   // the Heichal's annual lime wash (Middot 3:4) over large dressed ashlar: joints softened and mostly filled,
   // tooling muted, faint horizontal brush/cloth strokes; courses 1.1 m, blocks 1.5–4 m (recon.)
   ashlar_wash: {
-    kind: 'ashlar', tile: [10, 4.4], px: [896, 396], seed: 29,
+    kind: 'ashlar', tile: [10, 4.4], px: [896, 396], seed: 29, scan: ['plaster', 2, 1, 0.003],
     layout: { rowH: 1.1, q: 0.5, minL: 1.5, maxL: 4.0, gap: 0.6 },
     u: {
       uP0: [0.0015, 0.004, 0.0007, 0.006], uP1: [1, 0.0007, 0.8, 0],
@@ -100,7 +100,7 @@ export const SETS = {
   // each draw their own slab lengths (short 0.75–1.5 m to long 2–3 m) on a 25 cm start quantum. The large-scale life
   // comes from the macro dust (MAC.mount, 20–60 m) and the worn routes (index.js PAVE_ROUTES), not from slab tints.
   paving_mount: {
-    kind: 'paving', tile: [10, 10], px: [832, 832], seed: 31,
+    kind: 'paving', tile: [10, 10], px: [832, 832], seed: 31, scan: ['dressed', 2.2, 1, 0.0025],
     layout: { rowH: 1.25, q: 0.25, minL: 1.0, maxL: 2.5, gap: 0.5, rowLens: [[0.75, 1.5], [1.0, 2.0], [1.25, 2.5], [1.75, 3.0]] },
     u: {
       // (uP3.z, materials-realism: soft grey drifts across some slabs)
@@ -109,7 +109,7 @@ export const SETS = {
     },
   },
   paving_azarah: {
-    kind: 'paving', tile: [10, 9.6], px: [832, 800], seed: 37,
+    kind: 'paving', tile: [10, 9.6], px: [832, 800], seed: 37, scan: ['cream', 2.4, 0.8, 0.0008],
     layout: { rowH: 1.6, q: 0.5, minL: 1.5, maxL: 3.5, gap: 0.5 },
     u: {
       // materials-realism: uP3.z — clouded white marble, soft grey drifts across the slabs (stronger on some), so the court
@@ -121,29 +121,29 @@ export const SETS = {
   // materials-realism: laid in blocks 0.75–1.75 m long, one course per riser (half an amah, 0.24 m at the default amah,
   // Middot 2:3), joints broken course to course: the layout only (the patch draws the joints on the risers; recon.)
   steps: {
-    kind: 'stone', tile: [3, 2.88], px: [448, 430], seed: 41,
+    kind: 'stone', tile: [3, 2.88], px: [448, 430], seed: 41, scan: ['dressed', 1.5, 1, 0.002],
     layout: { rowH: 0.24, q: 0.25, minL: 0.75, maxL: 1.75, gap: 0.25 },
     u: { uP0: [0.0006, 0.5, 0.6, 0.08], uP1: [1, 0, 0, 0], uC0: '#d8cdb7', uC1: '#d2c5ab' },
   },
   marble_white: {
-    kind: 'marble', tile: [3, 3], px: [448, 448], seed: 43,
+    kind: 'marble', tile: [3, 3], px: [448, 448], seed: 43, scan: ['cream', 3, 0.6, 0.0006],
     u: { uP0: [0, 0.6, 0.3, 0.06], uC0: '#ece8df', uC1: '#b5b0a8', uC2: '#ece8df' },
   },
   marble_kochla: {
-    kind: 'marble', tile: [3, 3], px: [448, 448], seed: 47,
+    kind: 'marble', tile: [3, 3], px: [448, 448], seed: 47, scan: ['bedded', 3, 0.5, 0.0006],
     u: { uP0: [1, 0.6, 0.34, 0.05], uC0: KOCHLA.base, uC1: KOCHLA.streak, uC2: KOCHLA.band },
   },
   marble_veined: {
-    kind: 'marble', tile: [3, 3], px: [448, 448], seed: 53,
+    kind: 'marble', tile: [3, 3], px: [448, 448], seed: 53, scan: ['veined', 3, 0.7, 0.0006],
     u: { uP0: [2, 0.6, 0.28, 0.06], uC0: '#e2dcd0', uC1: '#a39e96', uC2: '#e2dcd0' },
   },
   plaster: {
-    kind: 'plaster', tile: [4, 4], px: [576, 576], seed: 59,
+    kind: 'plaster', tile: [4, 4], px: [576, 576], seed: 59, scan: ['plaster', 2, 1, 0.003],
     u: { uP0: [0.0008, 0.00012, 0.4, 0], uP1: [0.3, 0.86, 0, 0], uC0: '#ebe5d7', uC1: '#dad1be', uC2: '#bfb5a2' },
   },
   // ma'azivah: the plaster/lime-concrete roof fill (Middot 4:6) — no roof tiles are attested
   roof: {
-    kind: 'plaster', tile: [6, 6], px: [512, 512], seed: 61,
+    kind: 'plaster', tile: [6, 6], px: [512, 512], seed: 61, scan: ['plaster', 3, 1, 0.004],
     u: { uP0: [0.0006, 0.0002, 0.6, 0.5], uP1: [0.55, 0.9, 0, 0], uC0: '#d2c9b6', uC1: '#aaa292', uC2: '#9d968a' },
   },
   // closely packed rounded stones ~25 / ~11 cm with warped outlines (4 cm), low pillows (9 / 4 mm) buried in broad
@@ -151,33 +151,33 @@ export const SETS = {
   // qa-r1: the limed mass swells ±1.3 cm over ~0.4–1.5 m (uP3.w), fine crazing of the lime skin (uP3.y), and an
   // off-white lime (#ece7dc; a lime wash months old, not paint-white)
   whitewash: {
-    kind: 'whitewash', tile: [4, 4], px: [704, 704], seed: 67,
+    kind: 'whitewash', tile: [4, 4], px: [704, 704], seed: 67, scan: ['plaster', 2, 1, 0.004],
     u: { uP0: [0.009, 0.004, 0.002, 0.0003], uP1: [0, 0.9, 0.04, 0.9], uP3: [0, 0.5, 0, 0.016], uC0: '#ece7dc', uC1: '#c2bcaf', uC2: '#8e2b1c' },
   },
   // same skin (same seed/tile/undulation) so the painted girdle continues the whitewashed stones exactly
   sikra: {
-    kind: 'whitewash', tile: [4, 4], px: [512, 512], seed: 67,
+    kind: 'whitewash', tile: [4, 4], px: [512, 512], seed: 67, scan: ['plaster', 2, 1, 0.004],
     u: { uP0: [0.009, 0.004, 0.002, 0.0003], uP1: [1, 0.86, 0.04, 0.9], uP3: [0, 0.5, 0, 0.016], uC0: '#ece7dc', uC1: '#c2bcaf', uC2: '#8f2a1b' },
   },
   // the Even Shetiyah (world-4): pale Jerusalem limestone beside the Kodesh HaKodashim's gold, so lighter stone, fewer
   // and shallower crevices, little patina or soil (it stands indoors) and a weaker baked cavity AO (0.55 -> 0.3)
   bedrock: {
-    kind: 'rock', tile: [4, 4], px: [576, 576], seed: 71, ao: [0.12, 0.03, 0.3],
+    kind: 'rock', tile: [4, 4], px: [576, 576], seed: 71, scan: ['rock', 4, 0.8, 0.05], ao: [0.12, 0.03, 0.3],
     u: { uP0: [0.04, 0.35, 0.35, 0.0], uP1: [0.05, 0.06, 0.88, 0], uC0: '#d9cdb2', uC1: '#cec2a6', uC2: '#aba294', uC3: '#8a6a52' },
   },
   // gate-world-materials: warmer (the cool grey read blue-white before dawn: the boulders and loose stones as snow), rougher
   terrain_rock: {
-    kind: 'rock', tile: [8, 8], px: [576, 576], seed: 73,
+    kind: 'rock', tile: [8, 8], px: [576, 576], seed: 73, scan: ['rock', 8, 0.9, 0.1],
     u: { uP0: [0.08, 0.9, 0.7, 0.6], uP1: [0.55, 0.6, 0.95, 0], uC0: '#b3a58d', uC1: '#a6977f', uC2: '#857c6e', uC3: '#7f5640' },
   },
   terrain_soil: {
-    kind: 'soil', tile: [4, 4], px: [640, 640], seed: 79,
+    kind: 'soil', tile: [4, 4], px: [640, 640], seed: 79, scan: ['soil', 4, 1, 0.02],
     u: { uP0: [0.005, 0.07, 0.4, 0.012], uP1: [0, 0, 0, 0.012], uC0: '#745f4f', uC1: '#614f41', uC2: '#bdb3a0', uC3: '#8c7b69' },
   },
   // gate-world-materials: rough-dressed local limestone (meleke / mizzi hilu) for unroofed stonework on the hills — the
   // burning place's floor: hammer- and point-dressed (tooling 1.8 mm, pitting), warm buff with weathered patches, matte
   stone_rough: {
-    kind: 'stone', tile: [3, 3], px: [448, 448], seed: 347,
+    kind: 'stone', tile: [3, 3], px: [448, 448], seed: 347, scan: ['hewn', 1.5, 1, 0.01],
     u: { uP0: [0.0018, 0.9, 0.9, 0.06], uC0: '#c9b89b', uC1: '#bba684' },
   },
   ash: {
@@ -293,18 +293,18 @@ export const SETS = {
   // the altar's lime in use (same tile and seed as `whitewash`, so the stones continue across keys). Walking
   // surfaces: the stones buried and worn down to faint bulges; broad bare-foot bands along v (one per 4 m), crazing, patches
   whitewash_worn: {
-    kind: 'whitewash', tile: [4, 4], px: [512, 512], seed: 67,
+    kind: 'whitewash', tile: [4, 4], px: [512, 512], seed: 67, scan: ['plaster', 2, 1, 0.004],
     u: {
       uP0: [0.0035, 0.0018, 0.003, 0.0004], uP1: [0, 0.72, 0.04, 0.6], uP2: [1, 0, 0, 0], uP3: [4, 1, 1, 0.006],
       uC0: '#e8e3d8', uC1: '#b5ad9e', uC2: '#8e2b1c',
     },
   },
   whitewash_soot: {
-    kind: 'whitewash', tile: [4, 4], px: [512, 512], seed: 67,
+    kind: 'whitewash', tile: [4, 4], px: [512, 512], seed: 67, scan: ['plaster', 2, 1, 0.004],
     u: { uP0: [0.009, 0.004, 0.002, 0.0003], uP1: [0, 0.9, 0.04, 0.9], uP2: [0, 1, 0, 0], uP3: [0, 0.5, 0, 0.016], uC0: '#ece7dc', uC1: '#c2bcaf', uC2: '#8e2b1c', uC3: '#4d4844' },
   },
   whitewash_stained: {
-    kind: 'whitewash', tile: [4, 4], px: [512, 512], seed: 67,
+    kind: 'whitewash', tile: [4, 4], px: [512, 512], seed: 67, scan: ['plaster', 2, 1, 0.004],
     u: { uP0: [0.009, 0.004, 0.002, 0.0003], uP1: [0, 0.9, 0.04, 0.9], uP2: [0, 0, 1, 0.25], uP3: [0, 0.5, 0, 0.016], uC0: '#ece7dc', uC1: '#c2bcaf', uC2: '#8e2b1c', uC4: '#5a2820' },
   },
   // terrain_blend layers (pack 'blend': albedo+height, normal+roughness+AO), early November: r grey limestone
@@ -313,14 +313,14 @@ export const SETS = {
   // mean): the rock a weathered warm cream-grey (was a cool #8e8a81, which before dawn read blue-grey and, with the
   // sky's sheen, wet), rough (0.95)
   tb_rock: {
-    kind: 'rock', tile: [6, 6], px: [704, 704], seed: 211, pack: 'blend',
+    kind: 'rock', tile: [6, 6], px: [704, 704], seed: 211, scan: ['rock', 6, 0.9, 0.1], pack: 'blend',
     u: { uP0: [0.07, 0.9, 0.7, 0.6], uP1: [1.0, 0.6, 0.95, 0], uC0: '#b2a48c', uC1: '#a69780', uC2: '#8a8173', uC3: '#7d5a42' },
   },
   // g (soil) is the open hillside — the builder's weights put vegetation only on cultivated ground — so it is stony
   // terra rossa with clumped dry grass tufts and grey dwarf-shrub cushions (batha); b (vegetation) is cultivated
   // ground: stubble rows over furrowed soil, a little new green after the first rains
   tb_soil: {
-    kind: 'grass', tile: [6, 6], px: [640, 640], seed: 223, pack: 'blend',
+    kind: 'grass', tile: [6, 6], px: [640, 640], seed: 223, scan: ['soil', 3, 1, 0.02], pack: 'blend',
     // gate-world-materials: the terra rossa warmer and lighter (#6d5d4e read as dark wet mud under the dawn sky)
     u: { uP0: [0.35, 0.35, 0.12, 0.1], uP1: [0.02, 0.04, 0.5, 0], uC0: '#977d66', uC1: '#bcae8c', uC2: '#8b7964', uC3: '#857f6e', uC4: '#b3a690', uC5: '#6f7b4b' },
   },
@@ -421,7 +421,8 @@ export const SETS = {
 
   // ---------------- misc ----------------
   water: { kind: 'water', tile: [2, 2], px: [384, 384], seed: 167, u: { uP0: [1, 0, 0, 0] } },
-  d_stone: { kind: 'detail', tile: [0.2, 0.2], px: [512, 512], seed: 179, minPx: 256, hRange: 0.0006, u: { uP0: [0, 0, 0, 0] } },
+  // (a square metre of scanned stone: at 0.2 m the old pattern repeated visibly along a wall)
+  d_stone: { kind: 'detail', tile: [1, 1], px: [1024, 1024], seed: 179, minPx: 512, hRange: 0.0012, scan: ['dressed', 1, 1, 0.0008], u: { uP0: [0, 0, 0, 0] } },
   d_metal: { kind: 'detail', tile: [0.2, 0.2], px: [512, 512], seed: 181, minPx: 256, hRange: 0.0002, u: { uP0: [1, 0, 0, 0] } },
   d_wood: { kind: 'detail', tile: [0.3, 0.3], px: [512, 512], seed: 191, minPx: 256, hRange: 0.0004, u: { uP0: [2, 0, 0, 0] } },
   d_cloth: { kind: 'detail', tile: [0.05, 0.05], px: [256, 256], seed: 193, minPx: 128, hRange: 0.0001, u: { uP0: [3, 0, 0, 0] } },

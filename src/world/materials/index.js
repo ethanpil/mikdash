@@ -94,11 +94,11 @@ const MAC = {
 };
 // close-range detail presets: [detail set, uv scale (1/m), normal strength, albedo amp, roughness amp]
 const DET = {
-  stone: ['d_stone', 5, 0.55, 0.05, 0.06],
+  stone: ['d_stone', 1, 0.9, 0.9, 0.06],
   // qa-r1: gold (sheet, vessels, relief) — the metal detail's normal / roughness noise mottled the gold in dim interiors
   gold: ['d_metal', 5, 0.16, 0.006, 0.03],
-  marble: ['d_stone', 5, 0.25, 0.03, 0.04],
-  lime: ['d_stone', 5, 0.35, 0.03, 0.04],
+  marble: ['d_stone', 1, 0.3, 0.45, 0.04],
+  lime: ['d_stone', 1.7, 0.6, 0.35, 0.04],
   metal: ['d_metal', 5, 0.35, 0.015, 0.08],
   polish: ['d_metal', 5, 0.08, 0.004, 0.006],   // mirror gold: the micro detail must not roughen it
   wood: ['d_wood', 3.333, 0.45, 0.06, 0.05],
@@ -637,7 +637,7 @@ export function createMaterialLibrary(ctx) {
   const raw = ctx.params?.raw;
   const warned = new Set();
   // outdoor: false (?matout=0, or setOutdoorOpt(false)) keeps env's interior terms everywhere (profiling the opt-out)
-  const patchState = { enabled: raw?.get?.('matfx') !== '0', detail: (q.detail ?? 1) >= 1, outdoor: raw?.get?.('matout') !== '0' };
+  const patchState = { enabled: raw?.get?.('matfx') !== '0', detail: !!(q.micro ?? 'comb'), comb: (q.micro ?? 'comb') === 'comb', outdoor: raw?.get?.('matout') !== '0' };
   let failed = raw?.get?.('mattex') === '0' || !ctx.renderer;
   let baker = null;
   if (!failed) {
@@ -797,7 +797,7 @@ export function createMaterialLibrary(ctx) {
     const blkA = blk ? blk[0] * lowOf(s, 'block', 1) * calm : 0;
     const ibl = iblOf(s);
     const dtex = det && patchState.detail ? detailTex(det[0]) : null;
-    const ctex = s.comb && patchState.detail ? detailTex(COMB[0]) : null;
+    const ctex = s.comb && patchState.comb ? detailTex(COMB[0]) : null;
     const lay = set?.layout;
     // materials-realism: analytic joints on the tiers whose textures cannot draw a hairline joint up close (≤ 1024 px)
     const jt = s.joint && lay && ((q.textureSize || 1024) <= 1024 || s.joint[3] < 0) ? s.joint : null;
@@ -1183,7 +1183,7 @@ export function createMaterialLibrary(ctx) {
         baker.flatFor = flatFor;
         await baker.start(BOOT_KINDS, later);
         if (shotMode) baker.compileLater();
-        if (patchState.detail) for (const id of ['d_stone', 'd_metal', 'd_wood', 'd_cloth', COMB[0]]) detailTex(id);
+        if (patchState.detail) for (const id of ['d_stone', 'd_metal', 'd_wood', 'd_cloth', ...(patchState.comb ? [COMB[0]] : [])]) detailTex(id);
         stats.gpuMs = baker.sync();
       } catch (e) {
         failed = true;
@@ -1264,7 +1264,8 @@ export function createMaterialLibrary(ctx) {
       shared.details.clear();
       for (const [id, r] of baker.baked) if (id.startsWith('d_')) shared.details.set(id, r);
       const detailWas = patchState.detail;
-      patchState.detail = (nq.detail ?? 1) >= 1;
+      patchState.detail = !!(nq.micro ?? 'comb');
+      patchState.comb = (nq.micro ?? 'comb') === 'comb';
       for (const [key, m] of cache) {
         const s = SPEC[key];
         if (s?.blend && m.userData.mkUniforms) {

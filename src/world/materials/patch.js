@@ -546,7 +546,7 @@ function patchShader(shader, uniforms, detail, opt) {
   const foot = opt.foot && fs.includes('#include <aomap_fragment>');
   // the burn blend (plain path only) hooks the normal and emissive chunks; the vertex shader declares its attribute alike
   const burn = !!opt.burn && !opt.blend && fs.includes('#include <emissivemap_fragment>') && fs.includes('#include <normal_fragment_maps>');
-  const defs = `${detail ? '#define MK_DETAIL\n' : ''}${detail && opt.comb ? '#define MK_COMB\n' : ''}${opt.courses ? '#define MK_COURSES\n' : ''}`
+  const defs = `${detail ? '#define MK_DETAIL\n' : ''}${detail && opt.comb && opt.combOn !== false ? '#define MK_COMB\n' : ''}${opt.courses ? '#define MK_COURSES\n' : ''}`
     + `${foot ? '#define MK_FOOT\n' : ''}${opt.altar ? '#define MK_ALTAR\n' : ''}${metal ? '#define MK_METAL\n' : ''}${burn ? '#define MK_BURN\n' : ''}`;
   fs = fs.replace(mainRe, (m) => `${defs}${FRAG_PARS}\n${blend ? BLEND_PARS : ''}\n${m}`);
   if (blend) {
@@ -606,7 +606,7 @@ export function applyPatch(material, uniforms, state, opt = {}) {
   const out = () => o.outdoor && state.outdoor !== false && material.userData.mkInterior === false && !envHasNoRooms();
   // perf-1: the key names only what changes the program — the comb is compiled only with detail (MK_COMB), and the UV
   // swap is a uniform (in code only with the patch off, ?matfx=0)
-  const flags = () => `${o.blend ? 'B' : ''}${o.glow ? 'E' : ''}${out() ? 'O' : ''}${o.comb && state.detail ? 'C' : ''}${o.courses ? 'R' : ''}${o.uvSwap && !state.enabled ? 'S' : ''}`
+  const flags = () => `${o.blend ? 'B' : ''}${o.glow ? 'E' : ''}${out() ? 'O' : ''}${o.comb && state.detail && state.comb !== false ? 'C' : ''}${o.courses ? 'R' : ''}${o.uvSwap && !state.enabled ? 'S' : ''}`
     + `${o.foot ? 'F' : ''}${o.altar ? 'A' : ''}${o.metal ? 'M' : ''}${o.burn ? 'W' : ''}`;
   material.onBeforeCompile = function onBeforeCompileMk(shader, renderer) {
     if (chained) chained.call(this, shader, renderer);
@@ -619,7 +619,7 @@ export function applyPatch(material, uniforms, state, opt = {}) {
       return;
     }
     try {
-      patchShader(shader, uniforms, state.detail, { ...o, outdoor: out() });
+      patchShader(shader, uniforms, state.detail, { ...o, combOn: state.comb, outdoor: out() });
     } catch (e) {
       if (!warned) console.warn('[mats] shader patch skipped', e);
       warned = true;

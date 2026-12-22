@@ -1,0 +1,34 @@
+# baked-light: bounced light outdoors, scanned stone, watertight meshes
+
+Format: **choice**: why; what was considered instead.
+
+## Bounced light
+- **A 3 m grid of light over the Mount, path-traced offline** (`tools/bake/gi.cpp`). Outdoors the app had a sky lookup that
+  ignored everything round the point, so a shaded wall facing a sunlit court was lit by blue sky alone and looked like a
+  blue tile. The grid holds the sky each point sees and the sunlight that reaches it off stone, up to the last bounce that
+  matters, for 21 directions of the Sun. Considered: lightmaps (every mesh would need a second UV set and tens of MB),
+  screen-space GI (too dear for low, and it cannot see the wall behind the visitor).
+- **One texture replaces one lookup.** Every lit program reads one small 3D texture in place of the outdoor irradiance map,
+  so the weakest tier gets it too. Its GPU cost on the HD 4600 has **not been measured** (no GPU where it was built):
+  A/B with `?gi=0`.
+- **The Sun stays live.** Shadows, the Sun's path and the clock work as before; a worker re-mixes the grid when the key light
+  has moved half a degree. If the files do not load, the old lookup is used. The Moon uses the same terms.
+- Rooms keep their own light (`env/interiors.js`), which already accounts for doors that open and close.
+- **The bake depends on the geometry.** After moving a wall, run `tools/bake/export-soup.mjs`, `gi.cpp`, `gi-pack.py`
+  (commands at the top of each file; about 6 minutes at 512 rays on 4 cores).
+- `mkGi` leaks: a wall thinner than a cell can pass a little light from one side to the other. The lookup is offset along the
+  surface normal, which hides it at the Azarah's 5-amah walls.
+
+## Scanned stone
+- **The research draws the wall, the scan fills the stone.** Courses, block sizes, margins, joints and colours still come from
+  the generators. A set with `scan:` (`gen/sets.js`) has a photographed surface laid into each block while it bakes: each
+  block takes its own shifted patch, so no joint is crossed and no two stones match. Considered: ready-made wall textures
+  (their coursing is not the one in the sources).
+- The scans are stored without their own colour: `tools/bake/scan-pack.py` divides out the mean and the slow drift. They add
+  variation to the researched colour and never set it. The altar stays white lime.
+- **Low has a close-up layer now** (`micro: 'plain'` in `quality.js`): one extra fetch, paid for by the removed sky lookup.
+  Medium and up keep the chisel strokes as well (`'comb'`). `detail` stays a whole number: modules index arrays with it.
+
+## Meshes
+- Box meshes are welded at T-junctions and thin ledges get a leaning normal on the FXAA tier (`world/gridmesh.js`): the
+  sparkling white specks along walls and crowns on low were cracks and ledges thinner than a pixel.

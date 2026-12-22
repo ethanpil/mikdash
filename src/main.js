@@ -349,7 +349,9 @@ async function boot() {
   if (params.shot) for (let round = 0; round < 3; round++) { const more = await discover(1); if (!more.length) break; await linked(more); }
   // lowend-visuals: the rooms' bricks of env's visibility volume (a worker started at env init, done long before this)
   await ctx.env?.visibility?.roomsReady?.();
-  await ctx.env?.gi?.ready?.();
+  // the baked bounced light (≈ 0.4 MB for the first Sun): in play a slow download does not hold the first frame, it fades in
+  // by itself when it lands (env/gi.js); a screenshot waits for it
+  await Promise.race([ctx.env?.gi?.ready?.(), ...(params.shot ? [] : [new Promise((r) => setTimeout(r, 2500))])]);
   mark('compiled');
   setLoading('Ready', 1);
   engine.drawing = true;

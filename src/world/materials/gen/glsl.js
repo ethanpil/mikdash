@@ -57,6 +57,9 @@ uniform int uCourses;
 uniform float uRowH;
 uniform float uDMax;
 uniform float uQ;
+uniform sampler2D tSA;         // a scanned stone's colour variation (0.5 = none) and height (gen/scans.js)
+uniform sampler2D tSH;
+uniform vec4 uScan;            // its size (m), colour strength, relief (m), 1 in masonry (a patch per block); x 0: none
 
 #define PI 3.14159265
 #define TAU 6.28318531
@@ -237,6 +240,21 @@ void main() {
   s.ao = 1.0;
   s.a = 1.0;
   surf(p, s);
+  if (uScan.x > 0.0) {
+    // whole repeats per tile, or in masonry each block's own patch, shifted and mirrored; one LOD for the whole tile
+    vec2 q = p / uTile * max(vec2(1.0), floor(uTile / uScan.x + 0.5));
+    if (uScan.w > 0.5) {
+      Blk b = blk(p);
+      vec3 r = blkHash(b, 401);
+      q = (vec2(b.lx, b.ly) * (r.z < 0.5 ? vec2(1.0) : vec2(-1.0, 1.0))) / uScan.x + r.xy;
+    }
+    float lod = max(0.0, log2(float(textureSize(tSA, 0).x) * uTile.x / (uRes.x * uScan.x)));
+    vec3 v = textureLod(tSA, q, lod).rgb * 2.0;
+    float g = textureLod(tSH, q, lod).r * 2.0 - 1.0;
+    s.alb *= mix(vec3(1.0), v, uScan.y);
+    s.h += g * uScan.z;
+    s.rough = clamp(s.rough - 0.05 * g * uScan.y, 0.02, 1.0);   // the high spots are worn smoother
+  }
   vec3 c = clamp(s.alb, 0.0, 1.0);
   vec3 e = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   uint h16 = uint(clamp(s.h / uHRange * 0.5 + 0.5, 0.0, 1.0) * 65535.0 + 0.5);

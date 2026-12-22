@@ -13,6 +13,7 @@
 // materials-2-fix — progressive start: start(boot, later) builds the basis on the main thread, then compiles only the
 // `boot` kinds (resolves whenReady). The `later` kinds' sets are allocated when requested — the materials hold their
 // final textures from the start, pre-cleared to a flat look — and bake when their group has compiled (bakeGroup).
+import { loadScans, NO_SCAN } from './scans.js';
 import {
   Mesh, Scene, OrthographicCamera, PlaneGeometry, RawShaderMaterial, GLSL3, WebGLRenderTarget, DataTexture,
   RGBAFormat, RGFormat, RGBAIntegerFormat, UnsignedByteType, UnsignedIntType, FloatType, SRGBColorSpace, NoColorSpace, LinearFilter,
@@ -47,6 +48,9 @@ const genUniforms = () => ({
   tC: { value: null },
   uRows: { value: 1 },
   uCourses: { value: 0 },
+  tSA: { value: NO_SCAN.a },
+  tSH: { value: NO_SCAN.h },
+  uScan: { value: new Vector4() },
   uRowH: { value: 1 },
   uDMax: { value: 1 },
   uQ: { value: 1 },
@@ -193,12 +197,15 @@ export class Baker {
     this.basis.vor5.name = 'matgen:voronoi5';
     this.stats.basisBytes = Math.round(b.noiseSize ** 2 * 8 * 4 / 3) + b.vorSize ** 2 * 8 + b.vor5Size ** 2 * 8;
     this.stats.basisMs = performance.now() - t0;
+    // the scanned stones download while the programs compile (gen/scans.js)
+    const scans = loadScans(Object.values(SETS).filter((x) => x.scan).map((x) => x.scan[0]), ts >= 1024 ? 1024 : 512, this.anisotropy)
+      .then((m) => { this.scans = m; });
     const list = boot.filter((k) => KINDS[k]);
     this.groups = later.map((g) => g.filter((k) => KINDS[k] && !list.includes(k))).filter((g) => g.length);
     for (const g of this.groups) for (const k of g) this.waiting.add(k);
     this.stats.kinds = list.length;
     const t1 = performance.now();
-    this.whenReady = this.compileKinds(list).then(() => { this.stats.compileMs = performance.now() - t1; });
+    this.whenReady = Promise.all([this.compileKinds(list), scans]).then(() => { this.stats.compileMs = performance.now() - t1; });
     return this.whenReady;
   }
 
@@ -330,6 +337,10 @@ export class Baker {
     u.tV.value = this.basis.vor16;
     u.tW.value = this.basis.vor5;
     const L = this.layout(id);
+    const sc = set.scan, scan = sc && this.scans?.[sc[0]];
+    u.tSA.value = (scan || NO_SCAN).a;
+    u.tSH.value = (scan || NO_SCAN).h;
+    u.uScan.value.set(scan ? sc[1] : 0, scan ? sc[2] : 0, scan ? sc[3] : 0, L ? 1 : 0);
     if (L) {
       u.tL.value = L.tex;
       u.uRows.value = L.layout.rows;

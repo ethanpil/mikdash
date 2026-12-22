@@ -9,6 +9,7 @@
 //   aa         'none' | 'fxaa' (one pass over the finished frame: render/fxaa.js) | 'smaa' (post pipeline)
 //   ao         false | 'volume' (env's load-time visibility volume: env/visibility.js) | 'n8ao' (screen space, post)
 //   interiors  'volume' (room sky visibility from the visibility volume) | 'exact' (per-pixel room and aperture loop)
+//   micro      close-range surface layer on the world's materials: false | 'plain' (one fetch) | 'comb' (+ chisel strokes)
 import { detectTier } from '../render/detect.js';
 // The render/ owner may refine autoDetect() and add knobs; keep existing keys stable.
 
@@ -18,7 +19,7 @@ export const TIERS = {
     pixelRatioCap: 1.0, renderScale: 0.8,
     shadows: 'static', shadowFilter: 'pcf1', shadowMapSize: 2048, cascades: 1,
     post: false, ao: 'volume', interiors: 'volume', bloom: false, aa: 'fxaa', godrays: false,
-    textureSize: 512, anisotropy: 2, detail: 0,
+    textureSize: 512, anisotropy: 2, detail: 0, micro: 'plain',
     maxFigures: 60, maxFireLights: 2, terrainSegments: 96, drawDistance: 2500,
   },
   medium: {
@@ -26,7 +27,7 @@ export const TIERS = {
     pixelRatioCap: 1.25, renderScale: 1.0,
     shadows: 'cached', shadowFilter: 'pcf5', shadowMapSize: 2048, cascades: 1,
     post: true, ao: 'volume', interiors: 'volume', bloom: true, aa: 'smaa', godrays: false,
-    textureSize: 1024, anisotropy: 4, detail: 1,
+    textureSize: 1024, anisotropy: 4, detail: 1, micro: 'comb',
     maxFigures: 180, maxFireLights: 4, terrainSegments: 192, drawDistance: 4000,
   },
   high: {
@@ -34,7 +35,7 @@ export const TIERS = {
     pixelRatioCap: 1.5, renderScale: 1.0,
     shadows: 'cascaded', shadowFilter: 'pcf5', shadowMapSize: 4096, cascades: 2,
     post: true, ao: 'n8ao', interiors: 'exact', bloom: true, aa: 'smaa', godrays: false,
-    textureSize: 2048, anisotropy: 8, detail: 2,
+    textureSize: 2048, anisotropy: 8, detail: 2, micro: 'comb',
     maxFigures: 450, maxFireLights: 8, terrainSegments: 320, drawDistance: 6000,
   },
   ultra: {
@@ -42,7 +43,7 @@ export const TIERS = {
     pixelRatioCap: 2.0, renderScale: 1.0,
     shadows: 'cascaded', shadowFilter: 'pcf5', shadowMapSize: 4096, cascades: 2,
     post: true, ao: 'n8ao', interiors: 'exact', bloom: true, aa: 'smaa', godrays: true,
-    textureSize: 2048, anisotropy: 16, detail: 3,
+    textureSize: 2048, anisotropy: 16, detail: 3, micro: 'comb',
     maxFigures: 1200, maxFireLights: 12, terrainSegments: 512, drawDistance: 8000,
   },
 };
