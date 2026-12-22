@@ -445,4 +445,17 @@ export const PROPS_INFO = {
   bikkurim_willow: { title: { en: 'First fruits in a willow basket', he: 'ביכורים בסל נצרים' }, what: { en: 'The poor bring their first fruits in baskets of peeled willow, and the baskets are given to the kohanim with them. Young pigeons are tied to the sides.', sources: ['Bikkurim 3:8', 'Bikkurim 3:5'] } },
   bikkurim_silver: { title: { en: 'First fruits in a silver basket', he: 'ביכורים בקלת של כסף' }, what: { en: 'The rich bring their first fruits in baskets of silver and gold.', sources: ['Bikkurim 3:8'] } },
   bikkurim_gold: { title: { en: 'First fruits in a golden basket', he: 'ביכורים בקלת של זהב' }, what: { en: 'The rich bring their first fruits in baskets of silver and gold.', sources: ['Bikkurim 3:8'] } },
+  // ---- Sukkot (people/sukkot-props.js)
+  lulav: { title: { en: 'Lulav, myrtle and willow', he: 'לולב, הדס וערבה' }, what: { en: 'A closed palm branch, three twigs of myrtle and two of willow, bound together. The men of Jerusalem bound theirs with threads of gold.', sources: ['Sukkah 3:1–4', 'Sukkah 3:8', 'Rambam Lulav 7:6–7'] } },
+  lulav_small: { title: { en: 'A child\'s lulav', he: 'לולב של קטן' }, what: { en: 'Four handbreadths long, the least a lulav may be. A child who knows how to wave takes one.', sources: ['Sukkah 3:1', 'Sukkah 3:15'] } },
+  etrog: { title: { en: 'Etrog', he: 'אתרוג' }, what: { en: '"The fruit of a beautiful tree". It is held in the left hand, the lulav in the right.', sources: ['Vayikra 23:40', 'Sukkah 3:5–7', 'Rambam Lulav 7:9'] } },
+  etrog_eaten: { title: { en: 'Etrog, bitten', he: 'אתרוג נגוס' }, what: { en: 'On the seventh day, as soon as the circuits are over, the children eat their etrogim.', sources: ['Sukkah 4:7'] } },
+  willow_tall: { title: { en: 'Willow branch from Motza', he: 'מורבית של ערבה' }, what: { en: 'Eleven amot long, stood on the base of the altar so that its head bends an amah over the top.', sources: ['Sukkah 4:5', 'Sukkah 45a'] } },
+  willow_tall_b: { title: { en: 'Willow branch from Motza', he: 'מורבית של ערבה' }, what: { en: 'Eleven amot long, stood on the base of the altar so that its head bends an amah over the top.', sources: ['Sukkah 4:5', 'Sukkah 45a'] } },
+  torch_unlit: { title: { en: 'Torch, not yet lit', he: 'אבוקה שטרם הודלקה' }, what: { en: 'To light the bowls at the head of the ladder.', sources: ['Sukkah 5:3'] } },
+  torch_thrown: { title: { en: 'Thrown torch', he: 'אבוקה באוויר' }, what: { en: 'One of the eight. None touches another.', sources: ['Sukkah 53a'] } },
+  torches_4: { title: { en: 'Four torches in one hand', he: 'ארבע אבוקות ביד אחת' }, what: { en: 'Eight in all. Rabban Shimon ben Gamliel would throw one and catch one, and none touched another.', sources: ['Sukkah 53a'] } },
+  oil_jar: { title: { en: 'Jar of oil', he: 'כד שמן' }, what: { en: 'Thirty log of oil for the lamps of the women\'s court. Four jars make a hundred and twenty.', sources: ['Sukkah 5:2', 'Sukkah 52b'] } },
+  wick_strip: { title: { en: 'A wick', he: 'פתילה' }, what: { en: 'Rolled from a strip of a kohen\'s worn trousers or belt.', sources: ['Sukkah 5:3'] } },
+  worn_linen: { title: { en: 'Worn trousers and belts', he: 'בלאי מכנסי כהנים והמייניהם' }, what: { en: 'The kohanim\'s worn garments are torn up for the wicks of the great lamps.', sources: ['Sukkah 5:3', 'Shabbat 21a'] } },
 };

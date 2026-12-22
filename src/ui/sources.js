@@ -25,10 +25,10 @@ const TRACTATES = {
   keritot: 'Keritot', chullin: 'Chullin', avot: 'Avot', 'pirkei avot': 'Avot',
   kinnim: 'Kinnim', negaim: 'Negaim', "nega'im": 'Negaim', nazir: 'Nazir', temurah: 'Temurah',
   bekhorot: 'Bekhorot', bechorot: 'Bekhorot', eruvin: 'Eruvin', ketubot: 'Ketubot', ketubbot: 'Ketubot',
-  shevuot: 'Shevuot', "shevu'ot": 'Shevuot', kiddushin: 'Kiddushin', peah: 'Peah',
+  shevuot: 'Shevuot', "shevu'ot": 'Shevuot', kiddushin: 'Kiddushin', peah: 'Peah', terumot: 'Terumot',
 };
 /** tractates with no Bavli daf numbering we can trust for a link */
-const NO_BAVLI = new Set(['Peah', 'Middot', 'Kelim', 'Parah', 'Shekalim', 'Avot', 'Bikkurim', 'Kinnim', 'Negaim']);
+const NO_BAVLI = new Set(['Peah', 'Terumot', 'Middot', 'Kelim', 'Parah', 'Shekalim', 'Avot', 'Bikkurim', 'Kinnim', 'Negaim']);
 
 const TANAKH = {
   genesis: 'Genesis', bereshit: 'Genesis', bereishit: 'Genesis', exodus: 'Exodus', shemot: 'Exodus',
@@ -37,7 +37,7 @@ const TANAKH = {
   'ii kings': 'II_Kings', '2 kings': 'II_Kings', 'ii melachim': 'II_Kings', 'melachim i': 'I_Kings', 'melachim ii': 'II_Kings',
   'i samuel': 'I_Samuel', '1 samuel': 'I_Samuel', 'i shmuel': 'I_Samuel', 'shmuel i': 'I_Samuel', '1 shmuel': 'I_Samuel',
   'ii samuel': 'II_Samuel', '2 samuel': 'II_Samuel', 'ii shmuel': 'II_Samuel', 'shmuel ii': 'II_Samuel', '2 shmuel': 'II_Samuel',
-  ezekiel: 'Ezekiel', yechezkel: 'Ezekiel', ezra: 'Ezra',
+  joshua: 'Joshua', yehoshua: 'Joshua', ezekiel: 'Ezekiel', yechezkel: 'Ezekiel', ezra: 'Ezra',
   nehemiah: 'Nehemiah', nechemiah: 'Nehemiah', haggai: 'Haggai', chaggai: 'Haggai', zechariah: 'Zechariah',
   psalms: 'Psalms', psalm: 'Psalms', tehillim: 'Psalms', 'i chronicles': 'I_Chronicles', '1 chronicles': 'I_Chronicles', 'i dh': 'I_Chronicles',
   'ii chronicles': 'II_Chronicles', '2 chronicles': 'II_Chronicles', 'ii dh': 'II_Chronicles',
