@@ -180,7 +180,7 @@ export function buildAfternoon(ctx, P, W, D, m) {
   cue(D, 'pm-bazach', t.give + 0.05, { caption: AM.bazach, at: iAt, range: 22, id: 'pm-bazach' });
   cue(D, 'pm-hakter', t.hakter + 0.02, { caption: TEXT.hakter, at: uM, range: 60, id: 'pm-hakter' });
   cue(D, 'pm-burn', tBurn + 0.05, { caption: TEXT.burn, at: iAt, range: 30, id: 'pm-burn' });
-  D.incense.push({ t0: tBurn, t1: tBurn + 9, dens: 0.55 });   // above low: see ketoret-morning.js fires()
+  D.incense.push({ t0: tBurn, t1: tBurn + 9 });
   D.coals[D.coals.length - 1].burn = tBurn;
   const fOut = t.out + 0.18, iOut = tIOut + 0.22;
   D.curtain.push({ t: fOut - 0.06, f: 1 }, { t: fOut, f: 0.32 }, { t: fOut + 0.08, f: 0.32 }, { t: fOut + 0.14, f: 0 }, { t: iOut - 0.06, f: 0 }, { t: iOut, f: 0.34 }, { t: iOut + 0.1, f: 0.34 }, { t: iOut + 0.2, f: 1 });

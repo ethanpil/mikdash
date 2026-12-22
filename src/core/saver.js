@@ -14,9 +14,10 @@ export function createSaver(ctx) {
   const api = { active: false, automatic: false };
   const apply = () => {
     api.automatic = !!battery && !battery.charging && battery.level < LOW;
+    const was = api.active;
     api.active = !!settings?.get?.('saver') || api.automatic;
     engine.frameCap = api.active ? 30 : base;
-    bus.emit('saver:change', api);
+    if (api.active !== was) bus.emit('saver:change', api);
   };
   bus.on('settings:change', (e) => { if (e?.key === 'saver') apply(); });
   apply();

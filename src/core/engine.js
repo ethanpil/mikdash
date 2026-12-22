@@ -49,6 +49,8 @@ export class Engine {
     this.pixelRatio = 1;
     this.frameCap = 0; // most frames a second, 0 the screen's own (core/saver.js)
     this.lastTs = 0;
+    this.rafTs = 0;
+    this.rafMs = 1000 / 60;
 
     this._onResize = () => this.resize();
     globalThis.addEventListener?.('resize', this._onResize);
@@ -99,8 +101,16 @@ export class Engine {
   }
 
   tick(ts) {
-    // every 2nd (3rd …) refresh, evenly: 60 of a 120 Hz screen's, 30 of a 60 Hz one's
-    if (this.frameCap && ts - this.lastTs < 1000 / this.frameCap - 3) return;
+    // the cap: every 2nd (3rd …) refresh, evenly, as long as that still gives the cap: 60 of a 120 Hz screen's, 30 of a
+    // 60 Hz one's; a 90 Hz screen under a cap of 60 draws all 90 (every other one would be 45)
+    if (this.frameCap) {
+      const d = ts - this.rafTs;
+      this.rafTs = ts;
+      // the screen's refresh: the shortest interval lately (a slow frame's is longer), easing up if the screen slows down
+      if (d > 3 && d < 100) this.rafMs = Math.min(d, this.rafMs * 1.002);
+      const every = Math.max(1, Math.floor(1000 / this.frameCap / this.rafMs + 0.15));
+      if (ts - this.lastTs < (every - 0.5) * this.rafMs) return;
+    }
     this.lastTs = ts;
     this.timer.update(ts);
     const dt = Math.max(0, Math.min(this.timer.getDelta(), 0.1)); // Timer can return a negative first delta

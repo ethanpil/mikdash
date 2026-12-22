@@ -92,7 +92,8 @@ export async function init(ctx) {
   const goal = adaptive.target;
   ctx.bus.on('saver:change', ({ active }) => {
     adaptive.target = active ? 23 : goal;
-    if (adaptive.enabled) adaptive.set(active ? Math.min(adaptive.scale, 0.8) : adaptive.scale);
+    adaptive.max = active ? 0.8 : 1;
+    if (adaptive.enabled && adaptive.scale > adaptive.max) adaptive.set(adaptive.max);
   });
   ctx.bus.on('quality:change', () => {
     if (engine.quality !== ctx.quality) engine.configure(ctx.quality);

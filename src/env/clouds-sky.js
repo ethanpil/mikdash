@@ -2,6 +2,7 @@
 // uploads. No three, no DOM: clouds.worker.js runs it with an OffscreenCanvas; clouds.js falls back to the main thread.
 //   a: N × 3N, top to bottom: alpha, ambient, sunlight from the zenith           → A = (alpha, ambient, zenith, 255)
 //   b: 2N × 2N: sunlight from low in the E, S (top), W, N (bottom)               → B = (E, S, W, N)
+import { assertReadable } from '../core/canvas-read.js';
 
 /** urls: [a, b]; makeCanvas(w, h) → a canvas with a 2d context. Resolves { a, b, size }. */
 export async function decodeSky(urls, makeCanvas) {
@@ -13,6 +14,7 @@ export async function decodeSky(urls, makeCanvas) {
   const size = bitmaps[0].width;
   const canvas = makeCanvas(size, size);
   const g = canvas.getContext('2d', { willReadFrequently: true });
+  assertReadable(g);   // else no cumulus: a clear sky is better than noise
   const a = new Uint8Array(size * size * 4), b = new Uint8Array(size * size * 4);
   const tile = (bitmap, x, y, out, channel) => {
     g.drawImage(bitmap, x, y, size, size, 0, 0, size, size);

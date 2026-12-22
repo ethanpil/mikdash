@@ -1,5 +1,7 @@
 // Mixes the baked light terms (env/gi.js) for the current Sun or Moon. Runs off the main thread: it decodes the terms it is
 // asked for (greyscale WebP: tools/bake/gi-pack.py), keeps them, and returns the two halves of the shader's 3D texture.
+import { assertReadable } from '../core/canvas-read.js';
+
 let meta = null, base = '';
 const terms = new Map();   // index → Promise<Uint8Array> (4 bands: sqrt a, b / a …)
 
@@ -8,6 +10,7 @@ async function load(t) {
   if (!r.ok) throw new Error(`${r.status} t${t}`);
   const bmp = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext('2d', { willReadFrequently: true });
+  assertReadable(g);
   g.drawImage(bmp, 0, 0);
   bmp.close();
   const px = g.getImageData(0, 0, c.width, c.height).data, out = new Uint8Array(px.length / 4);

@@ -19,6 +19,7 @@ export class AdaptiveResolution {
     this.low = 0;
     this.high = 0;
     this.cool = 1.5;
+    this.max = 1;            // the battery saver holds it at 0.8
     this.ceiling = 1;
     this.ceilingT = 0;
     this.lastUp = -1e9;
@@ -41,14 +42,14 @@ export class AdaptiveResolution {
     if (this.low > 1.5 && this.scale > MIN_SCALE + 1e-6) {
       if (this.t - this.lastUp < 5) { this.ceiling = this.scale - STEP; this.ceilingT = 30; }
       this.set(this.scale - STEP);
-    } else if (this.high > 4 && this.scale < Math.min(1, this.ceiling) - 1e-6) {
+    } else if (this.high > 4 && this.scale < Math.min(this.max, this.ceiling) - 1e-6) {
       this.lastUp = this.t;
       this.set(this.scale + STEP);
     }
   }
 
   set(s) {
-    const v = Math.round(Math.min(1, Math.max(MIN_SCALE, s)) * 10) / 10;
+    const v = Math.round(Math.min(this.max, Math.max(MIN_SCALE, s)) * 10) / 10;
     this.low = 0;
     this.high = 0;
     this.cool = 2;

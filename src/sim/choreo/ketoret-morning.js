@@ -30,7 +30,6 @@ const SEED = 0x6730;
 const COALS = 'g3.mizbach-hazahav.coals', GLOW = 'g3.pan-coals', LEDGE = 'g3.pan-coals.ledge';
 const CURTAIN = 'curtain:heichal.gate-curtain';
 const PROPS = ['teni', 'kuz', 'machtah_gold', 'kaf', 'kaf_covered', 'magrefah', 'psachter', 'psachter_inverted'];
-const INCENSE_DENSITY = { low: 1.0, medium: 0.043, high: 0.03, ultra: 0.023 };
 const CROWD_AREA = [{ min: [260, 263, 6], max: [395, 398, 7.5] }, { min: [244, 263, 13.5], max: [255, 398, 15] }];
 const TEXT = {
   maamad: { en: 'The men of this week\'s ma\'amad stand in Ezrat Yisrael over the offering of all Israel — "how can a man\'s offering be brought and he not stand by it?" (Taanit 4:2)', he: 'אַנְשֵׁי מַעֲמָד' },
@@ -216,23 +215,15 @@ function fires(ctx, S, D, t, sim) {
   }
   if (S.coals && c > 0) sim.fireWant(COALS, c);
   // the incense column: rising straight from the golden altar (Yoma 38a; Avot 5:5)
-  let inc = 0, dk = 1;
+  let inc = 0;
   for (const e of D.incense) {
     const a = since(t, wrap(e.t0)), L = e.t1 - e.t0;
-    if (a < L) { inc = Math.max(inc, smooth(0, 0.25, a) * (1 - smooth(3, L, a))); dk = e.dens ?? 1; }
+    if (a < L) { inc = Math.max(inc, smooth(0, 0.25, a) * (1 - smooth(3, L, a))); }
   }
   inc = Math.round(inc * 100) / 100;
-  // a jump from one incense straight into the other keeps the column: rebuilt when its density factor differs
-  if (S.incense && inc > 0 && dk !== S.incenseDk) { try { S.incense.remove(); } catch { /* */ } S.incense = null; }
   if (inc > 0 && !S.incense && fx.smokeColumn) {
-    S.incenseDk = dk;
-    // a connected column at every tier (≈ 10 puffs on low): 9 m, dissolving toward the ceiling ⚙. fx lights smoke as if
-    // it stood outdoors (no interior visibility yet — requested), which in the dim Heichal blows the column out into a
-    // glowing shaft on the tiers with adaptive exposure: there it is thinned until it reads as grey-white smoke
-    // (high 0.03 judged from shots; medium and ultra scaled by their puff counts, 18 and 34 against 26). In the afternoon
-    // the Heichal is darker (the sun behind it), the exposure higher and the outdoor-lit column brighter: thinner (dens)
-    const dens = ctx.quality?.key === 'low' ? INCENSE_DENSITY.low : (INCENSE_DENSITY[ctx.quality?.key] ?? INCENSE_DENSITY.medium) * dk;
-    try { S.incense = fx.smokeColumn({ pos: [H.goldC[0], H.goldC[1], H.goldC[2] + 0.15], height: 9, width: 0.5, density: dens, kind: 'incense', rise: 0.6, spread: 1.1 }); } catch { S.incense = null; }
+    // 9 m, dissolving toward the ceiling ⚙; fx lights it by its room's share of the sky, so one density serves every tier
+    try { S.incense = fx.smokeColumn({ pos: [H.goldC[0], H.goldC[1], H.goldC[2] + 0.15], height: 9, width: 0.5, density: 1, kind: 'incense', rise: 0.6, spread: 1.1 }); } catch { S.incense = null; }
     S.incenseV = -1;
   }
   if (S.incense && inc !== S.incenseV) {
