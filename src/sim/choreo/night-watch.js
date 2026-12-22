@@ -190,7 +190,7 @@ export default {
             // as he goes, so do they: from their places about him at the post to their places on the way ahead
             const fx = O.X + (Math.sin(h) * FLANK_AHEAD + Math.cos(h) * sd) / AMAH, fy = O.Y + (Math.cos(h) * FLANK_AHEAD - Math.sin(h) * sd) / AMAH;
             X += (fx - X) * F.w; Y += (fy - Y) * F.w; Z += (O.Z - Z) * F.w;
-            if (F.w > (bw ? 0.9 : 0.5)) hd = F.h;
+            if (!bw && F.w > 0.5) hd = F.h;      // (as he sets off they turn and go: nobody walks backwards)
           }
           // on the Mount's floor they keep inside its walls: along the north wall the path's side offset put one in the
           // wall (placed on its top, 40 amot up — qa-r2 SIM-R2-5) ⚙

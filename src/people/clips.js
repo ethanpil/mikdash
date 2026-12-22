@@ -239,7 +239,7 @@ function walkBody(P, r, ph, o = {}) {
   }
   feetCycle(P, r, ph, run
     ? { L: d.runStride, stanceF: 0.36, lift: 0.17, heelStrike: 8, toeOff: 38, kick: 0.12 }
-    : { L: d.stride * (elder ? 0.84 : 1), stanceF: 0.6, lift: 0.07, heelStrike: 14, toeOff: 30 });
+    : { L: d.stride, stanceF: 0.6, lift: 0.07, heelStrike: 14, toeOff: 30 });
 }
 
 // ------------------------------------------------------------------------------------------- arm layers

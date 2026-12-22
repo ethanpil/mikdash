@@ -10,7 +10,7 @@
 //           itinerary is built lazily (allocation once per episode, not per frame).
 import { AMAH } from '../../../core/units.js';
 import { clamp, wrap, since, rand, hashStr, upperBound } from '../../lib/core.js';
-import { fitLegs } from '../../lib/hands.js';
+import { dressSteps, partPhase } from '../../lib/hands.js';
 import { headingTo, angleDiff } from '../../lib/path.js';
 
 export const DEG = Math.PI / 180;
@@ -124,7 +124,28 @@ const WALK = 0, STAND = 1;
 export const TURN = 0.045;
 const BLEND_M = 3.0, BLEND_H = 1.6;   // metres over which a walk leg merges from where the last leg ended
 const _q0 = {}, _q1 = {};
-const HANDS = { at: (g, k) => g.phase(k, k * (g.t1 - g.t0)), min: (g) => g.t1 - g.t0, held: (g) => (g.hand === 'left' ? [g.props2, g.prop] : [g.prop, g.props2]), play: (g, f) => { g.phase = (k, u) => f(u); } };
+/** the legs dressed for what the hands do (lib/hands.js dressSteps): taken up, put down, poured, cast */
+function dressLegs(legs) {
+  if (!legs.some((g) => g.prop || g.props2)) return legs;
+  const out = [];
+  dressSteps(legs.map((g) => {
+    const d = g.t1 - g.t0, still = g.kind === STAND, left = g.hand === 'left';
+    return { d, still, pose: g.pose, h: still ? g.h : null, pos: still ? [g.X, g.Y, g.Z] : null, r: left ? g.props2 : g.prop, l: left ? g.prop : g.props2, table: g.table,
+      phase: typeof g.phase === 'function' ? [g.phase(0, 0), g.phase(1, d)] : null };
+  })).forEach((parts, i) => {
+    const g = legs[i];
+    let t = g.t0;
+    parts.forEach((u, q) => {
+      const n = parts.length === 1 ? g : { ...g, t0: t, t1: q === parts.length - 1 ? g.t1 : t + u.d, ...(q ? { from: null, ease: 0 } : {}) };
+      t += u.d;
+      if (partPhase(u, 0) !== null) n.phase = (k, m) => partPhase(u, m);
+      n.pose = u.pose;
+      if (g.hand === 'left' && !u.r) { n.prop = u.l; n.props2 = null; } else { n.prop = u.r; n.props2 = u.l; n.hand = 'right'; }
+      out.push(n);
+    });
+  });
+  return out;
+}
 export class Itin {
   constructor() { this.legs = []; this.T = 0; this.m = 0; this.end = null; }
   /**
@@ -187,8 +208,7 @@ export class Itin {
   }
   /** finish: link the stand legs' turn-in / turn-out headings to their neighbours */
   done() {
-    const L = this.legs;
-    fitLegs(L, HANDS);
+    const L = this.legs = dressLegs(this.legs);
     for (let i = 0; i < L.length; i++) {
       const g = L[i];
       if (g.kind !== STAND || !g.turn) continue;

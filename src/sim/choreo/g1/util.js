@@ -8,21 +8,41 @@
 // one person in turn (same seed in each module's pool → the same face and body) without ever showing him twice.
 import { wrap, since, clamp, smooth, lerp } from '../../lib/core.js';
 import { SitePath, headingTo, angleDiff } from '../../lib/path.js';
-import { fitLegs } from '../../lib/hands.js';
+import { dressSteps, partPhase } from '../../lib/hands.js';
 import { m2w, AMAH as AMAH_M } from '../../../core/units.js';
 
 export { SitePath };
 
 /** an episode: { S (start, wrapped), legs, ends (cumulative minutes), total } */
 export function episode(S, legs) {
-  fitLegs(legs, HANDS);
+  legs = dressLegs(legs);
   let c = 0;
   const ends = new Float64Array(legs.length);
   for (let i = 0; i < legs.length; i++) { c += Math.max(0, legs[i].dur); ends[i] = c; }
   return { S: wrap(S), legs, ends, total: c };
 }
 
-const HANDS = { at: (g, k) => g.phase(k * g.dur, g.dur), min: (g) => g.dur, held: (g) => g.props || [g.prop, null], play: (g, f) => { g.phase = f; } };
+/** the legs dressed for what the hands do (lib/hands.js dressSteps): taken up, put down, poured, cast */
+function dressLegs(legs) {
+  if (!legs.some((g) => g.prop || g.props)) return legs;
+  const out = [];
+  dressSteps(legs.map((g) => ({
+    d: g.dur, still: g.kind === 'hold', pose: g.pose || 'stand', h: g.kind === 'hold' ? g.h : null, pos: g.kind === 'hold' ? g.at : null, table: g.table,
+    r: g.props ? g.props[0] : g.hand === 'left' ? null : g.prop, l: g.props ? g.props[1] : g.hand === 'left' ? g.prop : null,
+    phase: typeof g.phase === 'function' ? [g.phase(0, g.dur), g.phase(g.dur, g.dur)] : null,
+  }))).forEach((parts, i) => {
+    const g = legs[i];
+    parts.forEach((u, q) => {
+      const n = parts.length === 1 ? g : { ...g, dur: u.d, h0: q ? null : g.h0, bare: undefined };
+      if (parts.length > 1 && g.bare) { const at = parts.slice(0, q).reduce((x, y) => x + y.d, 0); n.bare = [g.bare[0] - at, g.bare[1] - at]; }
+      if (partPhase(u, 0) !== null) n.phase = (m) => partPhase(u, m);
+      n.pose = u.pose;
+      if (u.l && !(g.hand === 'left' && !g.props && !u.r)) { n.props = [u.r, u.l]; n.prop = null; } else if (g.props) n.props = [u.r, u.l]; else { n.prop = u.r || u.l; if (u.r) n.hand = 'right'; }
+      out.push(n);
+    });
+  });
+  return out;
+}
 
 /** the leg of an episode at t → out { leg, local, i } | null (out reused: no allocation) */
 export function legAt(ep, t, out) {
