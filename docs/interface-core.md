@@ -196,7 +196,8 @@ live providers. It indexes:
 
 `src/ui/mappanel.js` (the parts, the loop, choosing), `map/view.js` (gestures: numbers only), `map/plan.js` (the drawing
 as a list of steps), `map/things.js` (furniture and vessels), `map/labels.js`, `map/badges.js`, `map/people.js`,
-`map/model.js` (places; prepared in idle time after the first view).
+`map/model.js` (places; prepared in idle time after the first view). `map/inset.js` is the small map on a tour's card, made
+of the same parts (`docs/decisions/tours-2.md`).
 
 - Everything on the plan lies in one layer, in css px of the view it was last drawn for: a canvas 6 % larger than the view
   on each side (at most 2 device pixels a px), a 320 px picture of the whole Mount behind it for fast drags, an SVG for

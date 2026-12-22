@@ -9,6 +9,7 @@ import { Z, S1, WALK, M, headingOf, once, give, facing, loopOf, slaughter, blood
 import { markItems, thrown } from '../../g2/blood.js';
 import { landMin } from '../../g2/lib.js';
 import { dishLeft } from '../../../lib/hands.js';
+import { LET_GO } from '../../../lib/throw.js';
 
 const pick = (...keys) => keys.map((k) => ANIMALS.find((a) => a.key === k));
 const RAM = pick('ram')[0];
@@ -94,8 +95,9 @@ function soloOf(C, K, F, B) {
       const h = headingOf(at[0], at[1], 224, Math.min(325, Math.max(318.4, at[1])));
       K.act(0.05, { pose, heading: h });
       const a = K.now();
-      once(K, 'toss', { heading: h, turn: 0, from: 0, to: 0.62 });
-      once(K, 'toss', { heading: h, turn: 0, from: 0.62, to: 1, props: limb || !dishLeft(props[0]) ? null : [dishLeft(props[0]), null] });
+      once(K, 'toss', { heading: h, turn: 0, from: 0, to: LET_GO, props });
+      (K.thrown ||= []).push({ t: K.now(), at: K.cur.slice(), h, pose: 'toss', props });     // the fire's from here on (lib/throw.js)
+      once(K, 'toss', { heading: h, turn: 0, from: LET_GO, to: 1, props: limb || !dishLeft(props[0]) ? null : [dishLeft(props[0]), null] });
       // the empty dish goes back to the man who brought it
       const dish = limb ? null : dishLeft(props[0]);
       s.left = dish ? [dish, null] : null;

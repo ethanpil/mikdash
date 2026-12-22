@@ -10,8 +10,11 @@
 // groupSpot, facing west) at muchni.t0 − 0.8.
 //
 // Sources: Middot 1:6–9; Tamid 1:1–3; Rambam BhB 8:5–7, 8:11–12; Yoma 22a, 25a. Minutes and spots: reconstruction ⚙.
+import { nightFork, toolStand, TOOL_H, takenOut, clearOut } from './forks.js';
+import { LET_GO } from '../../lib/throw.js';
 import { wrap, span, rand, clamp } from '../../lib/core.js';
 import { CUE_LEAD } from '../../lib/cue.js';
+import { restOf } from '../../lib/hands.js';
 import { Track, SitePath, downHoldUp, lotHand, win, hTo, cycles, ramp } from './util.js';
 import { mokedPlaces, altarPlaces, gazitPlaces } from './places.js';
 import { AMAH } from '../../../core/units.js';
@@ -35,7 +38,7 @@ const CREW_LEAD = 2.3;   // minutes before evening-altar.t0 the evening crew lea
 const DAY = 1440;
 /** the limbs still on the fire after midnight (Tamid 2:1 "the limbs and fats not consumed since evening"): spots on the
  * great pile (places.js onPile), names, headings; [4] is terumat-hadeshen's leftover limb ⚙ */
-export const LEFT = [{ idx: 2, name: 'limb_oketz', h: 40 }, { idx: 3, name: 'limb_chazeh', h: 130 }, { idx: 4, name: 'limb_gerah', h: 220 }];
+export const LEFT = [{ idx: 2, name: 'limb_oketz' }, { idx: 3, name: 'limb_chazeh' }, { idx: 4, name: 'limb_gerah' }];
 export const VOLUNTEERS = ['y0', 'winner', 'y1', 'y2', 'y3'];   // the young and the slab kohen (the order they go down: P.imm)
 
 let CACHE = { gen: -1, ctx: null, plan: null };
@@ -646,9 +649,11 @@ function officerInspection(tr, P, T, M) {
   const unlockAt = [(pk ? pk.max[0] - 0.25 : M.pish[0] + 0.75) + 0.25, ml.y + LOCK_REACH, Z];
   tr.walk([[M.gateIn[0] - 0.4, M.ky - 2, Z], M.gateIn, unlockAt], { speed: SLOW, prop: 'keys' });
   tr.until(R.tUnlock - 0.16, { h: 180, pose: 'stand', prop: 'keys' });
-  tr.hold(0.12, { h: 180, pose: 'lock', phase: ramp(0, 1), prop: 'keys' });
-  tr.walk([M.gateIn], { until: R.pishOpen[0] - 0.01, prop: 'keys' });
-  tr.hold(0.06, { h: 180, pose: 'stand', prop: 'keys' });
+  // (the key left in the wicket until he comes back through it) ⚙
+  tr.hold(0.085, { h: 180, pose: 'lock', phase: ramp(0, 0.7), prop: 'keys' });
+  tr.hold(0.035, { h: 180, pose: 'lock', phase: ramp(0.7, 1) });
+  tr.walk([M.gateIn], { until: R.pishOpen[0] - 0.01 });
+  tr.hold(0.06, { h: 180, pose: 'stand' });
   tr.walk([[M.pish[0], M.pish[1], Z], M.gateOut], { until: P.comp.east.t0 - 0.01 });
   tr.hold(0.01);
   tr.follow(P.comp.east, 0, { pose: 'walk', idle: 'stand' });
@@ -691,8 +696,11 @@ function officerInspection(tr, P, T, M) {
   R.pishWins = [R.pishOpen, R.pishBack];
   // the wicket's key hung back on the chain under the slab ⚙ (the Mishnah says only that he took it)
   const kneelAt = [M.slab[0], M.slab[1] - 0.65, Z];
-  tr.walk([[M.gateIn[0] - 0.4, M.ky - 2, Z], kneelAt], { speed: SLOW });
-  tr.hold(0.1, { h: 0, pose: 'kneel', phase: downHoldUp(0.06, 0, true) });
+  tr.walk([unlockAt], { speed: SLOW });
+  tr.hold(0.04, { h: 180, pose: 'lock', phase: ramp(1, 0.7) });
+  tr.hold(0.06, { h: 180, pose: 'lock', phase: ramp(0.7, 0), prop: 'keys' });
+  tr.walk([[M.gateIn[0] - 0.4, M.ky - 2, Z], kneelAt], { speed: SLOW, prop: 'keys' });
+  tr.hold(0.1, { h: 0, pose: 'kneel', phase: downHoldUp(0.06, 0, true), prop: 'keys' });
   const r0 = tr.now();
   tr.hold(0.14, { h: 0, pose: 'hold_legs' });
   kw[1] = tr.now();
@@ -1075,6 +1083,16 @@ function geviniEps(P, T, ctx) {
 }
 
 // --------------------------------------------------------------------------------------------------- the altar crew
+/** to the vessels by the ramp's west for a fork, and back to the ramp's foot */
+function forkUp(tr, i) {
+  const q = nightFork(i), at = toolStand(q);
+  tr.walk([[206.3, 274.3, 16], [203.6, 277.6, 16], [203.6, at[1], 16], at], { speed: WALK });
+  tr.hold(0.12, { h: TOOL_H, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d) });
+  tr.forkAt = tr.now();
+  tr.hold(0.1, { h: TOOL_H, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d), prop: 'fork' });
+  tr.walk([[203.6, at[1] - 0.8, 16], [203.6, 277.6, 16], [206.3, 274.3, 16]], { speed: WALK, prop: 'fork' });
+}
+
 /**
  * The altar through the evening and the night (altar-night): who is on the altar when; where each hands over to the
  * Moked. Weekday: four kohanim until midnight bring up the last limbs and fats and tend the pile with forks (Tamid 2:1;
@@ -1083,7 +1101,7 @@ function geviniEps(P, T, ctx) {
  * Shabbat's limbs on before sunset and tend them after it (Rambam MK 4:3).
  */
 function altarPlan(P, T, M, A, altarAtNight) {
-  const out = { episodes: {}, eveningHand: {}, wicket: [], fire: null, stack: [], pile: [], spring: null, tosses: [], y0hand: 0 };
+  const out = { episodes: {}, eveningHand: {}, wicket: [], fire: null, stack: [], pile: [], spring: null, tosses: [], turns: [], y0hand: 0 };   // (turns: minutes a limb is turned with the fork after midnight)
   const Z16 = 16;
   const GO = M.gateOut, GI = M.gateIn;
   // from the foot of the ramp's west half round the altar's east to the Moked (⚙ open pavement)
@@ -1092,11 +1110,17 @@ function altarPlan(P, T, M, A, altarAtNight) {
   const toMokedGate = [...round, [M.cx + 1.4, 384, Z16], [M.cx + 1.4, M.pish[1] + 3, M.Z]];
   const st = A.stations;
   const R = (k0, k1, k2) => rand(0x6a17, k0, k1, k2);
+  clearOut();
+  let dryRun = null;
+  const wrapMin = (t) => ((t % DAY) + DAY) % DAY;
   const forkDown = (tr, i = 0) => {
     tr.walk([A.downTop, A.downFoot], { speed: WALK, prop: 'fork' });
-    tr.walk([[A.forkRest[0] + 0.6 * (i - 1.5) + 1.1, A.forkRest[1] + 0.2, Z16]], { speed: WALK, prop: 'fork' });
-    tr.hold(0.12, { h: 270, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d), prop: 'fork' });   // the fork laid with the vessels ⚙
-    tr.hold(0.08, { h: 270, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d) });
+    const q = nightFork(i), at = toolStand(q);
+    tr.walk([[206.3, 274.3, Z16], [203.6, 277.6, Z16], [203.6, at[1], Z16], at], { speed: WALK, prop: 'fork' });
+    tr.hold(0.12, { h: TOOL_H, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d), prop: 'fork' });   // the fork laid with the vessels ⚙
+    if (tr !== dryRun) takenOut(q, wrapMin(tr.forkAt ?? 0), wrapMin(tr.now()));
+    tr.hold(0.08, { h: TOOL_H, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d) });
+    tr.walk([[203.6, at[1] - 0.8, Z16], [203.6, 277.6, Z16], [206.3, 274.3, Z16]], { speed: WALK });
   };
 
   // ---------- the evening (weekday / Friday / Shabbat)
@@ -1115,7 +1139,7 @@ function altarPlan(P, T, M, A, altarAtNight) {
     // hours' leftover limbs (LEFT), the last of them terumat-hadeshen's at dawn; the earlier ones burn away ⚙
     carries.forEach((c, n) => {
       const L = LEFT[n - (carries.length - LEFT.length)];
-      c.pile = L ? { idx: L.idx, name: L.name, h: L.h, persist: true } : { idx: [0, 1, 6][n] ?? 0, name: limbNames[n % limbNames.length], h: 70 * n + 15 };
+      c.pile = L ? { idx: L.idx, name: L.name, persist: LEFT.indexOf(L) + 1 } : { idx: [0, 1, 6][n] ?? 0, name: limbNames[n % limbNames.length] };
       out.stack.push({ name: c.pile.name, at: A.limbStack[c.j % A.limbStack.length], h: 30 + 50 * (c.j % 3), from: E0 - 2, until: null });
     });
     out.carries = carries; out.woods = woods; out.E = [E0, E1];
@@ -1133,10 +1157,8 @@ function altarPlan(P, T, M, A, altarAtNight) {
       // out of Beit HaMoked by its gate (open by day), round the altar's east to the vessels by the ramp's west foot for
       // a fork, then up the ramp's east half (Zevachim 6:3: up on the right) to a station by the pile ⚙
       const tr = new Track(E0 - CREW_LEAD + 0.3 * i, [GI[0] - 0.6 + 0.4 * i, GI[1] + 0.4, M.Z], 180, 'altar', 'k');
-      const rest = [A.forkRest[0] + 0.6 * (i - 1.5), A.forkRest[1] + 0.2, Z16];
-      tr.walk([[GO[0] - 0.6 + 0.4 * i, GO[1], Z16], ...[...round].reverse().slice(0, -1), [A.xW + 1.2, A.yFoot - 1.6, Z16], [rest[0] + 1.1, rest[1], Z16]], { speed: WALK });
-      tr.hold(0.12, { h: 270, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d) });
-      tr.hold(0.1, { h: 270, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d), prop: 'fork' });
+      tr.walk([[GO[0] - 0.6 + 0.4 * i, GO[1], Z16], ...[...round].reverse().slice(0, -1), [A.xW + 1.2, A.yFoot - 1.6, Z16]], { speed: WALK });
+      forkUp(tr, i);
       tr.walk([[x, A.yFoot - 1.8 - 0.5 * i, Z16], [x, A.yFoot + 0.6, A.rampZ(A.yFoot + 0.6)], [x, A.yHead + 0.8, A.Zt]], { speed: WALK, prop: 'fork' });
       const home = [0, 2, 1, 3][i] ?? 0;
       let sIdx = pick([home, ...near(home)], tr.now(), tr.now() + 2.5) ?? home;
@@ -1177,9 +1199,11 @@ function altarPlan(P, T, M, A, altarAtNight) {
         if (jb && Math.abs(tr.now() - jb.t) < 0.02) {
           jb.done = true;
           leave();
+          layFork(tr, A, i, out);
           if (jb.kind === 'limb') limbTrip(tr, A, jb, out);
           else if (jb.kind === 'wood') woodTrip(tr, A, out);
           else springTrip(tr, A, out);
+          takeFork(tr, A, i, out);
           const back = (sIdx + 2) % 4;
           sIdx = pick([back, ...near(back)], tr.now(), tr.now() + 2.5) ?? back;
           tr.walk([st[sIdx].at], { speed: WALK, prop: 'fork' });
@@ -1204,6 +1228,8 @@ function altarPlan(P, T, M, A, altarAtNight) {
         tr.until(T.late[0], { pose: 'stand', prop: 'fork' });
         leave();
         visits(tr, A, DAY);
+        takenOut(nightFork(0), wrapMin(tr.forkAt), DAY);      // (his round goes on past midnight: the small hours' track lays it by)
+        out.turns.push(...(tr.turns || []));
         out.episodes[key] = [tr.episode()];
         return;
       }
@@ -1223,12 +1249,13 @@ function altarPlan(P, T, M, A, altarAtNight) {
   // the altar so as to reach the Beit HaTevilah at his place in the immersions (P.immArrive.y0)
   if (altarAtNight) {
     const dry = new Track(0, A.waitAt, 0, 'altar', 'k');
-    forkDown(dry, 0);
+    dryRun = dry; forkDown(dry, 0);
     dry.walk(toWicket, { speed: WALK });
     const toWicketMin = dry.now();
     const leave = P.immArrive.y0 - toWicketMin - P.descentFromWicket;
     const tr = new Track(0, A.waitAt, hTo(A.waitAt, [A.gx, A.gy]), 'altar', 'k');
     visits(tr, A, leave);
+    out.turns.push(...(tr.turns || []));
     out.turnerLeft = tr.now();
     forkDown(tr, 0);
     tr.walk(toWicket, { speed: WALK });
@@ -1273,10 +1300,8 @@ function shabbatDay(T, M, A, out, round, forkDown) {
     who.forEach((key, i) => {
       // out of the hall by the Moked gate, round the altar's east to the vessels by the ramp's west foot for a fork
       const tr = new Track(t + 0.3 * i, [M.cx + 0.6 - 1.2 * i, GI[1] + 1.6, M.Z], 180, 'altar', 'k');
-      const rest = [A.forkRest[0] + 0.6 * (i - 1.5), A.forkRest[1] + 0.2, Z16];
-      tr.walk([...fromMoked, [A.xW + 1.2, A.yFoot - 1.6, Z16], [rest[0] + 1.1, rest[1], Z16]], { speed: WALK });
-      tr.hold(0.12, { h: 270, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d) });
-      tr.hold(0.1, { h: 270, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d), prop: 'fork' });
+      tr.walk([...fromMoked, [A.xW + 1.2, A.yFoot - 1.6, Z16]], { speed: WALK });
+      forkUp(tr, i);
       const x = A.xE + (i % 2 ? 1.2 : -1.2);
       tr.walk([[x, A.yFoot - 1.8 - 0.5 * i, Z16], [x, A.yFoot + 0.6, A.rampZ(A.yFoot + 0.6)], [x, A.yHead + 0.8, A.Zt]], { speed: WALK, prop: 'fork' });
       // at the pile: its south side first (seen from the ramp's top), the second man at its east
@@ -1338,6 +1363,7 @@ function visits(tr, A, until) {
     const sA = st[k % 2];
     tr.hold(0.04, { face: sA.at, turn: 0.03, pose: 'stand', prop: 'fork' });
     tr.walk([sA.at], { speed: SLOW, prop: 'fork' });
+    (tr.turns ||= []).push(tr.now() + 0.7);
     tr.hold(1.3 + 1.1 * rand(0x6a19, k), { h: sA.h, pose: 'stoke', prop: 'fork' });
     if (rand(0x6a19, k, 'e') < 0.45) {
       tr.walk([st[2].at], { speed: SLOW, prop: 'fork' });
@@ -1350,6 +1376,24 @@ function visits(tr, A, until) {
   waitTo(Math.max(tr.now(), until));
 }
 
+/** a tender's fork laid on the altar's top, clear of the ways, while his hands are wanted for a limb or a log; and taken up ⚙ */
+const forkSpot = (A, i) => [A.gx - 8.6 + 1.3 * i, A.g.min[1] - 6.4, A.Zt];
+function layFork(tr, A, i, out) {
+  const at = forkSpot(A, i);
+  tr.walk([[at[0] + 0.8, at[1] - 0.6, at[2]], at], { speed: WALK, prop: 'fork' });
+  tr.hold(0.045, { h: 270, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d), prop: 'fork' });
+  const r = restOf('fork', at, 270);
+  out.stack.push({ name: 'fork', at: [r.at[0], r.at[1], A.Zt + 0.03], h: r.h, from: tr.now(), until: null, fork: i });
+  tr.hold(0.04, { h: 270, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d) });
+}
+function takeFork(tr, A, i, out) {
+  const at = forkSpot(A, i);
+  tr.walk([[at[0] + 0.8, at[1] - 0.6, at[2]], at], { speed: WALK });
+  tr.hold(0.045, { h: 270, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d) });
+  out.stack.find((x) => x.fork === i && x.until == null).until = tr.now();
+  tr.hold(0.04, { h: 270, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d), prop: 'fork' });
+}
+
 /** one limb up to the fire: down the west half to where they lie salted (Tamid 4:3), up the east half, onto the pile */
 function limbTrip(tr, A, jb, out) {
   const s = A.limbStack[jb.j % A.limbStack.length], name = out.stack.find((x) => x.at === s)?.name || 'limb_foreleg';
@@ -1359,13 +1403,14 @@ function limbTrip(tr, A, jb, out) {
   tr.hold(0.1, { face: s, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d), prop: name });
   // (the toss from the east face between its two stations, clear of whoever tends at them — qa-r2 SIM-R2-9: every third
   // limb was thrown from station 2's own spot) ⚙
-  tr.walk([[A.xE - 1, s[1] + 0.6, A.rampZ(s[1] + 0.6)], A.upTop, [A.g.max[0] + 1.6, A.gy - 0.55, A.Zt]], { speed: WALK * 0.9, pose: 'carry_limbs_walk', prop: name });
+  tr.walk([[A.xE - 1, s[1] + 0.6, A.rampZ(s[1] + 0.6)], A.upTop, [A.g.max[0] + 1.1, A.gy - 0.55, A.Zt]], { speed: WALK * 0.9, pose: 'carry_limbs_walk', prop: name });
   tr.hold(0.04, { h: 270, pose: 'carry_limbs', prop: name });
-  const tToss = tr.now() + 0.07;
-  tr.hold(0.14, { h: 270, pose: 'toss', phase: (l, d) => clamp(l / d), props: [name, null] });
+  tr.hold(0.07, { h: 270, pose: 'toss', phase: (l, d) => LET_GO * clamp(l / d), props: [name, null] });
+  const tToss = tr.now();
+  tr.hold(0.07, { h: 270, pose: 'toss', phase: (l, d) => LET_GO + (1 - LET_GO) * clamp(l / d) });
   const rec = out.stack.find((x) => x.at === s && x.until == null);
   if (rec) rec.until = tPick;
-  out.pile.push({ name, at: A.onPile[jb.pile.idx], h: jb.pile.h, from: tToss, persist: !!jb.pile.persist });
+  out.pile.push({ name, near: A.onPile[jb.pile.idx], from: [A.g.max[0] + 0.3, A.gy - 0.55, A.Zt + 2.65], h: 270, t: tToss, persist: jb.pile.persist });
   out.tosses.push(tToss);
   tr.hold(0.15, { h: 270, pose: 'stand' });
 }
@@ -1385,15 +1430,16 @@ function woodTrip(tr, A, out) {
 function springTrip(tr, A, out) {
   const at = [A.g.max[0] + 1.3, A.g.max[1] + 1.1, A.Zt];
   const t0 = tr.now() - 1.6;
-  tr.walk([[at[0] - 1.0, at[1] - 0.2, A.Zt]], { speed: SLOW, prop: 'fork' });
-  tr.hold(0.12, { face: at, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d), prop: 'fork' });
+  tr.walk([[at[0] - 1.0, at[1] - 0.2, A.Zt]], { speed: SLOW });
+  tr.hold(0.12, { face: at, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d) });
   const tPick = tr.now();
   tr.hold(0.1, { face: at, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d), prop: 'limb_foreleg' });
   tr.hold(0.04, { h: 225, pose: 'carry_limbs', prop: 'limb_foreleg' });
-  const tToss = tr.now() + 0.07;
-  tr.hold(0.14, { h: 225, pose: 'toss', phase: (l, d) => clamp(l / d), props: ['limb_foreleg', null] });
+  tr.hold(0.07, { h: 225, pose: 'toss', phase: (l, d) => LET_GO * clamp(l / d), props: ['limb_foreleg', null] });
+  const tToss = tr.now();
+  tr.hold(0.07, { h: 225, pose: 'toss', phase: (l, d) => LET_GO + (1 - LET_GO) * clamp(l / d) });
   out.stack.push({ name: 'limb_foreleg', at: [at[0], at[1], at[2]], h: 110, from: t0, until: tPick });
-  out.pile.push({ name: 'limb_foreleg', at: A.onPile[7], h: 200, from: tToss });
+  out.pile.push({ name: 'limb_foreleg', near: A.onPile[7], from: [at[0] - 1.6, at[1] - 0.8, A.Zt + 2.65], h: 225, t: tToss });
   out.spring = { t: t0, tPick, tToss, at };
   out.tosses.push(tToss);
 }

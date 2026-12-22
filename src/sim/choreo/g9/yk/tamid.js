@@ -2,7 +2,7 @@
 // the ramp are the ordinary tamid's (g2/tamid.js), but the High Priest slaughters, receives and throws the blood, and puts every
 // part on the fire, going up the middle of the ramp (Yoma 4:5). In the morning tamid-morning shows the men and the lamb until it
 // is bound; from that moment they are shown here, with the same faces.
-import { buildTamid, cfgFor, tamidWindows, kohenGadol, pileItems, SEEDS } from '../../g2/tamid.js';
+import { buildTamid, cfgFor, tamidWindows, kohenGadol, SEEDS } from '../../g2/tamid.js';
 import { evalScript } from '../../g2/lib.js';
 import { Z, M, facing, give, slaughter, bloodOlah, loopOf } from './stage.js';
 
@@ -17,7 +17,7 @@ const FETCH = [M.T[0], M.T[1]];
  */
 export function buildYkTamid(C, sim, kind, K, o) {
   const { ctx } = C, P = C.g2, am = kind === 'morning', Wall = tamidWindows(ctx, sim), { N } = loopOf(P);
-  const W = { ...(am ? Wall.m : Wall.a), ...(o.W || {}) }, seen = am ? 0 : 1;
+  const W = { ...(am ? Wall.m : Wall.a), ...(o.W || {}) };
   const T = buildTamid(ctx, P, { ...cfgFor(kind, ctx, P, Wall), W, after: 'wait', ...(am ? {} : { seed: SEEDS.afternoon }) }), t = T.t, crew = T.crew;
   const from = am ? t.bind : -Infinity, show = (slot, S, a, b) => { const x = Math.max(a, S.t0); if (b > x) C.other('men', slot, S, x, b); };
 
@@ -67,6 +67,5 @@ export function buildYkTamid(C, sim, kind, K, o) {
     if (it.show && !Number.isFinite(it.show[1])) it.show[1] = it.part === 8 ? o.wineUntil : it.part != null ? G.up.picks[it.part] ?? u0 + 6 : it.show[0] + 60;
     if (it.show) C.items.push({ ...it, show: [it.show[0], it.show[1]] });
   }
-  for (const it of pileItems(P, T, G.up.tossAt, 240, seen)) C.items.push(it);
   return { cut: q.cut, blood: [b.ne, b.sw, b.pour], bloodEnd: K.now(), up: [u0, G.kg.tEnd], T, G };
 }

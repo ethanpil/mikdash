@@ -10,9 +10,9 @@ and on ordinary nights the day's limbs and fats burn on the altar while the watc
 
 Live site: <https://mikdash.net/>
 
-It needs a browser with WebGL 2. Most of it (stone, gold, cloth, people, animals, sky and sound) is generated in the
-browser from code. The bounced light, the clouds and some stone and skin surfaces are prepared ahead and load as they are
-needed. It runs on phones and integrated graphics and adds detail on stronger GPUs.
+It needs a browser with WebGL 2. Most of it (stone, gold, cloth, people, animals, sky and the service's sounds) is generated
+in the browser from code. The bounced light, the clouds, some stone and skin surfaces and the background sounds are
+prepared ahead and load as they are needed. It runs on phones and integrated graphics and adds detail on stronger GPUs.
 
 ## Running it locally
 
@@ -46,7 +46,7 @@ reading level is Simple (plain words) or Scholar (the Hebrew terms, measures, so
 | Click the ground | walk there (any movement key stops the walk) |
 | Drag | look round (Settings has a captured mouse instead) |
 | `W` `A` `S` `D`, or `Up`/`Down` | walk (`Left`/`Right` turn) |
-| `Shift` | hold to run |
+| `Shift` | hold to run; with `Left`/`Right` (or `A`/`D`) it steps sideways at a walk |
 | `F` | bird's-eye view, and back to walking; up there `Space` rises, `C` sinks |
 | `Esc` | back one level, then close; opens the panel when it is closed |
 | `I` · `N` · `M` · `G` | Explore · Now · Map · Settings |
@@ -56,7 +56,7 @@ reading level is Simple (plain words) or Scholar (the Hebrew terms, measures, so
 | `+` `−` | faster / slower during a walk |
 | On the map | drag, wheel or pinch; a double click or `+` `−` zooms, `0` shows all; the nearer, the more it shows |
 | `?` | help |
-| `Space` · `N` · `B` | on a tour: pause · next · back |
+| `Space` · `N` · `B` · `M` | on a tour: pause · next · back · its map |
 
 **Touch:** tap the ground to walk, drag to look; a thumb stick is in Settings. **Gamepad:** sticks walk and look, LT
 runs, Y is the bird's-eye view, Start opens the panel, View the map, X tells about what you face; in the panel the D-pad
@@ -147,7 +147,8 @@ The Hebrew of the psalms and songs is from the Westminster Leningrad Codex (publ
 
 Prepared files were made by the scripts in `tools/bake/`, some of them from public-domain (CC0) scans by ambientCG and
 Poly Haven; [docs/ASSETS.md](docs/ASSETS.md) lists each with its source and licence. The faces, hands
-and feet are shaped from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s base mesh (CC0 1.0). No recordings are used.
+and feet are shaped from [MakeHuman](https://github.com/makehumancommunity/makehuman)'s base mesh (CC0 1.0).
+The background sounds are public-domain field recordings, among them birds of Jerusalem (Radio Aporee, the USC archive and others; same list).
 
 This repository has no licence for its own code and content yet, so all rights are reserved by the author until one is
 added.

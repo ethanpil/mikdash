@@ -1,4 +1,6 @@
-// Audio system (ARCHITECTURE.md §11): an entirely procedural Web Audio soundscape — no sample files.
+// Audio system (ARCHITECTURE.md §11): a Web Audio soundscape. The background (crowd, birds, sheep, insects, wind, water,
+// fire) is public-domain field recordings (recordings.js; docs/decisions/sound-recordings.md); the service's own sounds
+// (trumpets, gates, voices, the Levites' song, steps) are synthesised.
 //
 // ctx.audio = {
 //   unlock() → Promise<bool>          resume/create the AudioContext (call from a user gesture; also self-unlocks on any gesture)
@@ -28,6 +30,7 @@
 //   state, prefetch(list), stopAll(), cues, loops, captions (bool)
 // }
 // Bus: listens 'audio:unlock', 'settings:change' {key:'volume'|'captions'|'musicStyle'}, 'time:jump', 'quality:change';
+//      ('settings:change' also {key:'ambienceVolume'}: the background's level against the service's)
 //      emits 'caption' { id, text: {en, he}, duration, pos, verse? ('Ps 24:1' — a sung verse) }, 'audio:state' { state },
 //      'audio:space' { space, zone }.
 // Module exports (pure, usable without ctx.audio, e.g. in node): libationTimeline, sectionTiming, sectionLyrics, D_SET,
@@ -115,6 +118,9 @@ export async function init(ctx) {
   const amb = new Ambience(ctx, engine);
   const setting = (k) => { try { return ctx.settings?.get?.(k); } catch { return undefined; } };
   const vol = (v) => (Number.isFinite(+v) ? (+v > 1 ? +v / 100 : +v) : null);
+  /** the background's slider: 0.6 is the mixer's own balance, 1 about 7 dB more, 0 silence */
+  const background = (v) => engine.setBackground(Number.isFinite(+v) ? (Math.max(0, Math.min(1, +v)) / 0.6) ** 1.6 : 1);
+  background(setting('ambienceVolume') ?? 0.6);
   const C = concert(ctx, setting);
 
   /** fill in musical options from the clock and settings (id already resolved from any alias) */
@@ -338,6 +344,7 @@ export async function init(ctx) {
   document.addEventListener('visibilitychange', () => engine.setHidden(document.hidden));
   ctx.bus.on('settings:change', (e) => {
     if (e?.key === 'volume') { const v = vol(e.value); if (v !== null) engine.setVolume(v); }
+    if (e?.key === 'ambienceVolume') background(e.value);
     if (e?.key === 'captions') engine.captionsOn = e.value !== false;
   });
   let schedTimer = 0;

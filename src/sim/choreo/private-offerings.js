@@ -12,6 +12,7 @@
 //
 // Each offering in progress is also a watchable sub-event of the schedule (g5/dynamic.js via ctx.schedule.addSource):
 // listed under its stage's event in "Happening now" and counted on the map, with a spot to watch it from.
+import { layThrown } from '../lib/throw.js';
 import { buildGeo } from './g5/geo.js';
 import { buildPlan, buildPlanSteps, POOLS, ANIMALS, poolSeed } from './g5/plan.js';
 import { segAt, sampleSeg, phaseOf, HOLD, WALK, CARRIED, CARCASS } from './g5/track.js';
@@ -165,6 +166,8 @@ function* planSteps(ctx, state, sim) {
   // by role, for leads (an animal's rope in its owner's hand)
   for (const inst of P.insts || []) { inst.byRole = {}; for (const tr of inst.tracks) inst.byRole[tr.role] = tr; inst.kayitz = !!inst.job?.kayitz; }
   state.plan = P; state.planKey = key; state.planGen = sim.generation;
+  // (what the public brings follows one on another all day: it is let burn twice as fast as the tamid's ⚙, or the pile is lost under it)
+  layThrown(ctx, 'private', P.tracks || [], { pace: 0.5 });
 }
 
 /** the track of one pool slot that holds t (tracks in a slot never overlap) */
@@ -215,6 +218,7 @@ function poseSlot(ctx, state, P, slot, tr, t, dt, forced) {
     const leader = lt && lt.slot >= 0 && t >= lt.t0 && t < lt.t1 ? state.pools[lt.pool]?.slot(lt.slot)?.actor : null;
     if (slot._lead !== leader) { slot._lead = leader; slot.actor?.setLead?.(leader || null); }
   }
+  slot.laid(s.laid);
   slot.show();
 }
 

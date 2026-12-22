@@ -176,27 +176,8 @@ export default {
         const lead = Math.min(TORCH_AHEAD, F.room);         // never on past the post they are coming to
         for (let k = 0; k < 2; k++) {
           const b = state.bearers.slot(k);
-          // (beside the way as it runs over a pace and a half before and behind him: at a corner they come round with it)
-          const q = path.sample(O.dAhead + lead - 1.8, k ? state.tmpB : state.tmpA), ax = q.X, ay = q.Y;
-          path.sample(O.dAhead + lead + 1.8, q);
-          const hq = Math.hypot(q.X - ax, q.Y - ay) > 0.5 ? headingTo(ax, ay, q.X, q.Y) : O.heading;
-          path.sample(O.dAhead + lead, q);
-          q.heading = hq;
-          q.X += (Math.cos(hq * Math.PI / 180) * (k ? -TORCH_SIDE : TORCH_SIDE)) / AMAH; q.Y -= (Math.sin(hq * Math.PI / 180) * (k ? -TORCH_SIDE : TORCH_SIDE)) / AMAH;
-          let X = q.X, Y = q.Y, Z = Number.isFinite(q.Z) ? q.Z : O.Z;
-          let hd = bw ? q.heading : headingTo(X, Y, O.faceX, O.faceY);
-          if (F.w > 0) {
-            const h = (F.h * Math.PI) / 180, sd = k ? -FLANK_SIDE : FLANK_SIDE;
-            // as he goes, so do they: from their places about him at the post to their places on the way ahead
-            const fx = O.X + (Math.sin(h) * FLANK_AHEAD + Math.cos(h) * sd) / AMAH, fy = O.Y + (Math.cos(h) * FLANK_AHEAD - Math.sin(h) * sd) / AMAH;
-            X += (fx - X) * F.w; Y += (fy - Y) * F.w; Z += (O.Z - Z) * F.w;
-            if (!bw && F.w > 0.5) hd = F.h;      // (as he sets off they turn and go: nobody walks backwards)
-          }
-          // on the Mount's floor they keep inside its walls: along the north wall the path's side offset put one in the
-          // wall (placed on its top, 40 amot up — qa-r2 SIM-R2-5) ⚙
-          if (Math.abs(O.Z) < 1 && O.X > MOUNT_IN[0] && O.X < MOUNT_IN[1] && O.Y > MOUNT_IN[0] && O.Y < MOUNT_IN[1]) {
-            X = clamp(X, MOUNT_IN[0], MOUNT_IN[1]); Y = clamp(Y, MOUNT_IN[0], MOUNT_IN[1]); Z = O.Z;
-          }
+          const at = bearerAt(state, O, F, k, bw, lead, path);
+          let { X, Y, Z, hd } = at;
           if (O.incident && k === 0 && state.cloakAt && O.u > INC.bearer[0] && O.u < INC.bearer[1]) {
             // the torch is put to the garment the guard slept under
             const c = state.cloakAt, go = Math.min(smooth(INC.bearer[0], INC.bearer[0] + 0.012, O.u), 1 - smooth(INC.bearer[1] - 0.012, INC.bearer[1], O.u));
@@ -204,7 +185,7 @@ export default {
             X += (c.X + Math.sin(a) * 1.7 - X) * go; Y += (c.Y + Math.cos(a) * 1.7 - Y) * go; Z += (c.Z - Z) * go;
             hd = headingTo(X, Y, c.X, c.Y);
           }
-          b.placeNear(X, Y, Z).heading(hd).pose(bw ? 'torch_walk' : 'torch', bw ? phaseFor(ctx, b, 'torch_walk', O.d + TORCH_AHEAD) : undefined).show();
+          b.placeNear(X, Y, Z).heading(hd).pose(bw ? 'torch_walk' : 'torch', bw ? phaseFor(ctx, b, 'torch_walk', footed(state, O, k)) : undefined).show();
         }
       }
     }
@@ -441,6 +422,61 @@ function exitAt(state, Q, w, O, tmp) {
   O.faceX = walking ? q.X : s0.post.X; O.faceY = walking ? q.Y : s0.post.Y;
   O.heading = walking ? q.heading : headingTo(q.X, q.Y, s0.post.X, s0.post.Y);
   return O;
+}
+
+const _at = [{}, {}];
+/** where a torch-bearer (k 0 right, 1 left) stands or walks when the officer is at O; F = his flanking place there (postBlend) */
+function bearerAt(state, O, F, k, bw, lead, path) {
+  // (beside the way as it runs over a pace and a half before and behind him: at a corner they come round with it)
+  const q = path.sample(O.dAhead + lead - 1.8, k ? state.tmpB : state.tmpA), ax = q.X, ay = q.Y;
+  path.sample(O.dAhead + lead + 1.8, q);
+  const hq = Math.hypot(q.X - ax, q.Y - ay) > 0.5 ? headingTo(ax, ay, q.X, q.Y) : O.heading;
+  path.sample(O.dAhead + lead, q);
+  q.heading = hq;
+  q.X += (Math.cos(hq * Math.PI / 180) * (k ? -TORCH_SIDE : TORCH_SIDE)) / AMAH; q.Y -= (Math.sin(hq * Math.PI / 180) * (k ? -TORCH_SIDE : TORCH_SIDE)) / AMAH;
+  let X = q.X, Y = q.Y, Z = Number.isFinite(q.Z) ? q.Z : O.Z;
+  let hd = bw ? q.heading : headingTo(X, Y, O.faceX, O.faceY);
+  if (F.w > 0) {
+    const h = (F.h * Math.PI) / 180, sd = k ? -FLANK_SIDE : FLANK_SIDE;
+    // as he goes, so do they: from their places about him at the post to their places on the way ahead
+    const fx = O.X + (Math.sin(h) * FLANK_AHEAD + Math.cos(h) * sd) / AMAH, fy = O.Y + (Math.cos(h) * FLANK_AHEAD - Math.sin(h) * sd) / AMAH;
+    X += (fx - X) * F.w; Y += (fy - Y) * F.w; Z += (O.Z - Z) * F.w;
+    if (!bw && F.w > 0.5) hd = F.h;      // (as he sets off they turn and go: nobody walks backwards)
+  }
+  // on the Mount's floor they keep inside its walls: along the north wall the path's side offset put one in the
+  // wall (placed on its top, 40 amot up — qa-r2 SIM-R2-5) ⚙
+  if (Math.abs(O.Z) < 1 && O.X > MOUNT_IN[0] && O.X < MOUNT_IN[1] && O.Y > MOUNT_IN[0] && O.Y < MOUNT_IN[1]) {
+    X = clamp(X, MOUNT_IN[0], MOUNT_IN[1]); Y = clamp(Y, MOUNT_IN[0], MOUNT_IN[1]); Z = O.Z;
+  }
+  const out = _at[k];
+  out.X = X; out.Y = Y; out.Z = Z; out.hd = hd;
+  return out;
+}
+const _legO = {}, _legF = {}, _legQ = {}, FOOT_STEP = 0.25;
+/** metres a bearer's own feet have gone at O.d: their way from post to post bends and closes up where the officer's does
+ *  not, so his metres are not theirs (measured once a leg) */
+function footed(state, O, k) {
+  if (O.gate || O.exit || O.incident) return O.d + TORCH_AHEAD;
+  const R = state.route, i = O.stop, key = i * 2 + k;
+  if (state.footPath !== R.path) { state.footPath = R.path; state.foot = new Map(); }
+  const a = R.at[i], L = R.at[i + 1] - a;
+  let T = state.foot.get(key);
+  if (!T) {
+    const n = Math.max(1, Math.ceil(L / FOOT_STEP));
+    T = new Float32Array(n + 1);
+    let px = 0, py = 0;
+    for (let q = 0; q <= n; q++) {
+      const d = a + (L * q) / n, p = R.path.sample(d, _legQ), o = _legO;
+      o.X = p.X; o.Y = p.Y; o.Z = Number.isFinite(p.Z) ? p.Z : state.stops[i].Z; o.heading = p.heading; o.walking = true; o.stop = i; o.d = o.dAhead = d; o.path = R.path; o.gate = o.exit = o.incident = false;
+      o.faceX = o.X; o.faceY = o.Y;
+      const F = postBlend(state, o, _legF), b = bearerAt(state, o, F, k, true, Math.min(TORCH_AHEAD, F.room), R.path);
+      if (q) T[q] = T[q - 1] + Math.hypot(b.X - px, b.Y - py) * AMAH;
+      px = b.X; py = b.Y;
+    }
+    state.foot.set(key, T);
+  }
+  const x = (clamp((O.d - a) / (L || 1))) * (T.length - 1), j = Math.min(T.length - 2, Math.floor(x));
+  return j < 0 ? 0 : T[j] + (T[j + 1] - T[j]) * (x - j);
 }
 
 /**

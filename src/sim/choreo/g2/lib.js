@@ -9,6 +9,7 @@
 //
 // FreeProps are vessels, limbs, logs and carcass states standing free in the world (people.spawnProp), each with a
 // visibility window and keyframed positions. The altar fires this group drives are shared wants (sim.fireWant).
+import { LET_GO, burns, emptied } from '../../lib/throw.js';
 import { SitePath } from '../../lib/path.js';
 import { clamp, since, within, wrap, rand, smooth } from '../../lib/core.js';
 import { m2w, AMAH } from '../../../core/units.js';
@@ -109,6 +110,13 @@ export class Script {
     let h = this.h;
     if (opts.face) h = headingOf(this.cur[0], this.cur[1], opts.face[0], opts.face[1]);
     else if (Number.isFinite(opts.heading)) h = opts.heading;
+    // thrown on the fire: his hands are empty from the moment it leaves them (lib/throw.js)
+    if (opts.pose === 'toss' && opts.phase?.[0] === 0 && opts.phase[1] === 1 && opts.props?.some(burns)) {
+      const { face, ...o } = opts, half = (a, b, props) => this.act(min * (b - a), { ...o, heading: h, phase: [a, b], props });
+      half(0, LET_GO, opts.props);
+      (this.thrown ||= []).push({ t: this.now(), at: this.cur.slice(), h, pose: 'toss', props: opts.props });
+      return half(LET_GO, 1, opts.props.map(emptied));
+    }
     const st = { kind: 'act', d: min, pos: this.cur.slice(), pose: handPose(opts.pose || 'stand', opts.phase, opts.table ? 2 : (opts.face?.[2] ?? NaN) - this.cur[2]), phase: opts.phase ?? null, h, props: opts.props || null,
       sway: opts.sway ?? 0, seed: opts.seed ?? 0, turn: opts.turn ?? TURN, zx: !!(opts.zExact ?? this.exactZ) };
     this._push(st);
@@ -337,7 +345,7 @@ export class FreeProps {
     }
     return list[i];
   }
-  /** replace the plan: items [{ name, show, keys }] */
+  /** replace the plan: items [{ name, show, keys, unless? (t) → true while it is not there }] */
   setPlan(items) {
     const count = new Map();
     this.items = items.map((it) => {
@@ -353,7 +361,7 @@ export class FreeProps {
     for (let i = 0; i < this.items.length; i++) {
       const it = this.items[i], s = it.slot;
       if (!s.a) continue;
-      const on = it.show ? within(t, it.show[0], it.show[1]) : true;
+      const on = (it.show ? within(t, it.show[0], it.show[1]) : true) && !it.unless?.(t);
       if (on) {
         const k = keyAt(it.keys, t, it.show ? it.show[0] : it.keys[0].t);
         if (k) this._place(s, k);

@@ -5,9 +5,10 @@ import { baseProp, landing, RELEASE } from '../../people/contents.js';
 import { HUMAN_CLIPS } from '../../people/clips.js';
 import { SITE } from '../../data/site.js';
 import { clamp } from './core.js';
+import { LET_GO, emptied } from './throw.js';
 
 const LIMB = /^(limb|entrails|eimurim|solet$|chavitin$)/, LONG = /^(log|gizrin|branch|fork|magrefah|torch|shovel)/;
-const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : '');
+const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|fork)$/.test(n || '') ? '_tool' : '');
 const isReach = (st) => /^(reach_(down|table)|give)$/.test(st.pose || '');
 /** a part of a bow is no bow: it is a man bending to set down or take up (a whole one, [0, 1] or left to itself, is) */
 const PART = (ph) => typeof ph === 'number' || (Array.isArray(ph) && Math.abs(ph[1] - ph[0]) < 0.75);
@@ -21,13 +22,13 @@ export const handPose = (pose, phase, tz) => (pose === 'bow' && PART(phase) ? (t
  */
 /** gestures of the hands: played at a man's own pace */
 export const isGesture = (pose) => GESTURE.has(pose);
-const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_high', 'pour_pan', 'strike', 'lay_heavy', 'toss_heavy', 'give', 'give_limb', 'give_limbs', 'give_out', ...['down', 'table'].flatMap((w) => ['', '_pan', '_kaf', '_limb', '_limbs'].map((s) => `reach_${w}${s}`))]);
+const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_high', 'pour_pan', 'strike', 'lay_heavy', 'toss_heavy', 'daub_horn', 'change_hands', 'give', 'give_limb', 'give_limbs', 'give_out', ...['down', 'table'].flatMap((w) => ['', '_pan', '_kaf', '_limb', '_limbs', '_tool', '_tool_by'].map((s) => `reach_${w}${s}`))]);
 export function gesturePhase(pose, a, b, elMin, dMin) {
   const even = a + (b - a) * (dMin > 1e-9 ? clamp(elMin / dMin) : 1);
   if (!GESTURE.has(pose)) return even;
   const own = Math.abs(b - a) / (HUMAN_CLIPS[pose].rate * 60) * 1.12;
   if (!(dMin > own * 1.05)) return even;
-  const r = RELEASE[pose]?.at[0] ?? (pose[0] === 'r' ? 0.55 : 0.5), f = clamp((r - a) / (b - a || 1));
+  const r = RELEASE[pose]?.at[0] ?? (pose[0] === 'r' ? 0.55 : CAST.test(pose) ? LET_GO : 0.5), f = clamp((r - a) / (b - a || 1));
   return a + (b - a) * clamp((elMin - f * (dMin - own)) / own);
 }
 
@@ -42,6 +43,7 @@ export function fitReaches(steps) {
     let sfx = '';
     for (let q = i; q <= j && !sfx; q++) { const p = steps[q].props; if (p) sfx = SUFFIX(baseProp(p[0]), baseProp(p[1])); }
     if (steps[i].pose === 'give' && !/^_limb/.test(sfx)) sfx = '';
+    if (sfx === '_tool' && steps[i].props?.some((n) => SUFFIX(baseProp(n)) === '_tool')) sfx = '_tool_by';      // laid by, not taken up
     if (sfx) for (let q = i; q <= j; q++) steps[q].pose += sfx;
     i = j;
   }
@@ -50,8 +52,8 @@ export function fitReaches(steps) {
 
 const AMAH_M = 0.48;
 /** what is left in his hands when a dish has been emptied onto the fire (the rest goes with what it carried) */
-const DISH = { entrails_bazach: 'bowl', solet: 'bowl', chavitin: 'machavat', marcheshet: 'marcheshet', eimurim: 'bowl', eimurim_goat: 'bowl' };
-export const dishLeft = (prop) => DISH[baseProp(prop)] || null;
+const DISH = { bowl: 'bowl', marcheshet: 'marcheshet' };
+export const dishLeft = (prop) => DISH[baseProp(prop)] || emptied(prop);
 /** what a vessel of the service holds, by the vessel (mizrak: from the receiving on), and how full */
 const HOLDS = { mizrak_gold: ['blood', 0.8, 0], mizrak_silver: ['blood', 0.8, 0], wine_jug: ['wine', 0.85, 0], oil_flask: ['oil', 0.8, 0.45] };
 const EMPTIES = /^(throw|pour|pour_low|pour_out|pour_high)$/, CAST = /^(toss|toss_limb|toss_dish)$/;
@@ -102,18 +104,19 @@ export function fitVessels(views, alt = SITE.elements['altar.yesod'].box) {
   }
   for (const v of views) {
     if (v.pose === 'throw' && v.r && !/^(mizrak|bowl|bazach|kuz|cup)/.test(v.r)) v.pose = 'toss';     // no vessel: cast off the palms
-    if (CAST.test(v.pose) && (v.r || v.l) && !(v.b <= 0.5) && !(v.a >= 0.5)) v.drop = { ph: 0.5, r: dishLeft(v.r), l: null };
+    if (CAST.test(v.pose) && (v.r || v.l) && !(v.b <= LET_GO + 1e-6) && !(v.a >= LET_GO - 1e-6)) v.drop = { ph: LET_GO, r: dishLeft(v.r), l: null };
   }
   return views;
 }
 
 /**
  * Where a thing lies when a man at pos [X, Y, Z] facing heading (deg) sets it down or takes it up with reach_down or
- * reach_table: { at: [X, Y, Z], h } — a basin straight before him, a pan and the ladle with their handles to his hand.
+ * reach_table: { at: [X, Y, Z], h } — a basin straight before him, a pan and the ladle with their handles to his hand, a
+ * long shovel or fork across before him with its head to his right.
  * z: the height it stands on (his own floor by default). side: 1 / -1 = the one of two limbs in his right / left hand.
  */
 export function restOf(prop, pos, heading, z = pos[2], table = false, side = 0) {
-  const s = SUFFIX(baseProp(prop)), fwd = (table ? 0.15 : 0) + (s === '_pan' ? 0.555 : s === '_kaf' ? 0.57 : s === '_limb' ? 0.47 : 0.41), right = side ? 0.17 * side : s === '_pan' || s === '_kaf' ? 0.1 : 0;
+  const s = SUFFIX(baseProp(prop)), fwd = (table ? 0.15 : 0) + (s === '_pan' ? 0.555 : s === '_kaf' ? 0.57 : s === '_limb' ? 0.47 : s === '_tool' ? 0.36 - (table ? 0.01 : 0) : 0.41), right = side ? 0.17 * side : s === '_pan' || s === '_kaf' || s === '_tool' ? 0.1 : 0;
   const a = (heading * Math.PI) / 180, sn = Math.sin(a), cs = Math.cos(a);
   return { at: [pos[0] + (sn * fwd + cs * right) / AMAH_M, pos[1] + (cs * fwd - sn * right) / AMAH_M, z], h: heading };
 }
@@ -124,9 +127,32 @@ export function standFor(prop, at, heading, z = at[2], table = false) {
 }
 
 /** what he may have about him without a thing being taken up or put down where he stands */
-const ABOUT_HIM = /^(lot|coins|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|wipe_cloth|scroll)$/;
+const ABOUT_HIM = /^(handful|palm_oil|palm_blood|lot|coins|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|wipe_cloth|scroll|reed_pen)$/;
 const STILL = /^(stand|stand_hold|carry|carry_limbs|carry_limb|carry_shoulder|carry_heavy|sway|torch)$/, LOW = /^(basket|bird_cage|wine_jug|kuz|teni|folded|log|wood|clay_pot|sal_)/;
+const STANDING = /^(stand|stand_hold|carry|hold_\w+)$/, PASS = 0.028;      // … and to pass a thing from hand to hand
+const PRONE = /^(prostrate|kneel)/, BUSY = /^(throw|toss|pour_out|receive|give|sprinkle|daub_horn|palm_out|sprinkle_palm|anoint_\w+|change_hands|reach|lift_mitre|lead|slaughter|lay_heavy|bow$)/;
 const DOWN = 0.045, UP = 0.035;          // minutes a man takes to bend to a thing, and to come up with it ⚙
+
+/** what he puts on the floor and takes up again from the same place lies there meanwhile (people's setLaid): u.laid */
+function layBeside(flat) {
+  for (let i = 1; i < flat.length; i++) {
+    const p = flat[i - 1], u = flat[i];
+    if (p.pose !== 'reach_down' || u.pose !== 'reach_down' || !u.pos || u.whole) continue;
+    for (const hand of ['r', 'l']) {
+      const n = p[hand];
+      if (!n || u.r === n || u.l === n) continue;
+      let j = i, back = -1;
+      for (; j < flat.length && j < i + 14; j++) {
+        const v = flat[j];
+        if (v.r === n || v.l === n) { back = j; break; }
+        if (v.pos && Math.hypot(v.pos[0] - u.pos[0], v.pos[1] - u.pos[1]) > 2.5) break;
+      }
+      if (back < 0) continue;
+      const lie = { name: n, ...restOf(n, u.pos, u.h) };
+      for (let q = i; q < back; q++) flat[q].laid ||= lie;
+    }
+  }
+}
 
 /**
  * One man's whole itinerary dressed for what his hands do, whatever engine wrote it: a part of a bow becomes a reach, a
@@ -141,21 +167,35 @@ export function dressSteps(views) {
     if (u.phase) { u.pose = handPose(u.pose, u.phase, u.table ? 2 : 0); u.a = u.phase[0]; u.b = u.phase[1]; }
     return [Object.assign(u, { whole: true })];
   });
-  const base = (u) => [baseProp(u.r), baseProp(u.l)].filter(Boolean);
+  const base = (u) => [baseProp(u.r), baseProp(u.l)].filter(Boolean).map((n) => n.replace(/_empty$/, ''));
   const reach = (from, pose, a, b, d, r, l) => ({ ...from, whole: false, pose, phase: [a, b], a, b, d, r, l });
+  const less = (a, b) => { const B = [...b]; return a.filter((n) => { const k = B.indexOf(n); if (k >= 0) B.splice(k, 1); return k < 0; }); };
   for (let i = 1; i < views.length; i++) {
     const P = out[i - 1], p = P[P.length - 1], v = out[i][0], had = base(p), has = base(v);
-    const came = has.filter((n) => !had.includes(n)), went = had.filter((n) => !has.includes(n)), what = came[0] || went[0];
-    if (!what || [...came, ...went].every((n) => ABOUT_HIM.test(n)) || !(p.whole || !p.phase)) continue;
-    const pose = (views[i].table ?? !LOW.test(what)) ? 'reach_table' : 'reach_down';
-    if (v.still && STILL.test(v.pose) && v.d > 2 * (DOWN + UP) && (!p.still || STILL.test(p.pose))) {
-      out[i] = [reach(v, pose, 0, 0.55, DOWN, p.r, p.l), reach(v, pose, 0.55, 1, UP, v.r, v.l), { ...v, d: v.d - DOWN - UP }];
-    } else if (p.still && STILL.test(p.pose) && p.d > 2 * (DOWN + UP) && !v.still) {
-      p.d -= DOWN + UP;
-      P.push(reach(p, pose, 0, 0.55, DOWN, p.r, p.l), reach(p, pose, 0.55, 1, UP, v.r, v.l));
+    const came = less(has, had), went = less(had, has), what = came[0] || went[0];
+    // the same thing in his other hand: passed across before him
+    if (!came.length && !went.length && p.r !== v.r && (!v.r || !v.l) && (!p.r || !p.l) && !LIMB.test(baseProp(v.r || v.l))) {
+      const q = v.still && STANDING.test(v.pose) && v.d > 1.6 * PASS ? v : p.still && STANDING.test(p.pose) && p.d > 1.6 * PASS ? p : null, f = v.r ? [1, 0.5, 0.5, 0] : [0, 0.5, 0.5, 1];
+      if (q) {
+        const two = [reach(q, 'change_hands', f[0], f[1], PASS / 2, p.r, p.l), reach(q, 'change_hands', f[2], f[3], PASS / 2, v.r, v.l)];
+        q.d -= PASS;
+        if (q === v) out[i] = [...two, v]; else P.push(...two);
+      }
+      continue;
     }
+    if (!what || [...came, ...went].every((n) => ABOUT_HIM.test(n)) || !(p.whole || !p.phase)) continue;
+    if (CAST.test(p.pose) && !came.length && (p.drop ? !baseProp(p.drop.r) : v.pose === p.pose)) continue;      // (cast from his hands: nothing of it is left to lay by)
+    // on the floor beside him when he bows down or kneels, his face turned from it again
+    const prone = PRONE.test(v.pose) || PRONE.test(p.pose), pose = !prone && (views[i].table ?? !LOW.test(what)) ? 'reach_table' : 'reach_down';
+    const long = (u) => u.still && u.d > (STILL.test(u.pose) ? 2 : 2.5) * (DOWN + UP), q = long(v) && STILL.test(v.pose) && (!p.still || STILL.test(p.pose)) ? v : long(p) && STILL.test(p.pose) ? p : long(v) && !BUSY.test(v.pose) ? v : long(p) && !BUSY.test(p.pose) ? p : null;
+    if (!q) continue;
+    const two = [reach(q, pose, 0, 0.55, DOWN, p.r, p.l), reach(q, pose, 0.55, 1, UP, v.r, v.l)];
+    if (prone && q.h != null) for (const u of two) { u.h = q.h + 80; u.turn = (q.h + 80) % 360; }
+    q.d -= DOWN + UP;
+    if (q === v) out[i] = [...two, v]; else P.push(...two);
   }
   const flat = out.flat();
+  layBeside(flat);
   for (const u of flat) u.props = [u.r, u.l];
   fitReaches(flat);
   fitVessels(flat);

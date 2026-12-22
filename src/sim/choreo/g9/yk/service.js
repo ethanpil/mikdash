@@ -1,7 +1,7 @@
 // The service of the day (Vayikra 16; Yoma 3:8–6:7; Rambam Avodat Yom HaKippurim 4:1–2): the High Priest in white linen, from the
 // first confession over his bull until its parts are set aside. T(id) = the minute an event begins
 // (data/schedule-festivals.js); the actions fall on the minutes FESTIVAL_ACTIONS promises. ⚙ = staging.
-import { Script, Z, ZH, S1, WALK, M, headingOf, once, reach, give, facing, loopOf, rampWay, slaughter, pourBase, bringIn, korbanWay, restOf, landing, ahead, clipMin, altarCorner, PROST } from './stage.js';
+import { Script, Z, ZH, S1, WALK, M, headingOf, once, reach, give, facing, loopOf, rampWay, slaughter, pourBase, bringIn, korbanWay, restOf, landing, ahead, clipMin, altarCorner, PROST, fallDown } from './stage.js';
 import { upSteps, intoKodesh, outOfKodesh } from '../../g3/places.js';
 import { markItems, thrown } from '../../g2/blood.js';
 import { landMin } from '../../g2/lib.js';
@@ -29,7 +29,7 @@ function innerWay(C) {
     steps: upSteps(P, 330.5).slice(0, 2),
     kodesh: [[176, 330.5, ZH], ...intoKodesh(P, 329.4), [138.2, 328.6, ZH], [133.4, 327.5, ZH], [127, 327.2, ZH], [122.4, 324.6, ZH]],
     // the outer curtain is hooked back on the south, the inner on the north: he walks between them northward
-    between: [[118.4, 321.7, ZH], [116.35, 321.7, ZH], [116.35, 339.3, ZH]],
+    between: [[118.4, 321.7, ZH], [116.2, 321.7, ZH], [116.2, 339.3, ZH]],
     inside: [[115, 339.4, ZH], [112.6, 337.6, ZH]],
     out: outOfKodesh(P, 330.5),
   };
@@ -211,8 +211,8 @@ export function buildService(C, T, K) {
   const enter = (speed = 1) => { K.walk([...W.kodesh], { speed }); const a = K.now(); K.walk(W.between, { speed: 0.85 * speed }); const b = K.now(); return [a, b]; };
   // out by the way he went in, backwards, his face to the holy place
   const leave = () => {
-    K.walk([[112.6, 337.6, ZH], [115, 339.4, ZH], [116.35, 339.3, ZH]], { speed: 0.55, back: true });
-    K.walk([[116.35, 321.7, ZH], [118.4, 321.7, ZH]], { speed: 0.6 });
+    K.walk([[112.6, 337.6, ZH], [115, 339.4, ZH], [116.2, 339.3, ZH]], { speed: 0.55, back: true });
+    K.walk([[116.2, 321.7, ZH], [118.4, 321.7, ZH]], { speed: 0.6 });
   };
   enter(0.95);
   K.walk([...W.inside, [102, 332.4, ZH], kIn], { speed: 0.75 });
@@ -433,15 +433,20 @@ export function buildService(C, T, K) {
 
   // the segan at his right hand
   const sg = C.start('segan', 0, t0 - 3, [197, 340.6, Z], 270);
-  sg.walk([[195, 344.2, Z], [191.7, 342.9, Z]], { speed: 0.9 });
+  const sBull = [196.4, 346.4, Z];                            // behind him: he falls on his face there with all the others
+  const sFalls = (a, b, h) => { fallDown(sg, a, h); fallDown(sg, b, h); };
+  sg.walk([sBull], { speed: 0.9 });
+  sFalls(t0 + 2.5, t0 + 3.6, 262);
   sg.until(t0 + 6.6, { pose: 'stand', face: kHead });
   sg.walk([[194, 343.4, Z], N.NW, N.N1, [234, 342.4, Z], [236.9, 342.3, Z]], { speed: WALK });
   sg.until(t1 + 8.8, { pose: 'stand', heading: 80 });
-  sg.walk([[232, 342.8, Z], N.N1, N.NW, [194, 343.4, Z], [191.7, 342.9, Z]], { speed: WALK });
+  sg.walk([[232, 342.8, Z], N.N1, N.NW, [197, 344, Z], sBull], { speed: WALK });
+  sFalls(t2 + 2.5, t2 + 3.6, 262);
   sg.until(t2 + 4.2, { pose: 'stand', face: kHead });
   sg.walk([[195.8, 341.4, Z]], { speed: 0.9 });
   sg.until(t8 - 4, { pose: 'stand', heading: 200, sway: 14, seed: 3 });
   sg.walk([[199, 343.4, Z], N.NW, N.N1, [234, 343.2, Z], [236.6, 343.6, Z]], { speed: 1 });
+  sFalls(t8 + 3, t8 + 3.9, 30);
   sg.until(t8 + 10, { pose: 'stand', face: ga });
   sg.walk([[232, 342.8, Z], N.N1, N.NW, [195, 345, Z]], { speed: WALK });
   sg.until(t9 + 11, { pose: 'stand', face: BULL });

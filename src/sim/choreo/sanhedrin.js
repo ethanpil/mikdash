@@ -30,7 +30,9 @@ const N = 71;
 // 0.35 before it. Read from the anchor courts.gazit.benches at init; these are its values.
 const GZ = { c: [53, 381], Z: 16, rIn: [4.6, 5.7, 6.8, 7.9], tz: [1, 2, 3, 4], seat: 1.0, footstool: 0.35 };
 const DOOR_IN = [46, 383.5, 16], DOOR_OUT = [46, 379, 16];
-const SCRIBES = [{ at: [51.25, 378.0, 16], face: 75 }, { at: [51.25, 384.0, 16], face: 105 }];
+const SCRIBES = [{ at: [51.05, 378.0, 16], face: 90 }, { at: [51.05, 384.0, 16], face: 90 }];
+// the sheet on each desk (people's writing_sheet: where the clip 'write' has its hands, clips.js DESK)
+const SHEET = { x: 0.475 / 0.48, z: 1.052 / 0.48 };
 const CANDIDATE = [48.6, 381.0, 16];
 
 export default {
@@ -39,7 +41,7 @@ export default {
   describe: inspectHooks.describe,
   locate: inspectHooks.locate,
   planRank: 2,        // the boot's plan job (g4/book.js ORDER)
-  lead: 40,
+  lead: 130,          // the judges come up before the session; on Rosh Hashana an hour before it (rh-new-moon)
   lag: 20,
   importance: 2,
 
@@ -53,7 +55,7 @@ export default {
     if (Number.isFinite(bn?.footstool)) GZ.footstool = bn.footstool;
     return {
       judges: sim.pool({ name: 'judges', role: 'sanhedrin', count: N, seed: SEED + 1, importance: 2, prop: null }),
-      scribes: sim.pool({ name: 'scribes', role: 'israelite', count: 2, seed: SEED + 2, importance: 2, prop: null }),
+      scribes: sim.pool({ name: 'scribes', role: 'israelite', count: 2, seed: SEED + 2, importance: 2, prop: null, scale: 1 }),
       candidate: sim.pool({ name: 'candidate', role: 'kohen_offduty', count: 1, seed: SEED + 3, importance: 2, prop: null }),
       askers: sim.pool({ name: 'askers', role: 'israelite', count: 3, seed: SEED + 4, importance: 1, prop: null }),
       plan: null, planGen: -1, troupes: [],
@@ -68,6 +70,7 @@ export default {
     const P = plan(ctx, state, sim);
     if (!P) return;
     for (const tr of state.troupes) tr.update(ctx, sim, t);
+    sheets(ctx, state, P.mode === 'gazit' && P.W && t > P.W[0] - 40 && t < P.W[1] + 40, t, P.writing);
     if (sim.crossing.ok) for (const c of P.cues) if (crossed(state, c.at)) sim.cueAt(c.key, c.at, () => { if (observerNear(ctx, c.pos, CAPTION_RANGE)) sim.caption(c.text, { id: 'sanhedrin', duration: 7 }); });
   },
 
@@ -76,6 +79,32 @@ export default {
     return P ? `${P.mode} ${P.W ? `${s.fmt(P.W[0])}–${s.fmt(P.W[1])}` : '-'} · candidates ${P.cand.map((c) => `${s.fmt(c.t)}${c.fit ? '' : '✗'}`).join(' ')}` : 'no plan';
   },
 };
+
+/** the sheets on the two desks through the session (spawned when first wanted) */
+function sheets(ctx, state, on, t, writing) {
+  if (!state.sheets) {
+    if (!on || !ctx.people?.spawnProp) return;
+    state.sheets = SCRIBES.map((S, k) => {
+      const a = ctx.people.spawnProp('writing_sheet', { seed: SEED + 40 + k });
+      if (a) { a.setSite(S.at[0] + SHEET.x, S.at[1], S.at[2] + SHEET.z); a.setHeading(S.face); a.setVisible(false); }
+      return a;
+    });
+    // their reeds, on the desks' lower edge while they are not in their hands
+    state.pens = SCRIBES.map((S, k) => {
+      const a = ctx.people.spawnProp('reed_pen', { seed: SEED + 44 + k });
+      if (a) { a.setSite(S.at[0] + 0.348 / 0.48, S.at[1] - 0.1, S.at[2] + 0.998 / 0.48); a.setHeading(S.face); a.setVisible(false); }
+      return { a, on: false };
+    });
+    state.sheetsOn = false;
+  }
+  state.pens.forEach((p, k) => {
+    const w = writing?.[k], want = !!on && !(w && t >= w[0] && t < w[1]);
+    if (p.on !== want) { p.on = want; p.a?.setVisible(want); }
+  });
+  if (state.sheetsOn === !!on) return;
+  state.sheetsOn = !!on;
+  for (const a of state.sheets) a?.setVisible(state.sheetsOn);
+}
 
 /**
  * How many of the 71 are staged: all on medium and above; on low, crowdScale × 1.4 (at least half) — the front benches
@@ -99,9 +128,10 @@ function plan(ctx, state, sim) {
   const wk = win(sim, 'sanhedrin');
   let sh = win(sim, 'court-in-chel');
   // Rosh Hashana: the witnesses of the new moon come before them there first (Rosh Hashana 2:6–7; g9/rosh-hashana.js)
-  const nm = win(sim, 'rh-new-moon');
+  const nmE = ctx.schedule?.events?.find((e) => e.id === 'rh-new-moon');      // another module's event: win() reads only ours
+  const nm = nmE && Number.isFinite(nmE.t0) && Number.isFinite(nmE.t1) ? [nmE.t0, nmE.t1] : null;
   if (nm) sh = [nm[0], sh ? sh[1] : nm[1], nm[1]];
-  const P = { W: wk || sh, mode: wk ? 'gazit' : sh ? 'chel' : 'none', cand: [], cues: [] };
+  const P = { W: wk || sh, mode: wk ? 'gazit' : sh ? 'chel' : 'none', cand: [], cues: [], writing: [] };
   state.troupes = [];
   if (wk) gazit(state, P, seed, sim, wk);
   else if (sh) chel(state, P, seed, sim, sh);
@@ -183,8 +213,8 @@ function gazit(state, P, seed, sim, [w0, w1]) {
           it.walkTo([DOOR_IN, ...up], v * 0.85);
           it.stand(0.08, s.face);
           it.mark = it.T;
-          it.stand(Math.max(1, tRise - tSit), s.face, { pose: 'sit', at: s.sit, ease: 0.012 });
-          it.stand(0.1, s.face, { at: s.stand, ease: 0.012 });
+          it.stand(Math.max(1, tRise - tSit), s.face, { pose: 'sit', at: s.sit, ease: 0.045 });
+          it.stand(0.1, s.face, { at: s.stand, ease: 0.045 });
           it.walkTo([...up].reverse().concat([DOOR_OUT]), v * 0.85);
         },
       }).done();
@@ -207,17 +237,24 @@ function gazit(state, P, seed, sim, [w0, w1]) {
       build: (it) => {
         it.walkTo([DOOR_IN, [S.at[0] - 1.6, S.at[1], 16], S.at], 1.0);
         it.mark = it.T;
-        let left = w1 - w0 + 0.5, n = 0;
+        it.stand(0.3, S.face, { at: S.at });
+        const m0 = it.T;
+        let left = w1 - w0 - 0.1, n = 0;
         while (left > 0.05 && n < 400) {
           const d = Math.min(left, 1 + 4 * rand(seed, 'sw', k, n));
-          // the scroll held open on the desk, writing the words of those who acquit and those who convict (Sanhedrin 4:3)
-          it.stand(d, S.face + (rand(seed, 'sh', k, n) - 0.5) * 30, { pose: n % 3 === 1 ? 'stand' : 'carry', prop: 'scroll', at: S.at, turn: true });
-          left -= d; n++;
+          // writing the words of those who acquit and those who convict (Sanhedrin 4:3), the reed in his hand; between, he
+          // looks up and listens
+          if (n % 3 === 1) it.stand(Math.min(d, 1.2), S.face + (rand(seed, 'sh', k, n) - 0.5) * 24, { pose: 'stand', prop: 'reed_pen', at: S.at, turn: true });
+          else it.stand(d, S.face, { pose: 'write', prop: 'reed_pen', at: S.at, turn: false });
+          left -= n % 3 === 1 ? Math.min(d, 1.2) : d; n++;
         }
+        it.wrote = [m0, it.T];
+        it.stand(0.3, S.face, { at: S.at });
         it.walkTo([S.at, [S.at[0] - 1.6, S.at[1], 16], DOOR_OUT], 1.0);
       },
      }).done();
     });
+    P.writing[k] = r.it.wrote.map((m) => r.t0 + m);
     return [{ t0: r.t0, T: r.it.T, it: r.it }];
   };
   state.troupes.push(new Troupe(state.scribes, { plan: scribe, legs: (e) => e.it }));
@@ -291,8 +328,8 @@ function chel(state, P, seed, sim, [w0, w1, asks = w0]) {
         it.walkTo([[24.6, 381.0, 0], [26.75, aisle, 0], [s.X, aisle, zFlight(s.X)], [s.X, s.Y, 0.5 * s.j]], v * 0.85);
         it.stand(0.06, 270);
         it.mark = it.T;
-        it.stand(Math.max(1, tRise - tSit), 270, { pose: 'sit', at: s.sit, ease: 0.012 });
-        it.stand(0.1, 270, { at: s.stand, ease: 0.012 });
+        it.stand(Math.max(1, tRise - tSit), 270, { pose: 'sit', at: s.sit, ease: 0.045 });
+        it.stand(0.1, 270, { at: s.stand, ease: 0.045 });
         it.walkTo([[s.X, s.Y, 0.5 * s.j], [s.X, aisle, zFlight(s.X)], [26.75, aisle, 0], [24.6, 381.0, 0]], v * 0.85);
       });
     });

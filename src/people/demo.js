@@ -122,7 +122,7 @@ export function buildDemo(ctx) {
 
   // row F (Y 133) — the nine who carry the tamid to the ramp, each as Tamid 4:3 places the limbs in his hands
   const carriers = [['limb_head', 'limb'], ['limb_foreleg', 'limb_foreleg'], ['limb_oketz', 'limb'], ['limb_chazeh', 'limb_gerah'],
-    ['limb_dofen', 'limb_dofen'], ['entrails_bazach'], ['solet'], ['chavitin'], ['wine_jug']];
+    ['limb_dofen', 'limb_dofen_l'], ['entrails_bazach'], ['solet'], ['chavitin'], ['wine_jug']];
   carriers.forEach(([r, l], i) => {
     const a = P.spawn({ role: 'kohen', seed: 700 + i });
     a.setSite(246 + i * 2.2, 133).setHeading(180);

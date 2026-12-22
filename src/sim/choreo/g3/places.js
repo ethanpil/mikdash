@@ -231,12 +231,12 @@ export function upSteps(P, y, yIn = y) {
   return [[s.foot, y, P.AZ], [s.top.X - 0.6, y, P.HE], [s.box.min[0] - 2.5, yIn, P.HE]];
 }
 /** from the Ulam's opening along the axis through the great gate into the Kodesh */
-export function intoKodesh(P, y = P.heichal.axisY) {
-  const g = P.heichal.gate, a = P.heichal.axisY;
+export function intoKodesh(P, y = P.heichal.axisY, a = P.heichal.axisY) {
+  const g = P.heichal.gate;
   return [[g.max[0] + 6, a, P.HE], [g.max[0] + 0.5, a, P.HE], [g.min[0] - 1.5, a, P.HE], [g.min[0] - 3.5, y, P.HE]];
 }
-/** out of the Kodesh along the axis to the top of the Ulam's steps at Y */
-export function outOfKodesh(P, y) {
-  const g = P.heichal.gate, a = P.heichal.axisY, s = P.steps;
+/** out of the Kodesh along the axis to the top of the Ulam's steps at Y (a: another lane of the gate, ten amot wide, than its middle) */
+export function outOfKodesh(P, y, a = P.heichal.axisY) {
+  const g = P.heichal.gate, s = P.steps;
   return [[g.min[0] - 1.5, a, P.HE], [g.max[0] + 0.5, a, P.HE], [g.max[0] + 6, a, P.HE], [s.box.min[0] - 2.5, y, P.HE], [s.top.X - 0.6, y, P.HE]];
 }

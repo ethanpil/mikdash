@@ -81,6 +81,9 @@ const fl = (v) => v.toFixed(2);
 const LOW_CORE_CAP = 1.2;
 const LOW_CORE_GAIN = 0.55; // …and its share of the core emission (the rest of it saturated to a white blob by day)
 
+// altar-fire: the simulated flames' brightest, as a share of the display cap (uCap: 3 on the post tiers, 0.75 on low)
+const SIM_CAP = 'SIM_CAP_V';
+
 const OUTPUT = /* glsl */`
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -108,10 +111,10 @@ function setBlend(m, kind, low) {
   // flames, embers, glows and glints multiply it by (1 − their coverage), the shader's alpha (the flame's emissivity, a
   // glow's shape); smoke and the coal-bed decal leave it. The grade pass reads it: no heat shimmer on a flame's own pixels,
   // and at night the bloom keeps its glare for the emitters, not for the surfaces they light (post-effects.js)
-  // On low the buffer is the canvas itself: its alpha stays 1, or the page's background shows through (an unlit torch's halo
-  // was a white ball by day)
   m.blendEquationAlpha = AddEquation;
   m.blendSrcAlpha = ZeroFactor;
+  // (on low there is no such buffer: the target is the page's canvas, whose alpha must stay 1. A flame that lowered it let
+  // the white page behind the canvas through: every fire was a white blur, whatever its colour)
   m.blendDstAlpha = low || kind === 'smoke' || kind === 'bed' || kind === 'spill' ? OneFactor : OneMinusSrcAlphaFactor;
   // the bed is a box: a decal drawn by its far faces on the post tiers (the camera may stand inside it), flattened into
   // a disc seen from above on low
@@ -196,6 +199,11 @@ varying vec2 vSize;
 varying float vCore;
 varying float vGraze;
 varying vec3 vLayer;
+#ifdef FLAME_SIM
+precision highp sampler2DArray;
+uniform sampler2DArray uFlames;   // frames of a simulated wood fire: √ cover, temperature (tools/bake/flame.cpp)
+uniform float uFrames;
+#endif
 ${COMMON}
 // deep red -> orange -> yellow-orange body -> pale yellow (wood-fire soot, ≈ 1100–1650 K, partly white-balanced)
 vec3 fireRamp(float T) {
@@ -224,6 +232,68 @@ vec3 oilFlame(vec2 uv, float t, float seed, out float cover) {
   c += vec3(0.12, 0.2, 0.75) * 0.35 * (1.0 - smoothstep(0.0, 0.22, y)) * smoothstep(-0.05, 0.3, d) * (1.0 - smoothstep(0.3, 0.7, d)); // blue foot
   return c * cover;
 }
+#ifdef FLAME_SIM
+// altar-fire: the wood and pitch fires from frames of a simulated fire. What a flame is: thin, sooty, glowing gas — it covers
+// what is behind it as much as it glows, so that tongues over tongues converge to the flame's own colour (they summed to a
+// white blur), its colour goes with its temperature from yellow at the foot through orange to the dull red of the tips, and
+// in full sunlight, no brighter than the stone behind it, it is a clear orange veil.
+const float FPS = 25.0;
+#ifdef LOW_Q
+#define SIM_CAP_V 1.0
+#else
+#define SIM_CAP_V 0.36
+#endif
+vec3 woodFire(float T) {
+  vec3 c = mix(vec3(0.6, 0.04, 0.003), vec3(1.0, 0.16, 0.009), smoothstep(0.0, 0.3, T));
+  c = mix(c, vec3(1.0, 0.31, 0.022), smoothstep(0.25, 0.6, T));
+  c = mix(c, vec3(1.0, 0.52, 0.09), smoothstep(0.55, 0.95, T));
+  return c;
+}
+void main() {
+  float seed = vParams.x, inten = vParams.y;
+  vec2 q = vec2(fract(seed * 7.31) > 0.5 ? 1.0 - vUv.x : vUv.x, vUv.y);
+  float f = mod(uTime * vParams.w * FPS + seed * 29.0, uFrames), f0 = floor(f);
+  vec2 a = texture(uFlames, vec3(q, f0)).rg, b = texture(uFlames, vec3(q, mod(f0 + 1.0, uFrames))).rg;
+  vec2 s = mix(a, b, f - f0);
+  if (vLayer.z > 0.5) {
+    float cov;
+    vec3 oc = oilFlame(vUv, uTime * vParams.w, seed, cov);
+    if (cov <= 0.002) discard;
+    float kL = inten * vEmit * uP * uFireGain, fadeL = (1.0 - fogAmount()) * vGraze * min(inten, 1.0);
+    vec3 colL = capEmission(oc * kL) * fadeL;
+#ifdef LOW_Q
+    // (a small bright flame over the dark: above low's cap, which the white page behind the canvas used to make up for)
+    gl_FragColor = vec4(colL * 3.0, 1.0);
+    ${OUTPUT}
+    gl_FragColor.a = 0.0;
+#else
+    gl_FragColor = vec4(colL, clamp(0.5 * cov * fadeL, 0.0, 1.0));
+    ${OUTPUT}
+#endif
+    return;
+  }
+  float cover = s.x * s.x;
+  if (cover < 0.004) discard;
+  float T = clamp(s.y * 1.1 + 0.5 * vLayer.x, 0.0, 1.0);
+  float kE = inten * vEmit * uP * uFireGain;
+  // (the cap in the flame's own colour: it may not wash out to white)
+  vec3 col = woodFire(T) * (0.3 + 1.0 * T);
+  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722)) * kE, cap = uCap * ${SIM_CAP};
+  col *= kE * cap * (1.0 - exp(-lum / cap)) / max(lum, 1e-6);
+  float softness = clamp(0.18 * vSize.x, 0.05, 0.4);
+  float fade = softFade(vViewZ, softness) * (1.0 - fogAmount()) * vGraze * min(inten, 1.0);
+  float occ = cover * mix(0.62, 0.86, vSoot) * mix(0.7, 1.0, smoothstep(0.1, 0.4, T));
+#ifdef LOW_Q
+  gl_FragColor = vec4(col, 1.0);
+  ${OUTPUT}
+  // (blended after the tone mapping: what it covers it must hide as much as it adds, or the layers sum to white)
+  gl_FragColor = vec4(gl_FragColor.rgb * cover * fade, cover * 0.97 * fade);
+#else
+  gl_FragColor = vec4(col * cover * fade, occ * fade);
+  ${OUTPUT}
+#endif
+}
+#else
 void main() {
   float seed = vParams.x;
   float inten = vParams.y;
@@ -261,7 +331,7 @@ void main() {
     float fadeL = (1.0 - fogAmount()) * vGraze * min(inten, 1.0);
     vec3 colL = capEmission(oc * kL) * fadeL;
 #ifdef LOW_Q
-    gl_FragColor = vec4(colL, 1.0);
+    gl_FragColor = vec4(colL * 3.0, 1.0);
     ${OUTPUT}
     gl_FragColor = vec4(gl_FragColor.rgb, 0.0);
 #else
@@ -351,20 +421,23 @@ void main() {
   ${OUTPUT}
 #endif
 }
+#endif
 `;
 
 // ---------------------------------------------------------------- halos (glare around a fire; mostly low tier)
 const HALO_VS = /* glsl */`
 attribute vec3 iPos;     // glow centre
-attribute vec4 iParams;  // radius, luminance (cd/m² at centre), seed, -
+attribute vec4 iParams;  // radius, luminance (cd/m² at centre), seed, its share after the cap
 attribute vec3 iColor;
 varying vec2 vUv;
 varying vec3 vColor;
 varying float vInten;
+varying float vShare;
 varying float vViewZ;
 ${VCOMMON}
 void main() {
   vUv = uv;
+  vShare = iParams.w;
   float r = iParams.x;
   float fl = 1.0 + 0.08 * sin(uTime * 6.1 + iParams.z * 21.0) + 0.05 * sin(uTime * 11.3 + iParams.z * 9.0);
   vInten = iParams.y * fl;
@@ -389,6 +462,7 @@ const HALO_FS = /* glsl */`
 varying vec2 vUv;
 varying vec3 vColor;
 varying float vInten;
+varying float vShare;
 varying float vViewZ;
 ${COMMON}
 void main() {
@@ -398,7 +472,7 @@ void main() {
   // pure exponential glare, reaching exactly zero at the sprite edge (no rim, no disc)
   float g = (exp(-r2 * 6.0) - 0.0024788) / 0.9975212;
   g = 0.4 * g + 0.6 * exp(-r2 * 30.0) * (1.0 - r2);
-  float hv = softFade(vViewZ, 2.0) * (1.0 - fogAmount());
+  float hv = softFade(vViewZ, 2.0) * (1.0 - fogAmount()) * vShare;
   vec3 col = capEmission(vColor * vInten * uP * uFireGain) * g * hv;
   gl_FragColor = vec4(col, clamp(2.0 * g * hv, 0.0, 1.0)); // alpha: emitter coverage (setBlend)
   ${OUTPUT}
@@ -1056,6 +1130,10 @@ export function createFxMaterials({ soft, low, noise }) {
     return m;
   };
   const flame = make('fx.flame', 'flame', FLAME_VS, FLAME_FS);
+  // the simulated flames: the same source, their frames set when they arrive (fx/smoke-sim.js)
+  const flameSim = make('fx.flameSim', 'flame', FLAME_VS, FLAME_FS, { uFlames: { value: null }, uFrames: { value: 48 } });
+  flameSim.userData.defines = { FLAME_SIM: 1 };
+  flameSim.defines = { ...defines(soft, low), FLAME_SIM: 1 };
   const halo = make('fx.halo', 'halo', HALO_VS, HALO_FS);
   const ember = make('fx.ember', 'ember', EMBER_VS, EMBER_FS);
   const bed = make('fx.bed', 'bed', BED_VS, BED_FS);
@@ -1084,12 +1162,12 @@ export function createFxMaterials({ soft, low, noise }) {
     uOpen: { value: 0 }, uMin: { value: new Vector3() }, uMax: { value: new Vector3() }, uVeil: { value: new Vector4() },
   });
   veil.side = BackSide;
-  return { shared, flame, halo, ember, smoke, smokeSim, veil, bed, glint, spill };
+  return { shared, flame, flameSim, halo, ember, smoke, smokeSim, veil, bed, glint, spill };
 }
 
 /** Switch soft-depth / quality defines (tier change) and recompile. */
 export function setFxMaterialMode(mats, { soft, low }) {
-  for (const m of [mats.flame, mats.halo, mats.ember, mats.smoke, mats.smokeSim, mats.veil, mats.bed, mats.glint, mats.spill]) {
+  for (const m of [mats.flame, mats.flameSim, mats.halo, mats.ember, mats.smoke, mats.smokeSim, mats.veil, mats.bed, mats.glint, mats.spill]) {
     m.defines = { ...defines(soft, low), ...m.userData.defines };
     m.depthTest = !soft;
     setBlend(m, m.userData.fxKind, low);

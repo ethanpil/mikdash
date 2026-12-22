@@ -69,17 +69,22 @@ export function exploreSection(app) {
   };
 }
 
+const TOUR_GROUPS = [['day', N('Hours of the day'), 'sun'], ['special', N('Special days'), 'cal'], ['topic', N('Themes'), 'show']];
 export function toursSection(app) {
   return {
     id: 'tours', builtin: true,
     section: {
-      id: 'tours', label: { en: 'Guided tours', he: 'סיורים מודרכים' }, icon: 'show', order: 100, page: true,
+      id: 'tours', label: { en: 'Guided tours', he: 'סיורים מודרכים' }, icon: 'show', order: 100, page: true, fullDetent: true,
       mount(el) {
+        const groupOf = (r) => (TOUR_GROUPS.some(([g]) => g === r.group) ? r.group : 'topic');
+        // the whole row starts its tour
+        const row = (r, icon) => h('button.mk-tourrow', { type: 'button', 'data-tour': r.id, on: { click: () => app.startTour(r.id) } },
+          picture(`tour-${r.id}`, 'mk-tourrow__pic') || h('span.mk-tourrow__pic.mk-tourrow__none', ico(icon)),
+          h('span.mk-tourrow__b', h('span.mk-tourrow__t', L(r.title)), h('span.mk-tourrow__l', L(r.lead)),
+            h('span.mk-tourrow__m', ico('play'), h('span', [tn(r.minutes, 'About one minute', 'About {n} minutes'), tn(r.stops, 'One stop', '{n} stops')].map((x) => x.replace(/ /g, '\u00a0')).join('\u00a0· ')))));
+        const groups = TOUR_GROUPS.map(([g, label, icon]) => [label, icon, TOURS.filter((r) => groupOf(r) === g)]).filter(([, , list]) => list.length);
         el.append(h('p.mk-p.mk-muted', t('Each tour takes you from place to place. You can look round, pause, or leave whenever you like.')),
-          h('div.mk-cards', TOURS.map((r) => h('article.mk-tile', picture(`tour-${r.id}`), h('div.mk-tile__b',
-            h('h3.mk-tile__t', L(r.title)), h('p.mk-p', L(r.lead)),
-            h('p.mk-tile__m', `${tn(r.minutes, 'About one minute', 'About {n} minutes')} · ${tn(r.stops, 'One stop', '{n} stops')}`),
-            h('button.mk-btn.mk-btn--primary', { type: 'button', on: { click: () => app.startTour(r.id) } }, ico('play'), h('span', t('Start the tour')), h('span.sr-only', `: ${L(r.title)}`)))))));
+          ...groups.map(([label, icon, list]) => block(groups.length > 1 ? t(label) : null, h('div.mk-tourrows', list.map((r) => row(r, icon))))));
         return { show() {}, hide() {} };
       },
     },

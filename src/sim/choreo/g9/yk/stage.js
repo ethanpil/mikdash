@@ -67,6 +67,8 @@ export class Cast {
   gang(o) { this.gangs.push(o); return o; }
   /** the whole court falls on its face at these minutes */
   fall(...ts) { this.prost.push(...ts); }
+  /** every timeline of the day (for what they throw on the fire) */
+  lines() { return Object.values(this.L).flatMap((k) => k.list.map((q) => q.g2 || q)); }
   finish() {
     for (const { pool, slot, list } of Object.values(this.L)) {
       list.sort((a, b) => a.t0 - b.t0);

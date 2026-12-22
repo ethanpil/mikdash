@@ -17,6 +17,7 @@
 //   palm / pour / rims — hand classes like fist with their own seating: on the open palm; upright for tipping over the
 //              lip (pour_low); a basket held by its rims (wave_basket). A prop without one falls back to its fist grip.
 import { festivalProps } from './yk-props.js';
+import { limbInto } from './limbs.js';
 import { Vector3, Matrix4, Euler, Quaternion, Color } from 'three';
 import { MeshBuilder, PAT, CLS, envelope } from './builder.js';
 import { contentProps, markProps, INSIDE } from './contents.js';
@@ -84,6 +85,7 @@ const CHARRED = {
 };
 // bull-props: while FELL is set, the lamb's part builders reused at a bull's scale take the bull's fell (BULL.fell)
 let FELL = null;
+const BULL_TONE = [0.98, 0.78, 0.66];   // …and the prepared parts' skin side (limbs.js) this tint of it
 const S = (B, key, extra = {}) => {
   if (FELL && key === 'fell' && !extra.color) extra = { ...extra, color: FELL };
   if (CHAR && CHARRED[key]) return B.set({ ...MAT[key], ...extra, ...CHARRED[key], metal: 0, pat: PAT.CHAR, cls: CLS.FIX, grp: 0 });
@@ -219,6 +221,10 @@ export const PROPS = {
     },
     // set down, a burning torch stands upright on its butt (as in a socket); the sim gives it a height
     grips: { free: { rot: ID(), pos: [0, 0.3, 0] } },
+  },
+  torch_out: { // beaten out on the pavement and left lying
+    build(B, lod) { PROPS.torch.build(B, lod); },
+    grips: { free: { rot: eul(0, 0, 90), pos: [0, 0.034, 0] } },
   },
   trumpet: { // chatzotzrah — hammered silver
     build(B, lod) {
@@ -357,12 +363,33 @@ export const PROPS = {
     build(B, lod) {
       for (let i = 0; i < (lod ? 12 : 26); i++) {
         const q = (n) => { const s = Math.sin(i * 91.7 + n * 47.3) * 9137.7; return s - Math.floor(s); };
-        const th = q(1) * TAU, r = 0.26 * Math.sqrt(q(2)), s = 0.011 + 0.012 * q(3);
+        const th = q(1) * Math.PI * 2, r = 0.26 * Math.sqrt(q(2)), s = 0.011 + 0.012 * q(3);
         S(B, 'flour', q(4) > 0.5 ? { color: '#d8481a', rough: 0.95, pat: PAT.EMBER } : { color: q(5) > 0.6 ? '#6f6862' : '#1d1715', rough: 0.97, pat: PAT.NONE });
         B.ellipsoid(V(Math.cos(th) * r, s * 0.7, Math.sin(th) * r), [s * (0.8 + 0.5 * q(6)), s * 0.8, s * (0.8 + 0.5 * q(7))], { nu: lod ? 5 : 7, nv: lod ? 3 : 5, bone: 0 });
       }
     },
     grips: { free: { rot: ID(), pos: [0, 0, 0] } },
+  },
+  writing_sheet: { // the scribe's sheet on his sloped desk, half written, and his ink let into the desk's edge (at the desk's slope)
+    build(B, lod) {
+      const a = (25.3 * Math.PI) / 180, R = new Matrix4().makeRotationX(a);
+      B.transform(R);
+      S(B, 'parchment'); plateGrid(B, 0.32, 0.25, (u, v) => V(u * 0.32 - 0.16, 0.0015 + 0.004 * Math.pow(Math.abs(v - 0.5) * 2, 6), v * 0.25 - 0.125), sg(lod, 6, 2), sg(lod, 10, 3));
+      // the lines: words of uneven length from the right
+      S(B, 'fell', { color: '#2a221c' });
+      for (let l = 0; l < 7; l++) for (let x = 0.135, n = 0; x > -0.12; n++) { const w = 0.014 + 0.022 * hashN(l * 13 + n, 3); if (!(l === 6 && x < 0.13)) B.box(V(x - w / 2, 0.0026, -0.1 + l * 0.0135), [w, 0.0006, lod ? 0.0034 : 0.0028]); x -= w + 0.007; }
+      B.transform(null);
+      const y = 0.06 * Math.sin(a), z = -0.06 * Math.cos(a);
+      B.transform(new Matrix4().makeTranslation(0.2, y, z));
+      S(B, 'clay'); lathe(B, [[0.001, -0.02], [0.02, -0.018], [0.024, 0.01], [0.022, 0.028], [0.015, 0.03], [0.014, 0.012]], sg(lod, 14, 8), { capA: 'flat' });
+      S(B, 'fell', { color: '#0e0b0a' }); lathe(B, [[0.0145, 0.012], [0.001, 0.0121]], sg(lod, 12, 8), { capB: 'flat' });
+      B.transform(null);
+    },
+    grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } },
+  },
+  reed_pen: { // the kulmos: a cut reed (its point at the origin)
+    build(B, lod) { S(B, 'reed', { color: '#b8985e' }); rodY(B, 0.012, 0.185, 0.0034, 0.0038, sg(lod, 8, 5), { capB: 'flat' }); S(B, 'fell', { color: '#1c1613' }); rodY(B, 0, 0.013, 0.0009, 0.0032, sg(lod, 8, 5)); },
+    grips: { fist: { grip: [-0.0057, 0.1054, 0.0352], rot: basis([-0.0703, 0.9975, 0], [-0.9923, -0.0699, 0.1023], [0.102, 0.0072, 0.9948]) }, free: { rot: eul(0, 0, 90), pos: [0, 0.004, 0] } },
   },
   coal_bed: { // the coals (later their ash) lying on the golden altar: no vessel, contents only
     build(B) { S(B, 'flour', { color: '#6f6862' }); B.ellipsoid(V(0, 0, 0), [0.012, 0.002, 0.012], { nu: 6, nv: 3, bone: 0 }); },
@@ -593,6 +620,7 @@ function mizrak(B, lod, metal) {
 
 /** a flayed hind leg (natural frame: hip cut at the top, y = 0; shank down −y; the front of the leg −z) */
 function hindLeg(B, lod) {
+  if (limbInto(B, 'limb', lod, { char: CHAR, tone: FELL ? BULL_TONE : null })) return;
   const prof = [ // y, half-width x, half-depth z, centre z (hock behind)
     [0.0, 0.058, 0.066, 0.0], [-0.03, 0.068, 0.08, 0.004], [-0.08, 0.066, 0.078, 0.006], [-0.14, 0.054, 0.062, 0.006],
     [-0.2, 0.038, 0.044, 0.004], [-0.245, 0.026, 0.031, 0.006], [-0.272, 0.024, 0.033, 0.012], [-0.3, 0.019, 0.022, 0.004],
@@ -1034,6 +1062,7 @@ function limbHead(B, lod, kind = 'lamb') {
 
 /** a fore leg (zeroa + the shoulder): shoulder blade end on the palm, the shank toward the fingers */
 function limbForeleg(B, lod) {
+  if (limbInto(B, 'limb_foreleg', lod, { char: CHAR, tone: FELL ? BULL_TONE : null })) return;
   const prof = [[0.07, 0.04, 0.03, 0.04], [0.04, 0.05, 0.036, 0.04], [0.0, 0.046, 0.034, 0.038], [-0.05, 0.034, 0.028, 0.032], [-0.1, 0.022, 0.02, 0.026], [-0.14, 0.016, 0.016, 0.022], [-0.19, 0.013, 0.014, 0.02]];
   meatLoft(B, lod, prof, { cutSide: 1 });
   boneEnd(B, V(0, 0.02, -0.192), 0.011);
@@ -1042,6 +1071,7 @@ function limbForeleg(B, lod) {
 /** the tail-piece (oketz): the rump with the broad fat tail (alyah) hanging down between the fingers, the liver's
  *  lobe and the two kidneys with it */
 function limbOketz(B, lod) {
+  if (limbInto(B, 'limb_oketz', lod, { char: CHAR, tone: FELL ? BULL_TONE : null })) return;
   const prof = [[0.06, 0.06, 0.04, 0.05], [0.02, 0.07, 0.045, 0.052], [-0.03, 0.065, 0.042, 0.05], [-0.06, 0.05, 0.036, 0.046]];
   meatLoft(B, lod, prof);
   // the alyah hangs over the finger end, growing out of the rump (seated against its end: apart, the ground showed
@@ -1058,6 +1088,7 @@ function limbOketz(B, lod) {
 
 /** the breast (chazeh): the brisket with the sternum and the cartilage of the lower ribs */
 function limbChazeh(B, lod) {
+  if (limbInto(B, 'limb_chazeh', lod, { char: CHAR, tone: FELL ? BULL_TONE : null })) return;
   const prof = [[0.08, 0.04, 0.02, 0.025], [0.04, 0.055, 0.024, 0.028], [-0.02, 0.06, 0.026, 0.03], [-0.07, 0.05, 0.024, 0.028], [-0.1, 0.035, 0.02, 0.026]];
   meatLoft(B, lod, prof, { cutSide: -1 });
   // the sternum: rounded segments (sternebrae) along the middle, the rib cartilages running off them
@@ -1069,6 +1100,7 @@ function limbChazeh(B, lod) {
 
 /** the neck (gerah) with two ribs on each side, the windpipe, heart and lungs hanging from it */
 function limbGerah(B, lod) {
+  if (limbInto(B, 'limb_gerah', lod, { char: CHAR, tone: FELL ? BULL_TONE : null })) return;
   const prof = [[0.07, 0.035, 0.035, 0.04], [0.02, 0.04, 0.038, 0.042], [-0.04, 0.042, 0.04, 0.042], [-0.08, 0.05, 0.042, 0.044]];
   meatLoft(B, lod, prof);
   // the ribs reach out between the fingers
@@ -1084,7 +1116,8 @@ function limbGerah(B, lod) {
 }
 
 /** a flank (dofen): a slab of ribs, skin side outward; the right carries the liver, the left the spine and spleen */
-function limbDofen(B, lod) {
+function limbDofen(B, lod, left = false) {
+  if (limbInto(B, left ? 'limb_dofen_l' : 'limb_dofen', lod, { char: CHAR, tone: FELL ? BULL_TONE : null })) return;
   S(B, 'fell');
   const w = 0.11, len = 0.24;
   slab(B, V(0, 0.022, -0.02), [w, 0.03, len], { round: 0.4, nu: sg(lod, 14, 8), nv: sg(lod, 8, 4) });
@@ -1105,6 +1138,7 @@ function limbDofen(B, lod) {
 function entrailsBazach(B, lod) {
   S(B, 'silver');
   vessel(B, [[0.001, 0], [0.08, 0], [0.12, 0.03], [0.135, 0.06], [0.14, 0.065]], sg(lod, 20, 10));
+  if (limbInto(B, 'innards', lod, { char: CHAR, at: [0, 0.012, 0], scale: 0.9 })) return;
   S(B, 'fat', { color: '#d9b7a3', rough: 0.2 });
   const n = sg(lod, 26, 10), pts = [], rad = [];
   for (let i = 0; i <= n; i++) { const a = i * 0.9; const r = 0.03 + 0.07 * (i / n); pts.push(V(Math.cos(a) * r, 0.055 + 0.012 * Math.sin(i * 1.7), Math.sin(a) * r)); rad.push(0.012); }
@@ -1456,6 +1490,7 @@ export const OFFERING_PROPS = {
   limb_chazeh: { flesh: true, build(B, lod) { limbChazeh(B, lod); }, grips: palmGrip([0, 0, 0]) },
   limb_gerah: { flesh: true, build(B, lod) { limbGerah(B, lod); }, grips: palmGrip([0, 0, -0.01]) },
   limb_dofen: { flesh: true, big: true, build(B, lod) { limbDofen(B, lod); }, grips: palmGrip([0, 0, 0]) },
+  limb_dofen_l: { flesh: true, big: true, build(B, lod) { limbDofen(B, lod, true); }, grips: palmGrip([0, 0, 0]) },   // the left: with the spine and the spleen
   entrails_bazach: { flesh: true, build(B, lod) { entrailsBazach(B, lod); }, grips: { palm: { grip: [0, 0, 0], rot: PALM }, tray: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
   lamb_hung: { flesh: true, big: true, build(B, lod) { lambHung(B, lod); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
   carcass_flaying: { flesh: true, big: true, build(B, lod) { carcassFlaying(B, lod); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
@@ -1474,10 +1509,18 @@ export const OFFERING_PROPS = {
   loaves_todah: { big: true, build(B, lod) { loavesTodah(B, lod); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, shoulder: { grip: [0, 0, 0], rot: ID() } } },
   oil_flask: { build(B, lod) { flaskOil(B, lod); }, grips: { fist: { grip: [0, 0.11, 0], rot: ID() }, palm: { grip: [0, 0, 0], rot: PALM } } },
   wine_jug: { build(B, lod) { jugWine(B, lod); }, grips: { fist: { grip: [0, 0.14, 0.08], rot: ID() }, palm: { grip: [0, 0, 0], rot: PALM }, tray: { grip: [0, 0, 0], rot: ID() } } },
+  palm_oil: { build(B, lod) { inPalm(B, lod, '#a5822c', 0.08); }, grips: { palm: { grip: [0, 0, 0], rot: PALM } } },     // the oil in his colleague's palm (Negaim 14:10)
+  palm_blood: { build(B, lod) { inPalm(B, lod, '#5c0f10', 0.2); }, grips: { palm: { grip: [0, 0, 0], rot: PALM } } },   // the blood received in the hand (Negaim 14:8)
   salt: { build(B, lod) { saltBowl(B, lod); }, grips: { palm: { grip: [0, 0, 0], rot: PALM }, tray: { grip: [0, 0, 0], rot: ID() } } },
 };
 // ---------------------------------------------------------------------------------------------- people-3 props
 // (docs/decisions/people-3.md)
+
+/** a little of a liquid lying in the hollow of a palm */
+function inPalm(B, lod, color, rough) {
+  S(B, 'flour', { color, rough, pat: PAT.NONE });
+  B.ellipsoid(V(0.004, 0.004, 0), [0.024, 0.005, 0.02], { nu: lod ? 8 : 14, nv: lod ? 4 : 6, bone: 0 });
+}
 
 /** the kaf (Tamid 5:4), optionally with its domed cover and the cloth (metotelet) laid over it */
 function kaf(B, lod, o = {}) {
@@ -1843,11 +1886,12 @@ export const SERVICE_PROPS = {
   // carried (carry_lamb): the left flank on the forearms ≈ 0.92 m up, the back against the belly (z ≈ −0.15 m); the
   // fleeced yearling is ≈ 0.49 m thick, so its top comes to the carrier's collarbones
   lamb_dead: { flesh: true, big: true, build(B, lod, cls) { lambDead(B, lod, cls); }, grips: { tray: { grip: [0, -0.015, -0.12], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  taper_out: { build(B, lod) { taper(B, lod); }, grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.005, 0] } } },      // not yet lit
   taper: { tip: [0, 0.255, 0], flame: { size: 0.035, intensity: 0.6, kind: 'lamp' }, build(B, lod) { taper(B, lod); }, grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.005, 0] } } },
   entrails: { flesh: true, build(B, lod) { entrails(B, lod); }, grips: { tray: GRIP_TRAY, palm: { grip: [0, 0, 0], rot: PALM }, free: { rot: ID(), pos: [0, 0, 0] } } },
 };
 // charred twins of the limbs, for the pyre (free on the fire; the same grips as the fresh limbs)
-for (const k of ['limb', 'limb_head', 'limb_foreleg', 'limb_oketz', 'limb_chazeh', 'limb_gerah', 'limb_dofen']) {
+for (const k of ['limb', 'limb_head', 'limb_foreleg', 'limb_oketz', 'limb_chazeh', 'limb_gerah', 'limb_dofen', 'limb_dofen_l']) {
   const src = PROPS[k] || OFFERING_PROPS[k];
   SERVICE_PROPS[`${k}_charred`] = { ...src, flesh: true, build: charred(src.build) };
 }
@@ -2801,7 +2845,7 @@ export const BULL_PROPS = {
 // head baked from the ram (its horns); grips scaled with them (the palm's origin stays on the palm)
 {
   const sc = (g) => (g?.grip ? { ...g, grip: g.grip.map((x) => x * RAM) } : g);
-  for (const k of ['limb', 'limb_foreleg', 'limb_oketz', 'limb_chazeh', 'limb_gerah', 'limb_dofen']) {
+  for (const k of ['limb', 'limb_foreleg', 'limb_oketz', 'limb_chazeh', 'limb_gerah', 'limb_dofen', 'limb_dofen_l']) {
     const src = PROPS[k] || OFFERING_PROPS[k];
     BULL_PROPS[`${k}_ram`] = { ...src, build(B, lod, cls) { scaledPart(B, lod, (B2, l2) => src.build(B2, l2, cls), scl(RAM, RAM, RAM)); },
       grips: Object.fromEntries(Object.entries(src.grips).map(([c, g]) => [c, sc(g)])) };
@@ -2873,13 +2917,13 @@ for (const k of Object.keys(PROPS)) if (/^limb(_|$)/.test(k)) {
 const held = (stand, walk = `${stand}_walk`) => ({ stand, walk });
 for (const [poses, names] of [
   [held('hold_blade'), ['knife', 'knife_flay', 'razor']],
-  [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'taper', 'sudar', 'cymbal', 'lot']],
+  [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'shofar_gold', 'taper', 'taper_out', 'reed_pen', 'sudar', 'cymbal', 'lot']],
   [held('hold_over'), ['magrefah', 'fork']],
-  [held('hold_tool'), ['keys', 'bird_cage', 'bird_cage_pigeons']],
-  [held('hold_palm'), ['salt', 'coins', 'bread_piece', 'wipe_cloth']],
-  [held('torch'), ['torch']],
+  [held('hold_tool'), ['keys', 'migbaat', 'bird_cage', 'bird_cage_pigeons']],
+  [held('hold_palm'), ['salt', 'coins', 'bread_piece', 'wipe_cloth', 'palm_oil', 'palm_blood']],
+  [held('torch'), ['torch', 'torch_out']],
   [held('carry_limb'), ['dove_held', 'measure']],
-  [held('carry'), ['scroll', 'migbaat', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'lamb_carcass', 'lamb_dead']],
+  [held('carry'), ['scroll', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'lamb_carcass', 'lamb_dead']],
   [held('carry_shoulder'), ['log', 'hide', 'hide_goat']],
 ]) for (const k of names) PROPS[k].poses = { ...poses, ...PROPS[k].poses };
 
@@ -2940,6 +2984,16 @@ function placementMatrix(name, cls, side) {
 /** the same matrix, kept: the prop's own frame → the attach bone's (contents.js places what a vessel holds with it) */
 export function propPlacement(name, cls, side) { return cached3(_placements, name, cls, side, () => placementMatrix(name, cls, side)); }
 const _placements = new Map();
+// the vessels as they are once their contents have been cast on the fire (sim/lib/throw.js emptied)
+for (const n of ['solet', 'eimurim', 'eimurim_goat', 'entrails_bazach', 'chavitin']) {
+  const o = PROPS[n];
+  PROPS[`${n}_empty`] = { ...o, flesh: false, build(B, lod) {
+    o.build(B, lod);
+    const keep = [];
+    for (let i = 0; i < B.idx.length; i += 3) if (B.mat[B.idx[i] * 4 + 1] >= 0.4) keep.push(B.idx[i], B.idx[i + 1], B.idx[i + 2]);
+    B.idx = keep;
+  } };
+}
 
 /** geometry of a prop placed for (grip class, side) in the attach bone's frame */
 export function buildPropGeometry(name, cls, side, lod) {

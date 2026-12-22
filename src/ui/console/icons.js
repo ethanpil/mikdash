@@ -37,6 +37,8 @@ export const ICONS = {
   go: S('<path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/>'),
   show: S('<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>'),
   follow: S('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
+  grow: S('<path d="M14 4.5h5.5V10M19 5l-6 6M10 19.5H4.5V14M5 19l6-6"/>'),
+  shrink: S('<path d="M19.5 10.5h-6v-6M14 10l5.5-5.5M4.5 13.5h6v6M10 14l-5.5 5.5"/>'),
   pin: S('<path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0113 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/>'),
   stop: S('<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/>'),
   skip: S('<path d="M5 6l8 6-8 6zM14 6l6 6-6 6"/>'),
