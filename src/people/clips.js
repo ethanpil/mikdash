@@ -2194,7 +2194,7 @@ export const CLIP_ALIASES = {
 };
 // service clips baked for every human rig (the rest only for the men's rigs that serve — SERVICE_RIGS)
 export const SERVICE_RIGS = new Set(['man', 'elder']);
-export const SERVICE_ANY = new Set(['sit_floor', 'warm', 'eat']);
+export const SERVICE_ANY = new Set(['sit_floor', 'warm', 'eat', 'reach_down', 'reach_table']);
 export { handQ, fist };
 /** what festival-clips.js builds its poses from */
 export const CLIP_KIT = { stance, armHang, fist, openHand, walkBody, breathe, glance, keyKneel, palmUp, feetCycle, keySitFloor };
