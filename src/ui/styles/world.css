@@ -16,7 +16,9 @@
 .mk-flybar .mk-vert { touch-action: none; user-select: none; -webkit-user-select: none; }
 .mk-travelling .mk-flybar, .mk-showing .mk-flybar { visibility: hidden; }
 
-.mk-captions { position: absolute; z-index: 3; left: calc((var(--mk-free-l, 0px) + 100vw - var(--mk-free-r, 0px)) / 2); bottom: calc(var(--mk-free-b, 0px) + var(--mk-bottom-gap, 0px) + .8rem); transform: translateX(-50%); width: max-content; max-width: min(36rem, calc(100vw - var(--mk-free-l, 0px) - var(--mk-free-r, 0px) - 1.6rem)); display: grid; gap: .4rem; justify-items: center; }
+/* (--mk-cap-l, -r: what a tour's card takes of the lower part of a wide window: the captions stand beside it) */
+.mk-captions { --l: max(var(--mk-free-l, 0px), var(--mk-cap-l, 0px)); --r: max(var(--mk-free-r, 0px), var(--mk-cap-r, 0px)); position: absolute; z-index: 3; left: calc((var(--l) + 100vw - var(--r)) / 2); bottom: calc(var(--mk-free-b, 0px) + var(--mk-bottom-gap, 0px) + .8rem); transform: translateX(-50%); width: max-content; max-width: min(36rem, calc(100vw - var(--l) - var(--r) - 1.6rem)); display: grid; gap: .4rem; justify-items: center; }
+[data-layout="sheet-landscape"] .mk-captions { max-width: min(36rem, calc(100vw - var(--l) - var(--r) - 10rem)); }
 .mk-cap { padding: .4rem 1rem .5rem; border-radius: .9rem; background: rgba(24, 19, 12, .88); color: #fffaf0; font-size: 1.06rem; line-height: 1.4; text-align: center; display: grid; opacity: 0; transition: opacity .3s; }
 .mk-cap.in { opacity: 1; }
 .mk-cap__he { font-size: 1.12rem; }

@@ -1,6 +1,7 @@
 // A tour's card out of the way: in a wide window it is dragged by its head (or, made small, by any part of it) and stays where it
 // is put, whole on the screen; a double click on the head sends it back to its corner. On a phone held upright a stroke down on
 // the head makes it small and a stroke up makes it large again. Moved by a transform only: nothing is laid out while it moves.
+// (On a phone by its bottom edge: a transform would take the map, which is fixed to the screen, along with it.)
 import { listen } from '../ui/dom.js';
 
 const EDGE = 8, STROKE = 40; // px: kept from the screen's edge; a stroke
@@ -34,7 +35,7 @@ export function createCardMoves(app, el, { mini, setMini, enabled }) {
       d.on = true;
       el.classList.add('is-moved');
     }
-    if (wide()) { hold(d.home, d.bx + dx, d.by + dy); put(); } else el.style.transform = `translateY(${Math.max(mini() ? -30 : 0, dy)}px)`;
+    if (wide()) { hold(d.home, d.bx + dx, d.by + dy); put(); } else el.style.marginBottom = `${-Math.max(mini() ? -30 : 0, dy)}px`;
   };
   const up = (e) => {
     if (!d || e.pointerId !== d.id) return;
@@ -46,8 +47,8 @@ export function createCardMoves(app, el, { mini, setMini, enabled }) {
     const eat = (c) => { c.preventDefault(); c.stopPropagation(); };
     el.addEventListener('click', eat, true);
     setTimeout(() => el.removeEventListener('click', eat, true), 60);
-    if (wide()) return;
-    el.style.transform = '';
+    if (wide()) { app.updateCaptionGap?.(); return; }
+    el.style.marginBottom = '';
     const dy = e.clientY - was.y0;
     if (e.type === 'pointerup' && (mini() ? dy < -STROKE / 2 : dy > STROKE)) setMini(!mini());
   };
@@ -55,7 +56,7 @@ export function createCardMoves(app, el, { mini, setMini, enabled }) {
   listen(window, 'pointermove', move);
   listen(window, 'pointerup', up);
   listen(window, 'pointercancel', up);
-  el.addEventListener('dblclick', (e) => { if (wide() && isHandle(e.target) && !e.target.closest('button')) { x = y = 0; put(); } });
+  el.addEventListener('dblclick', (e) => { if (wide() && isHandle(e.target) && !e.target.closest('button')) { x = y = 0; put(); app.updateCaptionGap?.(); } });
   listen(window, 'resize', () => requestAnimationFrame(clamp));
   // (a longer text or the map makes it taller: still whole on the screen)
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (!d) clamp(); }).observe(el);

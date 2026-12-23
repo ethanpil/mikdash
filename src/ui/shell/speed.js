@@ -37,4 +37,4 @@ export function speedControl({ get, set, pause = false, cls = '' }) {
   return { btn, row, paint, open, get isOpen() { return !row.hidden; } };
 }
 /** the next step up (1) or down (-1) from r */
-export const stepRate = (r, d) => (d > 0 ? RATES.find((x) => x > r) ?? RATES[RATES.length - 1] : [...RATES].reverse().find((x) => x < r) ?? RATES[0]);
+export const stepRate = (r, d) => (d > 0 ? RATES.find((x) => x > r) ?? r /* (or faster still, by the exact-time page) */ : [...RATES].reverse().find((x) => x < r) ?? RATES[0]);

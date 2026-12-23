@@ -390,7 +390,14 @@ async function behave(page, touch) {
   ok('it counts down to the next stop', (await tour()).left < left0 && await run(page, () => /\d:\d\d/.test([...document.querySelectorAll('.mk-tour__left, .mk-tour__in')].filter((e) => e.checkVisibility()).map((e) => e.textContent).join(' '))));
   await press(touch ? '.mk-tour__tauto' : '.mk-tour__auto');
   ok('the switch keeps it here', (await tour()).auto === false && await run(page, () => __mikdash.settings.get('tourAuto') === false));
+  await run(page, () => __mikdash.time.pause?.(false));
+  await until(() => __mikdash.ui.console.state().tour.left < -0.5 || (__mikdash.ui.console.tours.setRate(8), false), null, 60000);
+  await run(page, () => __mikdash.ui.console.tours.setRate(1));
   await press(touch ? '.mk-tour__tauto' : '.mk-tour__auto');
+  ok('switched on again late, it counts down anew', (await tour()).i === 0 && (await tour()).left > 4, JSON.stringify(await tour()));
+  await press('.mk-tour__n');
+  await run(page, () => document.querySelector('.mk-tour__stops .mk-stop').click());
+  await until(() => __mikdash.ui.console.state().tour.state === 'on' && __mikdash.ui.console.state().tour.left > 12);
   left0 = (await tour()).left;
   await press('.mk-tour__speed');
   await press('.mk-tour .mk-speed__row [data-rate="2"]');
@@ -408,6 +415,7 @@ async function behave(page, touch) {
     const to = await run(page, () => { const r = document.querySelector('.mk-tour').getBoundingClientRect(); return [r.left, r.top]; });
     ok('it can be put anywhere', Math.abs(to[0] - small[2] - 300) < 3 && Math.abs(to[1] - small[3] + 200) < 3 && await run(page, () => document.querySelector('.mk-tour').classList.contains('is-mini')), String(to));
     await press('.mk-tour__full');
+    await page.keyboard.press('>'); await page.keyboard.press('<');
     ok('large again it is whole on the screen', await run(page, () => { const r = document.querySelector('.mk-tour').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.height > 200; }), await run(page, () => JSON.stringify(document.querySelector('.mk-tour').getBoundingClientRect())));
     await page.keyboard.press('h'); ok('H makes it small', await run(page, () => document.querySelector('.mk-tour').classList.contains('is-mini')));
     await page.keyboard.press('h');
@@ -422,6 +430,7 @@ async function behave(page, touch) {
     await sleep(page, 1200); // (Chrome drops a tap while the flick before it is still running out)
     await press('.mk-tour__full');
   }
+  if (!touch) ok('captions stand beside the card, on the screen', await run(page, () => { const c = document.createElement('div'); c.className = 'mk-cap in'; c.textContent = 'A call from the wall of the court, in some words'; const box = document.querySelector('.mk-captions'); box.append(c); __mikdash.ui.console.app?.updateCaptionGap?.(); const r = c.getBoundingClientRect(), t = document.querySelector('.mk-tour').getBoundingClientRect(); c.remove(); return r.top > 0 && r.bottom <= innerHeight && (r.left >= t.right || r.right <= t.left || r.top > t.bottom); }));
   // on foot to the next stop (it does not go on by itself while this looks at it)
   await press(touch ? '.mk-tour__tauto' : '.mk-tour__auto');
   const w0 = await pos();

@@ -120,6 +120,7 @@ export function createTours(app) {
   const bDrone = h('button.mk-tool.mk-tour__drone', { type: 'button', hidden: !drone, on: { click: toggleDrone } }, ico('drone'), h('span.mk-tool__t', t('Drone view')));
   bDrone.title = t('Follow the action from the air. The wheel or two fingers bring you nearer.');
   let flying = false;   // the drone has the camera
+  let flew = false;
   let aloft = false;    // it brought the visitor up, and he has not been down since (he may have taken the view over from it)
   let own = false;      // he came down by himself at this stop (F, or the pad's button)
   let turning = false;  // on the way up or down behind the veil
@@ -270,7 +271,15 @@ export function createTours(app) {
     if (had) (on ? mFull : bMini).focus({ preventScroll: true });
     app.updateCaptionGap?.();
   }
-  function setAuto(on) { S.set('tourAuto', on); if (tour) tour.auto = on; paintGoes(); }
+  function setAuto(on) {
+    S.set('tourAuto', on);
+    if (tour) {
+      tour.auto = on;
+      // (watched for longer than the stop's own time: a new countdown, not off at once)
+      if (on && leftOf() < 8) { tour.readS = Math.min(tour.readS, tour.read - 8 * Math.min(rate, 2)); tour.left = leftOf(); }
+    }
+    paintGoes();
+  }
   /** another speed: the service runs faster, and the stop is over sooner */
   function setRate(r) {
     rate = r || 1;
@@ -705,6 +714,7 @@ export function createTours(app) {
       if (!mini) map.tick(dt);
       paintSound();
       leftFlight();
+      if (flying !== flew) { flew = flying; app.shell?.updateFree(); } // (the thumb stick is not in the drone's picture)
       if (tour.state === 'walking') { tickWalk(); return; }
       if (tour.way === undefined && tour.state !== 'moving' && tour.state !== 'end' && ctx.nav?.isReady) findWay();
       if (tour.state !== 'on') return;

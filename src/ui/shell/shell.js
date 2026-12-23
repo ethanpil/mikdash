@@ -161,8 +161,8 @@ export function createShell(app) {
     measure();
     const b = nav.getBoundingClientRect(), beside = app.layout.mode === 'sheet-landscape', hidden = nav.hidden || app.barHidden?.();
     const f = { l: 0, r: 0, t: 0, b: 0 };
-    // (folded, only the logo stands in the corner; in a wide window the strip takes height only where the view is too narrow beside it)
-    if (!hidden && (unfolded || isOpen) && (app.layout.mode === 'sheet-portrait' || (!isOpen && innerWidth < b.width * 3.4))) f.b = innerHeight - b.top;
+    // (on an upright phone what comes and goes at the bottom stands over the logo too; in a wider window beside it, unless the strip is out and leaves no room)
+    if (!hidden && (app.layout.mode === 'sheet-portrait' || (unfolded && !isOpen && innerWidth < b.width * 3.4))) f.b = innerHeight - b.top;
     const tour = app.tours?.running ? app.tours.el.getBoundingClientRect() : null;
     if (tour?.width && !app.tours.mini) {
       // (in a wide window the card stands in the corner: the middle is free)

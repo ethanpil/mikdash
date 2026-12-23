@@ -54,9 +54,15 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
   };
   const invert = () => { const v = setting('invertY', 'invertMouse', 'invert'); return v === true || v === 'true' || v === 1; };
   const dragMode = () => setting('lookMode') !== 'lock';
-  // the thumb stick: on where fingers are the first way to point (ui/settings.js), and from the first touch on a computer whose
-  // screen can be touched too, unless Settings say otherwise. Without it one finger anywhere looks round
-  const stick = () => { const v = setting('joystick'); return v === true || v === 'true' || (state.usingTouch && !ctx.settings?.isSet?.('joystick')); };
+  // the thumb stick: on where fingers are the first way to point (ui/settings.js); on a computer whose screen can be touched too
+  // the first touch turns the setting on, unless it was set by hand (firstTouch). Without it one finger anywhere looks round
+  const stick = () => { const v = setting('joystick'); return v === true || v === 'true'  ; };
+  const firstTouch = () => {
+    if (state.usingTouch) return;
+    state.usingTouch = true;
+    const S = ctx.settings;
+    if (S?.isSet && !S.isSet('joystick') && !stick()) S.set('joystick', true);
+  };
   let zone = null; // setStick: the part of the screen that is free for the two thumbs { l, r } (client px)
   const leftHand = (x) => { const l = zone?.l ?? 0, r = zone?.r ?? innerWidth; return x < l + (r - l) * 0.45; };
 
@@ -213,7 +219,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
   };
   on(canvas, 'pointerdown', (e) => {
     if (!en.touch || e.pointerType === 'mouse') return;
-    state.usingTouch = true;
+    firstTouch();
     try { canvas.setPointerCapture?.(e.pointerId); } catch { /* the pointer is already up (a stalled frame) */ }
     const t = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: stamp(e), held: 0, role: 'look', multi: touches.size > 0, moved: false };
     for (const o of touches.values()) o.multi = true;

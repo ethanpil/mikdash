@@ -245,13 +245,19 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
   // captions ride above whatever stands at the bottom (the travel bar, a tour's card, a Show-me's bar): its height
   // varies, so it is measured whenever one of them changes size or shows
   const bottom = [app.travel.bar, app.showbar.bar, app.showbar.chip, tours.el, flyBar];
-  let capGap = -1;
+  let capGap = -1, capSide = '';
   app.updateCaptionGap = () => {
     let top = Infinity;
-    for (const b of bottom) { if (b.hidden || !b.isConnected) continue; const r = b.getBoundingClientRect(); if (r.height && r.width > innerWidth * 0.2) top = Math.min(top, r.top); }
+    const beside = tours.running && app.layout.mode === 'dock';
+    for (const b of bottom) { if (b.hidden || !b.isConnected || (beside && b === tours.el)) continue; const r = b.getBoundingClientRect(); if (r.height && r.width > innerWidth * 0.2) top = Math.min(top, r.top); }
     const base = innerHeight - app.layout.free.b;
     const gap = Number.isFinite(top) && top < base ? Math.round(base - top + 8) : 0;
     if (gap !== capGap) { capGap = gap; root.style.setProperty('--mk-bottom-gap', `${gap}px`); }
+    // (a tour's card in a wide window may stand anywhere: where it reaches down to the captions they take the wider side of it)
+    let l = 0, r = 0;
+    if (beside) { const c = tours.el.getBoundingClientRect(); if (c.width && c.bottom > innerHeight - 190) { if (c.left > innerWidth - c.right) r = innerWidth - c.left; else l = c.right; } }
+    const side = `${Math.round(l)} ${Math.round(r)}`;
+    if (side !== capSide) { capSide = side; root.style.setProperty('--mk-cap-l', `${Math.round(l)}px`); root.style.setProperty('--mk-cap-r', `${Math.round(r)}px`); }
   };
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { app.updateCaptionGap(); }) : null;
   for (const b of bottom) ro?.observe(b);
