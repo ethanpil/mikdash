@@ -5,6 +5,7 @@ import { B, lathe, latheLocal } from './lib/geo.js';
 import { shell, logAt, starFire } from './lib/parts.js';
 import { placeAt } from './lib/kit.js';
 import { STATIONS } from '../../data/offerings.js';
+import { m2w } from '../../core/units.js';
 
 export function buildEzratNashim(C) {
   steps15(C);
@@ -252,7 +253,7 @@ function cornerChambers(C) {
 
 /**
  * A stack of firewood: rows of logs along `axis`, those of its open faces (`exposed`: −1 / +1 on the cross axis), its ends and
- * its top each a log by itself, lying in the hollows of the row beneath; what is hidden behind them is a dark core (the collider).
+ * its top each a log by itself, lying in the hollows of the row beneath; what is hidden behind them is a core (the collider).
  */
 function roundPile(C, min, max, axis, exposed, seed) {
   const r = C.d < 1 ? 0.19 : 0.16, ai = axis === 'x' ? 0 : 1, ci = 1 - ai, dz = 1.76 * r, rowsN = Math.max(1, Math.floor((max[2] - min[2] - 2 * r) / dz) + 1);
@@ -261,7 +262,9 @@ function roundPile(C, min, max, axis, exposed, seed) {
   if (exposed.includes(-1)) lo[ci] += 1.7 * r;
   if (exposed.includes(1)) hi[ci] -= 1.7 * r;
   hi[2] = min[2] + (rowsN - 1) * dz + 0.4 * r;
-  C.kit.m(C.kit.mat('timber_charred', 'timber_rough'), true, true).box(lo, hi);
+  // (its faces painted as logs: that is all there is of the stack from afar, woodStore below)
+  const side = C.kit.m(C.kit.mat('timber_pile', 'timber_rough'), true, true), end = C.kit.m(C.kit.mat('timber_pile_end', 'timber_rough'), true, true);
+  if (axis === 'x') { side.box(lo, hi, 'yYZ'); end.box(lo, hi, 'xX'); } else { side.box(lo, hi, 'xXZ'); end.box(lo, hi, 'yY'); }
   let s = seed * 7919 + 13;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const heading = axis === 'x' ? 90 : 0;
@@ -301,6 +304,14 @@ function woodStore(C, r) {
   // the sorting floor: a low pile, and logs that rolled from it — clear of the sorters' and the carriers' ways
   // (sim/choreo/g4/woodstore.js)
   roundPile(C, [r.min[0] + 12, r.min[1] + 16, z], [r.min[0] + 17, r.min[1] + 18.5, z + 1.2], 'x', [-1, 1], 30);
+  // the logs one by one only for an eye in this court or near it (twelve hundred of them)
+  const eye = C.ctx.camera.position, c = m2w((r.min[0] + r.max[0]) / 2, (r.min[1] + r.max[1]) / 2, z);
+  let logs = null;
+  C.ctx.engine?.onUpdate(() => {
+    if (!logs?.length) logs = C.kit.group.children.filter((m) => m.name.includes(':logs:store:'));
+    const on = Math.hypot(eye.x - c.x, eye.z - c.z) < 60;
+    for (const m of logs) m.visible = on;
+  }, 60);
   {
     let s = 7;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);

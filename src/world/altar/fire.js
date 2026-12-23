@@ -136,7 +136,7 @@ export function buildFire(A) {
   // their cracks glow; the outer ends stay wood, only smoked ⚙
   const area = fromParams(maar.params), GB = greatBed(area);
   if (LAID.LAID_FOR !== area.key) console.warn('[altar] the laid firewood is not for this ma\'arachah: run tools/bake/woodpile.mjs');
-  const seg = [9, 12, 16, 20][d], rows = [5, 7, 10, 14][d];
+  const seg = [8, 12, 16, 20][d], rows = [4, 7, 10, 14][d];
   const RB = rng(A.seed ^ 0xb0b5);
   const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const cenOf = (b) => [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2];
