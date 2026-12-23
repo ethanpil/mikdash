@@ -264,11 +264,11 @@ export class Ambience {
     if (!st.on) { st.on = true; st.x = f.x; st.y = f.y; st.z = f.z; st.acc = 0; st.stair = false; return; }
     const dx = f.x - st.x, dz = f.z - st.z, dy = f.y - st.y, d = Math.hypot(dx, dz);
     st.x = f.x; st.y = f.y; st.z = f.z;
-    if (d > 4.5 * Math.max(dt, 1 / 60) || Math.abs(dy) > 1) { st.acc = 0; st.stair = false; return; } // a jump or > 4.5 m/s: silent
+    if (d > 7.5 * Math.max(dt, 1 / 60) || Math.abs(dy) > 1) { st.acc = 0; st.stair = false; return; } // a jump, or faster than a run: silent
     if (Math.abs(dy) > 0.1 && Math.abs(dy) > 0.6 * d) st.stair = true;
     if (d < 0.05 * dt) return; // standing
     st.acc += d;
-    const stride = p.running ? 0.9 : 0.72;
+    const v = d / Math.max(dt, 1 / 240), stride = v < 1.6 ? 0.72 : Math.min(2.2, 0.72 + (v - 1.6) * 0.27); // (a runner's steps are longer, not a drum roll)
     if (st.acc < stride) return;
     st.acc -= stride;
     if (st.acc > stride) st.acc = 0;

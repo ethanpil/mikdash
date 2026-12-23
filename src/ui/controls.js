@@ -22,12 +22,13 @@ export const ESSENTIALS = {
 export const CONTROLS = {
   touch: [
     { title: N('Moving'), rows: [
-      [[N('Left thumb')], N('on the stick: walk')],
+      [[N('Left thumb')], N('on the stick: walk; push further to run')],
       [[N('Right thumb')], N('drag: look round')],
+      [[N('Two fingers')], N('a tap: run faster still, and back')],
       [[N('Tap')], N('the ground: walk there; tap elsewhere to change your mind')],
       [[N('Thumb stick')], N('to do without it: Settings, Thumb stick')],
     ] },
-    { title: N('On a tour'), rows: [[[N('Drone view')], N('follow the action from the air')], [[N('Stroke down')], N('on the card’s head: make it small; up: large again')], [[N('Speed')], N('watch it up to eight times as fast')]] },
+    { title: N('On a tour'), rows: [[[N('Drone view')], N('follow the action from the air')], [[N('Stroke down')], N('on the card’s head: make it small; up: large again')], [[N('Speed')], N('watch it up to eight times as fast; you walk as much faster')]] },
     { title: N('On the map'), rows: [[[N('Pinch')], N('zoom')], [[N('Double tap')], N('one step closer; with two fingers, one tap back')], [[N('Tap')], N('a place: walk there, or go now')], [[N('Bird’s-eye')], N('look down on the Temple from above')]] },
   ],
   mouse: [
@@ -42,7 +43,7 @@ export const CONTROLS = {
     { title: N('Panels'), rows: [
       [['Esc'], N('back, then close')],
       [['I'], N('Explore')], [['N'], N('Now')], [['M'], N('Map')], [['G'], N('Settings')],
-      [['/'], N('search (also Ctrl K)')], [['T'], N('exact time')], [['P'], N('stop the clock, or let it run')], [['<', '>'], N('slower, faster: up to eight times')], [['?'], N('this page')],
+      [['/'], N('search (also Ctrl K)')], [['T'], N('exact time')], [['P'], N('stop the clock, or let it run')], [['<', '>'], N('slower, faster: up to eight times (and you walk as much faster)')], [['?'], N('this page')],
     ] },
     { title: N('On a tour'), rows: [[['Space'], N('pause, or go on')], [['N', 'B'], N('the next stop, the stop before')], [['V'], N('drone view, and back to standing there')], [['H'], N('the card small, and large again')], [['M'], N('the tour’s map: show or hide')], [[N('Drag')], N('the card by its head: put it where you like')]] },
     { title: N('Learning'), rows: [[[N('Click')], N('a person or a thing')], [['E'], N('what is at the pointer, or in front of you')]] },

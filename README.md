@@ -53,7 +53,7 @@ reading level is Simple (plain words) or Scholar (the Hebrew terms, measures, so
 | `Esc` | back one level, then close; opens the panel when it is closed |
 | `I` · `N` · `M` · `G` | Explore · Now · Map · Settings |
 | `/` or `Ctrl` `K` | search places, services, people, things and words in English, Hebrew or transliteration |
-| `T` · `P` · `<` `>` | exact time · stop the clock or let it run · slower, faster |
+| `T` · `P` · `<` `>` | exact time · stop the clock or let it run · slower, faster (your own steps keep up with the clock) |
 | Click, or `E` | learn about a person, an animal or a thing |
 | `+` `−` | faster / slower during a walk |
 | On the map | drag, wheel or pinch; a double click or `+` `−` zooms, `0` shows all; the nearer, the more it shows |
@@ -62,8 +62,8 @@ reading level is Simple (plain words) or Scholar (the Hebrew terms, measures, so
 | Drag the tour's card by its head | put it where it is not in the way; a double click brings it back |
 | **Drone view**, on a tour's card | the view follows the action from the air; the wheel or two fingers bring it nearer |
 
-**Touch:** the left thumb walks (the stick is there by itself on a touch screen; Settings can turn it off), the right thumb
-looks round, or tap the ground to walk there. A stroke down on a tour's card makes it small, up large again. **Gamepad:** sticks walk and look, LT
+**Touch:** the left thumb walks, and runs when pushed further (the stick is there by itself on a touch screen; Settings can turn
+it off; a tap with two fingers runs faster still), the right thumb looks round, or tap the ground to walk there. A stroke down on a tour's card makes it small, up large again. **Gamepad:** sticks walk and look, LT
 runs, Y is the bird's-eye view, Start opens the panel, View the map, X tells about what you face; in the panel the D-pad
 moves, A chooses, B goes back, LB/RB change the button.
 

@@ -170,6 +170,13 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   doorway was metered as in a closed room: the court 16–20× over, white at any hour. The stoas are `colonnade` volumes:
   the share of the view that leaves between the columns (`viewOut`) is metered at the outdoor level. The shader's
   `mkAperture` still returns 0 beyond the plane (left alone: it would re-key every lit program).
+- A dim room by day is lifted toward the court's level, for whoever looks, from outside too, and the exposure of an eye inside is
+  lowered by the same factor (env/interiors.js `liftOf`, `mkLift` in the shader, `?roomlift=0`): without it every room was black
+  from outside and lit up on the step through its door (docs/decisions/room-light.md).
+- The visitor walks 2 m/s, runs 7; the thumb stick's push sets the speed (`stickSpeed`, up to 6.5, two fingers × 1.7), a trip the
+  visitor asks for is the brisker the longer it is (`BRISK`), and all of it goes × the clock's speed (up to 8), or nobody could be
+  followed in fast time. A tour keeps its own time.
+- On low the simulated flames are brightened in the dark (`dark` in FLAME_FS): there is no bloom, and they blend after tone mapping.
 - Tier features are capability flags in `src/core/quality.js` (shadows static/cached/cascaded, shadowFilter, aa, ao,
   interiors); code reads flags, never tier names. Low/medium take room sky visibility and AO from env's visibility volume
   (`env/visibility.js`): per-room bricks of each opening's solid-angle share × the live door weights in the uniform block
