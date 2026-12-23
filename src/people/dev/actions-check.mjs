@@ -86,7 +86,7 @@ for (let t = T0; t < T1; t += STEP) {
       if (!drawn) flag('undrawn', f, t, 1, p.name);
       if (/^(stand|walk|bow|run)(~\d)?$/.test(f.clip)) flag('swing', f, t, 1);
       if (INSIDE[p.name] && RELEASE[f.clip] && RELEASE[f.clip].kind !== 'fill' && !p.content && !/:none$/.test(p.str) && !/^cup_gold$/.test(p.name)) flag('empty', f, t, 1);
-      if (p.content && RELEASE[f.clip] && p.f1 < p.f0 && !p.to && RELEASE[f.clip].kind !== 'sift' && f.clip !== 'scoop_ash') flag('nowhere', f, t, 1);
+      if (p.content && RELEASE[f.clip] && p.f1 < p.f0 && !p.to && RELEASE[f.clip].kind !== 'sift' && RELEASE[f.clip].kind !== 'lap' && f.clip !== 'scoop_ash') flag('nowhere', f, t, 1);
       if (p.to && RELEASE[f.clip]) { const w = palm(f, side), D = Math.hypot(w.x - p.to.x, w.z - p.to.z); if (D > (RELEASE[f.clip].kind === 'throw' ? 3.4 : 1)) flag('nowhere', f, t, D, 'far'); }
     }
     // hands changing what they hold

@@ -537,7 +537,8 @@ function plan(ctx, sim, state) {
     s.until(tLight - 1.0, { pose: 'stand', face: tap, props: [tool.name, null] });
     const bAt = [A.kiyum.min[0] + 0.5 - LOW, A.kiyum.min[1] + 1.4, ZT];
     s.walk([[A.wk.W, A.wk.N, ZT], [A.wk.W, bAt[1], ZT], bAt], { speed: SPEED.walk, props: [tool.name, null] });
-    s.act(0.03, { pose: 'stand', heading: 90, props: [null, tool.name] });
+    s.act(0.015, { pose: 'change_hands', phase: [0, 0.5], heading: 90, props: [tool.name, null] });
+    s.act(0.015, { pose: 'change_hands', phase: [0.5, 1], heading: 90, props: [null, tool.name] });
     s.once('reach_low', { phase: [0, 0.55], heading: 90, props: [null, tool.name] });
     s.once('reach_low', { phase: [0.55, 1], heading: 90, props: ['torch', tool.name] });
     const kA = [A.incense.max[0] + (0.73 / AMAH) * Math.SQRT1_2, A.incense.max[1] + (0.73 / AMAH) * Math.SQRT1_2, ZT];
@@ -548,7 +549,8 @@ function plan(ctx, sim, state) {
     s.once('kindle_low', { heading: 222, props: ['torch', tool.name] });
     s.once('toss', { phase: [0, 0.5], heading: 225, props: ['torch', tool.name] });
     s.once('toss', { phase: [0.5, 1], heading: 225, props: [null, tool.name] });
-    s.act(0.05, { pose: 'stand', heading: 225, props: [tool.name, null] });
+    s.act(0.025, { pose: 'change_hands', phase: [1, 0.5], heading: 225, props: [null, tool.name] });
+    s.act(0.025, { pose: 'change_hands', phase: [0.5, 0], heading: 225, props: [tool.name, null] });
   }
   // all go down and come to Lishkat HaGazit (Tamid 2:5)
   const tDown = SP[1] - 1.75;
