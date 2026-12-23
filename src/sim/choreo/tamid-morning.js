@@ -87,7 +87,7 @@ export default {
       fetch: sim.pool({ name: 'fetchers', role: 'kohen', count: 2, seed: SEEDS.morning + 50, importance: 2 }),
       bearers: sim.pool({ name: 'vessel-bearers', role: 'kohen', count: 4, seed: SEEDS.morning + 60, importance: 2 }),
       up: sim.pool({ name: 'limbs-up', role: 'kohen', count: N_UP, seed: SEEDS.up, importance: 2 }),
-      lambs: sim.pool({ name: 'lambs', animal: 'lamb', count: 8, seed: SEEDS.lambs, importance: 1 }),
+      lambs: sim.pool({ name: 'lambs', animal: 'lamb', scale: 1, count: 8, seed: SEEDS.lambs, importance: 1 }),
       // Shabbat: the Kohen Gadol and the segan at the limbs (Tamid 7:3; Rambam KhM 5:12)
       kg: sim.pool({ name: 'kohen-gadol', role: 'kohen_gadol', count: 1, seed: 0x6b67, importance: 3 }),
       segan: sim.pool({ name: 'segan', role: 'segan', count: 1, seed: 0x7367, importance: 3 }),

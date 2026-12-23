@@ -25,6 +25,7 @@ import { altarCorner, southernYesod, markItems, thrown } from './blood.js';
 import { landing } from '../../../people/contents.js';
 import { rampUp, rampDown, circuit } from './places.js';
 import { hungItems, flayStand, FLAY, takeStand, TAKE, slayStand, receiveStand, holders } from './carcass.js';
+import { rinseInnards } from './rinse.js';
 import { AMAH } from '../../../core/units.js';
 
 /** crew slots: slaughterer (also flays ⚙), receiver/thrower, the six limb-winners, flour, chavitin, wine, two log bearers */
@@ -489,44 +490,12 @@ export function buildTamid(ctx, P, cfg) {
     if (i === 5) {
       // the innards into his bazach, on the shanks, then rinsed three times on the marble tables (Tamid 4:2) ⚙ (the
       // stomach in the rinsers' chamber not shown)
-      const IN = ['entrails_bazach', null], jug = [tblC[0] - 0.85, tblC[1] + 0.3, tblC[2]];
+      const IN = ['entrails_bazach', null];
       s.until(cut.innards - 0.13, { pose: 'carry', heading: ROWH, props, sway: 6, seed: SEED + 60 });
       s.walkBy(cut.innards - 0.55 * clipMin('reach_table'), [[hook[0] - 2.6, hook[1] - 1.1, Z], takeStand(hook, Z)], { pose: 'carry_walk', props });
       s.once('reach_table', { phase: [0, 0.55], heading: TAKE.h, props });
       s.once('reach_table', { phase: [0.55, 1], heading: TAKE.h, props: IN });
-      // the dish set down on the table, the innards drawn out of it onto the marble, and then three times: water from the
-      // bowl that stands there over them, and rubbed with both hands (people's 'rinse'; Tamid 4:2 "they rinse it three
-      // times at the least on the marble tables") ⚙ the water stood ready there
-      const by = [tblStand[0] + 0.62, tblStand[1], Z], dish = restOf('entrails_bazach', by, 180, tblC[2], true).at, spread = ahead(tblStand, 180, 0.42, 0, tblC[2]), js = standFor('bowl', jug, 180, Z, true);
-      const put = (name, a, b, q) => items.push({ name, show: [a, b], keys: [{ t: a, X: q[0], Y: q[1], Z: q[2], h: 0 }] });
-      const down = (props) => { s.once('reach_table', { phase: [0, 0.55], heading: 180, props }); return s.now(); }, up = (props) => s.once('reach_table', { phase: [0.55, 1], heading: 180, props });
-      s.walk([[hook[0] - 2.6, hook[1] - 1.1, Z], [gapX + 2.2, 377.6, Z], by], { speed: SPEED.slow, pose: 'carry_walk', props: IN });
-      const a0 = down(IN);
-      up(null);
-      const a1 = down(null), a2 = cut.row - 0.62;
-      up(null);
-      const WATER = [0.9, 0.62, 0.34, 0.06];
-      let stood = cut.carry;
-      for (let q = 0; q < 3; q++) {
-        const w = `bowl:water/${WATER[q]}`, e = `bowl:water/${WATER[q + 1]}`;
-        s.walk([js], { speed: 0.6 });
-        const got = down(null);
-        put(w, stood, got, jug);
-        up([w, null]);
-        s.walk([tblStand], { speed: 0.6, pose: 'carry_walk', props: [w, null] });
-        s.once('pour', { heading: 180, props: [landing(`${w}>${WATER[q + 1]}`, spread[0], spread[1], spread[2] + 0.1), null] });
-        s.walk([js], { speed: 0.6, pose: 'carry_walk', props: [e, null] });
-        stood = down([e, null]);
-        up(null);
-        s.walk([tblStand], { speed: 0.6 });
-        s.until(a1 + ((a2 - a1) / 3) * (q + 1), { pose: 'rinse', phase: { cycle: 2 }, heading: 180 });
-      }
-      put(`bowl:water/${WATER[3]}`, stood, cut.row + 6, jug);
-      s.walk([by], { speed: 0.6 });
-      const b1 = down(null);
-      put('entrails_bazach', a0, a1, dish); put('entrails', a1, b1, spread); put('entrails_bazach_empty', a1, b1, dish);
-      t.rinse = [a1, b1];
-      up(IN);
+      t.rinse = rinseInnards(s, { C: tblC, stand: tblStand, way: [[hook[0] - 2.6, hook[1] - 1.1, Z], [gapX + 2.2, 377.6, Z]], items, until: cut.row - 0.62, jug: [cut.carry, cut.row + 6] });
       s.walk([[gapX + 2.2, 377.6, Z], ra], { speed: SPEED.slow, pose: 'carry_walk', props: IN });
       props = ['entrails_bazach', null];
     }

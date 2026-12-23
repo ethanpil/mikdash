@@ -88,9 +88,9 @@ export default {
       nk: P('gate-kohanim', 'kohen', 2, 8),
       // the metzora's chatat and olah: the kohanim, the lambs, his agent who brings them (g4/sets.js)
       setK: P('metzora-set-kohanim', 'kohen', 12, 9, 2),
-      setLamb: sim.pool({ name: 'metzora-set-lambs', animal: 'lamb', count: 2, seed: SEED + 10, importance: 2 }),
+      setLamb: sim.pool({ name: 'metzora-set-lambs', animal: 'lamb', scale: 1, count: 2, seed: SEED + 10, importance: 2 }),
       // his chatat is a ewe lamb (Vayikra 14:10)
-      setEwe: sim.pool({ name: 'metzora-set-ewes', animal: 'ewe', count: 1, seed: SEED + 13, importance: 2 }),
+      setEwe: sim.pool({ name: 'metzora-set-ewes', animal: 'ewe', scale: 1, count: 1, seed: SEED + 13, importance: 2 }),
       agent: P('metzora-agent', 'israelite', 2, 11),
       hung: null,
       plan: null, planGen: -1, troupes: [],

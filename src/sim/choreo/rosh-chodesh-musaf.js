@@ -51,8 +51,8 @@ export default {
   init(ctx, events, sim) {
     sim.setBounds([150, 262, 0], [252, 426, 30]);
     const animals = {};
-    // (bull-props: the bulls at scale 1 — their flayed carcass, a free prop, takes the figure's place exactly)
-    for (const [k, [kind, n, seed]] of Object.entries(ANIMAL_POOLS)) animals[k] = sim.pool({ name: `rc-${k}`, animal: kind, count: n, seed, importance: 3, ...(kind === 'bull' ? { scale: 1 } : {}) });
+    // (at scale 1: the hands, the knife and what is made of the slain beast are fitted to it — people/slaughter-clips.js, props bull_*)
+    for (const [k, [kind, n, seed]] of Object.entries(ANIMAL_POOLS)) animals[k] = sim.pool({ name: `rc-${k}`, animal: kind, count: n, seed, importance: 3, scale: 1 });
     const stage = createMusafStage(ctx, sim, { prefix: 'rc', names: Object.fromEntries(Object.entries(CREW_POOLS).map(([k, [name]]) => [k, name])), seed: 0x7c00, animals });
     return { stage, get props() { return stage.props; }, get crews() { return stage.crews; }, get animals() { return stage.animals; }, planGen: -1, plan: null, fmt: (x) => ctx.time?.format?.(x) ?? '--' };
   },

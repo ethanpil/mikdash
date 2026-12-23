@@ -68,7 +68,7 @@ export default {
     const imp = { kohen: 2, israelite: 2, kohen_offduty: 2, nazir: 2, levi: 1, lamb: 2, ram: 2, goat: 2, ewe: 2, she_goat: 2 };
     for (const [name, n] of Object.entries(POOLS)) {
       const animal = ANIMALS.has(name);
-      pools[name] = sim.pool({ name: `g5-${name}`, ...(animal ? { animal: name } : { role: name }), count: n, seed: poolSeed(name), importance: imp[name] || 1, prop: animal ? undefined : null });
+      pools[name] = sim.pool({ name: `g5-${name}`, ...(animal ? { animal: name, scale: 1 } : { role: name }), count: n, seed: poolSeed(name), importance: imp[name] || 1, prop: animal ? undefined : null });
     }
     const state = {
       G, pools, plan: null, planKey: '', planGen: -1, free: null, propsOn: new Set(), fires: new Map(),

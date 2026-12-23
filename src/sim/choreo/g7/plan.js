@@ -33,9 +33,15 @@
 // 'horns' (Rosh Chodesh alone) or 'ramp', the lower half of the ramp on its east side (Rambam TuM 6:3), from where the
 // same men take them up to the fire ⚙.
 // ⚙ = staging (docs/decisions/rosh-chodesh.md). Absolute minutes, unwrapped near sunrise; wrapped at the end.
-import { Script, SPEED, jit, walkMin, headingOf } from '../g2/lib.js';
+import { Script, SPEED, jit, walkMin, headingOf, landMin, clipMin } from '../g2/lib.js';
 import { places, rampDown } from '../g2/places.js';
-import { CARRIERS_FALLBACK } from '../g2/tamid.js';
+import { CARRIERS_FALLBACK, leftIn } from '../g2/tamid.js';
+import { altarCorner, southernYesod, markItems, thrown } from '../g2/blood.js';
+import { hungItems, flayStand, FLAY as AT_FLAY, takeStand, TAKE, slayStand, receiveStand, holders } from '../g2/carcass.js';
+import { restOf } from '../../lib/hands.js';
+import { landing } from '../../../people/contents.js';
+import { places as g3places } from '../g3/places.js';
+import { WINE_CUP } from '../g3/song.js';
 import { AMAH } from '../../../core/units.js';
 
 export const Z = 16;
@@ -109,12 +115,8 @@ const HALF = { lamb: 1.05, goat: 1.05, ram: 1.25, bull: 2.4 };
 /** minutes from the hanging (the bull's fall) before its parts can be handed out ⚙ (G5: a bull 25–45 min, others 10–20,
  *  one man; here two to a bull and the cutting as the tamid's) */
 const FLAY = { lamb: 5.0, ram: 6.0, goat: 4.0, bull: 19 };
-/** hung states by kind (people-4 props) */
-const HUNG = {
-  lamb: ['lamb_hung', 'carcass_flaying', 'carcass_hung'],
-  ram: ['ram_hung', 'carcass_flaying_ram', 'carcass_hung_ram'],
-  goat: ['goat_hung', 'carcass_flaying_goat', 'carcass_hung_goat'],
-};
+/** what is carried of a slain beast, by kind (people props) */
+const SLAIN = { lamb: 'lamb_slain', ram: 'ram_slain', goat: 'goat_slain' };
 const KN = [null, 'knife'], KNR = ['knife', null], MZ = [null, 'mizrak_gold'], MZR = ['mizrak_gold', null];
 const SP = { ...SPEED, file: 0.95 };
 
@@ -185,9 +187,9 @@ export function buildMusaf(ctx, sim, spec) {
   const back = [...[...north].reverse(), gz.inside];
   // the way home keeps 2–3 amot north of the way out, under Beit HaMoked's wall (the north passage is ~5½ amot wide) ⚙
   const backN = [[181, 386.6, Z], [156, 385.8, Z], [gz.door[0] + 10, gz.door[1] + 2.6, Z], [gz.door[0] + 0.4, gz.door[1] + 1.2, Z], gz.inside];
-  const ne = [A.yesod.max[0] + 0.55, A.yesod.max[1] + 0.55, Z];
-  const swC = [A.yesod.min[0] - 0.35, A.yesod.min[1] - 0.25, Z];
-  const swAt = [wk.W + 0.4, wk.S + 0.6, ZT];            // the silver cups at the SW horn (as g6/musaf.js)
+  // where the blood is thrown from and what is left there (g2/blood.js); the silver cups at the SW horn (as g6/musaf.js)
+  const cNE = altarCorner(A, 'ne', Z), cSW = altarCorner(A, 'sw', Z), YS = southernYesod(A, Z), ne = cNE.stand, swC = cSW.stand;
+  const G3 = g3places(ctx).altar, cup = [G3.cupsC[0] + WINE_CUP, G3.cupsC[1], G3.cupsC[2]], swAt = G3.pourStand;
   const rampFootE = (j = 0) => [R.east + j, R.foot - 1.2, Z];
   const upEast = (x) => [[x, R.foot + 0.6, R.kevZ(R.foot + 0.6)], [x, R.head - 0.8, R.kevZ(R.head - 0.8)], [x, R.head + 0.6, ZT]];
   const upWest = (x) => [[x, R.foot + 0.6, R.kevZ(R.foot + 0.6)], [x, R.head - 0.8, R.kevZ(R.head - 0.8)], [x, R.head + 0.6, ZT]];
@@ -201,23 +203,22 @@ export function buildMusaf(ctx, sim, spec) {
 
   // ---------------------------------------------------------------------------------------------- the animals' places
   const AN = spec.animals.map((a) => {
-    const hook = Number.isFinite(a.pillar) ? P.slaughter.hook(a.pillar) : null;
+    const hook = Number.isFinite(a.pillar) ? P.slaughter.hook(a.pillar).slice() : null;
+    if (hook && a.kind === 'ram') hook[2] += 0.3;            // from the middle row, as G5 hangs it (site.js hookRowsZ)
     const h = HALF[a.kind];
     const spot = [a.ring[0] + 0.15, a.ring[1] + h, Z];
-    const k = a.kind === 'bull' ? 2.1 : a.kind === 'ram' ? 1.25 : 1;
+    // the binding: one holds its legs, the others lay their palms on it from the west (Tamid 4:1 as G2 ⚙; g2/carcass.js)
+    const H = holders(a.kind, spot), more = a.kind === 'bull' ? [[H[1][0] + 0.55, H[1][1] + 1.2, 100, 'hold_legs'], [spot[0] + 2.4, spot[1] + 2.4, 235, 'stand']] : a.kind === 'ram' ? [[spot[0] - 1.6, spot[1] + 1.9, 140, 'stand']] : [];
+    const tb = hook ? P.slaughter.tables[a.pillar] : null;
     return {
       ...a, hook, spot,
-      hookRam: a.kind === 'ram',
-      // the binding: kneeling north of it, two more standing for a bull (Tamid 4:1 as G2 ⚙)
-      hold: a.kind === 'bull'
-        // a bull at its sides, clear of the tables north of the last row ⚙
-        ? [[a.ring[0] + 2.75, a.ring[1] + 4.2, 250, 'hold_legs'], [a.ring[0] - 2.45, a.ring[1] + 4.2, 110, 'hold_legs'],
-          [a.ring[0] + 2.75, a.ring[1] + 2.5, 250, 'hold_legs'], [a.ring[0] - 2.45, a.ring[1] + 2.5, 110, 'hold_legs']]
-        : [[a.ring[0] + 1.05 * k, a.ring[1] + h + 1.45 * k, 215, 'hold_legs'], [a.ring[0] - 0.75 * k, a.ring[1] + h + 1.2 * k, 140, 'hold_legs'],
-          [a.ring[0] + 2.4 * k, a.ring[1] + h + 0.2 * k, 250, 'hold_legs']],
-      sStand: [a.ring[0] + 1.3 * Math.min(k, 1.6), a.ring[1] + 0.6, Z],         // the slaughterer east of the neck, facing west
-      rStand: [a.ring[0] + 0.35, a.ring[1] - 0.95, Z],                           // the receiver at the neck
-      hookStand: hook ? [hook[0] - 0.85, hook[1] - 1.15, Z] : null,
+      SL: slayStand(a.kind, spot, Z), RS: receiveStand(a.kind, spot, Z),
+      hold: [H[0], a.kind === 'bull' ? [H[1][0] + 0.55, ...H[1].slice(1)] : H[1], ...more],
+      sStand: slayStand(a.kind, spot, Z).p,                          // the slaughterer east of the neck, facing west
+      rStand: receiveStand(a.kind, spot, Z).p,                       // the receiver at its throat
+      hookStand: hook ? flayStand(hook, Z) : null,
+      // the marble table south of its hook: its top, and the place before it for his knife and for the head
+      table: tb ? { z: tb.max[2], knife: [(tb.min[0] + tb.max[0]) / 2 + 0.85, tb.max[1] + 0.54, Z], head: [(tb.min[0] + tb.max[0]) / 2 - 0.2, tb.max[1] + 0.66, Z] } : null,
       gap: hook ? hook[0] - 2 : null,
     };
   });
@@ -284,20 +285,32 @@ export function buildMusaf(ctx, sim, spec) {
     // the binding: holders (the animal's crew) kneel north of it
     a.bind = tBind;
     s.until(tCut - 0.18, { pose: 'stand', face: a.spot, props: KNR, sway: 6, seed: 0x7a00 + k });
-    s.act(0.68, { pose: 'slaughter', heading: 270, props: KNR });
+    s.act(0.68, { pose: a.SL.pose, heading: a.SL.h, props: KNR });
     s.act(0.2, { pose: 'stand', heading: 270, props: KNR });
     // the blood: received at the neck, then the corners (olah) or the horns (the goat)
-    r.until(tCut - 0.05, { pose: 'stand', face: a.spot, props: MZR });
-    r.act(0.75, { pose: 'receive', heading: 330, props: MZR });
+    r.until(tCut - 0.12, { pose: 'stand', face: a.spot, props: MZR });
+    r.until(tCut + 0.12, { pose: 'receive', phase: 0, heading: a.RS.h, props: MZR });
+    r.act(16 / 60, { pose: 'receive', phase: [0, 1], heading: a.RS.h, props: [landing('mizrak_gold:blood/0>0.8', ...a.SL.throat), null] });
     if (a.kind !== 'goat') {
-      r.walk([[a.lane - 0.6, a.rStand[1], Z], [a.lane - 0.6, 343.6, Z], [ne[0] + 1.2, ne[1] + 1.2, Z], ne], { speed: SPEED.walk, props: MZR });
-      t.blood[key] = [r.now() + 0.2];
-      r.act(0.45, { pose: 'throw', phase: [0, 1], face: [A.yesod.max[0] - 0.5, A.yesod.max[1] - 0.5], props: MZR });
-      r.walk([[A.yesod.max[0] - 1, A.yesod.max[1] + 1.5, Z], [P.apronX, A.yesod.max[1] + 0.6, Z], [P.apronX, 321, Z], [199.7, 309.4, Z], swC], { speed: SPEED.walk, props: MZR });
-      t.blood[key].push(r.now() + 0.2);
-      r.act(0.45, { pose: 'throw', phase: [0, 1], face: [A.yesod.min[0] + 0.5, A.yesod.min[1] + 0.5], props: MZR });
-      r.act(0.4, { pose: 'pour', phase: [0, 1], face: [A.yesod.min[0] + 1.4, A.yesod.min[1] + 0.5], props: MZR });
-      r.act(0.05, { pose: 'stand', face: [A.yesod.min[0] + 1.4, A.yesod.min[1] + 0.5], props: MZ });      // (the bowl to his left hand)
+      const full = (f) => [`mizrak_gold:blood/${f}`, null];
+      const cast = (c, f0, f1) => {
+        const u = r.now(), tl = u + landMin('throw', 0.8);
+        r.once('throw', { face: c.face, props: [thrown('mizrak_gold', f0, f1, c.at), null] });
+        items.push(...markItems(c.marks, false, tl, u + 720));
+        r.act(2.2 / 60, { pose: 'stand', face: c.face, props: full(f1) });
+        return tl;
+      };
+      r.walk([[a.rStand[0] - 0.3, a.rStand[1] - 1.0, Z], [a.lane - 0.6, a.rStand[1] - 1.0, Z], [a.lane - 0.6, 343.6, Z], [ne[0] + 0.4, ne[1] + 1.2, Z], ne], { speed: SPEED.walk, props: full(0.8) });
+      r.act(0.05, { pose: 'stand', face: cNE.face, props: full(0.8) });
+      t.blood[key] = [cast(cNE, 0.8, 0.55)];
+      r.walk([[A.yesod.max[0] - 1, A.yesod.max[1] + 1.7, Z], [P.apronX, A.yesod.max[1] + 0.8, Z], [P.apronX, 321, Z], [199.7, 309.4, Z], swC], { speed: SPEED.walk, props: full(0.55) });
+      r.act(0.05, { pose: 'stand', face: cSW.face, props: full(0.55) });
+      t.blood[key].push(cast(cSW, 0.55, 0.3));
+      r.walk([YS.stand], { speed: 0.7, props: full(0.3) });
+      const uP = r.now() + landMin('pour_out');
+      r.once('pour_out', { face: YS.at, props: [thrown('mizrak_gold', 0.3, 0, YS.at), null] });
+      items.push(...markItems(YS.marks, true, uP, uP + 720));
+      r.act(0.05, { pose: 'stand', face: YS.at, props: MZ });      // (the bowl to his left hand)
       r.walk([[199.7, 309.4, Z], [P.apronX, 321, Z], [P.apronX, 340.0, Z], [P.apronX + 1.2, 343.6, Z]], { speed: SPEED.walk, props: MZ });
     } else {
       // up the ramp's east half, right onto the sovev by its small ramp, the four horns with the finger, the rest on
@@ -307,22 +320,24 @@ export function buildMusaf(ctx, sim, spec) {
       const rsZ = (y) => (rs ? rs.from[2] + ((rs.to[2] - rs.from[2]) * (y - rs.from[1])) / (rs.to[1] - rs.from[1]) : SOV);
       const horns = [[231.5, 307.0, 315], [231.5, 336.0, 225], [202.5, 336.0, 135], [202.5, 307.0, 45]];      // (his face to the horn)
       r.walk([[a.lane - 0.6, a.rStand[1], Z], [a.lane - 0.6, 343.6, Z], [P.way.eastLine, 340, Z], [P.way.eastLine, 301, Z], [234.5, 297.5, Z], [228, 285, Z], [R.east, 274.3, Z], [R.east, 282, R.kevZ(282)], [223.6, 301.6, R.kevZ(301.6)]],
-        { speed: SPEED.walk, props: MZR });
+        { speed: SPEED.walk, props: ['mizrak_gold:blood/0.8', null] });
       r.walk([[226.0, 302.5, rsZ(302.5)], [226.0, 306.3, SOV], [226.0, 307.0, SOV]], { speed: 0.8, props: MZR, zExact: true });
-      r.act(0.05, { pose: 'stand', heading: 90, props: MZ, zExact: true });      // (the bowl to his left hand: his right gives the blood)
+      r.act(0.05, { pose: 'stand', heading: 90, props: [null, 'mizrak_gold:blood/0.75'], zExact: true });      // (the bowl to his left hand: his right gives the blood)
       t.blood.goat = [];
       horns.forEach(([X, Y, h], j) => {
-        r.walk([[X, Y, SOV]], { speed: 0.9, props: MZ, zExact: true });
+        r.walk([[X, Y, SOV]], { speed: 0.9, props: [null, 'mizrak_gold:blood/0.75'], zExact: true });
         t.blood.goat.push(r.now() + 0.05);
-        r.act(0.22, { pose: 'daub_horn', phase: [0, 1], heading: h, props: MZ, zExact: true });
+        r.act(0.22, { pose: 'daub_horn', phase: [0, 1], heading: h, props: [null, 'mizrak_gold:blood/0.75'], zExact: true });
         void j;
       });
       // back round to the SE corner (the sovev is walked to the right — the way back the same ledge) and down
-      r.walk([[202.5, 336.0, SOV], [231.5, 336.0, SOV], [231.5, 307.0, SOV], [226.0, 307.0, SOV], [226.0, 306.3, SOV], [226.0, 302.5, rsZ(302.5)]], { speed: 1.0, props: MZ, zExact: true });
-      r.walk([[223.6, 301.6, R.kevZ(301.6)], [217, 300, R.kevZ(300)], [213, 296, R.kevZ(296)], [210.6, 292.4, R.kevZ(292.4)], [208.0, 292.7, 20.6], [208.0, 303.4, 17.05], [202.6, 304.6, 17.0]], { speed: 0.9, props: MZ });
-      r.act(0.05, { pose: 'stand', heading: 0, props: MZR });
-      t.blood.goat.push(r.now() + 0.1);
-      r.act(0.3, { pose: 'pour', phase: [0, 1], heading: 0, props: MZR });
+      r.walk([[202.5, 336.0, SOV], [231.5, 336.0, SOV], [231.5, 307.0, SOV], [226.0, 307.0, SOV], [226.0, 306.3, SOV], [226.0, 302.5, rsZ(302.5)]], { speed: 1.0, props: [null, 'mizrak_gold:blood/0.75'], zExact: true });
+      r.walk([[223.6, 301.6, R.kevZ(301.6)], [217, 300, R.kevZ(300)], [213, 296, R.kevZ(296)], [210.6, 292.4, R.kevZ(292.4)], [208.0, 292.7, 20.6], [208.0, 303.4, 17.05], [202.6, 304.6, 17.0]], { speed: 0.9, props: [null, 'mizrak_gold:blood/0.7'] });
+      r.act(0.05, { pose: 'stand', heading: 0, props: ['mizrak_gold:blood/0.7', null] });
+      const pAt = [r.cur[0], r.cur[1] + 1.35, 17], uG = r.now() + landMin('pour_out');
+      t.blood.goat.push(uG);
+      r.once('pour_out', { heading: 0, props: [thrown('mizrak_gold', 0.7, 0, pAt), null] });
+      items.push(...markItems([{ X: pAt[0], Y: pAt[1], Z: 17.012, h: 20 }], true, uG, uG + 720));
       t.goatBloodEnd = r.now();
       r.act(0.05, { pose: 'stand', heading: 0, props: MZ });
       r.walk([[200.6, 302, Z], [P.apronX, 321, Z], [P.apronX, 340, Z], [P.apronX + 1.2, 343.6, Z]], { speed: SPEED.walk, props: MZ });
@@ -363,6 +378,22 @@ export function buildMusaf(ctx, sim, spec) {
   }
 
   // ---------------------------------------------------------------------------------------------- hung and flayed
+  /** down to the marble table with what he holds and up with what he holds then: the minute between */
+  const atTable = (x, had, has) => { x.once('reach_table', { phase: [0, 0.55], heading: 180, props: had }); const u = x.now(); x.once('reach_table', { phase: [0.55, 1], heading: 180, props: has }); return u; };
+  /** what a man at `at`, facing south, laid on the table (or will take from it) over [t0, t1] */
+  const lies = (name, at, z, t0, t1) => { const q = restOf(name, at, 180, z, true), it = { name, show: [t0, t1], keys: [{ t: t0, X: q.at[0], Y: q.at[1], Z: q.at[2], h: q.h }] }; items.push(it); return it; };
+  /** the flaying to the minute it is dressed, the head laid on the table on the way (Tamid 4:2) */
+  const flayed = (x, a, F, until) => {
+    x.until(a.flay0 + 0.3 * F, { pose: 'flay', heading: AT_FLAY.h, props: KNR });
+    a.tHead = x.now();
+    const HD = [a.kind === 'ram' ? 'limb_head_ram' : 'limb_head', null], both = ['knife', HD[0]];
+    x.walk([[a.hook[0] + 0.9, a.hook[1] - 2.6, Z], a.table.head], { speed: SPEED.slow, pose: 'carry_limbs_walk', props: both });
+    const u = atTable(x, both, KNR);
+    a.head = lies(HD[0], a.table.head, a.table.z, u, NaN);
+    x.walk([[a.hook[0] + 0.9, a.hook[1] - 2.6, Z], a.hookStand], { speed: SPEED.walk, props: KNR });
+    for (let q = 0; q < 4; q++) x.until(a.flay0 + F * (0.45 + 0.1 * q), { pose: 'flay', heading: AT_FLAY.h + (q % 2 ? -4 : 3), props: KNR });
+    x.until(until, { pose: 'flay', heading: AT_FLAY.h, props: KNR });
+  };
   for (const a of AN) {
     const lb = animalScript[a.key];
     const s0 = crewOf(a, 0);
@@ -378,7 +409,11 @@ export function buildMusaf(ctx, sim, spec) {
       for (let c = 0; c < 2; c++) {
         const s = crewOf(a, c);
         const at = [a.spot[0] - 2.0, a.spot[1] + (c ? 1.1 : -0.9), Z];      // both on its west side; the parts are given east
-        s.walk([at], { speed: SPEED.slow });
+        // each his knife from the marble table north of the bull, where they lay ready ⚙
+        const tb = P.slaughter.tables[a.key === 'bullB' ? 4 : 2], kn = [(tb.min[0] + tb.max[0]) / 2 + (c ? 0.2 : -0.75), tb.max[1] + 0.54, Z];
+        s.walk([[at[0] - 0.8 + 0.5 * c, a.spot[1] + 2.6, Z], [kn[0] - 1.6, tb.max[1] + 1.2, Z], kn], { speed: SPEED.walk });
+        lies('knife', kn, tb.max[2], m(-8), atTable(s, null, KNR));
+        s.walk([[kn[0] - 1.6, tb.max[1] + 1.2, Z], [at[0] - 0.8 + 0.5 * c, a.spot[1] + 2.6, Z], at], { speed: SPEED.walk, props: KNR });
         s.act(0.2, { pose: 'stand', face: a.spot, props: KNR });
         a[`flayer${c}`] = s;
         a[`flayAt${c}`] = at;
@@ -387,23 +422,21 @@ export function buildMusaf(ctx, sim, spec) {
     }
     // lifted and carried north up the lane to its hook (as g6/musaf.js) ⚙
     s0.until(t.cut[a.key] + 0.75, { pose: 'stand', face: a.spot });
-    s0.walk([[a.spot[0] + 0.6, a.spot[1] + 1.3, Z]], { speed: SPEED.slow });
-    s0.act(0.15, { pose: 'bow', phase: [0, 0.45], face: a.spot, props: KN });
+    // lifted into both arms, hung by the hock, his knife then up from the marble table where it lay ready (g2/tamid.js) ⚙
+    const IN = [SLAIN[a.kind], null], big = a.kind === 'ram' ? 1.1 : 0.95;
+    s0.walk([[a.spot[0] + big, a.spot[1] + 1.3, Z], [a.spot[0] + big, a.spot[1] - 0.1, Z]], { speed: SPEED.slow });
+    s0.once('lift_lamb', { phase: [1, 0], heading: 270 });
     const tLift = s0.now();
-    const path = [[a.lane, a.spot[1] + 1.6, Z], [a.lane, 376.0, Z], [a.gap, 378.5, Z], [a.hookStand[0] - 0.4, a.hookStand[1] - 0.4, Z], a.hookStand];
-    s0.walk(path, { speed: 0.75, pose: 'carry_walk', props: KN });
-    s0.act(0.3, { pose: 'flay', heading: 36, props: KN });
+    s0.once('lift_lamb', { phase: [0, 1], heading: 270, props: IN });
+    s0.walk([[a.lane, a.spot[1] + 1.6, Z], [a.lane, 376.0, Z], [a.gap, 377.2, Z], [a.hook[0] - 0.4, a.hook[1] - 2.6, Z], a.hookStand], { speed: 0.75, pose: 'carry_lamb_walk', props: IN });
+    s0.act(0.04, { pose: 'carry_lamb', heading: AT_FLAY.h, props: IN });
     const tHang = s0.now();
-    lb.until(tLift, { pose: 'bound', phase: 0, heading: 180 });
-    const lifted = [];
-    let prev = [a.spot[0] + 0.6, a.spot[1] + 1.3];
-    for (const p of path) {
-      const D = Math.hypot(p[0] - prev[0], p[1] - prev[1]) || 1;
-      lifted.push([p[0] + ((p[0] - prev[0]) / D) * 0.95, p[1] + ((p[1] - prev[1]) / D) * 0.95, Z + 1.5]);
-      prev = p;
-    }
-    lb.walk(lifted, { speed: 0.75, pose: 'bound', zExact: true });
-    lb.until(tHang, { pose: 'bound', phase: 0, heading: 90, zExact: true });
+    s0.act(0.07, { pose: 'flay', heading: AT_FLAY.h });
+    lb.until(tLift, { pose: 'bound', phase: 0, heading: 180 });         // (then in his arms, then on the hook)
+    s0.walk([[a.hook[0] + 0.9, a.hook[1] - 2.6, Z], a.table.knife], { speed: SPEED.walk });
+    a.knife = [m(-8), atTable(s0, null, KNR)];
+    lies('knife', a.table.knife, a.table.z, ...a.knife);
+    s0.walk([[a.hook[0] + 0.9, a.hook[1] - 2.6, Z], a.hookStand], { speed: SPEED.walk, props: KNR });
     t.hang[a.key] = tHang;
     a.flay0 = tHang;
     a.flayer0 = s0;
@@ -582,8 +615,7 @@ export function buildMusaf(ctx, sim, spec) {
     // a bull's parts go by groups (bullFile above); the lamb's, the ram's: each carrier his own, two take points
     const { nf, lastDown: down0 } = isBull ? bullFile(a, carry, key) : (() => {
       // take points (two, alternating) and the row (Tamid 4:3: "they stood in a row with the limbs in their hands")
-      const take = [[a.hook[0] + 1.0, a.hook[1] - 1.35, Z], [a.hook[0] + 0.2, a.hook[1] - 2.05, Z]];
-      const faceT = [a.hook[0], a.hook[1]];
+      const beside = [a.hook[0] - 2.6, a.hook[1] - 1.1, Z];
       const rowY = a.hook[1] - 3.45;
       const rowX0 = a.hook[0] + 0.4;
       const flesh = carry.map((c, i) => [c, i]).filter(([c]) => c.role === 'limb' || c.role === 'innards');
@@ -592,40 +624,34 @@ export function buildMusaf(ctx, sim, spec) {
       const fromRowToTop = [...toRamp(rowY), rampFootE(), ...upEast(R.east)];
       // the earliest the parts can be handed out, then pushed so the file reaches the top after eastFree
       const ready = a.flay0 + FLAY[a.kind];
-      const takeDur = 0.11 * nf + 0.35;
+      const GAP = 0.17, PAIR = clipMin('reach_table');      // a man after the other at the hook; who takes two parts, one after the other
+      const takeDur = GAP * nf + 0.35;
       const toTop = walkTo([rowAt(0), ...fromRowToTop], SP.file) + 0.2 + (onRamp ? RAMP_LAY : 0);
       let row0 = Math.max(ready, eastFree - takeDur - toTop + 0.2);
+      // the parts come off in the order it is cut up (Tamid 4:2–3): the innards, the fore legs, the right leg (with the head,
+      // which its winner has from the table), the breast and neck, the flanks, the tail part and left leg
+      const RANK = nf > 6 ? [3, 2, 6, 4, 5, 0, 1] : [2, 1, 5, 3, 4, 0], tw = (i) => row0 + GAP * RANK[i];
       t.row[key] = row0;
-      // the flayer until then
-      {
-        const s = a.flayer0, F = FLAY[a.kind];
-        for (let q = 0; q < 6; q++) {
-          s.until(a.flay0 + F * (0.12 + 0.15 * q), { pose: 'flay', heading: 36, props: KNR });
-          s.act(0.16, { pose: 'flay', heading: 36 + (q % 2 ? -12 : 10), props: KNR });
-        }
-        s.until(row0 - 0.1, { pose: 'flay', heading: 36, props: KNR });
-      }
-      {
-        const [n0, n1, n2] = HUNG[a.kind], F = FLAY[a.kind];
-        const at = [{ t: a.flay0, X: a.hook[0], Y: a.hook[1], Z: a.hook[2], h: 0 }];
-        items.push({ name: n0, show: [a.flay0, a.flay0 + 0.14 * F], keys: at });
-        items.push({ name: n1, show: [a.flay0 + 0.14 * F, a.flay0 + 0.72 * F], keys: at });
-        a.dressed = { name: n2, show: [a.flay0 + 0.72 * F, NaN], keys: at };
-        items.push(a.dressed);
-      }
+      // the flayer until then; the carcass loses each part as it is taken
+      const F = FLAY[a.kind];
+      flayed(a.flayer0, a, F, tw(0) - 0.42);
+      const PS = PAIR + walkMin(takeStand(a.hook, Z), [takeStand(a.hook, Z, -1)], SPEED.slow);
+      const cuts = { hang: a.flay0, head: a.tHead, hide: a.flay0 + 0.72 * F, forelegs: tw(1), rleg: tw(0), breast: tw(3) - PS, rflank: tw(4) - PS, neck: tw(4) - PS + 0.004, lflank: tw(4), tail: tw(2) - PS, lleg: tw(2) };
+      for (const k of Object.keys(cuts)) if (k !== 'hang') cuts[k] += 0.003;      // (gone as the hand has it)
+      items.push(...hungItems(a.kind, a.hook, cuts));
       // the carriers: each takes his part in turn and goes to the row; then all go together
       const takes = [];
-      const tw = (i) => row0 + 0.11 * i;
       flesh.forEach(([c, ci], i) => {
         let s = crewOf(a, ci);
-        const tp = take[i % 2];
+        const tp = takeStand(a.hook, Z), props = [c.right, c.left], PZ = c.pose === 'carry' ? 'carry_walk' : 'carry_limbs_walk';
+        const HIGH = i === 4 || i === 2, REACH = c.pose === 'carry' ? 'reach_table_limb' : HIGH ? 'reach_hook_limbs' : 'reach_table_limbs', two = i > 1 && i < 5, tp2 = takeStand(a.hook, Z, -1), side = walkMin(tp, [tp2], SPEED.slow), dt = 0.55 * PAIR + (two ? PAIR + side : 0);
         if (!s || ci > 0) {
           // out of the Gazit (or back from holding, which ends in the Gazit), by the north passage and the lane east
           // of the pillar
           if (s) s.walk([[laneNear(s.cur[0]), s.cur[1], Z], [laneNear(s.cur[0]), NP + 2.2, Z], [200, NP + 2.2, Z], ...backN], { speed: SPEED.walk });
-          const laneX = a.hook[0] + 2;
-          const approach = [...north, [200, NP, Z], [laneX, NP, Z], [laneX, 382.2, Z], ...(i % 2 === 0 ? [] : [[laneX, tp[1], Z]]), tp];
-          const go = tw(i) - walkTo([gz.inside, ...approach], SPEED.walk) - 0.05;
+          const laneX = a.hook[0] - 2;
+          const approach = [...north, [200, NP, Z], [laneX, NP, Z], [laneX, 382.6, Z], beside, tp];
+          const go = tw(i) - dt - walkTo([gz.inside, ...approach], SPEED.walk) - 0.05;
           if (s) {
             if (s.now() > go - 0.1) warn.push(`${key} carrier ${ci} late from holding ${(s.now() - go).toFixed(2)}`);
             s.hide(Math.max(go, s.now() + 0.05), gz.inside, 90);
@@ -633,20 +659,29 @@ export function buildMusaf(ctx, sim, spec) {
           s.walk(approach, { speed: SPEED.walk });
           setCrew(a, ci, s);
         } else {
-          s.walk([tp], { speed: SPEED.slow, props: KNR });
+          // the flayer is its first carrier: his knife laid by, the head taken up from the table, then to the hook for the leg
+          s.walk([[a.hook[0] + 0.9, a.hook[1] - 2.6, Z], a.table.knife], { speed: SPEED.slow, props: KNR });
+          lies('knife', a.table.knife, a.table.z, atTable(s, KNR, null), row0 + 12);
+          s.walk([a.table.head], { speed: SPEED.slow });
+          a.head.show[1] = atTable(s, null, [c.right, null]);
+          s.walk([[a.hook[0] - 0.6, a.hook[1] - 2.6, Z], beside, tp], { speed: SPEED.slow, pose: 'carry_walk', props: [c.right, null] });
         }
-        s.until(tw(i), { pose: 'stand', face: faceT, props: ci < 1 ? KNR : null });
-        s.act(0.08, { pose: 'bow', phase: [0, 0.45], face: faceT });
-        const props = [c.right, c.left];
-        s.act(0.08, { pose: 'bow', phase: [0.7, 1], face: faceT, props });
-        // off south to the row's line
-        s.walk([[tp[0], rowY, Z], rowAt(i)], { speed: SPEED.slow, pose: c.pose === 'carry' ? 'carry_walk' : 'carry_limbs_walk', props });
+        const had = ci < 1 ? [c.right, null] : null;
+        s.until(tw(i) - dt, { pose: had ? 'carry' : 'stand', heading: TAKE.h, props: had });
+        if (two) {
+          // the one part with the right hand, then the other with the left
+          s.once(REACH.slice(0, -1), { phase: [0, 0.55], heading: TAKE.h });
+          s.once(REACH.slice(0, -1), { phase: [0.55, 1], heading: TAKE.h, props: [c.right, null] });
+          s.walk([tp2], { speed: SPEED.slow, pose: 'carry_walk', props: [c.right, null] });
+        }
+        s.once(REACH, { phase: [0, 0.55], heading: TAKE.h, props: two ? [c.right, null] : had });
+        s.once(REACH, { phase: [0.55, 1], heading: TAKE.h, props });
+        // off south to the row, behind those who stand in it
+        s.walk([beside, [a.hook[0] - 2.4, rowY - 1.3, Z], [rowAt(i)[0], rowY - 1.3, Z], rowAt(i)], { speed: SPEED.slow, pose: PZ, props });
         takes.push(s);
       });
-      const rowEnd = tw(nf - 1) + 0.35;
+      const rowEnd = row0 + GAP * (nf - 1) + 0.35;
       t.rowEnd[key] = rowEnd;
-      // the hung carcass goes with its last part
-      a.dressed.show[1] = tw(nf - 1);
       // the file: head first, 0.02 min apart (≈ 1.3 m) to the ramp, up its east half, along the south and east walk
       const tTop = [];
       const file = flesh.map(([c, ci], i) => {
@@ -661,16 +696,16 @@ export function buildMusaf(ctx, sim, spec) {
       });
       if (onRamp) {
         // laid on the ramp before each man, a breath with all of them there, then taken up again, the highest first
-        const tl0 = file.map(({ s, props }) => { s.act(0.12, { pose: 'bow', phase: [0, 0.45], heading: 0, props }); const x = s.now(); s.act(0.1, { pose: 'bow', phase: [0.7, 1], heading: 0 }); return x; });
+        const tl0 = file.map(({ s, props }) => { s.once('reach_down', { phase: [0, 0.55], heading: 90, props }); const x = s.now(); s.once('reach_down', { phase: [0.55, 1], heading: 90 }); return x; });
         const all = Math.max(...tl0) + 0.5;
         t.lay = t.lay || {}; t.lay[key] = [Math.min(...tl0), all];
         file.forEach(({ s, props }, i) => {
-          const tp = all + 0.05 * i, y = layY(i) + 0.75;
-          s.until(tp, { pose: 'stand', heading: 0, sway: 4, seed: 0x7b48 + i });
-          s.act(0.1, { pose: 'bow', phase: [0, 0.45], heading: 0 });
+          s.until(all + 0.05 * i, { pose: 'stand', heading: 90, sway: 4, seed: 0x7b48 + i });
+          s.once('reach_down', { phase: [0, 0.55], heading: 90 });
           const names = props.filter(Boolean), tk = s.now();
-          names.forEach((nm, j) => items.push({ name: nm, show: [tl0[i], tk], keys: [{ t: tl0[i], X: R.east + (names.length > 1 ? (j ? 0.34 : -0.34) : 0), Y: y, Z: R.kevZ(y) + 0.07, h: 90 + jit(0x7b41, 10, key, i * 2 + j) }], part: [key, i] }));
-          s.act(0.1, { pose: 'bow', phase: [0.7, 1], heading: 0, props });
+          names.forEach((nm, j) => { const [X, y] = restOf(nm, s.cur, 90, 0, false, names.length > 1 ? (j ? -1 : 1) : 0).at;
+            items.push({ name: nm, show: [tl0[i], tk], keys: [{ t: tl0[i], X, Y: y, Z: R.kevZ(y) + 0.02, h: 90 + jit(0x7b41, 5, key, i * 2 + j) }], part: [key, i] }); });
+          s.once('reach_down', { phase: [0.55, 1], heading: 90, props });
         });
       }
       flesh.forEach(([c, ci], i) => {
@@ -700,28 +735,33 @@ export function buildMusaf(ctx, sim, spec) {
         }
         if (onRamp) {
           s.until(tToss0 - 0.3 + 0.07 * i, { pose: c.pose, face: [224, 321.5], props: [c.right, c.left], sway: 3, seed: 0x7b50 + i, zExact: true });
-          s.act(0.3, { pose: 'toss', phase: [0, 1], face: [224, 321.5], props: [c.right, c.left], zExact: true });
+          s.once('toss', { face: [224, 321.5], props: [c.right, c.left], zExact: true });
           throwers.push(s);
           tossAt.push(s.now());
-          s.act(0.08, { pose: 'stand', heading: 0, zExact: true });
-          s.walk(exitTop(jit(0x7b60, 0.3, key, i)), { speed: SPEED.walk });
-          s.walk(home(R.west + 1.6 + jit(0x7b61, 0.3, key, i)), { speed: SPEED.walk });
+          const left = leftIn(c);
+          s.act(0.08, { pose: 'stand', heading: 0, zExact: true, props: left });
+          s.walk(exitTop(jit(0x7b60, 0.3, key, i)), { speed: SPEED.walk, props: left });
+          s.walk(home(R.west + 1.6 + jit(0x7b61, 0.3, key, i)), { speed: SPEED.walk, props: left });
           return;
         }
-        s.act(0.12, { pose: 'bow', phase: [0, 0.45], heading: 90, props: [c.right, c.left], zExact: true });
+        s.once('reach_down', { phase: [0, 0.55], heading: 90, props: [c.right, c.left], zExact: true });
         const tl = s.now();
-        s.act(0.1, { pose: 'bow', phase: [0.7, 1], heading: 90, zExact: true });
+        s.once('reach_down', { phase: [0.55, 1], heading: 90, zExact: true });
         const names = [c.right, c.left].filter(Boolean);
         const tToss = tToss0 + 0.07 * i;
-        names.forEach((nm, j) => items.push({ name: nm, show: [tl, tToss - 0.12], keys: [{ t: tl, X: wk.E + 0.45, Y: slotY + (names.length > 1 ? (j ? -0.28 : 0.28) : 0), Z: ZT + 0.06, h: 0 + jit(0x7b40, 14, key, i * 2 + j) }], part: [key, i] }));
         s.until(tToss - 0.2, { pose: 'stand', heading: 90, sway: 4, seed: 0x7b50 + i, zExact: true });
-        s.act(0.08, { pose: 'bow', phase: [0.2, 0.6], heading: 90, props: [c.right, c.left], zExact: true });
-        s.act(0.3, { pose: 'toss', phase: [0, 1], face: [224, 321.5], props: [c.right, c.left], zExact: true });
+        s.once('reach_down', { phase: [0, 0.55], heading: 90, zExact: true });
+        const tk = s.now();
+        names.forEach((nm, j) => { const [X, Y] = restOf(nm, s.cur, 90, 0, false, names.length > 1 ? (j ? -1 : 1) : 0).at;
+          items.push({ name: nm, show: [tl, tk], keys: [{ t: tl, X, Y, Z: ZT + 0.02, h: 90 + jit(0x7b40, 5, key, i * 2 + j) }], part: [key, i] }); });
+        s.once('reach_down', { phase: [0.55, 1], heading: 90, props: [c.right, c.left], zExact: true });
+        s.once('toss', { face: [224, 321.5], props: [c.right, c.left], zExact: true });
         throwers.push(s);
         tossAt.push(s.now());
-        s.act(0.08, { pose: 'stand', heading: 0, zExact: true });
-        s.walk(exitTop(jit(0x7b60, 0.3, key, i)), { speed: SPEED.walk });
-        s.walk(home(R.west + 1.6 + jit(0x7b61, 0.3, key, i)), { speed: SPEED.walk });
+        const left = leftIn(c);
+        s.act(0.08, { pose: 'stand', heading: 0, zExact: true, props: left });
+        s.walk(exitTop(jit(0x7b60, 0.3, key, i)), { speed: SPEED.walk, props: left });
+        s.walk(home(R.west + 1.6 + jit(0x7b61, 0.3, key, i)), { speed: SPEED.walk, props: left });
       });
       t.toss[key] = [Math.min(...tossAt), Math.max(...tossAt)];
       return { nf, lastDown: Math.max(...takes.map((s) => s.now())) };
@@ -743,8 +783,9 @@ export function buildMusaf(ctx, sim, spec) {
       if (solo) solo.take(s, ['solet', null], 'carry', s.now());
       else {
         s.act(0.08, { pose: 'carry', heading: 270, props: ['solet', null], zExact: true });
-        s.act(0.32, { pose: 'toss', phase: [0, 1], heading: 270, props: ['solet', null], zExact: true });
+        s.once('toss', { heading: 270, props: ['solet', null], zExact: true });
         throwers.push(s);
+        s.left = leftIn({ right: 'solet' });
       }
       tFlourEnd = Math.max(tFlourEnd, s.now());
       s.act(0.08, { pose: 'stand', heading: 0, zExact: true, props: s.left || null });
@@ -771,12 +812,12 @@ export function buildMusaf(ctx, sim, spec) {
       if (last) {
         // as the tamid's ninth: laid on the lower half of the ramp, its west side (Tamid 4:3), then back in ⚙
         const y = R.halfY - 4.2;
-        const at = [(R.box.min[0] + R.mid) / 2 - 0.4, y, R.kevZ(y) + 0.07];
+        const px = (R.box.min[0] + R.mid) / 2 + 0.7, q = restOf('wine_jug', [px, y, 0], 270).at, at = [q[0], q[1], R.kevZ(q[1]) + 0.02];
         s.until(tUp, { pose: 'carry', heading: 0, props: ['wine_jug', null] });
-        s.walk([[at[0] + 1.1, R.foot + 0.4, R.kevZ(R.foot + 0.4)], [at[0] + 1.1, y, R.kevZ(y)]], { speed: SPEED.ramp, pose: 'carry_walk', props: ['wine_jug', null] });
-        s.act(0.14, { pose: 'bow', phase: [0, 0.42], heading: 270, props: ['wine_jug', null] });
+        s.walk([[px, R.foot + 0.4, R.kevZ(R.foot + 0.4)], [px, y, R.kevZ(y)]], { speed: SPEED.ramp, pose: 'carry_walk', props: ['wine_jug', null] });
+        s.once('reach_down', { phase: [0, 0.55], heading: 270, props: ['wine_jug', null] });
         const tl = s.now();
-        s.act(0.12, { pose: 'bow', phase: [0.7, 1], heading: 270 });
+        s.once('reach_down', { phase: [0.55, 1], heading: 270 });
         s.walk([[at[0] + 1.1, R.foot - 0.4, Z], ...home(at[0] + 1.1)], { speed: SPEED.walk });
         const item = { name: 'wine_jug', show: [tl, NaN], keys: [{ t: tl, X: at[0], Y: at[1], Z: at[2], h: 90 }], wine: true };
         items.push(item);
@@ -790,15 +831,17 @@ export function buildMusaf(ctx, sim, spec) {
       s.walk(upW, { speed: SPEED.ramp, pose: 'carry_walk', props: ['wine_jug', null] });
       if (solo) t.pour.push(solo.wine(s, tFlourEnd));
       else {
-        s.act(0.1, { pose: 'carry', heading: 225, props: ['wine_jug', null], zExact: true });
-        t.pour.push(s.now() + 0.1);
-        s.act(0.45, { pose: 'pour', phase: [0, 1], heading: 225, props: ['wine_jug', null], zExact: true });
-        s.act(0.1, { pose: 'stand', heading: 225, props: ['wine_jug', null], zExact: true });
+        s.act(0.1, { pose: 'carry', heading: 180, props: ['wine_jug', null], zExact: true });
+        t.pour.push(s.now() + 4 / 60);
+        // bent over the wine's cup (as the tamid's: g3/song.js bendAndPour) ⚙ seconds
+        [[2.2, 0, 0.3], [1.8, 0.3, 0.5], [1.4, 0.5, 0.62], [2, 0.62, 1]].forEach(([d, a0, b0], q) => s.act(d / 60, { pose: 'pour_low', phase: [a0, b0], heading: 180, zExact: true, ...(q ? {} : { props: [landing('wine_jug:wine/0.9>0', ...cup), null] }) }));
+        s.act(0.05, { pose: 'stand', heading: 180, props: ['wine_jug:none', null], zExact: true });
       }
+      const JUG = [solo ? 'wine_jug' : 'wine_jug:none', null];
       // back on his heels (Zevachim 6:3): the way he came, facing the altar ⚙ — walked
-      s.walk([...upW].reverse().slice(1), { speed: SPEED.ramp, props: ['wine_jug', null] });
+      s.walk([...upW].reverse().slice(1), { speed: SPEED.ramp, props: JUG });
       swFree = s.now() + 0.05;
-      s.walk([[R.west - 1.7, R.foot - 1.2, Z], ...home(R.west - 1.7)], { speed: SPEED.walk, props: ['wine_jug', null] });
+      s.walk([[R.west - 1.7, R.foot - 1.2, Z], ...home(R.west - 1.7)], { speed: SPEED.walk, props: JUG });
     });
     procs.push({ key, kind: a.kind, n, flesh: nf, flour: fl.length, wine: wn.length, row: t.row[key], rowEnd: t.rowEnd[key], top: t.top[key], toss: t.toss[key], eastFree, lay: t.lay?.[key] });
   }
@@ -808,32 +851,31 @@ export function buildMusaf(ctx, sim, spec) {
     const a = byKey.goat;
     const s = a.flayer0;
     const F = FLAY.goat;
-    {
-      const [n0, n1, n2] = HUNG.goat;
-      const at = [{ t: a.flay0, X: a.hook[0], Y: a.hook[1], Z: a.hook[2], h: 0 }];
-      items.push({ name: n0, show: [a.flay0, a.flay0 + 0.14 * F], keys: at });
-      items.push({ name: n1, show: [a.flay0 + 0.14 * F, a.flay0 + 0.72 * F], keys: at });
-      a.dressed = { name: n2, show: [a.flay0 + 0.72 * F, NaN], keys: at };
-      items.push(a.dressed);
-    }
-    for (let q = 0; q < 5; q++) {
-      s.until(a.flay0 + F * (0.12 + 0.17 * q), { pose: 'flay', heading: 36, props: KNR });
-      s.act(0.16, { pose: 'flay', heading: 36 + (q % 2 ? -12 : 10), props: KNR });
-    }
+    items.push(...hungItems('goat', a.hook, { hang: a.flay0, head: a.flay0 + 0.3 * F, hide: a.flay0 + 0.72 * F, lleg: NaN }));
+    a.dressed = items[items.length - 1];
+    flayed(s, a, F, a.flay0 + F * 0.8);
+    a.head.show[1] = Number.isFinite(until) ? until : s.now() + 8;
     // the fats up after the olot's limbs (Zevachim 10:2), by the same way; the meat stays on the hook to be eaten
-    const pts = [[a.hook[0] + 1.0, a.hook[1] - 2.2, Z], [a.hook[0] + 1.0, 377.6, Z], [P.apronX, 377.6, Z], ...toRamp(377.6).slice(1), rampFootE(), ...upEast(R.east), [wk.E, wk.S, ZT], [wk.E - 0.2, 320.5, ZT]];
+    const pts = [[a.hook[0] + 1.0, a.hook[1] - 2.6, Z], [a.hook[0] + 1.0, 377.6, Z], [P.apronX, 377.6, Z], ...toRamp(377.6).slice(1), rampFootE(), ...upEast(R.east), [wk.E, wk.S, ZT], [wk.E - 0.2, 320.5, ZT]];
     const go = Math.max(eastFree, s.now() + 0.3);
     const tAt = go + walkMin(s.cur, pts, SPEED.carry);
-    s.until(go - 0.25, { pose: 'flay', heading: 36, props: KNR });
-    s.act(0.1, { pose: 'bow', phase: [0, 0.45], heading: 36 });
-    s.act(0.1, { pose: 'bow', phase: [0.7, 1], heading: 36, props: ['eimurim_goat', null] });
+    // its fats drawn out and laid in their basin on the table, his knife beside them, until then ⚙
+    s.until(s.now() + 0.6, { pose: 'flay', heading: AT_FLAY.h, props: KNR });
+    s.walk([[a.hook[0] + 0.9, a.hook[1] - 2.6, Z], a.table.knife], { speed: SPEED.slow, props: KNR });
+    const uK = atTable(s, KNR, null), EI = ['eimurim_goat', null];
+    lies('knife', a.table.knife, a.table.z, uK, Number.isFinite(until) ? until : uK + 20);
+    s.walk([[a.hook[0] + 0.9, a.hook[1] - 2.6, Z], a.hookStand], { speed: SPEED.slow });
+    s.once('reach_table_limb', { phase: [0, 0.55], heading: AT_FLAY.h });
+    s.once('reach_table_limb', { phase: [0.55, 1], heading: AT_FLAY.h, props: EI });
+    s.until(go, { pose: 'carry', heading: 180, props: EI, sway: 4, seed: 0x7a91 });
     s.walkBy(tAt, pts, { pose: 'carry_walk', props: ['eimurim_goat', null], zExact: false });
     if (solo) t.goatFats = solo.take(s, ['eimurim_goat', null], 'carry', s.now());
     else {
       s.act(0.1, { pose: 'carry', heading: 270, props: ['eimurim_goat', null], zExact: true });
-      t.goatFats = s.now() + 0.15;
-      s.act(0.32, { pose: 'toss', phase: [0, 1], heading: 270, props: ['eimurim_goat', null], zExact: true });
+      s.once('toss', { heading: 270, props: ['eimurim_goat', null], zExact: true });
+      t.goatFats = s.thrown[s.thrown.length - 1].t;
       throwers.push(s);
+      s.left = leftIn({ right: 'eimurim_goat' });
     }
     s.act(0.08, { pose: 'stand', heading: 0, zExact: true, props: s.left || null });
     s.walk(exitTop(0), { speed: SPEED.walk, props: s.left || null });
