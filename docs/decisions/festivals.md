@@ -529,6 +529,8 @@ nights, `four-kinds.js` the lulav in the crowds' hands), `src/people/sukkot.js` 
 | Children | put down their lulavim and eat their etrogim | Sukkah 4:7 | — |
 | Lamps | sixteen young kohanim, one to a ladder, with jars of 30 log; then the wicks lit with torches | Sukkah 5:2–3; 52b | four lampstands and their places; the form of the stand; four men with burning torches from whom the others light; a fifth by the wick makers |
 | Dance | elders with torches; eight torches thrown by one of them for a minute, one minute in and then every three | Sukkah 5:4; 53a; Rambam Lulav 8:14 | the figures of the dance; how often |
+| The people | the men stand in rows round an open floor and only watch; the women above in a full row at the parapet, seen from the waist up | Rambam Lulav 8:14 ("all the people, men and women, come to see and to hear"); Sukkah 51b–52a; Middot 2:5 | the rows; open to the west and the east; a step of two tefachim along the parapet, ten tefachim of it left |
+| Levites | four rows on the fifteen steps: lyres, harps, singers, cymbals, flutes, two trumpets; they stay till the two priests have come down between them at cockcrow | Sukkah 5:4 ("instruments without number, on the fifteen steps") | the rows, how many of each, the open way in the middle |
 | Cockcrow | three blasts at the gate, on the tenth step and in the court, on to the east, the turn to the west | Sukkah 5:4 | "tenth step" counted from the top (undecided, 53b); two more stops on the way |
 
 Not staged: the drawing at the Shiloach and the way up (outside the walls); beating palm branches on the ground (Rabbi
@@ -544,7 +546,10 @@ state a `hold` on the festival (`maamadLulav`), so no second crowd stands in the
 the lulav and the etrog lie beside each man, clear of him when he falls on his face.
 The willows of the west side stand before the first man of the north side begins, at the same second with few men or many: a tour's
 stop stands by the north-west corner and sees him from his side. A torch in the air (`torch_thrown`) burns larger than one in a hand,
-or eight of them do not read as fire at night. Tour stops: check with `tourcheck.mjs --world`, find places with `viewfind.mjs`.
+or eight of them do not read as fire at night. The north file sends its first
+man to the far end, so the last sets his down beside the visitor. The night's onlookers are crowds at given places (`standing`), the front
+rows first, so a short budget thins the back; `coarse: 0.5` draws them at the next level of detail sooner. Medium, triangles of the frame
+against the thin court of before (960×540, seven views): see the numbers below. Tour stops: check with `tourcheck.mjs --world`, find places with `viewfind.mjs`.
 
 ## Rosh Hashana and Yom Kippur: what is built (g9)
 

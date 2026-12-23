@@ -117,9 +117,12 @@ function planWillow(k, ev, S, rounds) {
     S0.act(d * 0.7, { pose: 'branch_set', phase: [0, 0.7], heading: st.h, props: [name, null] }).act(d * 0.3, { pose: 'branch_set', phase: [0.7, 1], heading: st.h, props: null });
     T.props.push({ name, show: [t + d * 0.7, S.until], keys: [{ t: t + d * 0.7, X: a[0], Y: a[1], Z: a[2], h: st.h }] });
   };
-  const file = [...W.map((st) => ({ st, w: true })).reverse(), ...N.map((st) => ({ st }))].sort((a, b) => (b.w ? 1 : 0) - (a.w ? 1 : 0));
-  file.forEach(({ st, w }, i) => { // (the north side begins when the west side stands, at the same moment with few men or many)
-    const M = Script.from(e + 0.1 + sec(w ? 2.6 * i : 34 + 2.6 * (i - W.length)), GATE, 200, 'willow').exact(), pr = [carry(st, i), null], o = { pose: 'branch_walk', props: pr, speed: 0.95 };
+  const file = [...W.map((st) => ({ st, w: true })).reverse(), ...N.map((st) => ({ st })).reverse()].sort((a, b) => (b.w ? 1 : 0) - (a.w ? 1 : 0));
+  // the north side begins when the west side stands: the first man goes to the far end, the last to the near one, a little
+  // after the rest; at the same moments with few men or many
+  const north = (j) => 34 + (2.6 * 11 * j) / (N.length - 1) + (j === N.length - 1 ? 4 : 0);
+  file.forEach(({ st, w }, i) => {
+    const M = Script.from(e + 0.1 + sec(w ? 2.6 * i : north(i - W.length)), GATE, 200, 'willow').exact(), pr = [carry(st, i), null], o = { pose: 'branch_walk', props: pr, speed: 0.95 };
     if (w) M.walk([...way, [199.7, 341.2, AZ], [199.7, st.at[1], AZ]], o); else M.walk([...way, [201.2, 341.2, AZ], [st.at[0], 341.2, AZ]], o);
     M.act(sec(1.1), { pose: 'branch_hold', heading: st.h, props: pr });
     M.walk([[st.at[0], st.at[1], AZ]], { ...o, speed: 0.6 });

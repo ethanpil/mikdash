@@ -846,6 +846,8 @@ export class Crowd {
       this.morph.set(makeMorph(R, animal), i * 2);
       this.pointH[i] = p.h ?? NaN;
     }
+    /** < 1: its people are drawn as if they were that much smaller on the screen (onlookers: a coarser figure sooner) */
+    this.coarse = opts.coarse ?? 1;
     this.visible = true;
     this.prop = opts.prop && PROPS[opts.prop] ? { name: opts.prop, side: 'r' } : null;
     this.prop2 = opts.prop2 && PROPS[opts.prop2] ? { name: opts.prop2, side: 'l' } : null;   // in every left hand (the etrog beside the lulav)
@@ -1595,7 +1597,7 @@ export class PeopleSystem {
         continue;
       }
       // LOD by projected height (LOD3 beyond the budget or when tiny)
-      const px = (arch.size * focal) / Math.max(0.1, dist);
+      const px = (arch.size * focal * (crowd ? owner.coarse : 1)) / Math.max(0.1, dist);
       let lod;
       if (k >= budget || px < lod3px) lod = 3;
       // (gate-people: an animal is a hero within ANIMAL_LOD0_M — 12.5 m on high, 6 m on low — so the offering view
@@ -2015,7 +2017,7 @@ function flameOf(c, i) {
 function showProp(pr, lod, alpha, near, actorV) {
   if (!pr || !(near > 0.5)) return false;
   const big = PROPS[pr.name]?.big;
-  return lod < 2 || (big && lod < 3) || (big && alpha > 0.5) || (lod === 2 && actorV && HELD_VESSELS.has(pr.name));
+  return lod < 2 || (big && lod < 3) || (big && alpha > 0.5) || (lod === 2 && (actorV || pr.name === 'kinnor') && HELD_VESSELS.has(pr.name));
 }
 
 function isShown(o) {

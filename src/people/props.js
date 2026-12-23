@@ -2885,7 +2885,7 @@ for (const [k, g] of Object.entries(POUR)) {
 // sudar too — the segan's waved cloth is a signal seen across the court (Tamid 7:3: Ben Arza and the Levites act on it)
 export const HELD_VESSELS = new Set(['mizrak_gold', 'mizrak_silver', 'machtah_silver', 'machtah_gold', 'machtah_gold_yk', 'kaf', 'kaf_covered',
   'bazach', 'kuz', 'teni', 'flask', 'bowl', 'cup_gold', 'wine_jug', 'oil_flask', 'solet', 'chavitin', 'entrails_bazach', 'machavat', 'marcheshet',
-  'sudar', 'eimurim', 'eimurim_goat', 'measure', 'clay_pot']);
+  'sudar', 'kinnor', 'cymbal', 'chalil', 'trumpet', 'eimurim', 'eimurim_goat', 'measure', 'clay_pot']);
 
 // props that can stand on the palms in a two-handed carry
 for (const k of ['solet', 'chavitin', 'salt', 'wine_jug', 'marcheshet', 'machavat', 'entrails_bazach', 'cup_gold', 'kaf_covered']) VESSELS.add(k);
