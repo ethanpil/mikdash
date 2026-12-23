@@ -43,10 +43,10 @@ const north = (i) => [237.6 + (i % 5) * 1.3, 391 - (i % 2), Z], VIA = [240, 346,
 const PIPE_HALF = 0.21;                          // m: from the pipe's middle to its mouth
 const DN = 0.045, UP = 0.035, BEND = 0.55;
 /** bends to a thing on the floor before him → the minute it changes places */
-function bend(s, h, before, after) {
-  s.act(DN, { pose: 'reach_down', phase: [0, BEND], heading: h, ...(before ? { props: [before, null] } : {}) });
+function bend(s, h, before, after, pose = 'reach_down') {
+  s.act(DN, { pose, phase: [0, BEND], heading: h, ...(before ? { props: [before, null] } : {}) });
   const t = s.now();
-  s.act(UP, { pose: 'reach_down', phase: [BEND, 1], heading: h, ...(after ? { props: [after, null] } : {}) });
+  s.act(UP, { pose, phase: [BEND, 1], heading: h, ...(after ? { props: [after, null] } : {}) });
   return t;
 }
 /** the sieves, each finer than the last: four piles, and four for those that are done with ⚙ */
@@ -85,6 +85,7 @@ function planPrepared(e) {
     const s = w(e - 0.4 + i * 0.05, north(i)).walkAt(T.beat[0] - 0.14 + i * 0.05, [[VIA[0] - i, VIA[1], Z], B.p], { speed: 0.95, wait: { pose: 'stand', heading: 180, sway: 6, seed: i } });
     // his reeds lie by him before and after
     const hr = B.h + 100, rd = restOf('reeds', B.p, hr, Z);
+    s.act(0.05, { pose: 'stand', heading: hr });
     const t0 = bend(s, hr, null, 'reeds');
     s.once('kneel', { phase: [0, 0.35], heading: B.h, props: ['reeds', null] });
     kneel(s, T.beat[1] + i * 0.05, B.h, 'beat', 0.75, T.beat[0] + i * 0.009, ['reeds', null]);
@@ -128,7 +129,7 @@ function planPrepared(e) {
   F.once('pour_out', { heading: 350, props: [landing('mizrak_silver:barley/0.90>0', ...fillAt), null] });
   const mouth = ahead(PIPE_MAN.p, PIPE_MAN.h, -PIPE.z, PIPE.x - 0.36 - PIPE_HALF, Z), low = ahead(mouth, 352, -0.47, -0.11, Z);
   F.until(T.fire[1] - 0.3, { pose: 'stand', heading: 340, sway: 4, seed: 6, props: [B0, null] });
-  F.walkAt(T.fire[1], [low], { speed: 0.6, pose: 'carry_walk', props: [B0, null] });
+  F.walkAt(T.fire[1], [low], { speed: 0.6, pose: 'carry_walk', props: [B0, null], wait: { pose: 'stand', heading: 340, props: [B0, null] } });
   F.act(0.3, { pose: 'receive', phase: [0, 1], heading: 352, props: [landing('mizrak_silver:barley/0>0.90', mouth[0], mouth[1], Z + PIPE.y / 0.48), null] });
   const pour = ahead(FLOOR, 285, -0.8, 0, Z);
   F.walk([[low[0] - 1.6, low[1] - 0.6, Z], pour], { speed: 0.9, pose: 'carry_walk', props: [full(0.9), null] });
@@ -136,7 +137,7 @@ function planPrepared(e) {
   F.once('pour_out', { heading: 285, props: [landing('mizrak_silver:barley/0.90>0', FLOOR[0], FLOOR[1], Z), null] });
   grain('barley_spread', FLOOR, 20, out + clipMin('pour_out') * 0.4, 0.12, T.wind[1], 0.5);
   F.until(T.wind[1] + 0.45, { pose: 'stand', heading: 300, sway: 8, seed: 5, props: [B0, null] });
-  F.walkAt(T.wind[1] + 0.62, [standFor('mizrak_silver', FLOOR, 285, Z)], { speed: 0.6, pose: 'carry_walk', props: [B0, null] });
+  F.walkAt(T.wind[1] + 0.62, [standFor('mizrak_silver', FLOOR, 285, Z)], { speed: 0.6, pose: 'carry_walk', props: [B0, null], wait: { pose: 'stand', heading: 290, props: [B0, null] } });
   grain('barley_heap', FLOOR, 20, T.wind[1] + 0.1, 0.4, bend(F, 285, B0, full(0.9)) - 0.02, 0.03);
   const byMill = ahead(MILL_AT, 340, -0.72, 0, Z);
   F.walkAt(T.mill[0] - 0.05, [[238.4, 329.6, Z], byMill], { speed: 0.8, pose: 'carry_walk', props: [full(0.9), null], wait: { pose: 'stand', heading: 340, props: [full(0.9), null] } });
@@ -154,14 +155,15 @@ function planPrepared(e) {
   SIFT.forEach((q, i) => still('omer_vessel:none', T.mill[0] - 0.4, T.mill[0] + 1.2 + i * 1.4 + 3.2, q.bowl));
   for (let k = 0; k < SIEVES; k++) {
     const i = k % 3, s = men[i], q = SIFT[i], a = T.mill[0] + 0.9 + k * 1.37, up = pile(SIEVES - 1 - k, YES), dn = pile(k, DONE), N = ['sieve:none', null], M = ['sieve:meal/0.5', null];
-    const t0 = (s.walkAt(a, [standFor('sieve', up, 0, Z)], { speed: 0.9, wait: { pose: 'stand', face: MILL_AT, sway: 6, seed: i } }), bend(s, 0, null, N[0]));
+    const t0 = (s.walkAt(a, [standFor('sieve', up, 0, Z)], { speed: 0.9, wait: { pose: 'stand', face: MILL_AT, sway: 6, seed: i } }), s.act(0.035, { pose: 'stand', heading: 0 }), bend(s, 0, null, N[0]));
     s.walk([atMill], { speed: 0.9, pose: 'carry_walk', props: N });
-    bend(s, 90, N[0], M[0]);
+    bend(s, 90, N[0], M[0], 'reach_down_10');      // (under the stone's lip, over its base)
     s.walk([q.p], { speed: 0.9, pose: 'carry_walk', props: M });
     s.once('kneel', { phase: [0, 0.35], heading: q.h, props: M });
     const g = s.now(), end = Math.min(a + 3.35, T.mill[1] + 0.3);
     for (let c = 0; c < 6; c++) kneel(s, g + ((end - g) * (c + 1)) / 6, q.h, 'sift', 0.7, g, [`sieve:meal/${(0.5 - 0.09 * c).toFixed(2)}`, null]);
     s.walk([standFor('sieve', dn, 180, Z)], { speed: 0.9, pose: 'carry_walk', props: N });
+    s.act(0.03, { pose: 'stand', heading: 180, props: N });
     const t1 = bend(s, 180, N[0], null);
     still('sieve:none', e - 0.5, t0, up, k * 40); still('sieve:none', t1, e + 60, dn, k * 40);
     given[i]++;

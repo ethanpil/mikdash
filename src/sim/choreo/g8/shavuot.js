@@ -95,11 +95,14 @@ function planLoaves(e) {
   });
   // the breast and the thigh, brought from the north
   const parts = [0, 1].map((i) => {
-    const at = [WAVE_AT[0] - 1.5 + i * 3.4, WAVE_AT[1] + 2.6 - i * 0.6, Z], PR = { props: [i ? 'limb' : 'limb_chazeh', null] };
+    const at = [WAVE_AT[0] - 1.5 + i * 3.4, WAVE_AT[1] + 3 - i * 0.6, Z], lay = [WAVE_AT[0] + [-0.95, 0.4][i], WAVE_AT[1] + [1.5, 1.2][i], Z];
+    const PR = { props: [i ? 'limb' : 'limb_chazeh', null] }, F = { face: WAVE_AT }, on = T.w2 - 0.16 + i * 0.08, off = T.w3 + 0.2;
     const B = S16(T.w2 - 1.1 + i * 0.1, [238.6, 372 + i * 2, Z], 180, 'parts').walk([[238.4 + i * 0.5, 346, Z], at], { speed: 0.95, pose: 'carry_walk', ...PR });
-    B.until(T.w2 - 0.16 + i * 0.08, { pose: 'carry', face: WAVE_AT, ...PR });
-    B.until(T.w3 + 0.2, { pose: 'stand', face: WAVE_AT });
-    B.until(T.off2 + 0.4, { pose: 'carry', face: WAVE_AT, ...PR });
+    const lays = (t, p, q) => { B.until(t - DN, { pose: p === PR ? 'carry' : 'stand', ...F, ...p }); B.act(DN, { pose: 'reach_table', phase: [0, BEND], ...F, ...p }); B.act(UP, { pose: 'reach_table', phase: [BEND, 1], ...F, ...q }); };
+    // each steps up to lay it on the bread, steps back, and comes to take it off again
+    B.walkAt(on - 0.09, [lay], { speed: 0.5, pose: 'carry_walk', ...PR, wait: { pose: 'carry', ...F, ...PR } }); lays(on, PR, {});
+    B.walk([at], { speed: 0.4 }); B.walkAt(off - 0.09, [lay], { speed: 0.5, wait: { pose: 'stand', ...F, sway: 5, seed: 40 + i } }); lays(off, {}, PR);
+    B.walk([at], { speed: 0.5, pose: 'carry_walk', ...PR }); B.until(T.off2 + 0.4, { pose: 'carry', ...F, ...PR });
     B.walk([[238.8 + i * 0.5, 346, Z], [238.6, 372, Z]], { speed: 0.95, pose: 'carry_walk', ...PR });
     return B;
   });
