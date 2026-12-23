@@ -1374,7 +1374,7 @@ export const SERVICE_CLIPS = {
 //               and the bowls; receiving and carrying are the right hand's: Zevachim 2:1, Rambam Bi'at HaMikdash 5:18)
 //   hold_jug    a jug by its handle, upright, before the hip
 //   hold_pan    a coal-pan by its handle, level, its pan ahead of him
-//   hold_tool   keys, a cage by its ring: a quiet fist at the side
+//   hold_tool   keys: a quiet fist at the side
 //   hold_blade  a knife or razor low before the hip, its point ahead and down
 //   hold_up     a trumpet (its bell down along the thigh), a pipe, a taper, a cloth: the fist before the waist, thumb up
 //   hold_over   a fork or shovel over the shoulder, its head up behind him
@@ -2354,6 +2354,8 @@ export const SHOVEL_GO = [1.5, -0.18, 1.33];
 export const LOAD_AT = 0.54;
 
 export const SERVICE_ANY = new Set(['sit_floor', 'warm', 'eat', 'reach_down', 'reach_table']);
+// … and for one rig besides: the women's coins at the chests, the cages of birds the mothers bring
+export const SERVICE_ALSO = { woman: new Set(['hold_palm', 'hold_palm_walk', 'drop_coins', 'reach_down_10', 'change_hands']) };
 export { handQ, fist };
 /** what festival-clips.js builds its poses from */
 export const CLIP_KIT = { stance, armHang, fist, openHand, walkBody, breathe, glance, keyKneel, palmUp, feetCycle, keySitFloor };

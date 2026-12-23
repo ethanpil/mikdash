@@ -172,7 +172,7 @@ function planPrepared(e) {
   for (let i = 0; i < 3; i++) home(men[i], i);
   // two with torches: the work is by night. One of them lights the fire
   const FIRE = T.fire[0] - 1.4, TC = { props: ['torch', null] };
-  const torch = [[233.9, 335.4, 120], [243.4, 324.2, 300]].map(([x, y, h], i) => {
+  const torch = [[233.9, 335.4, 120], [242.9, 324.2, 300]].map(([x, y, h], i) => {
     const s = w(e - 14.4 + i * 0.1, north(i)).walk([VIA, [x, y, Z]], { speed: 0.9, pose: 'torch_walk', ...TC });
     if (i) {
       s.walkAt(FIRE - 0.05, [ahead(PIPE_AT, 300, -0.75, 0, Z)], { speed: 0.6, pose: 'torch_walk', ...TC, wait: { pose: 'torch', heading: h, sway: 5, seed: i, ...TC } });

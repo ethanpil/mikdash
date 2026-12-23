@@ -2997,11 +2997,11 @@ for (const [poses, names] of [
   [{ ...held('hold_blade'), carry: 'hold_blade', carry_walk: 'hold_blade_walk' }, ['knife', 'knife_flay', 'razor']],
   [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'shofar_gold', 'taper', 'taper_out', 'reed_pen', 'sudar', 'cymbal', 'lot']],
   [held('hold_over'), ['magrefah', 'fork', 'flesh_fork']],
-  [held('hold_tool'), ['keys', 'migbaat', 'bird_cage', 'bird_cage_pigeons']],
+  [held('hold_tool'), ['keys', 'migbaat']],
   [held('hold_palm'), ['salt', 'coins', 'seal', 'bread_piece', 'matzah_piece', 'loaf_piece', 'wipe_cloth', 'palm_oil', 'palm_blood']],
   [held('torch'), ['torch', 'torch_out']],
   [held('carry_limb'), ['dove_held', 'measure']],
-  [held('carry'), ['scroll', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'copper_pot', 'copper_pot_sooty', 'lamb_carcass', 'lamb_dead', 'sal_matzot']],
+  [held('carry'), ['bird_cage', 'bird_cage_pigeons', 'scroll', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'copper_pot', 'copper_pot_sooty', 'lamb_carcass', 'lamb_dead', 'sal_matzot']],
   [held('carry_shoulder'), ['log', 'hide', 'hide_goat']],
   // … and set down on its own underside, not into the floor
   [{ reach_down: 'reach_down_6' }, ['copper_pot', 'copper_pot_dull', 'copper_pot_sooty', 'clay_pot', 'kuz', 'flask', 'basket']],
