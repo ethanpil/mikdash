@@ -603,7 +603,7 @@ function scriptAnimal(P, job, lane) {
   // leaner east of it facing west, both hands between the horns)
   let t = tArriveEnd;
   const aSemi = [L.ring[0] + 1.15, L.ring[1], 16];
-  const headX = aSemi[0] - (sp === 'ram' ? 0.66 : sp === 'goat' || sp === 'she_goat' ? 0.6 : 0.55) / AM;
+  const headX = aSemi[0] - HEAD_AT[sp] / AM;
   const oSemi = [headX + 0.384 / AM, L.ring[1] + 0.32 / AM, 16];
   A.step(aSemi, { pose: 'walk_led', speed: 0.7, lead: 'O' });
   owner.step(oSemi, { pose: 'walk', speed: 0.7 });
@@ -613,7 +613,8 @@ function scriptAnimal(P, job, lane) {
   if (semi) {
     const dS = minutes(type, 'semichah', r, [1, 3]);
     A.hold(t + dS, { pose: 'stand_halter', h: 270 });
-    owner.hold(t + dS, { pose: sp === 'bull' ? 'semichah_high' : 'semichah', h: 230 });
+    if (owner.t < t) owner.hold(t, { pose: 'stand', h: 250 });
+    owner.hold(t + dS, { pose: leanOn(sp), h: 230 });
     const words = T.semichah.words;
     B.cues.push({ t: t + 0.35, kind: 'caption', key: 'semichah', pos: L.ring, range: 26,
       text: words === 'viduy'
@@ -1035,16 +1036,16 @@ function scriptAnimal(P, job, lane) {
       k.hold(tUp, { pose: 'carry', h: 270, prop: 'wine_jug' });
       const up = wineRoute(G, k.p, i);
       k.walkRoute(up, { speed: SPEED.carry, pose: 'carry_walk', prop: 'wine_jug' });
-      k.holdFor(0.16, { pose: 'pour', ph: one(0.02, 0.15), h: G.S.cups.heading ?? 180, prop: 'wine_jug' });
+      k.holdFor(clipMin('pour_low') + 0.02, { pose: 'pour_low', ph: one(), h: G.S.pour[i].h, prop: landing('wine_jug:wine/0.9>0', ...G.S.wineCup) });
       tEnd = Math.max(tEnd, k.t);
       return up;
     });
     for (let i = N2.length - 1; i >= 0; i--) {
       const k = N2[i];
-      k.hold(Math.max(k.t, tOff + 0.08), { pose: 'stand', h: G.S.cups.heading ?? 180, prop: 'wine_jug' });
+      k.hold(Math.max(k.t, tOff + 0.08), { pose: 'stand', h: G.S.pour[i].h, prop: 'wine_jug:none' });
       tOff = k.t;
-      k.walkRoute(reverseRoute(ups[i]), { speed: SPEED.kohen, prop: 'wine_jug' });
-      k.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'K_FW', prop: 'wine_jug' });
+      k.walkRoute(reverseRoute(ups[i]), { speed: SPEED.kohen, prop: 'wine_jug:none' });
+      k.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'K_FW', prop: 'wine_jug:none' });
     }
     B.cues.push({ t: tEnd - 0.12, kind: 'caption', key: 'nesachim', pos: G.S.cups.pos, range: 30,
       text: { en: `The wine of its libation — ${ns.wine} log — poured into the silver cup at the south-west horn (Menachot 9:6; Zevachim 6:2)`, he: 'נִסּוּךְ הַיַּיִן' } });
@@ -1108,6 +1109,9 @@ const REACH_LOW = clipMin('reach_low');
 /** where one stands to set down what the kohanim will eat, the meat (0), a bird's cage (1), a vessel of meal (2), each lane
  *  its own place beside the others' ⚙ */
 const dropAt = (S, what, lane) => { const D = S.drop, a = (D.heading * Math.PI) / 180, u = 1.2 * (2 * what + (lane % 2)); return { heading: D.heading, pos: [D.pos[0] + Math.cos(a) * u, D.pos[1] - Math.sin(a) * u, D.pos[2]] }; };
+/** how far ahead of its own place the crown of the beast's head is as it stands (m, measured: people/animal-clips.js) */
+export const HEAD_AT = { lamb: 0.5, ewe: 0.5, ram: 0.68, goat: 0.51, she_goat: 0.51, bull: 1.05 };
+export const leanOn = (sp) => (sp === 'bull' ? 'semichah_high' : sp === 'ram' ? 'semichah_ram' : /goat/.test(sp) ? 'semichah_goat' : 'semichah');
 function setDown(B, tr, name, D, lane, kind = 'lie') {
   const at = restOf(name, tr.p, D.heading), t = reach(tr, D.heading, [name, null], null, 'reach_down');
   B.props.push({ kind, lane, name, n: kind === 'lie' ? 9 : 0, t0: t, t1: t + 10, at: at.at, h: at.h });
@@ -1124,12 +1128,11 @@ function sovevBack(G) {
 }
 /** the wine: from the silver table up the WEST half of the kevesh straight to the cups at the SW horn (Zevachim 6:3) */
 function wineRoute(G, from, i) {
-  const c = G.S.cups.pos;
   // (round the kevesh's south-west corner (X 209, Y 275.5) from the waiting places west of it, not across it — qa-r2
   // floors: the straight leg went through the ramp)
   const kb = G.kevesh || { min: [209, 275.5] };
   const pts = [from, [kb.min[0] - 0.7, kb.min[1] - 0.5, 16], [G.N.K_FW.X - 0.5, G.N.K_FW.Y, 16], [211.0 + i * 0.8, 283.5, G.kevZ(283.5)], [211.0 + i * 0.8, 305.5, G.kevZ(305.5)],
-    [210.5, 307.4, 25], [c[0] + 0.4 + i * 0.9, c[1] + 0.2, 25]];
+    [210.5, 307.4, 25], G.S.pour[i].pos];
   const path = new SitePath(pts);
   return { path, near: Uint8Array.from([0, 0, 0, 0, 1, 1, 1]), length: path.length };
 }

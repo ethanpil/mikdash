@@ -403,7 +403,7 @@ export function buildService(C, T, K) {
   B3.walk([[198.8, 343.6, Z], [194, 353, Z]]); B3.until(B3.now() + 0.3, { pose: 'stand' });
   const ga = GOATS.away, kG = [ga[0] - 1.25 + 0.8, ga[1] + 0.67, Z];
   K.walk([...go('AN', 'N1'), [231, 343.8, Z], [236.6, 349.4, Z], [238.4, 349, Z], kG], { speed: WALK });
-  confess(kG, 230, 'semichah', t8 + 1, TEXT.goat);
+  confess(kG, 230, 'semichah_goat', t8 + 1, TEXT.goat);
   C.prost.splice(-2, 2, t8 + 3, t8 + 3.9);
   K.walk([[237.4, 349, Z], [236.4, 347, Z]], { speed: 0.8 });
   // handed to the man who was made ready the day before

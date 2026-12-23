@@ -371,6 +371,24 @@ function _aux(r, n) {
 
 // ------------------------------------------------------------------------------------------- the clips
 // frames = baked samples; loop; rate = natural cycles/second when auto-advanced; grip = prop attachment class
+/** both hands on the head, between the horns (Yoma 36a; Rambam MK 3:14), the crown of it `y` m over the floor, half a metre
+ *  before him: a lamb's, a goat's, a ram's; the lower the head, the deeper he bends. One hand behind the other along the head, which
+ *  points 40° to his right (he faces 230, the beast west) */
+function semichahOn(y) {
+  const b = Math.min(1, Math.max(0, (1.12 - y) / 0.46));
+  return {
+    frames: 16, loop: true, rate: 0.25,
+    fn(P, r, ph) {
+      const d = r.dims, k = d.H / 1.67, press = 0.5 + 0.5 * sin(ph * TAU);
+      stance(P, r, { dy: -0.04 * k * b, pz: 0.08 * k * b, pp: -14 * b, lean: -6 - 14 * b - 2 * press, chest: -4 - 6 * b, head: -6 - 8 * b, lz: -0.06, rz: 0.1 });
+      for (const [s, sg] of [['r', 1], ['l', -1]]) {
+        const h = palmDown(s);
+        openHand(P, s, V(sg * 0.032 * k, y - 0.01 * press + (sg > 0 ? 0 : 0.012), (-0.5 - sg * 0.038) * k), h.thumb, h.fingers, { curl: 14, icurl: 8, thumb: 6, elbow: [0.8, -0.6, 0.4] });
+      }
+      breathe(P, ph, 1.4);
+    },
+  };
+}
 export const HUMAN_CLIPS = {
   // lifelike-people: two of the old 8 s sway-and-breath cycles per loop, and once a loop a glance (glance())
   stand: {
@@ -737,19 +755,7 @@ function leadArm(P, r, back) {
 }
 
 export const OFFERING_CLIPS = {
-  semichah: {
-    frames: 16, loop: true, rate: 0.25,
-    fn(P, r, ph) {
-      const d = r.dims, k = d.H / 1.67;
-      const press = 0.5 + 0.5 * sin(ph * TAU);
-      stance(P, r, { dy: -0.04 * k, pz: 0.08 * k, pp: -14, lean: -20 - 2 * press, chest: -10, head: -14, lz: -0.06, rz: 0.1 });
-      for (const [s, sg] of [['r', 1], ['l', -1]]) {
-        const h = palmDown(s);
-        openHand(P, s, V(sg * 0.05 * k, 0.66 - 0.01 * press, -0.5 * k), h.thumb, h.fingers, { curl: 14, icurl: 8, thumb: 6, elbow: [0.8, -0.6, 0.4] });
-      }
-      breathe(P, ph, 1.4);
-    },
-  },
+  semichah: semichahOn(0.775), semichah_goat: semichahOn(0.875), semichah_ram: semichahOn(0.905),
   semichah_high: { // on a bull's head
     frames: 16, loop: true, rate: 0.25,
     fn(P, r, ph) {
@@ -1551,9 +1557,11 @@ Object.assign(SERVICE_CLIPS, {
 });
 // ---- a thing set down or taken up. The phases are the bow's (down by 0.4, there until 0.7, up again), so a script changes
 // hands at 0.4–0.7: reach_down to the floor (or a low step), reach_table to a table or ledge about 1.5–2 amot high
+// '_small': a knife, a cup, a torch, a folded hide: held near its underside, so the hand goes down to the slab with it;
+// '_brand': a torch, its burning end put to the floor before him;
 // '_body': a whole carcass, 0.19 m thick under the hands; '_cage': by the ring on its top, 0.2 m over its floor; '_pan': a pan by its handle, the hand over it; '_kaf': the ladle, whose handle rises 19° from the level
 for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36, -32, -20, 0.2, -0.4], ['reach_table', 0.86, -0.04, -12, -16, -8, 0.05, -0.55], ['reach_low', 0.395, -0.32, -26, -26, -14, 0.12, -0.55]]) {
-  for (const sfx of ['', '_pan', '_kaf', '_cage', '_body']) {
+  for (const sfx of name === 'reach_low' ? ['', '_pan', '_kaf', '_cage', '_body'] : ['', '_pan', '_kaf', '_cage', '_body', '_small', '_brand']) {
     SERVICE_CLIPS[name + sfx] = {
       frames: 32, loop: false, rate: 1 / 4, grip: 'fist', hand: 'r',
       fn(P, r, ph) {
@@ -1561,9 +1569,10 @@ for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36
         stance(P, r, { noLegs: true, dy: dy * k * e, pz: pz * k * e, pp: pp * e, lean: ln * e, chest: ch * e, cy: 6 * e, neck: 8 * e, head: -6 * e });
         for (const [s, sg] of [['r', 1], ['l', -1]]) { const w = r.dims.hipX * 1.02 + 0.012; P.leg(s, V(sg * (w + 0.05 * e * (dy < -0.2) * k), r.dims.ankleY, -0.03 * e * k), { yaw: 7, knee: [sg * 0.35 * e, 0.3 * e, -1] }); }
         const a = sfx === '_kaf' ? 19 * D2R : 0;
-        const by = sfx && sfx !== '_cage' && sfx !== '_body', from = !by ? holdAt(P, r).lerp(V(0.2 * k, 0.8 * k, -0.12 * k), 0.35) : V(0.21 * k, (sfx === '_kaf' ? 0.47 : 0.52) * r.dims.H, -0.14 * k);
-        const at = V(0.1 * k, (y + (sfx === '_kaf' ? -0.03 : sfx === '_cage' ? 0.1 : sfx === '_body' ? 0.19 : sfx ? -0.045 : 0)) * k, (z + (by ? 0.06 : 0)) * k);
-        fist(P, r, 'r', from.lerp(at, e), by ? V(0, -sin(a), -cos(a)) : V(0, 1, -0.04), by ? V(0, -cos(a), sin(a)) : V(-0.25, 0, -1), { ...(by ? {} : HOLD_GRIP), elbow: [0.6, -0.6, 0.5] });
+        const by = sfx && sfx !== '_cage' && sfx !== '_body' && sfx !== '_small' && sfx !== '_brand', from = !by ? holdAt(P, r).lerp(V(0.2 * k, 0.8 * k, -0.12 * k), 0.35) : V(0.21 * k, (sfx === '_kaf' ? 0.47 : 0.52) * r.dims.H, -0.14 * k);
+        const at = V(0.1 * k, (y + (sfx === '_kaf' ? -0.03 : sfx === '_cage' ? 0.1 : sfx === '_body' ? 0.19 : sfx === '_small' ? -0.085 : sfx === '_brand' ? -0.05 : sfx ? -0.045 : 0)) * k, (z + (by ? 0.06 : 0)) * k);
+        if (sfx === '_brand') fist(P, r, 'r', from.lerp(at, e), V(0, 1, -0.04).lerp(V(0, -0.05, -1), smooth(0, 0.8, e)), V(-0.25, 0, -1).lerp(V(0, -1, 0.05), smooth(0, 0.8, e)), { elbow: [0.6, -0.6, 0.5] });
+        else fist(P, r, 'r', from.lerp(at, e), by ? V(0, -sin(a), -cos(a)) : V(0, 1, -0.04), by ? V(0, -cos(a), sin(a)) : V(-0.25, 0, -1), { ...(by ? {} : HOLD_GRIP), elbow: [0.6, -0.6, 0.5] });
         armHang(P, 'l', { flex: 6 + 34 * e, elbow: 16 + 26 * e });
       },
     };
@@ -2349,7 +2358,7 @@ export const SHOVEL_GO = [1.5, -0.18, 1.33];
 /** … and of a load as he takes it up from its layer */
 export const LOAD_AT = 0.54;
 
-export const SERVICE_ANY = new Set(['sit_floor', 'warm', 'eat', 'reach_down', 'reach_table']);
+export const SERVICE_ANY = new Set(['sit_floor', 'warm', 'eat', 'reach_down', 'reach_table', 'give', 'change_hands']);
 export { handQ, fist };
 /** what festival-clips.js builds its poses from */
 export const CLIP_KIT = { stance, armHang, fist, openHand, walkBody, breathe, glance, keyKneel, palmUp, feetCycle, keySitFloor };

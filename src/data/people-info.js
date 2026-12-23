@@ -414,6 +414,7 @@ export const PROPS_INFO = {
   'bread_piece:kohen_gadol': { title: { en: 'From his own loaves', he: 'לחם הפנים' }, glossary: 'lechem hapanim', what: { en: "He is given whole loaves of the old showbread, never a piece (פרוסה) — 'it is not fitting to give a piece to the Kohen Gadol' — and eats from them in the court.", sources: ['Yoma 1:2', 'Yoma 17b', 'Rambam TuM 4:14'] } },
   lamb_slain: { title: { en: 'Slain lamb', he: 'טלה שחוט' }, what: SLAIN },
   ewe_slain: { title: { en: 'Slain ewe lamb', he: 'כבשה שחוטה' }, what: SLAIN },
+  ram_slain: { title: { en: 'Slain ram', he: 'איל שחוט' }, what: SLAIN },
   goat_slain: { title: { en: 'Slain goat', he: 'עז שחוטה' }, what: SLAIN },
   she_goat_slain: { title: { en: 'Slain she-goat', he: 'שעירה שחוטה' }, what: SLAIN },
   eimurim: { title: { en: 'Eimurim (the fats)', he: 'אימורים' }, glossary: 'eimurim', what: { en: "The parts burned on the altar: the fat over the innards, the kidneys and their fat, the lobe of the liver — and of a sheep the whole fat tail.", sources: ['Vayikra 3:9–11', 'Vayikra 4:8–10'] } },

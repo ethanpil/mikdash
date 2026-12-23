@@ -10,6 +10,8 @@
 // nearest Z), the others are exact datums or the ramps' own linear surfaces.
 import { altarCorner, southernYesod } from '../g2/blood.js';
 import { SitePath } from '../../lib/path.js';
+import { places as g3places } from '../g3/places.js';
+import { WINE_CUP } from '../g3/song.js';
 
 const D16 = 16, EY = 13.5, EN = 6, SOV = 22, TOP = 25;
 
@@ -35,6 +37,12 @@ const anchorSite = (ctx, name) => {
 const LANE_RINGS = [[1, 1], [1, 3], [2, 0], [2, 2], [3, 1], [3, 3]];   // [row, col] ⚙
 const LANE_PILLARS = [3, 6, 1, 4, 2, 5];                              // nanasin index (0..7 from the west) ⚙
 
+/** the wine's cup (the eastern: Sukkah 4:9), and where a man bends to pour into it (people's pour_low: the jug's lip 0.6 m
+ *  ahead and 0.13 to his right): one from the north of it, a second from the east ⚙ */
+function pourers(ctx) {
+  const { cupsC: c, pourStand } = g3places(ctx).altar, at = [c[0] + WINE_CUP, c[1], c[2]];
+  return { wineCup: at, pour: [{ pos: pourStand.slice(), h: 180 }, { pos: [at[0] + 0.6 / 0.48, at[1] - 0.13 / 0.48, TOP], h: 270 }] };
+}
 export function buildGeo(ctx) {
   const el = (id) => ctx.elOpt(id);
   const rp = el('altar.rings')?.params;
@@ -90,6 +98,7 @@ export function buildGeo(ctx) {
     meal: st('meal', [238.5, 300, D16], 270),
     maarachah: st('maarachah', [229.5, 321.5, TOP], 270),
     cups: st('cups', [204.5, 309.1, TOP], 180),
+    ...pourers(ctx),
     tableSilver: st('table-silver', [206.9, 281, D16], 270),
     tableMarble: st('table-marble', [206.9, 286, D16], 270),
     deshen: st('beit-hadeshen', [228.4, 285.5, D16], 270),

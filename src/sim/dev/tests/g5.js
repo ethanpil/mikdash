@@ -229,13 +229,13 @@ out.graph = { navReady: !!ctx.nav?.isReady, edgesChecked: checked, suspect: bad 
   time.set(time.parse('sunrise+150')); await frames(2);
   const P3 = e.state.plan;
   const an = P3.insts.filter((x) => x.kind === 'animal');
-  // the carry to the hook: the slain animal in his arms (no ram: too heavy)
+  // the carry to the hook: the slain animal in his arms
   const carryBad = an.filter((x) => {
     const CC = carcassOf(x.species);
     const has = x.tracks.some((tr) => tr.segs.some((sg) => sg.pose === 'carry_lamb_walk' && sg.prop === CC.slain));
-    return CC.slain ? !has : x.tracks.some((tr) => tr.segs.some((sg) => sg.pose === 'carry_lamb_walk'));
+    return !has;
   }).map((x) => `${x.id}:${x.species}`);
-  ok('slain carried in carry_lamb (not a ram)', carryBad.length === 0 && an.some((x) => x.species !== 'ram'), carryBad.slice(0, 3));
+  ok('slain carried in carry_lamb', carryBad.length === 0 && an.length > 0, carryBad.slice(0, 3));
   // hides and fats by kind
   const hideBad = an.filter((x) => x.tracks.some((tr) => tr.segs.some((sg) => /^hide/.test(sg.prop || '') && sg.prop !== carcassOf(x.species).hide))).map((x) => x.id);
   ok('hide by kind', hideBad.length === 0, hideBad.slice(0, 3));

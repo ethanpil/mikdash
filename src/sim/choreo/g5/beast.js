@@ -62,15 +62,9 @@ export function toHook(G, K, A, sp, slain, bound, hook, fh, speed) {
   t = K.t;
   A.hold(t, { pose: 'bound', h: 180 });
   const F = flayStand(hook, D16, fh);
-  if (slain) {
-    K.holdFor(lift, { pose: 'lift_lamb', ph: part(0, 1), h: 270, prop: slain });
-    K.walk(G, F, { speed, pose: 'carry_lamb_walk', prop: slain });
-    K.holdFor(0.04, { pose: 'carry_lamb', h: FLAY.h + fh, prop: slain });
-  } else {
-    // a ram is too heavy to carry so (people-4): the bound animal itself is borne in his arms ⚙
-    K.walk(G, F, { speed, pose: 'carry_lamb_walk' });
-    A.carried(K.lastWalk, { up: 0.74, hOff: -90, fwd: 0.36, side: 0 });
-  }
+  K.holdFor(lift, { pose: 'lift_lamb', ph: part(0, 1), h: 270, prop: slain });
+  K.walk(G, F, { speed, pose: 'carry_lamb_walk', prop: slain });
+  K.holdFor(0.04, { pose: 'carry_lamb', h: FLAY.h + fh, prop: slain });
   const hung = K.t;
   K.holdFor(0.08, { pose: 'flay', h: FLAY.h + fh });       // the hock over the hook, his hands on it
   return [t, hung];

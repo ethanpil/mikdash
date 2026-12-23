@@ -74,7 +74,7 @@ export function nextPose(ctx, f, t) {
     if (kinds && !kinds.includes(tr.inst?.species)) continue;
     for (const s of tr.segs || []) {
       if (s.t0 < t || (best && s.t0 >= best.t0)) continue;
-      if (!poses.includes(s.pose) || s.X === undefined) continue;
+      if (!poses.some((p) => s.pose === p || s.pose?.startsWith(`${p}_`)) || s.X === undefined) continue;
       if (f.near && Math.hypot(s.X - f.near[0], s.Y - f.near[1]) > f.near[2]) continue;
       best = { t0: s.t0, t1: s.t1, at: [s.X, s.Y, s.Z], h: s.h, type: tr.inst?.type, species: tr.inst?.species };
     }

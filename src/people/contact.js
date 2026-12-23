@@ -174,7 +174,14 @@ export function poseFootprint(master, rig, F, yCut, out = [0, 0, 0, 0]) {
   }
   if (!any) return null;
   const m = lies ? rig.dims.H * 0.2 : MARGIN * Math.min(1, Math.max(0.35, rig.dims.H / 1.6));
-  out[0] = (x0 + x1) / 2; out[1] = (z0 + z1) / 2; out[2] = Math.max(0.12, (x1 - x0) / 2 + m); out[3] = Math.max(0.12, (z1 - z0) / 2 + m);
+  // (its joints run along its back: the middle of the trunk is nearer its legs)
+  let bx = 0, bz = 0;
+  if (lies) {
+    const f = I.fl_lo, p = rig.rest[f], o = o0 + f * 12, dx = master[o] * p.x + master[o + 1] * p.y + master[o + 2] * p.z + master[o + 3] - (x0 + x1) / 2;
+    const h = I.hl_lo, q = rig.rest[h], u = o0 + h * 12, dz = master[u + 8] * q.x + master[u + 9] * q.y + master[u + 10] * q.z + master[u + 11] - (z0 + z1) / 2;
+    if (x1 - x0 < z1 - z0) bx = Math.sign(dx) * rig.dims.H * 0.13; else bz = Math.sign(dz) * rig.dims.H * 0.13;
+  }
+  out[0] = (x0 + x1) / 2 + bx; out[1] = (z0 + z1) / 2 + bz; out[2] = Math.max(0.12, (x1 - x0) / 2 + m); out[3] = Math.max(0.12, (z1 - z0) / 2 + m);
   return out;
 }
 

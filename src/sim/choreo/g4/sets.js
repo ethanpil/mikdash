@@ -21,7 +21,7 @@ import { layThrown } from '../../lib/throw.js';
 import { buildGeo } from '../g5/geo.js';
 import { Track, dressSegs, one, part, fix, cyc, segAt, sampleSeg, phaseOf, HOLD, WALK, CARRIED, WALKPH, tableOrder, carcassOf, WAVE_P } from '../g5/track.js';
 import { createSource } from '../g5/dynamic.js';
-import { handOver } from '../g5/plan.js';
+import { handOver, HEAD_AT, leanOn } from '../g5/plan.js';
 import { go, reach, stations, shechitah, toHook, flaying, rinse, cutUp, saltRow, waitAt, headStand } from '../g5/beast.js';
 import { flayStand, FLAY } from '../g2/carcass.js';
 import { SPURS, SPUR_SUB } from './mount.js';
@@ -29,6 +29,7 @@ import { OFFERING_TYPES, NESACHIM } from '../../../data/offerings.js';
 import { SitePath, angleDiff } from '../../lib/path.js';
 import { restOf, standFor } from '../../lib/hands.js';
 import { landing } from '../../../people/contents.js';
+import { clipMin } from '../g2/lib.js';
 import { GIVE } from '../../../people/clips.js';
 import { rng, hashStr, smooth, upperBound } from '../../lib/core.js';
 
@@ -123,11 +124,10 @@ function sovevBack(G) {
   return { path, near: new Uint8Array(pts.length), length: path.length };
 }
 function wineRoute(G, from, i) {
-  const c = G.S.cups.pos;
   // (round the kevesh's south-west corner from the waiting places west of it, not across it — qa-r2 floors)
   const kb = G.kevesh || { min: [209, 275.5] };
   const pts = [from, [kb.min[0] - 0.7, kb.min[1] - 0.5, 16], [G.N.K_FW.X - 0.5, G.N.K_FW.Y, 16], [211.0 + i * 0.8, 283.5, G.kevZ(283.5)], [211.0 + i * 0.8, 305.5, G.kevZ(305.5)],
-    [210.5, 307.4, 25], [c[0] + 0.4 + i * 0.9, c[1] + 0.2, 25]];
+    [210.5, 307.4, 25], G.S.pour[i].pos];
   const path = new SitePath(pts);
   return { path, near: Uint8Array.from([0, 0, 0, 0, 1, 1, 1]), length: path.length };
 }
@@ -289,7 +289,7 @@ function animal(B, G, t, o) {
   // ---- to the ring, facing west; the leaning (Rambam MK 3:13–14: the animal in the north facing west, the leaner east
   // of it facing west, both hands between the horns)
   const aSemi = [L.ring[0] + 1.15, L.ring[1], 16];
-  const headX = aSemi[0] - (sp === 'ram' ? 0.66 : 0.55) / AM;
+  const headX = aSemi[0] - HEAD_AT[sp] / AM;
   const oSemi = [headX + 0.384 / AM, L.ring[1] + 0.32 / AM, 16];
   A.step(aSemi, { pose: 'walk_led', speed: 0.7, lead: o.lead });
   const slayer = o.O || o.K0;
@@ -300,7 +300,8 @@ function animal(B, G, t, o) {
   if (o.lean !== false && o.O) {
     const dS = minutes(type, 'semichah', r, [1, 3]);
     A.hold(t + dS, { pose: 'stand_halter', h: 270, lead: o.lead });
-    o.O.hold(t + dS, { pose: 'semichah', h: 230 });
+    if (o.O.t < t) o.O.hold(t, { pose: 'stand', h: 250 });
+    o.O.hold(t + dS, { pose: leanOn(sp), h: 230 });
     B.cues.push({ t: t + 0.35, key: `semichah-${type}`, pos: L.ring, range: 26,
       text: T.semichah?.words === 'viduy'
         ? { en: `Leaning with all his strength on his ${type === 'chatat' ? 'sin-offering' : 'burnt-offering'}, he confesses: "I have sinned… and this is my atonement" (Rambam MK 3:14–15)`, he: 'חָטָאתִי עָוִיתִי פָּשַׁעְתִּי… וְזוֹ כַּפָּרָתִי' }
@@ -324,7 +325,6 @@ function animal(B, G, t, o) {
   K2.hold(t, { pose: 'stand', h: headTo(K2.p, bound), prop: 'knife' });
   // ---- shechitah: laid down and held as an akedah, head south and face west, the shochet east of it (Tamid 4:1)
   const tBind = t;
-  A.step(bound, { pose: 'struggle', speed: 0.5, minDur: 0.18, ph: null });
   // the knife from the kohen who brought it, from hand to hand, and back to him after the slaughter (as g5/plan.js) ⚙
   const pGive = ST.give;
   K2.step(pGive, { pose: 'walk', speed: 0.7, prop: 'knife' });
@@ -332,6 +332,8 @@ function animal(B, G, t, o) {
   slayer.step(pSlay, { pose: 'walk', speed: 0.7 });
   handOver(K2, slayer, 'knife');
   K2.step(pHold, { pose: 'walk', speed: 0.7 });
+  A.hold(Math.max(A.t, K2.t - 0.03), { pose: 'stand_halter', h: 270 });      // (laid down when he is there to hold it)
+  A.step(bound, { pose: 'struggle', speed: 0.5, minDur: 0.18, ph: null });
   t = Math.max(A.t, K2.t, K1.t, slayer.t);
   const dSh = minutes(type, 'shechitah', r, [0.5, 1.5]);
   const tShEnd = shechitah(ST, { A, K1, K2, slayer, t, min: dSh });
@@ -582,10 +584,10 @@ function nesachim(B, G, t, label) {
   N2.holdFor(0.2, { pose: 'carry', h: 270, prop: 'wine_jug' });
   const up = wineRoute(G, N2.p, 0);
   N2.walkRoute(up, { speed: SPEED.carry, pose: 'carry_walk', prop: 'wine_jug' });
-  N2.holdFor(0.16, { pose: 'pour', ph: one(0.02, 0.15), h: S.cups.heading ?? 180, prop: 'wine_jug' });
+  N2.holdFor(clipMin('pour_low') + 0.02, { pose: 'pour_low', ph: one(), h: S.pour[0].h, prop: landing('wine_jug:wine/0.9>0', ...S.wineCup) });
   const t2 = N2.t;
-  N2.walkRoute(reverseRoute(up), { speed: SPEED.kohen, prop: 'wine_jug' });
-  N2.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'K_FW', prop: 'wine_jug' });
+  N2.walkRoute(reverseRoute(up), { speed: SPEED.kohen, prop: 'wine_jug:none' });
+  N2.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'K_FW', prop: 'wine_jug:none' });
   const tEnd = Math.max(t1, t2);
   B.cues.push({ t: tEnd - 0.12, key: 'nesachim', pos: S.cups.pos, range: 30, text: { en: `${label} — the wine poured into the silver cup at the south-west horn (Menachot 9:6; Zevachim 6:2)`, he: 'נִסּוּךְ הַיַּיִן' } });
   mark(B, 'nesachim', tN0, tEnd, { type: 'nesachim', zone: 'mizbeach', view: { at: G.V.top.at, heading: G.V.top.heading }, label });

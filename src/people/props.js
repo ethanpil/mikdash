@@ -1377,20 +1377,21 @@ function doveHeld(B, lod) {
 /** a wicker cage with a pair of birds (bird offerings come in pairs — Vayikra 5:7, 12:8; Kinnim) */
 function birdCage(B, lod, kind = 'turtledove') {
   S(B, 'reed');
-  const rr = 0.13, h = 0.16;
-  B.tube([{ c: V(0, 0.0, 0), rx: rr, rz: rr * 0.7 }, { c: V(0, 0.012, 0), rx: rr, rz: rr * 0.7 }], { seg: 16, bone: 0, capA: 'flat' });
+  const rr = 0.158, h = 0.165;
+  B.tube([{ c: V(0, 0.0, 0), rx: rr, rz: rr * 0.74 }, { c: V(0, 0.012, 0), rx: rr, rz: rr * 0.74 }], { seg: 16, bone: 0, capA: 'flat' });
   const nb = sg(lod, 16, 8);
   for (let i = 0; i < nb; i++) {
     const a = (i / nb) * Math.PI * 2;
-    curve(B, [V(Math.cos(a) * rr, 0.01, Math.sin(a) * rr * 0.7), V(Math.cos(a) * rr * 0.98, h * 0.7, Math.sin(a) * rr * 0.69), V(Math.cos(a) * rr * 0.4, h, Math.sin(a) * rr * 0.28)], [0.0035, 0.0035, 0.003], 4);
+    curve(B, [V(Math.cos(a) * rr, 0.01, Math.sin(a) * rr * 0.74), V(Math.cos(a) * rr * 0.98, h * 0.7, Math.sin(a) * rr * 0.73), V(Math.cos(a) * rr * 0.4, h, Math.sin(a) * rr * 0.28)], [0.0035, 0.0035, 0.003], 4);
   }
   for (const y of [h * 0.35, h * 0.7]) {
     const pts = [];
-    for (let i = 0; i <= 16; i++) { const a = (i / 16) * Math.PI * 2; pts.push(V(Math.cos(a) * rr * 0.99, y, Math.sin(a) * rr * 0.7)); }
+    for (let i = 0; i <= 16; i++) { const a = (i / 16) * Math.PI * 2; pts.push(V(Math.cos(a) * rr * 0.99, y, Math.sin(a) * rr * 0.74)); }
     curve(B, pts, pts.map(() => 0.004), 4);
   }
-  curve(B, [V(-0.04, h - 0.005, 0), V(0, h + 0.05, 0), V(0.04, h - 0.005, 0)], [0.005, 0.005, 0.005], 5);   // the handle
-  for (const [x, z, ry] of [[-0.05, 0.0, 0.5], [0.05, 0.01, -2.4]]) {
+  curve(B, [V(-0.04, h - 0.005, 0), V(0, h + 0.045, 0), V(0.04, h - 0.005, 0)], [0.005, 0.005, 0.005], 5);   // the handle
+  // the two side by side, head to tail, their tails and heads inside the wicker
+  for (const [x, z, ry] of [[-0.036, 0.052, 1.52], [0.036, -0.05, -1.62]]) {
     bakeAnimal(B, kind, lod, (P) => { P.root(x, 0.008, z, 0, ry * 57.3, 0); P.off('body', 0, -0.02, 0); P.rot('body', 4, 0, 0); P.off('neck', 0, -0.012, 0.008); }, { tint: [0.3, 0.3, 0.4, 0.4] });
   }
 }
@@ -2480,6 +2481,7 @@ export const PEOPLE4_PROPS = {
   bread_piece: { build(B, lod) { breadPiece(B, lod); }, grips: { palm: { grip: [0, 0, 0], rot: PALM }, fist: { grip: [0.004 * PIECE, (0.006 + 0.625 * ETZ) * PIECE, 0.014 * PIECE], rot: eul(90, 0, 0) }, tray: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, -0.006, 0] } } },
   lamb_slain: { flesh: true, big: true, poses: { carry_shoulder: 'carry_slain', carry_shoulder_walk: 'carry_slain_walk' }, build(B, lod, cls) { slainCarcass(B, lod, cls, 'lamb'); }, grips: SLAIN_GRIPS },
   ewe_slain: { flesh: true, big: true, poses: { carry_shoulder: 'carry_slain', carry_shoulder_walk: 'carry_slain_walk' }, build(B, lod, cls) { slainCarcass(B, lod, cls, 'ewe'); }, grips: SLAIN_GRIPS },
+  ram_slain: { flesh: true, big: true, poses: { carry_shoulder: 'carry_slain', carry_shoulder_walk: 'carry_slain_walk' }, build(B, lod, cls) { slainCarcass(B, lod, cls, 'ram'); }, grips: { ...SLAIN_GRIPS, tray: { grip: [0, -0.02, -0.14], rot: ID() } } },
   goat_slain: { flesh: true, big: true, poses: { carry_shoulder: 'carry_slain', carry_shoulder_walk: 'carry_slain_walk' }, build(B, lod, cls) { slainCarcass(B, lod, cls, 'goat'); }, grips: SLAIN_GRIPS },
   she_goat_slain: { flesh: true, big: true, poses: { carry_shoulder: 'carry_slain', carry_shoulder_walk: 'carry_slain_walk' }, build(B, lod, cls) { slainCarcass(B, lod, cls, 'she_goat'); }, grips: SLAIN_GRIPS },
   hide_goat: { flesh: true, big: true, build(B, lod) { hideKind(B, lod, 'goat'); }, grips: { shoulder: { grip: [0, -0.02, 0], rot: eul(0, 0, 10) }, free: { rot: ID(), pos: [0, 0, 0] } } },

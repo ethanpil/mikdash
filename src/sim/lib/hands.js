@@ -8,7 +8,7 @@ import { clamp } from './core.js';
 import { LET_GO, emptied } from './throw.js';
 
 const LIMB = /^(limb|entrails|eimurim|solet(_cakes)?$|chavitin$)/, LONG = /^(log|gizrin|branch|fork|magrefah|torch|shovel)/;
-const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|fork|trumpet)$/.test(n || '') ? '_tool' : /^bird_cage/.test(n || '') ? '_cage' : (n || '') === 'lamb_carcass' ? '_body' : '');
+const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|fork|trumpet)$/.test(n || '') ? '_tool' : /^bird_cage/.test(n || '') ? '_cage' : (n || '') === 'lamb_carcass' ? '_body' : /^(knife|cup_gold|hide|kuz)/.test(n || '') ? '_small' : n === 'torch' ? '_brand' : '');
 const isReach = (st) => /^(reach_(down|table|low)|give)$/.test(st.pose || '');
 /** a part of a bow is no bow: it is a man bending to set down or take up (a whole one, [0, 1] or left to itself, is) */
 const PART = (ph) => typeof ph === 'number' || (Array.isArray(ph) && Math.abs(ph[1] - ph[0]) < 0.75);
@@ -22,7 +22,7 @@ export const handPose = (pose, phase, tz) => (pose === 'bow' && PART(phase) ? (t
  */
 /** gestures of the hands: played at a man's own pace */
 export const isGesture = (pose) => GESTURE.has(pose);
-const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_high', 'pour_pan', 'strike', 'lift_lamb', 'lay_heavy', 'toss_heavy', 'daub_horn', 'daub_horn_low', 'let_fall_2', 'change_hands', 'give', 'give_on_palm', 'give_on_palm_l', 'give_limb', 'give_limbs', 'give_out', 'reach_hook_limb', 'reach_hook_limbs', ...['down', 'table', 'low'].flatMap((w) => ['', '_pan', '_kaf', '_cage', '_body', '_limb', '_limbs', '_tool', '_tool_by'].map((s) => `reach_${w}${s}`))]);
+const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_high', 'pour_pan', 'strike', 'lift_lamb', 'lay_heavy', 'toss_heavy', 'daub_horn', 'daub_horn_low', 'let_fall_2', 'change_hands', 'give', 'give_on_palm', 'give_on_palm_l', 'give_limb', 'give_limbs', 'give_out', 'reach_hook_limb', 'reach_hook_limbs', ...['down', 'table', 'low'].flatMap((w) => ['', '_small', '_brand', '_pan', '_kaf', '_cage', '_body', '_limb', '_limbs', '_tool', '_tool_by'].map((s) => `reach_${w}${s}`))]);
 export function gesturePhase(pose, a, b, elMin, dMin) {
   const even = a + (b - a) * (dMin > 1e-9 ? clamp(elMin / dMin) : 1);
   if (!GESTURE.has(pose)) return even;
@@ -42,7 +42,7 @@ export function fitReaches(steps) {
     while (j + 1 < steps.length && steps[j + 1].pose === steps[i].pose && start(steps[j + 1]) > 0.05) j++;
     let sfx = '';
     for (let q = i; q <= j && !sfx; q++) { const p = steps[q].props; if (p) sfx = SUFFIX(baseProp(p[0]), baseProp(p[1])); }
-    if (steps[i].pose === 'give' && !/^_limb/.test(sfx)) sfx = '';
+    if (/^_(small|brand)$/.test(sfx) ? !/^reach_(down|table)$/.test(steps[i].pose) : steps[i].pose === 'give' && !/^_limb/.test(sfx)) sfx = '';
     if (sfx === '_tool' && steps[i].props?.some((n) => SUFFIX(baseProp(n)) === '_tool')) sfx = '_tool_by';      // laid by, not taken up
     if (sfx) for (let q = i; q <= j; q++) steps[q].pose += sfx;
     i = j;

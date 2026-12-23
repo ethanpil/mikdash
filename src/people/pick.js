@@ -15,7 +15,7 @@ const SMALL_STOCK = new Set(['lamb', 'ram', 'goat', 'ewe', 'she_goat']);
 const LYING = new Set(['prostrate', 'sleep', 'lie', 'prostration', 'sleeping']);
 const KNEEL = new Set(['kneel', 'kneel_down', 'warm']);
 const SIT = new Set(['sit', 'sit_floor', 'sit_ground', 'eat_sit']);
-const BOW = new Set(['bow', 'semichah', 'semichah_high', 'slaughter', 'flay', 'receive', 'hold_legs', 'salt', 'kemitzah', 'melikah', 'rinse', 'knead']);
+const BOW = new Set(['bow', 'semichah', 'semichah_high', 'semichah_goat', 'semichah_ram', 'slaughter', 'flay', 'receive', 'hold_legs', 'salt', 'kemitzah', 'melikah', 'rinse', 'knead']);
 // standing heights by role (metres, before the figure's own scale)
 const ROLE_H = { child: 1.2, levi_boy: 1.45, woman: 1.66 };
 const ANIMAL_DOWN = new Set(['lie', 'bound', 'bound_tied', 'struggle']);

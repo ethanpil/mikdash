@@ -26,7 +26,7 @@ export const fix = (v) => ({ k: 'fix', v });
 export const CARCASS = {
   lamb: { slain: 'lamb_slain', hung: 'lamb_hung', flaying: 'carcass_flaying', dressed: 'carcass_hung', hide: 'hide', eimurim: 'eimurim' },
   ewe: { slain: 'ewe_slain', hung: 'ewe_hung', flaying: 'carcass_flaying_ewe', dressed: 'carcass_hung', hide: 'hide', eimurim: 'eimurim' },
-  ram: { slain: null, hung: 'ram_hung', flaying: 'carcass_flaying_ram', dressed: 'carcass_hung_ram', hide: 'hide', eimurim: 'eimurim' },
+  ram: { slain: 'ram_slain', hung: 'ram_hung', flaying: 'carcass_flaying_ram', dressed: 'carcass_hung_ram', hide: 'hide', eimurim: 'eimurim' },
   goat: { slain: 'goat_slain', hung: 'goat_hung', flaying: 'carcass_flaying_goat', dressed: 'carcass_hung_goat', hide: 'hide_goat', eimurim: 'eimurim_goat' },
   she_goat: { slain: 'she_goat_slain', hung: 'she_goat_hung', flaying: 'carcass_flaying_she_goat', dressed: 'carcass_hung_goat', hide: 'hide_goat', eimurim: 'eimurim_goat' },
 };
