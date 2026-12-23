@@ -47,6 +47,8 @@ const WORK = [
   { re: /^wipe/, at: [0, 0.25, 0.5, 0.75], by: 'tool|palm_r', on: 'prop world move own' },
   { re: /^salt/, at: [0.52], by: 'below', on: 'prop held', d: 0.12 },
   { re: /^sweep_pan|^spread_coals/, at: [0, 0.25, 0.5, 0.75], by: 'tool', on: 'prop world' },
+  { re: /^pound$/, at: [0, 0.85], by: 'tool', on: 'world', tool: /pestle/ },
+  { re: /^grind$/, at: [0, 0.5], by: 'tool', on: 'world', tool: /pestle/ },
   { re: /^sweep$/, at: [0, 0.25, 0.5, 0.75], by: 'tool', on: 'prop world', tool: /./ },
   { re: /^kindle_low/, at: [0.3, 0.5, 0.7], by: 'tool', on: 'prop world move fire', tool: /torch/ },
   { re: /^stoke_low/, at: [0, 0.5], by: 'tool', on: 'prop world move fire', tool: /./ },

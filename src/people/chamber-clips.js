@@ -14,6 +14,8 @@
 //   knead_high, knead_hide   dough kneaded, a hide rubbed with salt, on a table 1.7 amot high; reach_table_high: a jug there
 //   torch_*     a torch taken from the floor, held into the fire until it catches, given from hand to hand (0.5), two of them
 //               pushed into the mouth of a hearth; torch_2: one in each hand (TORCH)
+//   pestle_take, pound, grind   the pestle that leans in the mortar taken in both hands (0.5; back = left leaning in it), brought down
+//               on the spices, and led round in the bowl under his weight (PESTLE; one man, scale 1)
 import { Vector3 } from 'three';
 import { smooth } from './util.js';
 import { WELL, HOLD, TAKE, wellAt, wellState, toMan } from '../world/courts/well-plan.js';
@@ -32,6 +34,11 @@ export const SORT = { heap: { c: [0, -0.86], good: [-0.62, -0.62], bad: [0.6, -0
 export const LIFT = { z: 0.5, x: 0.17, y: [0.03, 0.155, 0.28, 0.42, 0.58, 0.8, 1.05, 1.28] };
 /** the lift for a height (m over his floor) */
 export const liftFor = (y) => { let b = 0; LIFT.y.forEach((v, i) => { if (Math.abs(v - y) < Math.abs(LIFT.y[b] - y)) b = i; }); return `lift_${b}`; };
+
+/** a pestle in its mortar on a table 1.7 amot high (courts/azarah.js MORTAR): z = the bowl's middle before him, y = the spices in it over
+ *  his floor, held = where the left and the right hand close on it above its foot, lean = how it rests against the lip, its foot at `foot`
+ *  (m; degrees) ⚙ */
+export const PESTLE = { z: -0.456, y: 0.932, held: [0.235, 0.335], len: 0.44, r: 0.03, lean: 45, foot: [0.018, 0.018], up: 0.12, ring: 0.055 };
 
 /** a seat (clip sit_down): how far before it his feet stand (m), and the minutes he takes to it */
 export const SIT = { feet: 0.42, min: 0.037 };
@@ -367,7 +374,30 @@ export function chamberClips({ bladeL, stance, fist, openHand, palmUp, breathe, 
     },
   };
   const lift5 = lift(LIFT.y[5]);      // (_2: a knife in his left hand, the thing on the right palm alone)
-  const basic = { ...torches, ...nazir, sit_down: sitDown, knead_high: kneadAt(LAY.top + 0.012), knead_hide: kneadAt(LAY.top + 0.06), reach_table_high: reachClip(0.94, -0.02, -10, -13, -6, 0.05, -0.55), leaf_one: leafOne, leaf_r: leaf(1), leaf_l: leaf(-1), leaf_wide_r: leaf(1, true), leaf_wide_l: leaf(-1, true), slab_lift: slabLift, slab_keys: slabKeys, spread, scoop_heap: scoop, ...Object.fromEntries(LIFT.y.map((y, i) => [`lift_${i}`, lift(y)])), lift_5_2: { ...lift(LIFT.y[5]), fn(P, r, ph) { lift5.fn(P, r, ph); bladeL(P, r); } }, reach_near: lay(false), reach_fore: lay(true), reach_two: layTwo, reach_over: over, break_bread: breakBread, pat, ...logs };
+  // ---- the pestle in both hands: its foot at (x, y, z), its shaft leaning lx, lz (degrees; lz toward him); g = how far the hands are on it
+  const onPestle = (P, r, x, y, z, lx, lz, g, press) => {
+    const A = V(Math.tan(lx * D2R), 1, Math.tan(lz * D2R)).normalize(), F = V(x, y, z), up = Math.max(0, y - PESTLE.y) / PESTLE.up;
+    stance(P, r, { dy: -0.012 * press, pz: 0.02, pp: -4, lean: (-9 - 5 * press) * g, chest: (-5 - 3 * press + 2 * up) * g, neck: -4 * g, head: -15 * g, lz: -0.05, rz: 0.06, lx: -0.03, rx: 0.02 });
+    for (const [s, sg, i] of [['l', -1, 0], ['r', 1, 1]]) {
+      const c = V(sg * 0.215, 0.83, -0.06).lerp(F.clone().addScaledVector(A, PESTLE.held[i]), g);
+      fist(P, r, s, c, V(-sg * 0.35, 0, -0.95).lerp(A, g), V(sg * 0.1, -1, -0.15).lerp(V(-sg * 0.55, -0.1, -0.85), g), { curl: 26 + 58 * smooth(0.9, 1, g), icurl: 20 + 60 * smooth(0.9, 1, g), thumb: 10 + 32 * smooth(0.9, 1, g), elbow: [sg * 0.9, -0.7, 0.35] });
+    }
+  };
+  const pestle = {
+    pestle_take: { frames: 24, loop: false, rate: 1 / 2.4, grip: 'fist', hand: 'r', fn(P, r, ph) {
+      const g = smooth(0.04, 0.42, ph), e = smooth(0.55, 0.96, ph);
+      onPestle(P, r, 0, PESTLE.y + PESTLE.foot[1] * (1 - e), PESTLE.z + PESTLE.foot[0] * (1 - e), 0, PESTLE.lean + (4 - PESTLE.lean) * e, g, 0);
+    } },
+    pound: { frames: 24, loop: true, rate: 0.85, grip: 'fist', hand: 'r', fn(P, r, ph) {
+      const up = smooth(0.08, 0.6, ph) * (1 - Math.min(1, Math.max(0, (ph - 0.64) / 0.14)) ** 2);
+      onPestle(P, r, 0, PESTLE.y + PESTLE.up * up, PESTLE.z, 0, 4, 1, smooth(0.66, 0.8, ph) * (1 - smooth(0.88, 1, ph)));
+    } },
+    grind: { frames: 24, loop: true, rate: 0.7, grip: 'fist', hand: 'r', fn(P, r, ph) {
+      const a = ph * Math.PI * 2, x = PESTLE.ring * Math.sin(a), z = PESTLE.ring * Math.cos(a);
+      onPestle(P, r, x, PESTLE.y + 0.004, PESTLE.z + z, -x * 150, 4 - z * 150, 1, 0.7);
+    } },
+  };
+  const basic = { ...pestle, ...torches, ...nazir, sit_down: sitDown, knead_high: kneadAt(LAY.top + 0.012), knead_hide: kneadAt(LAY.top + 0.06), reach_table_high: reachClip(0.94, -0.02, -10, -13, -6, 0.05, -0.55), leaf_one: leafOne, leaf_r: leaf(1), leaf_l: leaf(-1), leaf_wide_r: leaf(1, true), leaf_wide_l: leaf(-1, true), slab_lift: slabLift, slab_keys: slabKeys, spread, scoop_heap: scoop, ...Object.fromEntries(LIFT.y.map((y, i) => [`lift_${i}`, lift(y)])), lift_5_2: { ...lift(LIFT.y[5]), fn(P, r, ph) { lift5.fn(P, r, ph); bladeL(P, r); } }, reach_near: lay(false), reach_fore: lay(true), reach_two: layTwo, reach_over: over, break_bread: breakBread, pat, ...logs };
   const o = wellState(), P0 = V(), N = V(), E = V();
   toMan([0, 1, 0], N, true); toMan([1, 0, 0], E, true);
   const side = (s) => V((s === 'r' ? 1 : -1) * 0.215, 0.83, -0.06);

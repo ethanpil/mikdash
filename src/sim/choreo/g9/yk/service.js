@@ -1,7 +1,7 @@
 // The service of the day (Vayikra 16; Yoma 3:8–6:7; Rambam Avodat Yom HaKippurim 4:1–2): the High Priest in white linen, from the
 // first confession over his bull until its parts are set aside. T(id) = the minute an event begins
 // (data/schedule-festivals.js); the actions fall on the minutes FESTIVAL_ACTIONS promises. ⚙ = staging.
-import { Script, Z, ZH, S1, WALK, M, headingOf, once, reach, give, across, facing, loopOf, rampWay, slaughter, pourBase, bringIn, korbanWay, restOf, landing, ahead, clipMin, altarCorner, PROST, fallDown } from './stage.js';
+import { Script, Z, ZH, S1, WALK, M, headingOf, once, reach, give, across, facing, loopOf, rampWay, slaughter, pourBase, bringIn, korbanWay, restOf, standFor, landing, ahead, clipMin, altarCorner, PROST, fallDown } from './stage.js';
 import { upSteps, intoKodesh, outOfKodesh } from '../../g3/places.js';
 import { markItems, thrown } from '../../g2/blood.js';
 import { landMin } from '../../g2/lib.js';
@@ -179,17 +179,18 @@ export function buildService(C, T, K) {
   const hs = 180, panR = restOf(PAN, W.top, 90), incR = restOf('bowl', W.top, 340), kafR = restOf('kaf', W.top, 200);
   const kaf = C.start('men', M.KAF, t3 - 5, [170, 336.4, ZH], 90, ['bowl:incense/0.95', 'kaf']);
   void hs;
-  kaf.walk([[176.4, 334.4, ZH], [181.3, 333.6, ZH]]);
-  const iDown = reach(kaf, [null, 'kaf'], { face: incR.at });
+  // (from the place where he will stand himself, so that each lies as he will take it)
+  kaf.walk([[176.4, 334.4, ZH], [179.4, 331.4, ZH], W.top]);
+  const iDown = reach(kaf, [null, 'kaf'], { heading: 340 });
   kaf.act(0.02, { pose: 'stand', props: ['kaf', null] });
-  kaf.walk([[179.6, 330.8, ZH], [180.3, 327.2, ZH]]);
-  const kDown = reach(kaf, null, { face: kafR.at });
-  kaf.walk([[177.8, 327.4, ZH], [176.6, 334.6, ZH]]);
-  C.prop('bowl:incense/0.95', iDown, t3 + 4.2, incR.at, 0);
+  const kDown = reach(kaf, null, { heading: 200 });
+  kaf.walk([[179.4, 331.4, ZH], [176.6, 334.6, ZH]]);
   const pDown = reach(K, null, { heading: 90 });
   K.until(Math.max(K.now(), t3 + 2.5), { pose: 'stand', heading: 340 });
   let u = K.now();
   once(K, 'fill_hands', { heading: 340, from: 0, to: 0.3, props: null });
+  const tFull = K.now();
+  C.prop('bowl:incense/0.95', iDown, tFull, incR.at, 0);
   once(K, 'fill_hands', { heading: 340, turn: 0, from: 0.3, to: 1, props: ['handful:incense/0>0.95', null] });
   K.act(0.05, { pose: 'cup_hands', heading: 200, props: ['handful:incense/0.95', null] });
   const L = clipMin('lay_low'), quick = 1.7;
@@ -206,10 +207,9 @@ export function buildService(C, T, K) {
   C.prop(`${PAN}:coals/0.85`, pDown, pUp, panR.at, panR.h);
   { // the kohen takes the vessel of incense away
     kaf.until(t3 + 4.0, { pose: 'stand', heading: 90 });
-    kaf.walk([[181.3, 333.6, ZH]]);
-    const g = reach(kaf, ['bowl:incense/0.4', null], { face: incR.at });
-    C.items[C.items.length - 1].show[1] += 0; void g;
-    C.prop('bowl:incense/0.4', t3 + 4.2, g, incR.at, 0);
+    kaf.walk([standFor('bowl', incR.at, 180)]);
+    const g = reach(kaf, ['bowl:incense/0.4', null], { heading: 180 });
+    C.prop('bowl:incense/0.4', tFull, g, incR.at, 0);      // (what his hands have left in it)
     kaf.walk([[176.4, 335.4, ZH], [170, 338, ZH]]);
   }
 

@@ -112,6 +112,8 @@ function waterGate(C) {
   C.anchor('courts.gate.mayim.house', [(g.min[0] + g.max[0]) / 2, cy, Z_AZ], 0, 'Water Gate passage');
 }
 
+/** the mortar: a deep bowl of white stone; its spices stand 0.24 amah over the table (people/chamber-clips.js PESTLE) ⚙ */
+const MORTAR = [[0, 0], [0.3, 0], [0.3, 0.05], [0.4, 0.3], [0.43, 0.52], [0.34, 0.52], [0.32, 0.3], [0.2, 0.18], [0, 0.16]];
 /** Beit Avtinas: benches, a long worktable, stone mortars and spice jars (incense compounding — Yoma 38a) ⚙ */
 function avtinasInterior(C, av) {
   const z = av.min[2];
@@ -119,7 +121,8 @@ function avtinasInterior(C, av) {
   wood.box([av.min[0] + 2, av.min[1] + 0.65, z], [av.max[0] - 4, av.min[1] + 1.55, z + 1.7]);
   for (let i = 0; i < 4; i++) {
     const x = av.min[0] + 3 + i * 3.6;
-    C.kit.geo(lathe([[0, 0], [0.4, 0], [0.45, 0.7], [0.32, 0.8], [0.3, 0.45], [0, 0.45]], [x, av.min[1] + 1.1, z + 1.7], 12), 'marble_white', { collide: false });
+    C.kit.geo(lathe(MORTAR, [x, av.min[1] + 1.1, z + 1.7], 18), 'marble_white', { collide: false });
+    C.kit.geo(lathe([[0.29, 0.215], [0.15, 0.24], [0, 0.245]], [x, av.min[1] + 1.1, z + 1.7], 14), C.kit.mat('terracotta', 'terrain_soil'), { collide: false });
   }
   if (C.d >= 1) {
     const key = C.kit.mat('terracotta', 'terrain_soil');

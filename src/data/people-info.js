@@ -469,6 +469,7 @@ export const PROPS_INFO = {
   // ---- the chambers (people/chamber-props.js)
   cake_raw: { title: { en: 'Chavitin, not yet baked', he: 'חביתין לפני אפייתן' }, what: { en: 'The High Priest\'s daily offering: twelve cakes of one isaron of flour, scalded, baked and fried in oil.', sources: ['Vayikra 6:13–15', 'Menachot 4:5'] } },
   cake: { title: { en: 'One of the twelve cakes', he: 'אחת משתים עשרה החלות' }, what: { en: 'The High Priest\'s daily offering: twelve cakes of one isaron of flour, scalded, baked and fried in oil.', sources: ['Vayikra 6:13–15', 'Menachot 4:5'] } },
+  pestle: { title: { en: 'Pestle', he: 'עלי' }, what: { en: 'The spices of the incense are pounded fine: "grind it fine — fine, grind it", for the voice is good for the spices. That the pestle was of bronze, and its size, are our reconstruction.', sources: ['Keritot 6b', 'Yoma 3:11'] } },
   cake_half: { title: { en: 'Half a cake', he: 'מחצית החלה' }, what: { en: 'Each cake is broken in two: a half of every one is offered in the morning and a half in the afternoon.', sources: ['Vayikra 6:13', 'Menachot 4:5'] } },
   dish: { title: { en: 'Dish for the halves', he: 'כלי למחציות' }, what: { en: 'Each cake is broken in two: a half of every one is offered in the morning and a half in the afternoon.', sources: ['Vayikra 6:13', 'Menachot 4:5'] } },
   dish_pair: { title: { en: 'Dish for the halves', he: 'כלי למחציות' }, what: { en: 'Each cake is broken in two: a half of every one is offered in the morning and a half in the afternoon.', sources: ['Vayikra 6:13', 'Menachot 4:5'] } },

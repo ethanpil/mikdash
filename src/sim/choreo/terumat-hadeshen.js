@@ -35,7 +35,6 @@ import { HUMAN_CLIPS } from '../../people/clips.js';
 import { landing } from '../../people/contents.js';
 import { cueAt, crossed, CUE_LEAD } from '../lib/cue.js';
 import { rand } from '../lib/core.js';
-import { AMAH } from '../../core/units.js';
 import { followView, bearingTo } from '../lib/watch.js';
 import { terumatHadeshen as inspectHooks } from './describe/dawn.js';
 

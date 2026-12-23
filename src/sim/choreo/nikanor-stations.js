@@ -28,6 +28,7 @@ import { visit, fitAt, release } from './g4/mount.js';
 import { g4Book, planBefore } from './g4/book.js';
 import { geoOf, scriptMetzora, placeSet, bookSet, SetCast, g5PlanOf, setsSource } from './g4/sets.js';
 import { restOf, standFor } from '../lib/hands.js';
+import { onHeap, heapOf } from './g4/hides.js';
 import { METZORA_T, VESSEL_START, PINCHAS, TO_RING, vesselKohen, vesselAt, FLASK, TOUCH, ASHAM, AT_RING, TAKE } from './g4/metzora.js';
 import { flayStand, FLAY } from './g2/carcass.js';
 import { clipMin } from './g2/lib.js';
@@ -404,10 +405,13 @@ function metzora(state, P, seed, sim, ctx) {
   const onFloor = (K, h, had, has) => { K.stand(0.55 * TAKE, h, { pose: 'reach_down', phase: (q) => 0.55 * q, prop: had }); const u = K.T; K.stand(0.45 * TAKE, h, { pose: 'reach_down', phase: (q) => 0.55 + 0.45 * q, prop: has }); return u; };
   const dHide = onFloor(KD, 20, null, 'hide'), par = G.route(hS, G.S.parSpot[1], {}).path.points.map((p) => [p.X, p.Y, p.Z]);
   KD.walkTo(par, 1.1, { pose: 'carry_shoulder_walk', prop: 'hide' });
-  const dLaid = onFloor(KD, 180, 'hide', null), lies = restOf('hide', G.S.parSpot[1], 180, 16);
+  KD.stand(0.55 * TAKE, 180, { pose: 'lift_5', phase: (q) => 0.55 * q, prop: 'hide' }); const dLaid = KD.T; KD.stand(0.45 * TAKE, 180, { pose: 'lift_5', phase: (q) => 0.55 + 0.45 * q });
   KD.stand(0.3, 180);
   KD.done();
   const item = (name, a, b, X, Y, Z, h) => ({ name, show: [a, b], at: [X, Y, Z], h }), H6 = L6.hook, A6 = (u) => aT0 + u, D6 = (u) => at(kd0) + u, HH = 225;
+  // (on the hides that have come to that table before it: g4/hides.js)
+  const P5 = g5PlanOf(ctx, sim), brought = P5?.ok ? P5.insts.flatMap((i) => i.tracks || []) : [];
+  const lies = onHeap(G.S.parSpot[1][0], heapOf(brought, G.S.parSpot[1][0], D6(dLaid)));
   M.items = [item('lamb_hung', A6(aHang), A6(aOpen), ...H6, HH), item('carcass_flaying', A6(aOpen), A6(aBare), ...H6, HH), item('carcass_hung', A6(aBare), A6(aTake), ...H6, HH),
     item('knife', D6(dKnife), A6(aKnife), ...kLies.at, kLies.h), item('knife', A6(aKnife2), w1 + 20, ...kLies.at, kLies.h),
     item('hide', A6(aBare), D6(dHide), ...hideAt, 80), item('hide', D6(dLaid), w1 + 20, ...lies.at, lies.h)];

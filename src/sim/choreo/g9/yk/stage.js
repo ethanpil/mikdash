@@ -11,14 +11,14 @@ import { g6places } from '../../g6/common.js';
 import { altarCorner, southernYesod, markItems, thrown } from '../../g2/blood.js';
 import { SEEDS } from '../../g2/tamid.js';
 import { SharedProps } from '../../g7/stage.js';
-import { fitReaches, restOf } from '../../../lib/hands.js';
+import { fitReaches, restOf, standFor } from '../../../lib/hands.js';
 import { within, wrap } from '../../../lib/core.js';
 import { HUMAN_CLIPS, GIVE } from '../../../../people/clips.js';
 import { slaughterStation, receiveStation, holdStation } from '../../../../people/slaughter-clips.js';
 import { RELEASE, landing } from '../../../../people/contents.js';
 import { AMAH } from '../../../../core/units.js';
 
-export { Script, headingOf, landing, restOf, GIVE, ahead };
+export { Script, headingOf, landing, restOf, standFor, GIVE, ahead };
 export const Z = 16, ZH = 22, S1 = 1 / 60;                 // the court's floor, the Heichal's; a second in minutes
 export const WALK = 1.1, STAIR = 0.8, LED = 0.85;
 export const PROST = 13 / 60;                              // one prostration (g3/plan.js PROSTRATE_S)
