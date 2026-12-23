@@ -11,9 +11,9 @@
 //   afternoon-call  "Arise, kohanim, to the service…" before the afternoon tamid, by one of the men of the officer over the
 //                   times (Rambam KhM 7:2) at the head of the fifteen steps ⚙ where and when.
 // One plan of Scripts (g2/lib.js) per date, a pure function of the events' windows; poses and props of the existing set.
-import { Script, SPEED, runScripts, walkMin } from './g2/lib.js';
+import { Script, SPEED, runScripts } from './g2/lib.js';
 import { places, rampDown } from './g2/places.js';
-import { g6places } from './g6/common.js';
+import { kanimToday } from './g6/kanim.js';
 import { cueAt, crossed } from '../lib/cue.js';
 import { playerNear } from './g2/lib.js';
 import { duties as inspectHooks } from './describe/duties.js';
@@ -40,7 +40,7 @@ export default {
   init(ctx, events, sim) {
     sim.setBounds([60, 262, 0], [275, 400, 30]);
     const pools = {};
-    for (const [k, [name, role, n, seed]] of Object.entries(POOLS)) pools[k] = sim.pool({ name, role, count: n, seed, importance: k === 'caller' ? 2 : 1 });
+    for (const [k, [name, role, n, seed]] of Object.entries(POOLS)) pools[k] = sim.pool({ name, role, count: n, seed, importance: k === 'caller' ? 2 : 1, ...(k === 'kanim' ? { scale: 1 } : {}) });
     return { pools, plan: null, planGen: -1, out: {}, fns: {} };
   },
 
@@ -143,20 +143,14 @@ function build(ctx, sim) {
     cues.push({ key: `wipe:${Math.round(ww[0])}`, t: wrap(ww[0] + 1.0), text: TEXT.wipe, at: [y.max[0], y.max[1], 16], id: 'altar-wiping', range: 50 });
   }
 
-  // ---- the kanim: Friday out, Sunday in — one kohen up the Ulam steps, through the great gate to the Shulchan ⚙
+  // ---- the kanim: Friday out, Sunday in — one kohen up the Ulam steps, through the great gate to the Shulchan (g6/kanim.js) ⚙
   for (const [id, text] of [['kanim-out', TEXT.out], ['kanim-in', TEXT.in]]) {
-    const wk = evWin(sim, id, base);
-    if (!wk) continue;
-    const H = g6places(ctx).heichal;
-    const into = [...fromGazit, ...H.stepsN(335.5), H.gateE, H.gateW, ...H.toNorth, H.northE];
-    const s = Script.from(wk[0] - walkMin(gz.inside, into, SPEED.walk) - 0.1, gz.inside, 90, id);
-    s.walk(into, { speed: SPEED.walk });
-    s.act(0.1, { pose: 'bow', phase: [0, 0.35], heading: 180 });
-    s.until(wk[1] - 0.6, { pose: 'tend_lamp', heading: 180, sway: 3, seed: 0x7d20 });
-    s.walk([...[...into].reverse().slice(1)], { speed: SPEED.walk });
-    scripts.kanim[0] = s;
+    const K = kanimToday(ctx, sim);
+    if (K?.id !== id) continue;
+    const wk = [K.t0];
+    scripts.kanim[0] = K.script;
     cues.push({ key: `${id}:${Math.round(wk[0])}`, t: wrap(wk[0] + 0.7), text, at: [130.3, 337.6, 22], id, range: 30 });
-    // the moment the reeds go (out) or come back (in): read by shabbat-showbread through the event's window ⚙
+    // the reeds' own state, act by act: shabbat-showbread (kanimAt)
   }
 
   // ---- the call before the afternoon tamid: from Nikanor's gateway to the head of the fifteen steps and back ⚙
