@@ -1,6 +1,6 @@
 // "Evening in the Temple": from the end of the afternoon's service until the priests on watch lie down to sleep.
 export default [
-  { event: 'kodashim-meal-night', t: 'd10.1', at: [240.6, 299.2, 16], look: [240.9, 305.6, 17.7],
+  { event: 'kodashim-meal-night', t: 'd10.1', at: [234, 306, 16], look: [238.5, 302.5, 17.9],
     title: { en: 'Supper in the court', he: 'סעודת ערב בעזרה' },
     text: { en: 'The service is over and the priests eat. Their portion of today’s offerings must be finished tonight. Torah law gives them until dawn, but the Sages said midnight, to keep a man far from a mistake.', he: 'העבודה נגמרה והכהנים אוכלים. את חלקם בקרבנות היום יש לסיים הלילה. מן התורה מותר עד שיעלה עמוד השחר, אבל חכמים אמרו עד חצות, כדי להרחיק את האדם מן העבירה.' },
     sources: ['Zevachim 5:3', 'Berachot 1:1'] },
@@ -20,7 +20,7 @@ export default [
     title: { en: 'The great doors close', he: 'השער הגדול ננעל' },
     text: { en: 'The doors of the Sanctuary swing shut. The lamps go on burning behind them, with nobody there to see: a sign that the light was never needed by the One who lives in this House.', he: 'דלתות ההיכל נסגרות. הנרות ממשיכים לדלוק מאחוריהן, ואין שם איש לראותם: סימן שהשוכן בבית הזה אינו צריך לאורם.' },
     sources: ['Menachot 86b', 'Rambam Klei HaMikdash 7:3'] },
-  { event: 'locking-up', t: 'tzeit-12.97', stay: 40, act: 'pose:slab_keys', at: [214.7, 406.2, 16], look: [210.7, 403.1, 17.3],
+  { event: 'locking-up', t: 'tzeit-14.72', stay: 48, act: 'pose:slab_keys', at: [214.7, 406.2, 16], look: [210.7, 403.1, 17.3], find: { in: 'moked-night', cue: 'lock-back', lead: 18 },
     title: { en: 'The keys under the floor', he: 'המפתחות שתחת הרצפה' },
     text: { en: 'There is a square of marble in the floor of this hall with a ring in it. Under it hangs a chain, and on the chain the keys. A priest puts them back, lays his garment on the stone and goes to sleep on top of it.', he: 'ברצפת האולם הזה יש טבלה של שיש, אמה על אמה, וטבעת קבועה בה. תחתיה שלשלת, ובשלשלת תלויים המפתחות. הכהן מחזיר אותם למקומם, נותן את כסותו על הטבלה וישן עליה.' },
     sources: ['Middot 1:8–9'] },

@@ -36,7 +36,7 @@ export default [
     text: { en: 'Whoever cannot afford an animal, or even a bird, brings flour. The priest takes one exact handful for the altar, smoothing it with thumb and little finger; it is one of the hardest things to do in the Temple. God says of the poor man: it is as if he had offered his own soul.', he: 'מי שאין ידו משגת בהמה, ואפילו עוף, מביא סולת. הכהן קומץ ממנה מלוא קומצו בדיוק, ומוחק באגודל ובזרת. זו מן העבודות הקשות שבמקדש. ועל העני אומר הקדוש ברוך הוא: מעלה אני עליו כאילו הקריב נפשו לפניי.' },
     sources: ['Menachot 104b', 'Menachot 11a', 'Yoma 47b'] },
   { event: 'nazirites', t: 'd4.45', stay: 30, act: 'pose:pour_low', at: [389.6, 279.4, 6], look: [392.4, 275.6, 7.2],
-    find: { in: 'chambers-daily', cue: 'naz-hair', lead: 26, maybe: true },
+    find: { in: 'chambers-daily', cue: 'naz-hair', lead: 13, maybe: true },
     title: { en: 'Hair for the fire', he: 'שיער תחת הדוד' },
     text: { en: 'A nazirite let his hair grow and drank no wine for as long as he had vowed. On the day it ends he comes to this corner. He cooks his peace offering, cuts off his hair and puts it in the fire under the pot. Then he may drink wine again.', he: 'הנזיר גידל את שערו ולא שתה יין כל ימי נדרו. ביום שהנדר נגמר הוא בא אל הפינה הזאת, מבשל את שלמיו, מגלח את שערו ונותן אותו באש שתחת הדוד. אחר כך הוא מותר ביין.' },
     sources: ['Middot 2:5', 'Nazir 6:8–9', 'Bamidbar 6:18–20'] },

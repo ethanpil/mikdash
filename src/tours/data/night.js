@@ -9,7 +9,7 @@ export default [
     title: { en: 'Light with nobody there', he: 'אור בהיכל ריק' },
     text: { en: 'Behind the locked doors the Menorah burns alone. Other people build windows that are narrow outside and wide inside, to bring light in. Solomon’s windows were made the other way round: this House does not need light, it gives it.', he: 'מאחורי הדלתות הנעולות דולקת המנורה לבדה. אדם שבונה בית עושה חלונות צרים מבחוץ ורחבים מבפנים, כדי להכניס אור. חלונות המקדש נעשו להפך: הבית הזה אינו צריך אור, אלא מאיר החוצה.' },
     sources: ['Menachot 86b', 'Melachim I 6:4', 'Vayikra 24:3'] },
-  { event: 'scouring', t: 'midnight-25', at: [237.2, 297.2, 16], look: [236.7, 292.2, 17.2],
+  { event: 'scouring', t: 'midnight-25', at: [240.9, 295, 16], look: [236.4, 291.8, 17],
     title: { en: 'Washing up', he: 'מריקה ושטיפה' },
     text: { en: 'Even the pots have their law. A copper pot in which an offering was cooked is scoured with hot water and rinsed with cold. A clay pot has taken in the taste and cannot be used again, so it is broken, here in the court.', he: 'גם לסירים יש הלכה. כלי נחושת שהתבשל בו קרבן מורקים בחמין ושוטפים בצונן. כלי חרס בלע את הטעם ואין לו תקנה, ולכן שוברים אותו כאן, בעזרה.' },
     sources: ['Vayikra 6:21', 'Zevachim 11:7'] },
