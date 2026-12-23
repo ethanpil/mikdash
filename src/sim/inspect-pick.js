@@ -49,7 +49,7 @@ const ROLE_TITLE = {
 };
 const ANIMAL_TITLE = { lamb: 'Lamb', ram: 'Ram', goat: 'Goat', ewe: 'Ewe lamb', she_goat: 'She-goat', bull: 'Bull', dove: 'Young pigeon', pigeon: 'Young pigeon', turtledove: 'Turtledove' };
 
-export const poseVerb = (pose) => POSE_VERB[String(pose || '').replace(/~\d+$/, '')] || null;
+export const poseVerb = (pose) => POSE_VERB[String(pose || '').replace(/~\d+$/, '').replace(/^(slaughter|hold_legs)_\w+$/, '$1')] || null;
 export const roleTitle = (role) => ROLE_TITLE[role] || prettyRole(role);
 export const animalTitle = (kind) => ANIMAL_TITLE[kind] || prettyRole(kind);
 function prettyRole(s) { const t = String(s || 'figure').replace(/_/g, ' '); return t[0].toUpperCase() + t.slice(1); }
