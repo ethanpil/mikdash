@@ -3148,7 +3148,7 @@ export const PROP_NAMES = Object.keys(PROPS).filter((k) => k[0] !== '_');   // (
 export const _bedding = { sleeperField, coverHeights, sampleH, COVER };
 export { Color, Quaternion };
 /** what festival-props.js builds its things from */
-export const PROP_KIT = { S, vessel, rod, rodY, curve, sg, eul, PALM, ID, levelGrip, lathe, slab, showbreadLoaf, firewood, PAN_FIST, ISARON };
+export const PROP_KIT = { BOWL_POSES, S, vessel, rod, rodY, curve, sg, eul, PALM, ID, levelGrip, lathe, slab, showbreadLoaf, firewood, PAN_FIST, ISARON };
 
 /**
  * Which hand draws what: a the thing in his right (or only) hand, b the one in his left, or null; written to out as

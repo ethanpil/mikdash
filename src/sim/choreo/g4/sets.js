@@ -26,6 +26,7 @@ import { SPURS, SPUR_SUB } from './mount.js';
 import { OFFERING_TYPES, NESACHIM } from '../../../data/offerings.js';
 import { SitePath, angleDiff } from '../../lib/path.js';
 import { restOf } from '../../lib/hands.js';
+import { GIVE } from '../../../people/clips.js';
 import { rng, hashStr, smooth, upperBound } from '../../lib/core.js';
 
 const AM = 0.48;
@@ -762,30 +763,41 @@ export function scriptWaving(G, k, seed, sy, place, F = null) {
   const W = G.g4.wave;
   const K1 = new Track(null, 'KW', 'kohen'), K2 = new Track(null, `w${k}K3`, 'kohen');
   B.tracks.push(K1, K2);
-  const { potAt, basketAt } = place;
+  const { giveK, atTable } = place;       // before the man at the pot who gives him the foreleg; at the table with the loaves
   const foot = [G.N.STEP_FOOT.X, G.N.STEP_FOOT.Y, G.N.STEP_FOOT.Z];
   const chamberIn = [foot, [300, 324.5, 6], [360, 321, 6], [375, 309, 6], [375, 302, 6]];
-  const atPot = [potAt[0] - 2.3, potAt[1] + 0.2, 6], atBasket = [basketAt[0] + 0.2, basketAt[1] + 1.4, 6];
   // down to the chamber
   const g1 = G.route('MOK_X', foot, { to: 'STEP_FOOT' });
   // (the graph's stair flags kept: over the duchan and the fifteen steps the physics places him — qa-r2 floors: he sank
   // 0.3 amah into the duchan on a straight slope)
-  const down = pathOf([...g1.path.points.map((p) => [p.X, p.Y, p.Z]), ...chamberIn.slice(1), atBasket, atPot], [...g1.near, ...chamberIn.slice(1).map(() => 0), 0, 0]);
+  const down = pathOf([...g1.path.points.map((p) => [p.X, p.Y, p.Z]), ...chamberIn.slice(1), giveK], [...g1.near, ...chamberIn.slice(1).map(() => 0), 0]);
   const dDown = down.length / SPEED.kohen / 60;
   K1.at(-dDown, [G.N.MOK_X.X, G.N.MOK_X.Y, G.N.MOK_X.Z], 180);
   K1.walkRoute(down, { speed: SPEED.kohen });
-  K1.holdFor(0.12, { pose: 'reach_down', ph: part(0, 0.55), h: 90 });
-  K1.holdFor(0.13, { pose: 'reach_down', ph: part(0.55, 1), h: 90, prop: 'limb_foreleg' });
-  K1.holdFor(0.2, { pose: 'carry', h: 90, prop: 'limb_foreleg' });
+  // the cooked foreleg from palm to palm (chambers-daily.js: the companion has it out of the pot by tGive), a loaf and a wafer from the
+  // basket on the table onto the other
+  const LEG = { prop: 'limb_foreleg' }, BOTH = { prop: 'limb_foreleg', prop2: 'chavitin' };
+  K1.holdFor(0.12, { pose: 'stand', h: 90 });
+  const tGive = K1.t;
+  K1.holdFor(0.045, { pose: 'give_limb', ph: part(0, GIVE.at), h: 90 });
+  K1.holdFor(0.035, { pose: 'give_limb', ph: part(GIVE.at, 1), h: 90, ...LEG });
+  K1.walkRoute({ path: new SitePath([giveK, [giveK[0] - 0.6, atTable[1] + 1.6, 6], atTable]), near: new Uint8Array(3), length: 0 }, { speed: 0.8, pose: 'carry_limb_walk', ...LEG });
+  K1.holdFor(0.05, { pose: 'carry_limb', h: 180, ...LEG });
+  K1.holdFor(0.03, { pose: 'reach_table', ph: part(0, 0.55), h: 180, ...LEG });
+  K1.holdFor(0.025, { pose: 'reach_table', ph: part(0.55, 1), h: 180, ...BOTH });
+  K1.holdFor(0.05, { pose: 'carry_limbs', h: 180, ...BOTH });
   const tTake = K1.t;
   mark(B, 'nikanor', 0, tTake, { type: 'nazir', zone: 'en-chamber-nazirites', view: { at: [380, 283, 6], heading: 170 }, label: 'A kohen takes the cooked foreleg from the pot, and a loaf and a wafer from the basket (Nazir 6:9)' });
   // up with the nazir behind him to the waving place (his own side: from the west)
-  const upPts = [atPot, ...[...chamberIn].reverse().slice(1)];
+  const upPts = [atTable, ...[...chamberIn].reverse().slice(1)];
   const g2 = G.route(foot, W.kohenIn, { from: 'STEP_FOOT' });
   const up = pathOf([...upPts, ...g2.path.points.slice(1).map((p) => [p.X, p.Y, p.Z]), W.kohen], [...upPts.map((_, i) => (i === upPts.length - 1 ? 1 : 0)), ...Array.from(g2.near).slice(1), 0]);
-  K1.walkRoute(up, { speed: 1.0, pose: 'carry_walk', prop: 'limb_foreleg', prop2: 'chavitin' });
+  K1.walkRoute(up, { speed: 1.0, pose: 'carry_limbs_walk', ...BOTH });
   const tW = K1.t + 0.25;
-  K1.hold(tW, { pose: 'carry', h: 90, prop: 'limb_foreleg', prop2: 'chavitin' });
+  K1.hold(tW - 0.12, { pose: 'carry_limbs', h: 90, ...BOTH });
+  const give = (had, got) => { K1.holdFor(0.045, { pose: 'give_limbs', ph: part(0, GIVE.at), h: 90, ...had }); K1.holdFor(0.035, { pose: 'give_limbs', ph: part(GIVE.at, 1), h: 90, ...got }); };
+  give(BOTH, {});
+  K1.hold(tW, { pose: 'stand', h: 90 });
   // KW2 with the bowl from the table
   arriveAt(G, K2, 'MOK_X', sy.tableStand, tW - 2.6);
   K2.holdFor(0.25, { pose: 'carry', h: 180, prop: 'eimurim' });
@@ -799,8 +811,9 @@ export function scriptWaving(G, k, seed, sy, place, F = null) {
   K2.hold(tW + dur, { pose: 'stand', h: 120 });
   mark(B, 'tenufah', tW, tW + dur, { type: 'nazir', zone: 'ezrat-kohanim', view: { at: [W.owner[0] + 3.4, W.owner[1] + 4.6, D16], heading: 215 },
     label: 'The cooked foreleg, a loaf and a wafer, with the breast, the thigh and the eimurim, on the nazir\'s palms; the kohen\'s hands beneath — waved (Nazir 6:9; Rambam MK 9:9)' });
-  K1.holdFor(0.3, { pose: 'stand', h: 90 });
-  K1.walk(G, 'MOK_X', { speed: SPEED.kohen });
+  give({}, BOTH);            // the foreleg and the loaves are the kohen's
+  K1.holdFor(0.25, { pose: 'carry_limbs', h: 90, ...BOTH });
+  K1.walk(G, 'MOK_X', { speed: SPEED.carry, pose: 'carry_limbs_walk', ...BOTH });
   // the eimurim up and onto the pile (when the ramp's salting place and the pile are free); the breast and thigh are
   // the kohanim's
   K2.holdFor(0.2, { pose: 'carry', h: 120, prop: 'eimurim' });
@@ -834,7 +847,7 @@ export function scriptWaving(G, k, seed, sy, place, F = null) {
   uses(B, `${sy.hook.table.id}:${sy.hook.id}`, tW - 2.7, tW - 2.0);
   B.tracks = B.tracks.filter((tr) => tr.segs.length);
   B.title = { en: 'The nazir\'s waving', he: 'תְּנוּפַת הַנָּזִיר' };
-  B.sync = { tTake, tW, dur, owner: W.owner, ownerIn: W.ownerIn };
+  B.sync = { tGive, tTake, tW, dur, owner: W.owner, ownerIn: W.ownerIn };
   return B;
 }
 

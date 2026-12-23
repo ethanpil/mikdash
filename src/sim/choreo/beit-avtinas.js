@@ -7,6 +7,7 @@
 import { rand, smooth } from '../lib/core.js';
 import { crossed } from '../lib/cue.js';
 import { Itin, Troupe, daySeed, win, hm, observerNear } from './g4/lib.js';
+import { addChamberPeople } from '../../people/chamber.js';
 import { avtinas as inspectHooks } from './describe/courts.js';
 
 const SEED = 0x6176;
@@ -36,6 +37,7 @@ export default {
 
   update(ctx, state, t, dt, sim) {
     if (state.planGen !== sim.generation) {
+      addChamberPeople(ctx);
       const W = win(sim, 'avtinas-compounding');
       const seed = daySeed(ctx, SEED);
       state.plan = { W, chants: [] };

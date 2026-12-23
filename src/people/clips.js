@@ -1545,8 +1545,8 @@ for (const sfx of ['', '_pan', '_kaf']) {
   SERVICE_CLIPS[`reach_down${sfx}`] = reachClip(0.115, -0.53, -36, -32, -20, 0.2, -0.4, sfx);
   SERVICE_CLIPS[`reach_table${sfx}`] = reachClip(0.86, -0.04, -12, -16, -8, 0.05, -0.55, sfx);
 }
-SERVICE_CLIPS.reach_down_ring = reachClip(0.205, -0.47, -33, -29, -18, 0.19, -0.4);
-SERVICE_CLIPS.reach_table_ring = reachClip(1.02, 0, -8, -9, -5, 0.04, -0.5);
+SERVICE_CLIPS.reach_down_ring = reachClip(0.265, -0.47, -33, -29, -18, 0.19, -0.4);
+SERVICE_CLIPS.reach_table_ring = reachClip(1.08, 0, -8, -9, -5, 0.04, -0.5);
 // ---- Yom Kippur's own (Yoma 5:1; Rambam Avodat Yom HaKippurim 4:1). fill_hands: both hands gather a full double handful from a vessel
 // or a ladle standing on the floor, and lift it. lay_low: the double handful laid on the coals of a pan that stands on
 // the floor before him, sifted from the far side toward himself. Both bend from the hips over the vessel.

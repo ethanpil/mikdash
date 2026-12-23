@@ -14,9 +14,13 @@ const rnd = (i, k = 0) => { const s = Math.sin(i * 91.7 + k * 47.31 + 3.1) * 913
 /** the cakes of the chavitin (Menachot 6:5; Rambam MK 13:3: twelve of an isaron): radius, thickness (m) ⚙ */
 export const CAKE = { r: 0.065, h: 0.013 };
 
-export function chamberProps({ S, vessel, lathe, rod, curve, sg, eul, PALM, ID, PAN_FIST, ISARON, showbreadLoaf, PROPS }) {
+export function chamberProps({ BOWL_POSES, S, vessel, lathe, rod, curve, sg, eul, PALM, ID, PAN_FIST, ISARON, showbreadLoaf, PROPS }) {
   const FREE = { rot: ID(), pos: [0, 0, 0] }, palm = { palm: { grip: [0, 0, 0], rot: PALM }, tray: { grip: [0, 0, 0], rot: ID() }, free: FREE };
   CONTENTS.batter = { h: 0.35, color: '#e2d2ae', rough: 0.7, drop: 0.011, n: 26 };        // flour mixed with oil and warm water
+  CONTENTS.broth = { liquid: true, color: '#7a5a30', rough: 0.12, drop: 0.0052, n: 34 };
+  CONTENTS.hair = { h: 0.55, color: '#2c211a', rough: 0.95, drop: 0.012, n: 34 };        // the nazir's hair in a bowl, and cast from it
+  INSIDE.bowl_clay = INSIDE.bowl;
+  INSIDE.cup_clay = { inside: [[0.03, 0.006], [0.042, 0.03], [0.046, 0.07], [0.048, 0.078]] };
   INSIDE.isaron = { inside: [[ISARON.r * 0.98, 0.006], [ISARON.r - 0.0025, ISARON.h - 0.006]] };
   INSIDE.mixing_bowl = { inside: [[0.09, 0.006], [0.128, 0.03], [0.143, 0.07], [0.148, 0.088]] };
   // a round cake: raw, baked (freckled where it lay on the iron) and half of one
@@ -88,10 +92,12 @@ export function chamberProps({ S, vessel, lathe, rod, curve, sg, eul, PALM, ID, 
   };
   const raw = (B, lod) => { const set = B.set; B.set = function (o) { return set.call(this, o.pat === PAT.BREAD || o.color === '#d8a866' ? { ...o, color: '#ead9b4', rough: 0.6, pat: PAT.NONE } : o); }; try { B.transform(new Matrix4().makeTranslation(0, 0.006, 0)); showbreadLoaf(B, lod, 0, 3); } finally { B.set = set; B.transform(null); } };
   for (const g of [PROPS.hide.grips, PROPS.dough.grips]) { g.palm ||= { grip: [LIFT.x, -0.004, 0], rot: PALM }; g.tray ||= { grip: [0, -0.02, 0], rot: ID() }; }
+  // the ram's body across both palms, let down into the pot (clip pot_in)
+  PROPS.lamb_carcass.grips.palm ||= { grip: [0, -0.11, LIFT.x], rot: PALM.clone().multiply(eul(0, 90, 0)) };
   PROPS.salt.grips.fist ||= { grip: [0.088, 0.045, 0], rot: eul(0, -90, 0) }; PROPS.salt.grips.free ||= FREE;
   const big = (o) => ({ big: true, ...o }), heaps = contentProps(S, sg);
-  return {
-    ...Object.fromEntries(Object.entries(heaps).filter(([k]) => /batter/.test(k) && !PROPS[k])),
+  const things = {
+    ...Object.fromEntries(Object.entries(heaps).filter(([k]) => /batter|broth|hair/.test(k) && !PROPS[k])),
     coin_pile: { build(B, lod) { pile(B, lod, 7); }, grips: palm },
     seal_bowl: { build(B, lod) { S(B, 'woodDark'); vessel(B, [[0.001, 0], [0.06, 0], [0.085, 0.03], [0.09, 0.05], [0.092, 0.053]], sg(lod, 18, 9)); S(B, 'clay', { color: '#a9795a' }); for (let i = 0; i < 22; i++) { const a = i * 2.4, r = 0.062 * Math.sqrt((i + 0.5) / 22); B.ellipsoid(V(Math.cos(a) * r, 0.02 + 0.006 * rnd(i), Math.sin(a) * r), [0.0145, 0.0034, 0.0145], { nu: sg(lod, 10, 6), nv: 3, bone: 0 }); } }, grips: { ...palm, fist: { grip: [0.088, 0.045, 0], rot: eul(0, -90, 0) } } },
     ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((k) => [`hide_open_${k}`, big({ build(B, lod) { spreadHide(B, lod, k, false); }, grips: { free: FREE } })])),
@@ -118,6 +124,12 @@ export function chamberProps({ S, vessel, lathe, rod, curve, sg, eul, PALM, ID, 
     }, grips: { fist: { grip: [ISARON.r + 0.006, ISARON.h * 0.8, 0], rot: eul(0, -90, 0) }, tray: { grip: [0, 0, 0], rot: ID() }, palm: { grip: [0, 0, 0], rot: PALM }, pour: { grip: [0, ISARON.h * 0.85, ISARON.r + 0.006], rot: PAN_FIST }, free: FREE } },
     mixing_bowl: { build(B, lod) { S(B, 'silver'); vessel(B, [[0.001, 0], [0.085, 0], [0.13, 0.028], [0.146, 0.07], [0.152, 0.09]], sg(lod, 28, 14)); },
       grips: { fist: { grip: [0.148, 0.075, 0], rot: eul(0, -90, 0) }, tray: { grip: [0, 0, 0], rot: ID() }, pour: { grip: [0, 0.08, 0.148], rot: PAN_FIST }, free: FREE } },
+    cup_clay: { build(B, lod) { S(B, 'clay'); vessel(B, [[0.001, 0], [0.034, 0], [0.047, 0.03], [0.05, 0.07], [0.052, 0.08]], sg(lod, 20, 10)); },
+      grips: { fist: { grip: [0.05, 0.045, 0], rot: eul(0, -90, 0) }, tray: { grip: [0, 0, 0], rot: ID() }, pour: { grip: [0, 0.05, 0.05], rot: PAN_FIST }, free: FREE } },
+    bowl_clay: { build(B, lod) { S(B, 'clay'); vessel(B, [[0.001, 0], [0.06, 0], [0.09, 0.03], [0.1, 0.06], [0.104, 0.065]], sg(lod, 22, 11)); },
+      grips: { fist: { grip: [0.1, 0.05, 0], rot: eul(0, -90, 0) }, tray: { grip: [0, 0, 0], rot: ID() }, pour: { grip: [0, 0.05, 0.1], rot: PAN_FIST }, free: FREE } },
+    // a piece of the cooked meat
+    meat_cut: { build(B, lod) { S(B, 'flour', { color: '#8a5a40', rough: 0.6, pat: PAT.NONE }); B.ellipsoid(V(0, 0.03, 0), [0.085, 0.032, 0.055], { nu: sg(lod, 16, 8), nv: sg(lod, 10, 5), bone: 0, deform: (l) => { l.multiply(V(1 + 0.12 * Math.sin(l.z * 60), 1 + 0.2 * Math.sin(l.x * 40 + 1), 1 + 0.1 * Math.sin(l.x * 55))); return l; } }); }, grips: palm },
     dish: { build(B, lod) { dish(B, lod); }, grips: both },
     dish_pair: { build(B, lod) { dish(B, lod); B.transform(new Matrix4().makeTranslation(0, 0.012, 0)); dish(B, lod); B.transform(null); }, grips: both },
     // a length of a trunk to sit on
@@ -130,4 +142,6 @@ export function chamberProps({ S, vessel, lathe, rod, curve, sg, eul, PALM, ID, 
     work_table: big({ build(B, lod) { table(B, lod, 1.3, 0.66); }, grips: { free: FREE } }),
     small_table: big({ build(B, lod) { table(B, lod, 0.95, 0.5); }, grips: { free: FREE } }),
   };
+  for (const k of ['seal_bowl', 'mixing_bowl', 'isaron', 'cup_clay', 'bowl_clay']) things[k].poses = BOWL_POSES;      // held level by the rim, not swung with the arm
+  return things;
 }

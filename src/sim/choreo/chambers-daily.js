@@ -45,7 +45,9 @@ import { geoOf, scriptNazir, scriptWaving, placeSet, bookSet, SetCast, g5PlanOf,
 import { OFFERING_TYPES } from '../../data/offerings.js';
 import { w2m, AMAH } from '../../core/units.js';
 import { WELL, DRAW, TAKE, wellAt, wellState } from '../../world/courts/well-plan.js';
-import { Bench } from './g4/bench.js';
+import { Bench, atHand, reachStep, standFrom } from './g4/bench.js';
+import { NAZIR, SIT, TORCH } from '../../people/chamber-clips.js';
+import { headingTo } from '../lib/path.js';
 import { bakeChavitin } from './g4/chavitin.js';
 import { sortWood } from './g4/woodstore.js';
 import { hidesBrought, saltHides } from './g4/hides.js';
@@ -88,15 +90,14 @@ const CHAV = {
 };
 // the wood store (courts/en.js woodStore): piles along the N and E walls, a low sorting pile, loose logs ⚙
 const WOOD = { door: [[375, 352.5, 6], [375, 359.5, 6]] };
-// the nazirites' chamber (courts/en.js naziritesKitchen): a raised hearth bench along the east wall (X 389.1–392.1,
-// top 1.4 above the floor) with three pots over fire-pits at Y 275, 282, 289; stone benches along the south wall
-// (0.9 high) ⚙. Who tends a pot stands on the floor west of the hearth bench (X 388.3).
+// the nazirites' chamber (courts/en.js naziritesKitchen): a low hearth along the east wall (X 392.4–395, top 0.4 above
+// the floor) with three pots over fire-pits at Y 275, 282, 289; stone benches along the south wall (0.96 high), a table before each
+// ⚙. Who tends a pot stands on the floor west of the hearth (NAZIR.pot from the pot's middle); a man's place on the bench is where he sits.
 const NAZ = {
   door: [[375, 309, 6], [375, 302, 6]],
-  pits: [[390.6, 275], [390.6, 282], [390.6, 289]],
-  bench: [[385.6, 264.2], [382.2, 264.2], [365.0, 264.2]],
-  tend: 388.3,
-  fireZ: 7.48,
+  pits: [[393.6, 275], [393.6, 282], [393.6, 289]],
+  bench: [[384.9, 264.1], [382.0, 264.1], [364.9, 264.1]],
+  tend: 393.6 - NAZIR.pot / AMAH,
 };
 // the hearth's own fire is under the middle pot (courts.en.nazirites.hearth, 'day'); the other two pits are the
 // builder's 'service' fires (world-4), wanted only while their pots cook
@@ -248,7 +249,7 @@ export default {
       const v = P.nazFire ? P.nazFire(t, k) : 0;
       if (v > 0 && NAZ_PIT_FIRES[k]) sim.fireWant(NAZ_PIT_FIRES[k], v);
     }
-    const ch = P.W.chav && within(t, P.W.chav[0] - 2, P.chavOut) ? (P.chavLit != null ? (since(t, P.chavLit) < 600 ? 0.45 + 0.55 * smooth(P.chavLit, P.chavLit + 1.3, t) : 0) : smooth(P.W.chav[0] - 1, P.W.chav[0] + 3, t)) * (1 - smooth(P.chavOut - 25, P.chavOut - 8, t)) * 0.8 : 0;
+    const ch = P.W.chav && within(t, P.chavLit ?? P.W.chav[0] - 2, P.chavOut) ? (P.chavLit != null ? 0.45 + 0.55 * smooth(P.chavLit, P.chavLit + 1.3, t) : smooth(P.W.chav[0] - 1, P.W.chav[0] + 3, t)) * (1 - smooth(P.chavOut - 25, P.chavOut - 8, t)) * 0.8 : 0;
     state.chavLevel = ch;
     if (ch > 0) sim.fireWant(CHAV_FIRE, ch);
     // the chambers' lamps while their work goes on in the dark or in a closed room ⚙ (P.lamps: [id, t0, t1])
@@ -489,7 +490,7 @@ function* nazirites(state, P, seed, sim, ctx, book) {
     // ---- the chamber
     const ch = chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep);
     if (!ch) continue;
-    fires.push([...ch.fire, k3]);
+    fires.push([...ch.fire, k3], [ch.span[0] - 60, ch.span[1] + 60, 1, 0.45]);      // the middle hearth burns low all the while: the others are lit from it ⚙
     P.naz.push({ t0: tA, set: B, wave: ch.wave, span: ch.span });
     P.sets.push(B);
     if (ch.wave) P.sets.push(ch.wave);
@@ -497,7 +498,7 @@ function* nazirites(state, P, seed, sim, ctx, book) {
   P.naz.sort((a, b) => a.t0 - b.t0);
   P.nazFire = (t, pit) => {
     let v = 0;
-    for (const [a, b, k] of fires) if (k === pit && within(t, a - 1, b + 1)) v = Math.max(v, smooth(a - 1, a + 1, t) * (1 - smooth(b - 3, b, t)) * 0.75);
+    for (const [a, b, k, lo = 0.75] of fires) if (k === pit && within(t, a, b + 1)) v = Math.max(v, smooth(a, a + 1.5, t) * (1 - smooth(b - 3, b, t)) * lo);
     return v;
   };
   const leadCb = (k, slot, s, e) => { const L = e.leader?.() || null; if (slot._lead !== L) { slot._lead = L; slot.actor?.setLead?.(L); } };
@@ -519,115 +520,197 @@ function* nazirites(state, P, seed, sim, ctx, book) {
 function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
   const sy = B.sync, tA = B.s;
   const pit = NAZ.pits[k3], bench = NAZ.bench[k3];
-  // the pot on its pit (the hearth's value for the cue's place); the places in front of it on the floor: C1 tending it,
-  // the nazir at it with his hair, a step back while the kohen takes the foreleg
-  const potAt = [pit[0], pit[1], 6];
-  const tendC1 = [NAZ.tend, pit[1] - 1.0, 6], atPotN = [NAZ.tend, pit[1] + 0.6, 6], backN = [NAZ.tend - 1.0, pit[1] + 1.7, 6];
-  const benchAt = [bench[0], bench[1] + 1.25, 6];
-  const sitAt = [bench[0], bench[1] + 0.45, 6.9 - 1.0];
-  const basketAt = [bench[0] - 1.1, bench[1] - 0.2, 6.9];
+  // before the pot on its pit (people's NAZIR: its middle 0.89 m before the man at it): one stands at it at a time, C1 or the
+  // nazir; the other waits at his own side of it. On the low hearth beside the pot, at the nazir's side, his bowl and a cup ⚙
+  const [px, py] = pit, front = [NAZ.tend, py, 6], waitC1 = [NAZ.tend - 1.9, py - 1.9, 6], waitN = [NAZ.tend - 1.6, py + 2.3, 6], sideN = [NAZ.tend, py + 1.75, 6];
+  const bowlAt = atHand(sideN, 98, 0, 0.5), cupAt = atHand(sideN, 66, 0, 0.5), HZ = 6.4;
+  const seat = [bench[0], bench[1], 6], benchAt = [bench[0], bench[1] + SIT.feet / AMAH, 6];
+  // the basket on the table; who comes to it stands north of it
+  const table = [bench[0] - 0.6, 6 + 1.7], atTable = [table[0] + 0.21, 270.05, 6], basketAt = [...atHand(atTable, 180, 0.1, 0.58), table[1]];
+  // the one who shaves him: at his right hand before him, his eyes on the man's head; the razor and a bowl for the hair on the bench
+  const shaver = [bench[0] + 0.88, bench[1] + 0.78, 6], hShave = headingTo(shaver[0], shaver[1], bench[0], bench[1] + 0.05);
+  const hairAt = [bench[0] - 0.8, bench[1] - 0.05], hairPick = standFrom(hairAt, 180, 0.1, 0.5, 6), razorAt = atHand(shaver, 180, 0.1, 0.5), BZ = 6.96;
+  const T = P.bench.place([387, 272, 6]), lie = (n, q, Z, h, t0, t1) => T.lie(n, q[0], q[1], Z, h, t0, t1);
   const r = (k) => rand(seed, 'nzc', i, k);
-  // ---- C1 with the meat: to the pot, the meat in, the fire lit
-  const c1 = new Itin();
-  c1.walkTo([sy.pMeatFoot, ...TO_NAZ.slice(1), [NAZ.tend - 2.0, pit[1] - 1.0, 6], tendC1], 1.0, { pose: 'carry_shoulder_walk', prop: 'lamb_carcass' });
-  c1.stand(1.0, 90, { pose: 'pour', prop: 'lamb_carcass' });          // the meat into the pot on the pit
-  const tPot = tA + sy.tMeatFoot + c1.T;               // the meat in the pot
-  c1.stand(1.4, 90, { pose: 'stoke', prop: null });
+  // ---- C1 with the meat: to the pot and into it; then a torch lit at the hearth in the middle and pushed in between the pot's stones
+  const c1 = new Itin(), oc1 = tA + sy.tMeatFoot, at1 = () => oc1 + c1.T;
+  c1.walkTo([sy.pMeatFoot, ...TO_NAZ.slice(1), [NAZ.tend - 2.0, py - 1.2, 6], front], 1.0, { pose: 'carry_shoulder_walk', prop: 'lamb_carcass' });
+  c1.stand(0.06, 90, { pose: 'carry_shoulder', prop: 'lamb_carcass' });
+  const tPot = oc1 + reachStep(c1, 'pot_in', 90, 'lamb_carcass', null, { min: 0.085 });
+  P.free.push({ name: 'lamb_carcass', t0: tPot, t1: tPot + 0.07, at: [px - (NAZIR.pot - 0.72) / AMAH, py, 8.5], h: 0, to: [px, py, 7.35] });      // it goes down under the water
+  const mid = NAZ.pits[1], torchFrom = [NAZ.tend - 1.1, mid[1] - 1.6, 6], tl = atHand(torchFrom, 0, TORCH.lie[0], TORCH.lie[2]), tTorch0 = at1() - 30;
+  const byMid = [NAZ.tend, mid[1], 6];
+  c1.walkTo([front, torchFrom], 0.9);
+  c1.stand(0.05, 0);
+  lie('torch_out', tl, 6, 0, tTorch0, oc1 + reachStep(c1, 'torch_take', 0, null, 'torch_out', { min: 0.08 }));
+  c1.walkTo([torchFrom, byMid], 0.8, { pose: 'torch_walk', prop: 'torch_out' });
+  c1.stand(0.055, 90, { pose: 'torch', prop: 'torch_out' });
+  reachStep(c1, 'torch_light', 90, 'torch_out', 'torch', { min: 0.12 });
+  if (k3 !== 1) c1.walkTo([byMid, [NAZ.tend - 0.8, (py + mid[1]) / 2, 6], front], 0.8, { pose: 'torch_walk', prop: 'torch' });
+  c1.stand(0.055, 90, { pose: 'torch', prop: 'torch' });
+  const tFire = oc1 + reachStep(c1, 'torch_feed_1', 90, 'torch', null, { min: 0.1 });
+  lie('torch', atHand(front, 90, 0.05, 0.98), HZ + 0.15, 0, tFire, tFire + 2.2);      // it burns there until the wood has caught
   const tCooked = tPot + 24 + 6 * r(1);                  // ⚙ the foreleg boiled (compressed)
   // ---- the nazir: to the bench, shaved, the hair to the pot
   const nz = new Itin();
-  nz.walkTo([sy.pNazirOut, ...TO_NAZ.slice(1), [benchAt[0], benchAt[1] + 1.2, 6], benchAt], 1.05);
+  nz.walkTo([sy.pNazirOut, ...TO_NAZ.slice(1), [benchAt[0] - 2.6, 271.5, 6], [benchAt[0] - 1.9, 266.5, 6], benchAt], 1.05);
   nz.stand(0.12, 0, {});
   const tSit = tA + sy.tNazirFoot + nz.T;
   const shave = 18 + 8 * r(2);                           // offerings.js giluach: 15–30 min
-  nz.stand(shave, 0, { pose: 'sit', at: sitAt, ease: 0.045 });
+  nz.stand(shave, 0, { pose: 'sit', at: seat, ease: 0.045 });
   nz.done();
   const tShaved = tSit + shave;
   ep.nazir[k3].push({ t0: tA + sy.tNazirFoot, T: nz.T, it: nz });
-  // C2: sets the basket of matzot down on the bench (people's sal_matzot: ten challot and ten rekikin, Menachot 7:2,
+  // C2: sets the basket of matzot down on the table (people's sal_matzot: ten challot and ten rekikin, Menachot 7:2,
   // 76b) and shaves his head with a razor (the ta'ar, Bamidbar 6:5, 6:18 — people's razor) ⚙ who shaves
-  const c2 = new Itin();
-  c2.walkTo([sy.pC2Foot, ...TO_NAZ.slice(1), [bench[0] - 1.1, bench[1] + 1.6, 6]], 1.0, { pose: 'carry_shoulder_walk', prop: 'sal_matzot' });
-  c2.stand(0.3, 180, { pose: 'kneel', phase: (q) => q, prop: 'sal_matzot' });
-  const tBasket = tA + sy.tC2Foot + c2.T;
-  c2.walkTo([[bench[0] - 1.1, bench[1] + 1.6, 6], [bench[0] + 0.3, bench[1] + 2.4, 6]], 0.8);
-  c2.stand(Math.max(0.5, tShaved - (tA + sy.tC2Foot + c2.T)), 180, { pose: 'semichah_high', prop: 'razor' });
-  c2.stand(0.3, 180, {});
+  const c2 = new Itin(), oc2 = tA + sy.tC2Foot, at2 = () => oc2 + c2.T;
+  c2.walkTo([sy.pC2Foot, ...TO_NAZ.slice(1), [atTable[0] - 0.6, 273, 6], atTable], 1.0, { pose: 'carry_shoulder_walk', prop: 'sal_matzot' });
+  c2.stand(0.05, 180, { pose: 'carry_shoulder', prop: 'sal_matzot' });
+  const tBasket = oc2 + reachStep(c2, 'reach_table', 180, 'sal_matzot', null);
+  const toShave = [atTable, [bench[0] + 1.75, 269.6, 6], [bench[0] + 1.75, 266.6, 6], shaver];
+  c2.walkTo(toShave, 0.8);
+  // (he waits until the nazir has sat down)
+  c2.stand(Math.max(0.05, tSit + 0.2 - at2()), hShave);
+  c2.stand(0.05, 180);
+  const tRazor = oc2 + reachStep(c2, 'reach_bench', 180, null, 'razor');
+  c2.stand(0.06, hShave, { pose: 'stand', prop: 'razor' });
+  const tCut = at2();
+  c2.stand(Math.max(0.5, tShaved - 0.4 - tCut), hShave, { pose: 'shave', prop: 'razor' });
+  c2.stand(0.05, 180, { pose: 'stand', prop: 'razor' });
+  const tRazor1 = oc2 + reachStep(c2, 'reach_bench', 180, 'razor', null);
+  c2.walkTo([...toShave].reverse(), 0.8);
+  lie('razor', razorAt, BZ, 180, tA - 30, tRazor);
   // the shaven man: the hair and some broth under the pot once the pot has cooked a while (Nazir 6:8; Rambam Nezirut 8:2)
-  const sh = new Itin();
-  sh.stand(0.12, 0, { at: sitAt, pose: 'sit' });
-  sh.stand(0.15, 0, { at: benchAt, ease: 0.012 });
+  const sh = new Itin(), osh = tShaved, atS = () => osh + sh.T;
+  sh.stand(0.12, 0, { at: seat, pose: 'sit' });
+  sh.stand(0.06, 0, {});
   const tHair = Math.max(tShaved + 1.2, tPot + 6);
-  sh.stand(Math.max(0.1, tHair - (tShaved + sh.T) - 0.6), 0, { pose: 'stand' });
-  sh.walkTo([benchAt, [NAZ.tend - 2.2, pit[1] + 0.6, 6], atPotN], 0.9, { pose: 'carry_walk', prop: 'bowl:water/0.4' });
-  const tToss0 = tShaved + sh.T;
-  sh.stand(0.4, 90, { pose: 'pour', phase: (q) => q, prop: landing('bowl:water/0.4>0', potAt[0] - 1, potAt[1], 6.4) });
-  sh.stand(0.3, 90, { pose: 'toss', phase: (q) => q, prop: 'bowl' });
-  P.cues.push({ key: `naz-hair:${Math.round(tA)}`, at: tToss0 + 0.55, pos: potAt,
+  sh.walkTo([benchAt, hairPick], 0.6);
+  sh.stand(Math.max(0.06, tHair - atS() - 0.6), 180, { pose: 'stand' });
+  const HAIR = 'bowl_clay:hair/', tBowl = osh + reachStep(sh, 'reach_bench', 180, null, `${HAIR}0.8`);
+  // the bowl on the bench beside him fills as he is shaved
+  const nH = 8, dH = (tShaved - 0.4 - tCut) / nH;
+  lie('bowl_clay', hairAt, BZ, 0, tA - 30, tCut + dH);
+  for (let q = 1; q <= nH; q++) lie(`${HAIR}${(0.1 * q).toFixed(1)}`, hairAt, BZ, 0, tCut + q * dH, q < nH ? tCut + (q + 1) * dH : tBowl);
+  sh.walkTo([hairPick, [benchAt[0] - 1.9, 266.6, 6], [atTable[0] - 2.0, 270.6, 6], [NAZ.tend - 2.4, py + 1.9, 6], sideN], 0.9, { pose: 'walk', prop: `${HAIR}0.8` });
+  sh.stand(0.05, 98, { pose: 'stand', prop: `${HAIR}0.8` });
+  const down = osh + reachStep(sh, 'reach_low', 98, `${HAIR}0.8`, null);
+  sh.stand(0.03, 66);
+  lie('cup_clay', cupAt, HZ, 66, tA - 30, osh + reachStep(sh, 'reach_low', 66, null, 'cup_clay'));
+  sh.walkTo([sideN, front], 0.6, { pose: 'walk', prop: 'cup_clay' });
+  sh.stand(0.045, 90, { pose: 'stand', prop: 'cup_clay' });
+  reachStep(sh, 'pot_dip', 90, 'cup_clay', 'cup_clay:broth/0.8', { min: 0.08 });
+  sh.walkTo([front, sideN], 0.5, { pose: 'walk', prop: 'cup_clay:broth/0.8' });
+  sh.stand(0.045, 98, { pose: 'stand', prop: 'cup_clay:broth/0.8' });
+  sh.stand(0.1, 98, { pose: 'pour_low', phase: (q) => q, prop: landing('cup_clay:broth/0.8>0', bowlAt[0], bowlAt[1], HZ + 0.1) });
+  sh.stand(0.03, 66, { pose: 'stand', prop: 'cup_clay' });
+  lie('cup_clay', cupAt, HZ, 66, osh + reachStep(sh, 'reach_low', 66, 'cup_clay', null), tA + 1300);
+  sh.stand(0.03, 98);
+  const up0 = osh + reachStep(sh, 'reach_low', 98, null, `${HAIR}0.8`);
+  lie(`${HAIR}0.8`, bowlAt, HZ, 98, down, up0);
+  sh.walkTo([sideN, front], 0.6, { pose: 'walk', prop: `${HAIR}0.8` });
+  sh.stand(0.045, 90, { pose: 'stand', prop: `${HAIR}0.8` });
+  const tToss0 = atS();
+  sh.stand(0.11, 90, { pose: 'pour_low', phase: (q) => q, prop: landing(`${HAIR}0.8>0`, px - 0.35, py, HZ + 0.15) });
+  P.cues.push({ key: `naz-hair:${Math.round(tA)}`, at: tToss0 + 0.05, pos: [px, py, 6],
     text: { en: 'The nazir takes some of the broth, puts it on his hair, and casts the hair into the fire under the pot of his peace-offering (Nazir 6:8; Rambam Nezirut 8:2)', he: 'וְנוֹטֵל מִן הָרֹטֶב וְנוֹתֵן עַל הַשֵּׂעָר וּמְשַׁלֵּחַ תַּחַת הַדּוּד' } });
+  sh.walkTo([front, sideN], 0.6, { pose: 'walk', prop: 'bowl_clay' });
+  sh.stand(0.045, 98, { pose: 'stand', prop: 'bowl_clay' });
+  lie('bowl_clay', bowlAt, HZ, 98, osh + reachStep(sh, 'reach_low', 98, 'bowl_clay', null), tA + 1300);
+  sh.walkTo([sideN, waitN], 0.7);
+  // C1 meanwhile at his side of the pot
+  c1.walkTo([front, waitC1], 0.7);
   // ---- the waving: a kohen comes down for the cooked foreleg and a loaf and a wafer, and up with him to the court
-  const wPl = placeSet((F) => scriptWaving(G, i, seed, sy, { potAt, basketAt }, F), tCooked, book, P5, G, { maxShift: 40 });
-  let tUp = tCooked, tW = NaN, tBack = NaN, wave = null;
+  // (he stands GIVE.apart from C1 for the foreleg, then goes by the table)
+  const giveC1 = [waitC1[0] + 0.4, waitC1[1] + 0.4, 6], giveK = [giveC1[0] - GIVE.apart / AMAH, giveC1[1], 6];
+  const wPl = placeSet((F) => scriptWaving(G, i, seed, sy, { giveK, atTable }, F), tCooked, book, P5, G, { maxShift: 40 });
+  let tUp = tCooked, tW = NaN, wave = null;
   if (wPl) {
     wave = wPl.B;
     bookSet(wave, book, P5, wPl.hot, WHO, wPl.H, wPl.own);
     state.cast.assign(wave, new Map());
-    tUp = wave.s + wave.sync.tTake;               // the kohen has the foreleg and the loaves: they go up
-    tW = wave.s + wave.sync.tW;
-    tBack = tW + wave.sync.dur;
-  }
-  // the shaven man waits by the pot (a step back while the kohen takes the foreleg), then goes up behind the kohen
-  sh.stand(Math.max(0.2, tUp - 0.9 - (tShaved + sh.T)), 80, { pose: 'stand' });
-  sh.walkTo([atPotN, backN], 0.6);
-  sh.stand(Math.max(0.1, tUp - (tShaved + sh.T)), 80, { pose: 'stand' });
+    const sw = wave.sync, tG = wave.s + sw.tGive;
+    tUp = wave.s + sw.tTake;                       // the kohen has the foreleg and the loaves: they go up
+    tW = wave.s + sw.tW;
+    // C1 takes the foreleg out of the pot and gives it from palm to palm
+    const lead = new Itin(); lead.walkTo([waitC1, front], 0.7); lead.stand(0.05 + 0.085, 90, {}); lead.walkTo([front, giveC1], 0.7); lead.stand(0.1, 270, {});
+    c1.stand(Math.max(0.05, tG - lead.T - at1()), 70);
+    c1.walkTo([waitC1, front], 0.7);
+    c1.stand(0.05, 90);
+    reachStep(c1, 'pot_take', 90, null, 'limb_foreleg', { min: 0.085 });
+    c1.walkTo([front, giveC1], 0.7, { pose: 'carry_limb_walk', prop: 'limb_foreleg' });
+    c1.stand(Math.max(0.05, tG - at1()), 270, { pose: 'carry_limb', prop: 'limb_foreleg' });
+    c1.stand(0.045, 270, { pose: 'give_limb', phase: (q) => GIVE.at * q, prop: 'limb_foreleg', turn: false });
+    c1.stand(0.035, 270, { pose: 'give_limb', phase: (q) => GIVE.at + (1 - GIVE.at) * q, turn: false });
+  } else c1.stand(0.05, 70);
+  // the shaven man waits by the pot, then goes up behind the kohen
+  sh.stand(Math.max(0.1, tUp - atS()), 130, { pose: 'stand' });
   if (wave) {
-    const up = [backN, ...[...TO_NAZ].reverse().slice(1), ...graphPts(G, STEP_FOOT, wave.sync.ownerIn, { to: 'E_M' }).slice(1), wave.sync.owner];
+    const sw = wave.sync, up = [waitN, ...[...TO_NAZ].reverse().slice(1), ...graphPts(G, STEP_FOOT, sw.ownerIn, { to: 'E_M' }).slice(1), sw.owner];
     const upIt = new Itin(); upIt.walkTo(up, 1.0);
+    const tH = tW - 0.12;                          // the parts laid on his palms
     // a pace behind the kohen, arriving as the waving begins
-    sh.stand(Math.max(0.05, tW - 0.1 - upIt.T - (tShaved + sh.T)), 80, { pose: 'stand' });
+    sh.stand(Math.max(0.05, tH - 0.06 - upIt.T - atS()), 130, { pose: 'stand' });
     sh.walkTo(up, 1.0);
-    sh.stand(Math.max(0.1, tW - (tShaved + sh.T)), 270, { pose: 'stand' });
-    sh.stand(wave.sync.dur, 270, { pose: 'wave', prop: 'limb_foreleg', left: 'chavitin', phase: (q, u) => { const x = (u * 60) * WAVE_RATE; return x - Math.floor(x); } });
-    P.cues.push({ key: `naz-wave:${Math.round(tW)}`, at: tW + 0.3, pos: wave.sync.owner,
+    sh.stand(Math.max(0.05, tH - atS()), 270, { pose: 'stand' });
+    const both = { prop: 'limb_foreleg', left: 'chavitin' }, give = (a, b, m, w) => sh.stand(m, 270, { pose: 'give_limbs', phase: (q) => a + (b - a) * q, turn: false, ...w });
+    give(0, GIVE.at, 0.045, null); give(GIVE.at, 1, 0.035, both);
+    sh.stand(Math.max(0.01, tW - atS()), 270, { pose: 'carry_limbs', ...both });
+    sh.stand(sw.dur, 270, { pose: 'wave', ...both, phase: (q, u) => { const x = (u * 60) * WAVE_RATE; return x - Math.floor(x); } });
+    give(0, GIVE.at, 0.045, both); give(GIVE.at, 1, 0.035, null);
+    P.cues.push({ key: `naz-wave:${Math.round(tW)}`, at: tW + 0.3, pos: sw.owner,
       text: { en: 'The kohen puts the cooked foreleg, a loaf and a wafer on the nazir\'s palms with the breast, the thigh and the eimurim, his own hands beneath, and waves them; now the nazir may drink wine (Nazir 6:9; Rambam MK 9:9)', he: 'וְנוֹתֵן עַל כַּפֵּי הַנָּזִיר וּמְנִיפָן' } });
     sh.stand(0.4, 270, { pose: 'bow', phase: (q) => q });
     // back down to his chamber
-    const down = [wave.sync.owner, wave.sync.ownerIn, ...graphPts(G, wave.sync.ownerIn, STEP_FOOT, { from: 'E_M' }).slice(1), ...TO_NAZ.slice(1), backN];
-    sh.walkTo(down, 1.05);
+    sh.walkTo([sw.owner, sw.ownerIn, ...graphPts(G, sw.ownerIn, STEP_FOOT, { from: 'E_M' }).slice(1), ...TO_NAZ.slice(1), waitN], 1.05);
   }
-  const tHome = tShaved + sh.T + 0.6;                  // all three set off with the meat and the loaves
+  const tHome = Math.max(atS(), at1() + 1.2) + 0.6;                  // all three set off with the meat and the loaves
   // ---- home: C1 with the cooked meat, C2 with the basket, the nazir, by the en spur and the circuit
   const home = (it, pose, prop, from, prev) => {
     it.walkTo([from, ...[...TO_NAZ].reverse().slice(1, -1), [393, 329, 6]], 1.0, { pose, prop });
     leave(it, { spur: 'en', cls: 0, pose, prop, prev });
   };
-  // C1 tends the pot till they go; the meat to take home in an earthenware pot of the period's Jerusalem ware (people's
-  // clay_pot) ⚙ vessel
-  c1.stand(Math.max(0.5, tHome - (tA + sy.tMeatFoot + c1.T)), 90, { pose: 'stand' });
-  c1.stand(0.5, 90, { pose: 'kneel', phase: (q) => q, prop: 'clay_pot' });
-  c2.walkTo([[bench[0] + 0.3, bench[1] + 2.4, 6], [bench[0] + 1.6, bench[1] + 2.4, 6]], 0.8);
-  c2.stand(Math.max(0.3, tHome - 0.2 - (tA + sy.tC2Foot + c2.T)), 180, { pose: 'stand' });
-  c2.stand(0.3, 180, { pose: 'kneel', phase: (q) => 1 - q, prop: 'sal_matzot' });
+  // C1: the meat to take home from the pot into an earthenware pot of the period's Jerusalem ware (people's clay_pot) that stands on the
+  // low hearth at his side ⚙ vessel
+  const byPot = [NAZ.tend, py - 1.75, 6], clayAt = atHand(byPot, 82, 0, 0.5);
+  const filling = new Itin(), fill = (it) => {
+    it.walkTo([[it.end.X, it.end.Y, 6], front], 0.7);
+    for (let q = 0; q < 2; q++) {
+      it.stand(0.05, 90);
+      reachStep(it, 'pot_take', 90, null, 'meat_cut', { min: 0.085 });
+      it.walkTo([front, byPot], 0.6, { pose: 'carry_limb_walk', prop: 'meat_cut' });
+      it.stand(0.045, 82, { pose: 'carry_limb', prop: 'meat_cut' });
+      reachStep(it, 'reach_low_limb', 82, 'meat_cut', null, { min: 0.07 });
+      if (!q) it.walkTo([byPot, front], 0.6);
+    }
+    return reachStep(it, 'reach_low', 82, null, 'clay_pot');
+  };
+  filling.stand(0.01, 70, { at: [c1.end.X, c1.end.Y, 6] }); fill(filling);
+  c1.stand(Math.max(0.05, tHome - filling.T - at1()), 70, { pose: 'stand' });
+  lie('clay_pot', clayAt, HZ, 82, tA - 30, oc1 + fill(c1));
+  c2.stand(Math.max(0.3, tHome - 0.2 - at2()), 180, { pose: 'stand' });
+  const tOff = oc2 + reachStep(c2, 'reach_table', 180, null, 'sal_matzot');
   // the three go out one behind another, booked on the Mount from their clock start
   const goHome = (it, t0It, pose, prop, prev) => {
     it.mp = mpOf(book, t0It, WHO);
     home(it, pose, prop, [it.end.X, it.end.Y, it.end.Z], prev);
     it.done();
   };
+  sh.stand(Math.max(0.05, tHome - atS()), 130, { pose: 'stand' });
   goHome(sh, tShaved, 'walk', null, null);
-  goHome(c1, tA + sy.tMeatFoot, 'carry_walk', 'clay_pot', sh.cols);
-  goHome(c2, tA + sy.tC2Foot, 'carry_shoulder_walk', 'sal_matzot', c1.cols);
-  // the same man, shaven (the nazir's slot from the bench on; people's setShaven('head') — P.shaven)
+  goHome(c1, oc1, 'carry_walk', 'clay_pot', sh.cols);
+  goHome(c2, oc2, 'carry_shoulder_walk', 'sal_matzot', c1.cols);
+  // the same man, shaven (the nazir's slot from the bench on; people's setShaven('head') — P.shaven): the hair goes at once, in the
+  // middle of the shaving, while the bowl beside him fills by degrees
   ep.nazir[k3].push({ t0: tShaved, T: sh.T, it: sh, tW });
-  P.shaven.push([tShaved, tShaved + sh.T + 0.05, k3]);
-  ep.comp[2 * k3].push({ t0: tA + sy.tMeatFoot, T: c1.T, it: c1 });
-  ep.comp[2 * k3 + 1].push({ t0: tA + sy.tC2Foot, T: c2.T, it: c2 });
-  // the basket on the bench while he is shaved (a free prop)
-  P.free.push({ name: 'sal_matzot', t0: tBasket + 0.15, t1: tHome - 0.2, at: basketAt, h: 0 });
+  P.shaven.push([tCut + 0.4 * (tShaved - tCut), tShaved + sh.T + 0.05, k3]);
+  ep.comp[2 * k3].push({ t0: oc1, T: c1.T, it: c1 });
+  ep.comp[2 * k3 + 1].push({ t0: oc2, T: c2.T, it: c2 });
+  lie('sal_matzot', basketAt, basketAt[2], 180, tBasket, tOff);
   // the chamber in use: from the first of the party across Ezrat Nashim to it until all three have left it (the
   // nazirites' listed window — qa-r2 SIM-R2-6)
   const span = [tA + Math.min(sy.tMeatFoot, sy.tNazirFoot, sy.tC2Foot), tHome + 0.8];
-  return { fire: [tPot - 0.6, tHome + 0.5], wave, span };
+  return { fire: [tFire, tHome + 0.5], wave, span };
 }
 
 /** free props of the day's plan (P.free: { name, t0, t1, at, h }): the basket on the bench, the dough on the table —
@@ -646,7 +729,10 @@ function poseFree(ctx, state, P, t) {
     if (!f) continue;
     if (want) {
       const key = `${b.at.join(',')},${b.h}`;
-      if (f.key !== key) { f.key = key; f.a.setSite(b.at[0], b.at[1], b.at[2]); f.a.setHeading(b.h || 0); }
+      if (b.to) {            // it sinks from `at` to `to` over its window
+        const k = since(t, b.t0) / since(b.t1, b.t0), e = k * k * (3 - 2 * k);
+        f.key = ''; f.a.setSite(b.at[0] + (b.to[0] - b.at[0]) * e, b.at[1] + (b.to[1] - b.at[1]) * e, b.at[2] + (b.to[2] - b.at[2]) * e); f.a.setHeading(b.h || 0);
+      } else if (f.key !== key) { f.key = key; f.a.setSite(b.at[0], b.at[1], b.at[2]); f.a.setHeading(b.h || 0); }
       if (!f.on) { f.on = true; f.a.setVisible(true); }
     } else if (f.on) { f.on = false; f.a.setVisible(false); }
   }

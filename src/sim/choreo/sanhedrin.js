@@ -18,6 +18,7 @@ import { AMAH } from '../../core/units.js';
 import { Itin, Troupe, daySeed, tierCount, win, hm, observerNear, norm, lerpH } from './g4/lib.js';
 import { visit, fitAt } from './g4/mount.js';
 import { g4Book, planBefore } from './g4/book.js';
+import { addChamberPeople } from '../../people/chamber.js';
 import { headingTo } from '../lib/path.js';
 import { sanhedrin as inspectHooks } from './describe/courts.js';
 
@@ -67,6 +68,7 @@ export default {
   plan(ctx, state, sim) { return plan(ctx, state, sim); },
 
   update(ctx, state, t, dt, sim) {
+    if (state.peopleGen !== sim.generation) { state.peopleGen = sim.generation; addChamberPeople(ctx); }      // (sit_down)
     const P = plan(ctx, state, sim);
     if (!P) return;
     for (const tr of state.troupes) tr.update(ctx, sim, t);

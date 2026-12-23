@@ -33,6 +33,13 @@ export const LIFT = { z: 0.5, x: 0.17, y: [0.03, 0.155, 0.28, 0.42, 0.58, 0.8, 1
 /** the lift for a height (m over his floor) */
 export const liftFor = (y) => { let b = 0; LIFT.y.forEach((v, i) => { if (Math.abs(v - y) < Math.abs(LIFT.y[b] - y)) b = i; }); return `lift_${b}`; };
 
+/** a seat (clip sit_down): how far before it his feet stand (m), and the minutes he takes to it */
+export const SIT = { feet: 0.42, min: 0.037 };
+
+/** the nazirites' chamber: the middle of a pot on its hearth stones, `pot` before the man at it (its near lip 0.48 before him, 1.18 over his
+ *  floor); the seated man's head `head` before the one who shaves him; a thing on a bench or a low hearth `bench` / `low` before him */
+export const NAZIR = { pot: 0.95, head: 0.56, bench: [0.1, 0.5], low: [0.1, 0.5], sink: 0.98 };
+
 /** a torch (m, the man's frame: x to his right, y over the floor, z ahead): where its middle lies on the floor, its head to his left; his
  *  fist as he holds it into the fire and which way the shaft points; how he pushes two into a hearth's mouth, and how far; where one is given */
 export const TORCH = { lie: [0.06, 0.036, 0.44], fire: [0.1, 0.76, 0.4], dip: [-0.12, -0.6, -0.79], feed: [0.1, 0.27, 0.6], push: 0.16, give: [1.2, 0.36] };
@@ -261,6 +268,68 @@ export function chamberClips({ stance, fist, openHand, palmUp, breathe, keySit, 
       },
     },
   };
+  // one torch alone: the left hand on his knee as he bends
+  torches.torch_feed_1 = { ...torches.torch_feed, grip: 'fist', hand: 'r', fn(P, r, ph) { torches.torch_feed.fn(P, r, ph); const e = smooth(0, 0.36, ph) * (1 - smooth(0.68, 1, ph)); armHang(P, 'l', { flex: 6 + 34 * e, elbow: 16 + 30 * e }); } };
+  // ---- at a pot whose lip stands before his waist (NAZIR): the ram's meat let down into it off both arms; a cup dipped in the broth;
+  // a piece taken out on the right palm (each changes at 0.5)
+  const atPot = (P, r, e) => stance(P, r, { pz: 0.07 * e, pp: -11 * e, lean: -13 * e, chest: -6 * e, neck: 5 * e, head: -10 * e, lz: -0.03 * e, rz: 0.02 * e });
+  const way = (pts, ph) => { let i = 0; while (i < pts.length - 2 && ph > pts[i + 1][0]) i++; const [a, p] = pts[i], [b, q] = pts[i + 1]; return V(...p).lerp(V(...q), smooth(a, b, ph)); };
+  const nazir = {
+    pot_in: {
+      frames: 40, loop: false, rate: 1 / 5, grip: 'pair', pairGrip: 'palm',
+      fn(P, r, ph) {
+        const e = smooth(0, 0.36, ph) * (1 - smooth(0.66, 1, ph)), c = way([[0, [0.17, 1.2, -0.27]], [0.26, [0.17, 1.3, -0.46]], [0.5, [0.17, 1.2, -0.72]], [0.7, [0.19, 1.29, -0.46]], [1, [0.225, 0.8, -0.06]]], ph), o = smooth(0.7, 1, ph);
+        atPot(P, r, e);
+        for (const [s, g] of [['r', 1], ['l', -1]]) openHand(P, s, V(c.x * g, c.y, c.z), V(g, 0.12, 0).lerp(V(-0.25 * g, 0, -1), o), V(-0.2 * g, 0, -1).lerp(V(-0.1 * g, -1, -0.1), o), { curl: 28, elbow: [0.6, -0.8, 0.5] });
+      },
+    },
+    pot_dip: {
+      frames: 32, loop: false, rate: 1 / 4.5, grip: 'fist', hand: 'r',
+      fn(P, r, ph) {
+        const e = smooth(0, 0.34, ph) * (1 - smooth(0.68, 1, ph)), c = way([[0, [0.2, 0.86, -0.2]], [0.28, [0.1, 1.31, -0.5]], [0.48, [0.06, 1.13, -0.7]], [0.56, [0.06, 1.13, -0.7]], [0.74, [0.1, 1.32, -0.5]], [1, [0.2, 0.86, -0.2]]], ph);
+        atPot(P, r, e);
+        fist(P, r, 'r', c, V(0, 1, -0.04), V(-0.25, 0, -1), { curl: 70, icurl: 66, thumb: 34, elbow: [0.6, -0.5, 0.5] });
+        armHang(P, 'l', { flex: 4 + 6 * e, elbow: 14 + 10 * e });
+      },
+    },
+    pot_take: {
+      frames: 32, loop: false, rate: 1 / 4.5, grip: 'palm', hand: 'r',
+      fn(P, r, ph) {
+        const e = smooth(0, 0.34, ph) * (1 - smooth(0.68, 1, ph)), q = smooth(0.4, 0.54, ph), c = way([[0, [0.22, 0.8, -0.08]], [0.28, [0.1, 1.33, -0.5]], [0.5, [0.05, 1.14, -0.7]], [0.74, [0.08, 1.33, -0.5]], [1, [0.1, 1.0, -0.26]]], ph);
+        atPot(P, r, e);
+        openHand(P, 'r', c, V(-0.8, 0.1, -0.4).lerp(V(0.95, 0.25, -0.2), q), V(-0.2, -0.75, -0.7).lerp(V(-0.4, 0.05, -1), q), { curl: 24, icurl: 18, thumb: 16, elbow: [0.6, -0.8, 0.45] });
+        armHang(P, 'l', { flex: 4 + 6 * e, elbow: 14 + 10 * e });
+      },
+    },
+    // what lies on a bench or a low hearth before him: a small thing between the fingers and thumb, a bowl by its rim
+    reach_bench: reachClip(0.56, -0.2, -24, -24, -13, 0.12, -0.5), reach_low: reachClip(0.305, -0.4, -31, -28, -17, 0.17, -0.5),
+    // a piece let down off the right palm at that height
+    reach_low_limb: {
+      frames: 32, loop: false, rate: 1 / 4, grip: 'palm', hand: 'r',
+      fn(P, r, ph) {
+        const e = smooth(0, 0.38, ph) * (1 - smooth(0.68, 0.98, ph)), c = V(0.1, 1.0, -0.26).lerp(V(0.22, 0.8, -0.08), smooth(0.6, 0.9, ph)).lerp(V(0.1, 0.46, -0.47), e);
+        stance(P, r, { noLegs: true, dy: -0.34 * e, pz: 0.17 * e, pp: -30 * e, lean: -26 * e, chest: -15 * e, cy: 6 * e, neck: 8 * e, head: -6 * e });
+        for (const [s, g] of [['r', 1], ['l', -1]]) P.leg(s, V(g * (r.dims.hipX * 1.02 + 0.012 + 0.05 * e), r.dims.ankleY, -0.03 * e), { yaw: 7, knee: [g * 0.35 * e, 0.3 * e, -1] });
+        const o = smooth(0.42, 0.55, ph);
+        openHand(P, 'r', c, V(0.95, 0.25, -0.2).lerp(V(0.75, -0.2, -0.5), o), V(-0.4, 0.05, -1).lerp(V(-0.35, -0.55, -0.8), o), { curl: 24, icurl: 18, thumb: 16, elbow: [0.6, -0.8, 0.45] });
+        armHang(P, 'l', { flex: 6 + 34 * e, elbow: 16 + 26 * e });
+      },
+    },
+    // the seated man's head shaved: the blade laid across the scalp and drawn from the brow back, over the crown and down the side
+    // nearer him, the left hand steadying the head (NAZIR.head)
+    shave: {
+      frames: 64, loop: true, rate: 1 / 6.4, grip: 'fist', hand: 'r',
+      fn(P, r, ph) {
+        const n = 4, i = Math.min(n - 1, Math.floor(ph * n)), u = ph * n - i, s = smooth(0.12, 0.68, u), off = Math.sin(Math.PI * smooth(0.68, 1.1, u)) * (u > 0.68 ? 1 : 0), b = u > 0.68 ? 1 - smooth(0.68, 1, u) : s;
+        const side = [0, 0.42, 0.8, 0.42][i], nx = [0.42, 0.8, 0.42, 0][i], a = u > 0.68 ? side + (nx - side) * smooth(0.68, 1, u) : side, q = 0.85 - 1.5 * b;      // a: down the side; q: brow → nape
+        stance(P, r, { pz: 0.05, pp: -9, lean: -15, chest: -6, cy: 4, neck: 6, head: -22 + 3 * Math.sin(ph * 6.283), rz: 0.02, lz: -0.04 });
+        const C = V(-0.045, 1.245, -NAZIR.head - 0.02), R = 0.108 + 0.05 * off, N = V(Math.sin(a) * Math.cos(q), Math.cos(a) * Math.cos(q), 0.98 * Math.sin(q)), T = V(-Math.cos(a), Math.sin(a), 0);
+        const at = C.clone().addScaledVector(N, R).addScaledVector(T, -0.085).addScaledVector(N, 0.052);
+        fist(P, r, 'r', at, T.clone().addScaledVector(N, -0.38), V(-0.1, -0.45, -1), { curl: 66, icurl: 58, thumb: 30, elbow: [0.9, -0.5, 0.4] });
+        openHand(P, 'l', V(-0.155, 1.245, -0.47), V(0.5, 0.75, 0.2), V(0.1, -0.05, -1), { curl: 16, icurl: 12, thumb: 14, elbow: [0.8, -0.8, 0.4] });
+      },
+    },
+  };
   // given and taken over the middle between two men 0.72 m apart: _give, _get, _get_l (the other torch in his right hand)
   for (const [name, gives, s] of [['torch_give', true, 'r'], ['torch_get', false, 'r'], ['torch_get_l', false, 'l']]) torches[name] = {
     frames: 24, loop: false, rate: 1 / 2, grip: s === 'l' ? 'pair' : 'fist', ...(s === 'l' ? {} : { hand: 'r' }),
@@ -273,7 +342,20 @@ export function chamberClips({ stance, fist, openHand, palmUp, breathe, keySit, 
       if (s === 'l') upArm(P, r, 'r'); else armHang(P, 'l');
     },
   };
-  const basic = { ...torches, knead_high: kneadAt(LAY.top + 0.012), knead_hide: kneadAt(LAY.top + 0.06), reach_table_high: reachClip(0.94, -0.02, -10, -13, -6, 0.05, -0.55), leaf_one: leafOne, leaf_r: leaf(1), leaf_l: leaf(-1), leaf_wide_r: leaf(1, true), leaf_wide_l: leaf(-1, true), slab_lift: slabLift, slab_keys: slabKeys, spread, scoop_heap: scoop, ...Object.fromEntries(LIFT.y.map((y, i) => [`lift_${i}`, lift(y)])), reach_near: lay(false), reach_fore: lay(true), reach_two: layTwo, reach_over: over, break_bread: breakBread, pat, ...logs };
+  // ---- down onto a seat an amah high (0 → 1; back: up from it). His place is the seat's, as in 'sit'; his feet stand SIT.feet before it
+  const sitDown = {
+    frames: 24, loop: false, rate: 1 / 2.2,
+    fn(P, r, ph) {
+      const d = r.dims, k = d.H / 1.67, thigh = r.rest[r.index.thigh_r].y - r.rest[r.index.shin_r].y, L = SIT.feet;
+      const hipY = 0.46 * Math.min(1, k * 1.05) + 0.085 * k, down = smooth(0.12, 0.96, ph), back = smooth(0.04, 0.86, ph), b = Math.sin(Math.PI * smooth(0, 1, ph)), pz = -L * (1 - back);
+      stance(P, r, { noLegs: true, dy: (hipY - r.rest[r.index.thigh_r].y) * down, pz, pp: -12 * b, lean: -22 * b + 4 * down, chest: -8 * b, neck: 4 * b, head: 6 * b - 4 * down });
+      const fx = d.hipX * 1.02 + 0.012 + (d.hipX * 0.13 + 0.008) * down;
+      for (const [s, g] of [['l', -1], ['r', 1]]) P.leg(s, V(g * fx, d.ankleY, -L + (L - thigh * 0.98) * down), { yaw: 6, knee: [0.1 * g * b, 0.6 * down, -1] });
+      const y = r.rest[r.index.thigh_r].y + (hipY - r.rest[r.index.thigh_r].y) * down;
+      for (const [s, g] of [['l', -1], ['r', 1]]) openHand(P, s, V(g * 0.225 * k, 0.47 * d.H, pz - 0.05 * k).lerp(V(g * 0.13 * k, y + 0.06, pz - 0.24 * k), smooth(0.1, 0.8, ph)), V(g * -0.25 * (1 - down), 0.15 * down, -1), V(0, -1, -0.12 - 0.38 * down), { curl: 26, elbow: [0.5, -0.6, 1] });
+    },
+  };
+  const basic = { ...torches, ...nazir, sit_down: sitDown, knead_high: kneadAt(LAY.top + 0.012), knead_hide: kneadAt(LAY.top + 0.06), reach_table_high: reachClip(0.94, -0.02, -10, -13, -6, 0.05, -0.55), leaf_one: leafOne, leaf_r: leaf(1), leaf_l: leaf(-1), leaf_wide_r: leaf(1, true), leaf_wide_l: leaf(-1, true), slab_lift: slabLift, slab_keys: slabKeys, spread, scoop_heap: scoop, ...Object.fromEntries(LIFT.y.map((y, i) => [`lift_${i}`, lift(y)])), reach_near: lay(false), reach_fore: lay(true), reach_two: layTwo, reach_over: over, break_bread: breakBread, pat, ...logs };
   const o = wellState(), P0 = V(), N = V(), E = V();
   toMan([0, 1, 0], N, true); toMan([1, 0, 0], E, true);
   const side = (s) => V((s === 'r' ? 1 : -1) * 0.215, 0.83, -0.06);

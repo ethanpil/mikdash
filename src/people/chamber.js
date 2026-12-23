@@ -15,4 +15,5 @@ export function addChamberPeople(ctx) {
     for (const k of ['salt', 'hide', 'dough', 'billet', 'coins', 'seal']) HELD_VESSELS.add(k);
   }
   ctx?.people?.system?.atlas?.extend(['man'], clips);
+  ctx?.people?.system?.atlas?.extend(['elder'], { sit_down: clips.sit_down });
 }

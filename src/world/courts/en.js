@@ -334,20 +334,22 @@ function naziritesKitchen(C, r) {
   const z = r.min[2];
   const stone = C.kit.m('ashlar_plain', true, true), sup = C.kit.m('ashlar_plain', false, true);
   // a raised hearth bench along the east wall with three fire-pits
-  const x1 = r.max[0], x0 = x1 - 3, zb = z + 1.4;
+  const x1 = r.max[0], x0 = x1 - 2.6, zb = z + 0.4;     // low, the pots' mouths at a man's waist ⚙
   stone.box([x0, r.min[1] + 8, z], [x1, r.min[1] + 30, zb]);
   const pits = [r.min[1] + 12, r.min[1] + 19, r.min[1] + 26];
-  const potProf = [[0, 0], [0.5, 0], [0.85, 0.25], [0.95, 0.7], [0.85, 1.1], [0.9, 1.2], [0.75, 1.2], [0, 1.2]];
-  const potZ = zb + 0.95;                         // each pot stands on three hearth stones, clear of the fire beneath ⚙
+  // each wide enough for a ram's body (0.93 m at the mouth) ⚙
+  const potProf = [[0, 0], [0.62, 0], [1.06, 0.25], [1.18, 0.7], [1.08, 1.1], [1.13, 1.2], [0.97, 1.2], [0.94, 1.04]];
+  const potZ = zb + 0.85;                         // each pot stands on three hearth stones, clear of the fire beneath ⚙
   pits.forEach((y, i) => {
-    const px = x0 + 1.5;
+    const px = x0 + 1.2;
     C.kit.geo(lathe([[0.95, 0], [1.15, 0], [1.15, 0.3], [0.95, 0.3]], [px, y, zb], 12), 'ashlar_plain', { collide: false });
     C.kit.geo(lathe([[0, 0.01], [0.95, 0.01], [0.8, 0.07], [0, 0.09]], [px, y, zb], 12), 'ash', { collide: false, castShadow: false });
     for (let k = 0; k < 3; k++) {
       const a = (k * 2 * Math.PI) / 3 + i * 0.7;
-      sup.boxRot([px + Math.cos(a) * 0.62, y + Math.sin(a) * 0.62, zb + 0.475], [0.42, 0.34, 0.95], a);
+      sup.boxRot([px + Math.cos(a) * 0.62, y + Math.sin(a) * 0.62, zb + 0.425], [0.42, 0.34, 0.85], a);
     }
     C.kit.geo(lathe(potProf, [px, y, potZ], C.d >= 2 ? 16 : 10), C.kit.mat('copper_worn', 'copper'), { collide: false });
+    C.kit.geo(lathe([[0.95, 1.04], [0, 1.04]], [px, y, potZ], 12), C.kit.mat('leather', 'copper'), { collide: false, castShadow: false });    // the broth
     // sticks pushed in between the stones under every pot; each set of offerings cooks at its own pit (Nazir 6:8–9).
     // The middle pit keeps its id and schedule ('courts.en.nazirites.hearth', 'day' — the sim states its level all day);
     // the others (world-4) are 'courts.en.nazirites.hearth.0' (Y 275) and '.2' (Y 289): 'service', dark until a set cooks
@@ -355,9 +357,9 @@ function naziritesKitchen(C, r) {
     if (i === 1) C.ctx.addFire({ id: 'courts.en.nazirites.hearth', kind: 'hearth', pos: [px, y, zb + 0.08], size: 0.3, intensity: 0.75, schedule: 'day', smoke: true });
     else C.ctx.addFire({ id: `courts.en.nazirites.hearth.${i}`, kind: 'hearth', pos: [px, y, zb + 0.08], size: 0.3, intensity: 0, schedule: 'service', smoke: true });
   });
-  // a table for the shaving and stone benches
-  stone.box([r.min[0] + 14, r.min[1] + 16, z], [r.min[0] + 18, r.min[1] + 18, z + 1.6]);
-  for (let i = 0; i < 2; i++) stone.box([r.min[0] + 6 + i * 20, r.min[1] + 0.01, z], [r.min[0] + 14 + i * 20, r.min[1] + 1.4, z + 0.9]);
+  // before each stone bench a table for the baskets, its top at a man's hand (0.82 m) ⚙
+  for (const [a, b] of [[10.5, 14], [28.4, 33]]) stone.box([r.min[0] + a, r.min[1] + 4.4, z], [r.min[0] + b, r.min[1] + 6, z + 1.7]);
+  for (let i = 0; i < 2; i++) stone.box([r.min[0] + 6 + i * 20, r.min[1] + 0.01, z], [r.min[0] + 14 + i * 20, r.min[1] + 1.4, z + 0.96]);
 }
 
 // SW — Lishkat Beit Shamanya (Middot 2:5, Abba Shaul): wine and oil stores — rows of storage jars.
