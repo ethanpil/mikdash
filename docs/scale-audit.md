@@ -45,6 +45,9 @@ The loaves of the todah are not carried in any rite at present; only the card an
 
 ## Proposals: what differs and was left
 
+(Since this audit the golden altar, 5 hands to its amah, the Menorah's stone and the bread's table were corrected; `scale-check.mjs --all` prints
+the present table. The soreg's height still waits for a decision.)
+
 They touch places, the vessels of the House or the baked light, so they need a decision. The most serious first.
 
 1. **The golden altar is a fifth too large.** It stands 1 by 1 by 2 amot of six handbreadths: 48 by 48 by 96 cm. Both opinions of

@@ -266,5 +266,5 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
 - `npm run dev` / `npm run build`
 - `node src/world/dev/scale-check.mjs --all` (`--built low,high` measures the drawn world in a browser): sizes of places, vessels,
   props, beasts and men against their sources; run it after changing any. Its table, and what differs and waits for a decision
-  (the golden altar's amah of five first): docs/scale-audit.md. A vessel's profile, its `INSIDE`, `POUR` and grips change together.
+  (the soreg's height; the golden altar and the other sizes found there were corrected since): docs/scale-audit.md. A vessel's profile, its `INSIDE`, `POUR` and grips change together.
 - `node tools/shot.mjs "at=X,Y&look=heading,pitch&t=sunrise+10"` → `shots/*.png` + console/draw-call report.
