@@ -7,6 +7,7 @@
 // Each part that a winner has taken is gone from what hangs (props.js carcassHungBody `cut`).
 import { AMAH } from '../../../core/units.js';
 import { ahead } from './lib.js';
+import { slaughterStation, holdStation, receiveStation } from '../../../people/slaughter-clips.js';
 
 const FIRST = { ewe: ['ewe_hung', 'carcass_flaying_ewe'], she_goat: ['she_goat_hung', 'carcass_flaying_she_goat'], lamb: ['lamb_hung', 'carcass_flaying'], ram: ['ram_hung', 'carcass_flaying_ram'], goat: ['goat_hung', 'carcass_flaying_goat'] };
 /** the legs of the hung beast to the south-west: the flayer at its south, the takers at its west have them out of their way ⚙ */
@@ -27,9 +28,11 @@ export const flayStand = (hook, Z) => ahead([hook[0], hook[1], Z], FLAY.h, -FLAY
 export const TAKE = { h: 78, d: 0.66 };
 export const takeStand = (hook, Z, side = 0) => ahead([hook[0], hook[1], Z], TAKE.h, -TAKE.d, side ? -0.17 * side : 0.04);
 
-/** two kneel and hold the bound beast (hold_legs), both palms on it: metres [east, north] of its place and the way they
- *  face, as it lies with its head to the south — one over its hindquarters from the north, one over its flank from the
- *  west; its throat, and the side of the slaughterer on its east, stay free (measured: touch-check.mjs) */
-const HOLD = [[0, 0.7, 200], [-0.65, 0.4, 110]];
-export const holdStand = (spot, i, Z = spot[2], k = 1) => [spot[0] + (HOLD[i][0] * k) / AMAH, spot[1] + (HOLD[i][1] * k) / AMAH, Z];
-export const holdHeading = (i) => HOLD[i][2];
+/** round the bound beast (as it lies with its head to the south), at its throat and its legs (people/slaughter-clips.js): */
+export const slayStand = (kind, spot, Z = spot[2]) => { const s = slaughterStation(kind, spot[0], spot[1], 180); return { ...s, p: [s.p[0], s.p[1], Z], throat: [s.throat[0], s.throat[1], Z + s.throat[2]] }; };
+export const receiveStand = (kind, spot, Z = spot[2]) => { const s = receiveStation(kind, spot[0], spot[1], 180); return { ...s, p: [s.p[0], s.p[1], Z] }; };
+/** two who hold it, [X, Y, heading, pose]: one its legs, one with both palms on its flank from the west (measured) ⚙ */
+export function holders(kind, spot) {
+  const a = holdStation(kind, spot[0], spot[1], 180), k = kind === 'ram' ? 1.12 : kind === 'bull' ? 1.3 : 1;
+  return [[a.p[0], a.p[1], a.h, a.pose], [spot[0] - (0.65 * k) / AMAH, spot[1] + (0.4 * k) / AMAH, 110, 'hold_legs']];
+}

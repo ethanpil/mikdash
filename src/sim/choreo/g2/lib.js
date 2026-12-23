@@ -22,6 +22,7 @@ const DEG = 180 / Math.PI;
 const TURN = 0.05;      // minutes over which a figure turns to the heading of its next action ⚙
 const LOOK = 0.35;      // m ahead/behind on the path for a walking heading (rounds the corners) ⚙
 
+const WORK = /^(flay|salt|rinse|hold_legs|receive|slaughter|water_beast)/;
 const standPose = (walk) => (walk === 'walk' || walk === 'run' ? 'stand' : walk.replace(/_walk$/, ''));
 
 export const headingOf = (X0, Y0, X1, Y1) => { const h = Math.atan2(X1 - X0, Y1 - Y0) * DEG; return h < 0 ? h + 360 : h; };
@@ -123,7 +124,7 @@ export class Script {
       return half(LET_GO, 1, opts.props.map(emptied));
     }
     // he turns to a thing before his hands go to it
-    if (isGesture(handPose(opts.pose || '', opts.phase, 2)) && !(Array.isArray(opts.phase) && opts.phase[0] > 0.02)) this._turn(h);
+    if ((WORK.test(opts.pose) || isGesture(handPose(opts.pose || '', opts.phase, 2))) && !(Array.isArray(opts.phase) && opts.phase[0] > 0.02)) this._turn(h);
     const st = { kind: 'act', d: min, pos: this.cur.slice(), pose: handPose(opts.pose || 'stand', opts.phase, opts.table ? 2 : ((opts.at || opts.face)?.[2] ?? NaN) - this.cur[2]), phase: opts.phase ?? null, h, props: opts.props || null,
       sway: opts.sway ?? 0, seed: opts.seed ?? 0, turn: opts.turn ?? TURN, zx: !!(opts.zExact ?? this.exactZ) };
     this._push(st);

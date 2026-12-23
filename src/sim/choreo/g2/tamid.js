@@ -24,7 +24,7 @@ import { GIVE } from '../../../people/clips.js';
 import { altarCorner, southernYesod, markItems, thrown } from './blood.js';
 import { landing } from '../../../people/contents.js';
 import { rampUp, rampDown, circuit } from './places.js';
-import { hungItems, flayStand, FLAY, takeStand, TAKE, holdStand, holdHeading } from './carcass.js';
+import { hungItems, flayStand, FLAY, takeStand, TAKE, slayStand, receiveStand, holders } from './carcass.js';
 import { AMAH } from '../../../core/units.js';
 
 /** crew slots: slaughterer (also flays ⚙), receiver/thrower, the six limb-winners, flour, chavitin, wine, two log bearers */
@@ -255,14 +255,14 @@ export function buildTamid(ctx, P, cfg) {
   // he draws it to the slaughterhouse, and those who won the limbs follow (Tamid 3:5)
   t.draw = S.now();
   S.walk(toRing, { speed: SPEED.lamb, pose: 'lead_walk', props: KN });
-  const sStand = [ring[0] + 1.3, ring[1] + 0.6, Z];
+  const SL = slayStand('lamb', lambSpot, Z), sStand = SL.p;
   S.walk([sStand], { speed: SPEED.slow, pose: 'lead_walk', props: KN });
   S.until(tBind, { pose: 'lead', face: lambSpot, sway: 8, seed: SEED + 8, props: KN });
   leads.push([t.handOver, tBind + 0.2, 'S']);
   // bound, not tied: head to the south, face to the west; he stands on the east, facing west (Tamid 4:1)
   // (the two who hold it lay it down; the knife stays in his hand)
   S.until(tCut - 0.18, { pose: 'stand', heading: 270, props: ['knife', null] });
-  S.act(0.68, { pose: 'slaughter', heading: 270, props: ['knife', null] });
+  S.act(0.68, { pose: SL.pose, heading: SL.h, props: ['knife', null] });
   S.act(0.28, { pose: 'stand', heading: 270, props: ['knife', null] });
   // the knife from hand to hand to the man who takes it away ⚙ (people's `give`: face to face, GIVE.apart between them)
   const gh = 29, gd = GIVE.apart / 0.48, knifeMan = [sStand[0] + Math.sin(gh / 57.2958) * gd, sStand[1] + Math.cos(gh / 57.2958) * gd, Z];
@@ -298,10 +298,8 @@ export function buildTamid(ctx, P, cfg) {
   use.mizrak_silver.push([Rr.now(), null]);
   const MZ = ['mizrak_silver', null];
   Rr.act(0.08, { pose: 'bow', phase: [0.7, 1], face: VT.mizrak_silver, props: MZ });
-  // at its throat: it lies with its face and legs to the west, so on that side, south of the legs; the animal's rig
-  // has the throat at lambSpot + (−0.9, −0.9), a cubit's half over the floor ⚙
-  const neck = [lambSpot[0] - 0.86, lambSpot[1] - 0.92, Z + 0.5], recvH = 62;
-  const rStand = ahead([neck[0] - 0.36, neck[1] - 0.2, Z], recvH + 180, 0.44, 0, Z);
+  // on his knees before its throat, the basin under the cut (people/slaughter-clips.js) ⚙
+  const neck = SL.throat, RS = receiveStand('lamb', lambSpot, Z), recvH = RS.h, rStand = RS.p;
   Rr.walk([[VT.stand[0] - 1.5, VT.stand[1] + 0.4, Z], [gapX, 376.2, Z], [gapX, 371, Z], [ring[0] + 2.8, ring[1] - 0.6, Z], [ring[0] - 0.2, ring[1] - 2.3, Z], rStand], { speed: SPEED.walk, props: MZ });
   Rr.until(tCut - 0.12, { pose: 'stand', face: lambSpot, props: MZ, sway: 6, seed: SEED + 11 });
   // "the slaughterer slaughtered and the receiver received" (Tamid 4:1): the basin in his right hand under the neck ⚙
@@ -363,8 +361,8 @@ export function buildTamid(ctx, P, cfg) {
   // round the bound lamb (Tamid 4:1 "those who won the limbs hold it"): two kneel holding it (carcass.js) — the others stand by, 2½–3 amot back; its head (south), its face
   // (west) and the slaughterer on its east stay open to the south-west ⚙
   const hold = [
-    [...holdStand(lambSpot, 0).slice(0, 2), holdHeading(0), 'hold_legs'], [ring[0] - 2.7, ring[1] + 3.7, 140, 'stand'],
-    [ring[0] + 2.9, ring[1] + 3.5, 220, 'stand'], [...holdStand(lambSpot, 1).slice(0, 2), holdHeading(1), 'hold_legs'],
+    holders('lamb', lambSpot)[0], [ring[0] - 2.7, ring[1] + 3.7, 140, 'stand'],
+    [ring[0] + 2.9, ring[1] + 3.5, 220, 'stand'], holders('lamb', lambSpot)[1],
     [ring[0] - 0.6, ring[1] + 4.6, 170, 'stand'], [ring[0] - 3.1, ring[1] + 1.2, 80, 'stand'],
   ];
   // at the watering (Tamid 3:4): one holds the gold cup, one examines it, two hold torches (morning) ⚙
