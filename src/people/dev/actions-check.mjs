@@ -39,7 +39,7 @@ const STEPS = await S.load('/src/people/footwork.js').then(() => true, () => fal
 const GW = await S.load('/src/people/giveway.js').catch(() => null);                                // giveway.js: they give way to each other
 const wrapd = (x) => x - Math.round(x), angd = (a) => ((a + 540) % 360) - 180;
 const TOOL = /^(knife|razor|fork|torch|trumpet|magrefah|taper|staff|key)/;
-const later = [], HANDS = /change_hands|reach|toss|give|receive|scoop|lift_mitre|hold_legs|lay_|flay|rinse|throw|cup_hands|kneel/;
+const later = [], HANDS = /^log_|_load|^lift_|^slab_|_palm|change_hands|reach|toss|give|receive|scoop|lift_mitre|hold_legs|lay_|flay|rinse|throw|cup_hands|kneel/;
 // the wood and the ash as the altar draws them: what lands, when, from where, and what its man must be doing
 // (altar-night makes its plan only when its hour comes: go there first, or the evening's logs are not looked at)
 for (const m of [1000, 1100, 1200]) S.at(m);

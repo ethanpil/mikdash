@@ -175,7 +175,7 @@ export function dressSteps(views) {
     const P = out[i - 1], p = P[P.length - 1], v = out[i][0], had = base(p), has = base(v);
     const came = less(has, had), went = less(had, has), what = came[0] || went[0];
     // the same thing in his other hand: passed across before him
-    if (!came.length && !went.length && baseProp(p.r) !== baseProp(v.r) && (!v.r || !v.l) && (!p.r || !p.l) && !LIMB.test(baseProp(v.r || v.l))) {
+    if (!came.length && !went.length && !p.r !== !v.r && (!v.r || !v.l) && (!p.r || !p.l) && !LIMB.test(baseProp(v.r || v.l))) {
       const q = v.still && STANDING.test(v.pose) && v.d > 1.6 * PASS ? v : p.still && STANDING.test(p.pose) && p.d > 1.6 * PASS ? p : null, f = v.r ? [1, 0.5, 0.5, 0] : [0, 0.5, 0.5, 1];
       if (q) {
         const two = [reach(q, 'change_hands', f[0], f[1], PASS / 2, p.r, p.l), reach(q, 'change_hands', f[2], f[3], PASS / 2, v.r, v.l)];

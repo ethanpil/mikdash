@@ -294,13 +294,14 @@ function woodStore(C, r) {
   // piles along the north and east walls, logs running along the walls
   for (let i = 0; i < 4; i++) roundPile(C, [r.min[0] + 2 + i * 8.5, r.max[1] - 4, z], [r.min[0] + 9.5 + i * 8.5, r.max[1] - 0.5, z + 3.2 - (i % 2) * 0.6], 'x', [-1], 10 + i);
   for (let i = 0; i < 3; i++) roundPile(C, [r.max[0] - 4, r.min[1] + 2 + i * 9, z], [r.max[0] - 0.5, r.min[1] + 9.5 + i * 9, z + 2.8 + (i % 2) * 0.5], 'y', [-1], 20 + i);
-  // the sorting floor: a low pile and scattered logs (detail ≥ 1)
+  // the sorting floor: a low pile, and logs that rolled from it (detail ≥ 1) — clear of the sorters' and the carriers' ways
+  // (sim/choreo/g4/woodstore.js)
   roundPile(C, [r.min[0] + 12, r.min[1] + 16, z], [r.min[0] + 17, r.min[1] + 18.5, z + 1.2], 'x', [-1, 1], 30);
   if (C.d >= 1) {
     let s = 7;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 14; i++) {
-      const x = r.min[0] + 10 + rnd() * 16, y = r.min[1] + 10 + rnd() * 14, h = rnd() * 180, l = 1.6 + rnd() * 1.2, rr = 0.13 + rnd() * 0.06;
+    for (let i = 0; i < 8; i++) {
+      const x = r.min[0] + 11.5 + rnd() * 5, y = r.min[1] + (i & 1 ? 19.3 + rnd() * 1.6 : 13.6 + rnd() * 1.6), h = rnd() * 180, l = 1.6 + rnd() * 1.2, rr = 0.13 + rnd() * 0.06;
       logAt(C, [x, y, z + rr], h, l, rr, { roll: rnd() * 6.283 });
     }
   }
@@ -333,30 +334,32 @@ function naziritesKitchen(C, r) {
   const z = r.min[2];
   const stone = C.kit.m('ashlar_plain', true, true), sup = C.kit.m('ashlar_plain', false, true);
   // a raised hearth bench along the east wall with three fire-pits
-  const x1 = r.max[0], x0 = x1 - 3, zb = z + 1.4;
+  const x1 = r.max[0], x0 = x1 - 2.6, zb = z + 0.4;     // low, the pots' mouths at a man's waist ⚙
   stone.box([x0, r.min[1] + 8, z], [x1, r.min[1] + 30, zb]);
   const pits = [r.min[1] + 12, r.min[1] + 19, r.min[1] + 26];
-  const potProf = [[0, 0], [0.5, 0], [0.85, 0.25], [0.95, 0.7], [0.85, 1.1], [0.9, 1.2], [0.75, 1.2], [0, 1.2]];
-  const potZ = zb + 0.95;                         // each pot stands on three hearth stones, clear of the fire beneath ⚙
+  // each wide enough for a ram's body (0.93 m at the mouth) ⚙
+  const potProf = [[0, 0], [0.62, 0], [1.06, 0.25], [1.18, 0.7], [1.08, 1.1], [1.13, 1.2], [0.97, 1.2], [0.94, 1.04]];
+  const potZ = zb + 0.85;                         // each pot stands on three hearth stones, clear of the fire beneath ⚙
   pits.forEach((y, i) => {
-    const px = x0 + 1.5;
+    const px = x0 + 1.2;
     C.kit.geo(lathe([[0.95, 0], [1.15, 0], [1.15, 0.3], [0.95, 0.3]], [px, y, zb], 12), 'ashlar_plain', { collide: false });
     C.kit.geo(lathe([[0, 0.01], [0.95, 0.01], [0.8, 0.07], [0, 0.09]], [px, y, zb], 12), 'ash', { collide: false, castShadow: false });
     for (let k = 0; k < 3; k++) {
       const a = (k * 2 * Math.PI) / 3 + i * 0.7;
-      sup.boxRot([px + Math.cos(a) * 0.62, y + Math.sin(a) * 0.62, zb + 0.475], [0.42, 0.34, 0.95], a);
+      sup.boxRot([px + Math.cos(a) * 0.62, y + Math.sin(a) * 0.62, zb + 0.425], [0.42, 0.34, 0.85], a);
     }
     C.kit.geo(lathe(potProf, [px, y, potZ], C.d >= 2 ? 16 : 10), C.kit.mat('copper_worn', 'copper'), { collide: false });
+    C.kit.geo(lathe([[0.95, 1.04], [0, 1.04]], [px, y, potZ], 12), C.kit.mat('leather', 'copper'), { collide: false, castShadow: false });    // the broth
     // sticks pushed in between the stones under every pot; each set of offerings cooks at its own pit (Nazir 6:8–9).
     // The middle pit keeps its id and schedule ('courts.en.nazirites.hearth', 'day' — the sim states its level all day);
     // the others (world-4) are 'courts.en.nazirites.hearth.0' (Y 275) and '.2' (Y 289): 'service', dark until a set cooks
     starFire(C, [px, y], zb + 0.06, zb + 0.2, 0.85, 3, [17, 7, 27][i] ?? 7, 0.1);
-    if (i === 1) C.ctx.addFire({ id: 'courts.en.nazirites.hearth', kind: 'hearth', pos: [px, y, zb + 0.08], size: 0.3, intensity: 0.75, schedule: 'day', smoke: true });
-    else C.ctx.addFire({ id: `courts.en.nazirites.hearth.${i}`, kind: 'hearth', pos: [px, y, zb + 0.08], size: 0.3, intensity: 0, schedule: 'service', smoke: true });
+    if (i === 1) C.ctx.addFire({ id: 'courts.en.nazirites.hearth', kind: 'hearth', pos: [px, y, zb + 0.08], size: 0.2, intensity: 0.75, schedule: 'day', smoke: true });
+    else C.ctx.addFire({ id: `courts.en.nazirites.hearth.${i}`, kind: 'hearth', pos: [px, y, zb + 0.08], size: 0.2, intensity: 0, schedule: 'service', smoke: true });
   });
-  // a table for the shaving and stone benches
-  stone.box([r.min[0] + 14, r.min[1] + 16, z], [r.min[0] + 18, r.min[1] + 18, z + 1.6]);
-  for (let i = 0; i < 2; i++) stone.box([r.min[0] + 6 + i * 20, r.min[1] + 0.01, z], [r.min[0] + 14 + i * 20, r.min[1] + 1.4, z + 0.9]);
+  // before each stone bench a table for the baskets, its top at a man's hand (0.82 m) ⚙
+  for (const [a, b] of [[10.5, 14], [28.4, 33]]) stone.box([r.min[0] + a, r.min[1] + 4.4, z], [r.min[0] + b, r.min[1] + 6, z + 1.7]);
+  for (let i = 0; i < 2; i++) stone.box([r.min[0] + 6 + i * 20, r.min[1] + 0.01, z], [r.min[0] + 14 + i * 20, r.min[1] + 1.4, z + 0.96]);
 }
 
 // SW — Lishkat Beit Shamanya (Middot 2:5, Abba Shaul): wine and oil stores — rows of storage jars.

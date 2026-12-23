@@ -29,7 +29,6 @@ import { mokedNight as inspectHooks } from './describe/dawn.js';
 const POOLS = ['young:off', 'young:k', 'young:bath', 'keri:off', 'keri:k', 'keri:bath', 'slab:off', 'slab:k', 'slab:bath', 'elders:elder', 'elders:eoff',
   'levite:guard', 'officer:k', 'gevini:levi'];
 const SLAB = 'azarah.moked.keys-slab';
-const SLAB_UP = 0.75;      // how far the tablet is raised by its ring (world: 1 = 80°) ⚙
 
 export default {
   id: 'moked-night',
@@ -77,7 +76,7 @@ export default {
     let lift = 0;
     for (let i = 0; i < P.slab.length; i++) {
       const w = P.slab[i], e = since(t, w[0]);
-      if (e <= w[3] - w[0]) lift = Math.max(lift, (w[4] ?? SLAB_UP) * window4(e, 0, w[1] - w[0], w[2] - w[0], w[3] - w[0]));
+      if (e <= w[3] - w[0]) lift = Math.max(lift, window4(e, 0, w[1] - w[0], w[2] - w[0], w[3] - w[0]));
     }
     if (lift > 0) state.slab.set(lift);
     setKeys(ctx, state, keysAt(P, t));

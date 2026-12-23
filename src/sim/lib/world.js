@@ -7,6 +7,7 @@ import { clamp, smooth, since, span } from './core.js';
  * A door / curtain movable: id = 'door:<element id>' | 'curtain:<element id>' | a bare element id (→ door:).
  * userData.open(f) is the builders' contract (f 0 = shut … 1 = open); heichal doors also have openGroup(g, f).
  */
+export const LEAF_KEYS = ['leaf0', 'leaf1', 'leaf2', 'leaf3'];
 export function movable(ctx, id) {
   const key = ctx.movables?.has(id) ? id : `door:${id}`;
   const node = ctx.movables?.get(key) || null;
@@ -28,9 +29,23 @@ export function movable(ctx, id) {
       ud.open(v);
       return h;
     },
+    /** its leaves one by one, and what the man at them needs (world/geom.js leafSwing); null where the builder has none */
+    swing: ok ? ud.swing || null : null,
+    setLeaf(i, f) {
+      if (!ok) return h;
+      if (typeof ud.openLeaf !== 'function') return h.set(f);
+      const v = clamp(+f || 0), k = LEAF_KEYS[i];
+      if (Math.abs((last.get(k) ?? -1) - v) < 1e-4) return h;
+      last.set(k, v);
+      last.delete('*');
+      ud.openLeaf(i, v);
+      return h;
+    },
     /** one leaf group (heichal great gate: 'outer' | 'inner'); falls back to the whole door */
     setGroup(group, f) {
       if (!ok) return h;
+      const n = LEAF_KEYS.indexOf(group);
+      if (n >= 0) return h.setLeaf(n, f);
       if (typeof ud.openGroup !== 'function') return h.set(f);
       const v = clamp(+f || 0);
       if (Math.abs((last.get(group) ?? -1) - v) < 1e-4) return h;

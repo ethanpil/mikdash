@@ -830,7 +830,10 @@ function scriptAnimal(P, job, lane) {
     go(K2, [[hs[0] - 0.6, hs[1] - 0.6, 16], hs], { prop: 'knife' });
     FL.hide.t1 = reach(K2, 20, [null, 'knife'], [CC.hide, 'knife'], 'reach_down');
     K2.walk(G, S.parSpot[lane], { speed: SPEED.carry, pose: 'carry_shoulder_walk', prop: CC.hide, prop2: 'knife' });
-    { const at = restOf(CC.hide, K2.p, 180), it = onTable(CC.hide, at.at, at.h, reach(K2, 180, [CC.hide, 'knife'], ['knife', null], 'reach_down')); it.n = 1; it.t1 = it.t0 + 15; }     // (salted there: Middot 5:3)
+    // (laid on the hides that have come before it: chambers-daily draws them from this step's end, g4/hides.js)
+    K2.holdFor(0.05, { pose: 'lift_5_2', ph: part(0, 0.55), h: 180, prop: CC.hide, prop2: 'knife' });
+    K2.holdFor(0.04, { pose: 'lift_5_2', ph: part(0.55, 1), h: 180, prop2: 'knife' });
+    K2.holdFor(0.06, { pose: 'stand', h: 180, prop: 'knife' });
     tHideEnd = K2.t;
     mark(B, 'or', tO, tHideEnd, { zone: 'parvah', view: view(G.V.south) });
     K2.walk(G, 'MOK_X', { speed: SPEED.kohen, prop: 'knife' });

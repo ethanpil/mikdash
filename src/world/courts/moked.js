@@ -373,7 +373,8 @@ function cornerChambers(C) {
       C.kit.geo(lathe([[0, 0], [1.0, 0], [1.0, 0.6], [0.88, 1.15], [0.62, 1.55], [0.27, 1.75], [0, 1.8]], [ovC[0], ovC[1], Z], C.d >= 2 ? 18 : 10), C.kit.mat('terracotta', 'plaster'), { collide: true });
       // its mouth toward the room: a dark opening on the dome (a dark iron plate a hair proud of the clay; the batch's iron) ⚙
       const mo = C.kit.m('iron', false, true), my = ovC[1] + inward * 0.99;
-      mo.box([ovC[0] - 0.22, Math.min(my, my + inward * 0.03), Z + 0.15], [ovC[0] + 0.22, Math.max(my, my + inward * 0.03), Z + 0.62]);
+      // (wide enough for a loaf of the showbread, five tefachim, on a man's two palms)
+      mo.box([ovC[0] - 0.55, Math.min(my - inward * 0.2, my + inward * 0.03), Z + 0.2], [ovC[0] + 0.55, Math.max(my - inward * 0.2, my + inward * 0.03), Z + 1.05]);
       // the kneading table against the far wall, on the side away from the oven: 2 × 1.4, 1.7 high
       const tx0 = west ? ix1 - 0.1 - 2.0 : ix0 + 0.1, tx1 = tx0 + 2.0;
       const ty0 = south ? far + 0.1 : far - 1.5, ty1 = ty0 + 1.4;
@@ -385,12 +386,14 @@ function cornerChambers(C) {
       wallLamp(C, 'courts.moked.showbread.lamp', lx, (ty0 + ty1) / 2, Z + 3.6, [west ? -1 : 1, 0], { schedule: 'service', intensity: 0 });
     }
     if (key === 'altar-stones') {
+      // … and by its door a ledge for the bowls of the evening's reckoning (Shekalim 5:4; the chamber of the seals: Tamid 3:3) ⚙
+      C.kit.m('ashlar_plain', true, true).box([b.min[0] + 0.45, b.min[1] + 0.75, Z], [b.min[0] + 1.42, b.min[1] + 2.4, Z + 1.625]);
       // the stones of the altar defiled by the Greek kings, stored away (Middot 1:6) — whitewashed field-stones
       let s = 3;
       const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
       const st = C.kit.m('lime_whitewash', true, true);
       for (let k = 0; k < (C.d >= 1 ? 22 : 8); k++) {
-        const x = b.min[0] + 0.6 + rnd() * 3.6, y = b.min[1] + 1.2 + rnd() * 3.8, sz = 0.5 + rnd() * 0.5, z = Z + Math.floor(k / 8) * 0.55;
+        const x = b.min[0] + 0.6 + rnd() * 3.6, y = b.min[1] + 3.0 + rnd() * 2.1, sz = 0.5 + rnd() * 0.5, z = Z + Math.floor(k / 8) * 0.55;
         st.boxRot([x, y, z + sz * 0.45], [sz, sz * 0.8, sz * 0.9], rnd() * Math.PI);
       }
     }
@@ -486,7 +489,7 @@ function underground(C) {
   subs.push(B(mk.min[0], mk.min[1], bot, mk.max[0] - 3, mk.max[1], zF + 0.01, { room: 'plaster', floor: 'plaster' }));
   adds.push({ ...B(mk.min[0] - 0.6, mk.min[1] - 0.6, bot - 0.6, mk.max[0] + 0.6, mk.max[1] + 0.6, zF), top: 'paving_mount', side: 'plaster' });
   C.kit.solid(gridSolid(adds, subs, classify), true, true);
-  C.kit.m('water', false, false).box([mk.min[0], mk.min[1], water], [mk.max[0], mk.max[1], water], 'Z');
+  C.kit.m('water_pool', false, false).box([mk.min[0], mk.min[1], water], [mk.max[0], mk.max[1], water], 'Z');
   // the passage vault (barrel, springing at the walls' head) — overhead, not a collider
   const vm = C.kit.m('ashlar_plain', false, false);
   const rv = (pa.max[0] - pa.min[0]) / 2, cxv = (pa.min[0] + pa.max[0]) / 2, nv = [6, 10, 14, 18][C.d] || 10;

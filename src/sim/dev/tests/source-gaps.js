@@ -1,6 +1,6 @@
 // Source gaps staged (docs/decisions/source-gaps-staged.md). THROWS (the harness exits 1) on a failure.
 //   1. gates — Tadi shut all day; the other Mount and Azarah gates open by day and shut at night; at the opening and the
-//      shutting each gate's Levite of the night watch is on duty (pose 'lock' at the bar, or standing aside), a guard_levi.
+//      shutting each gate's Levite of the night watch is on duty (his hand on a leaf's ring: poses leaf_*), a guard_levi.
 //   2. ramp salt — the salter on the ramp with salt, casting it.
 //   3. Friday — three wipers at the altar with cloths; the kanim kohen in the Heichal; the reeds out after his visit.
 //   4. Sunday — the kanim kohen in the Heichal; the reeds back after his visit (out before it).
@@ -58,18 +58,18 @@ await at(z.chatzot);
 out.noon = Object.fromEntries(Object.entries(G).map(([k, id]) => [k, r2(door(id))]));
 if (!(out.noon.tadi < 0.01)) fails.push(`Tadi open at noon (${out.noon.tadi})`);
 for (const k of ['shushan', 'kiponus', 'nikanor', 'mayim']) if (!(out.noon[k] > 0.9)) fails.push(`${k} not open at noon (${out.noon[k]})`);
-// the opening: sample its window; count the gate Levites in 'lock' or aside (not at their post's stand)
+// the opening: sample its window; count the gate Levites at a leaf's ring
 const wo = win('gates-opened');
 const duty = { lock: 0, walk: 0, max: 0 };
 for (let t = wo[0]; t <= wo[1]; t += 0.15) {
   await at(t);
   const g = shown('night-watch', 'guards');
-  const locks = g.filter((s) => s._pose === 'lock').length;
+  const locks = g.filter((s) => /^leaf_/.test(s._pose)).length;
   duty.lock = Math.max(duty.lock, locks); duty.max = Math.max(duty.max, g.length);
   if (Math.round(t / 0.15) % 4 === 0) sweep(`open ${time.format(t)}`);
 }
 out.opening = duty;
-if (duty.lock < 1) fails.push('no gate Levite at the bar during the opening');
+if (duty.lock < 1) fails.push('no gate Levite at a leaf during the opening');
 const roles = new Set(shown('night-watch', 'guards').map((s) => s.actor.role));
 out.guardRoles = [...roles];
 await at(z.tzeit - 20);
@@ -77,11 +77,11 @@ out.dusk = Object.fromEntries(Object.entries(G).map(([k, id]) => [k, r2(door(id)
 if (!(out.dusk.nikanor > 0.9 && out.dusk.shushan > 0.9)) fails.push(`gates shut before the Levites arrive: ${JSON.stringify(out.dusk)}`);
 const ws = win('gates-shut');
 let shutLocks = 0;
-for (let t = ws[0]; t <= ws[1]; t += 0.2) { await at(t); shutLocks = Math.max(shutLocks, shown('night-watch', 'guards').filter((s) => s._pose === 'lock').length); if (Math.round(t / 0.2) % 4 === 0) sweep(`shut ${time.format(t)}`); }
+for (let t = ws[0]; t <= ws[1]; t += 0.2) { await at(t); shutLocks = Math.max(shutLocks, shown('night-watch', 'guards').filter((s) => /^leaf_/.test(s._pose)).length); if (Math.round(t / 0.2) % 4 === 0) sweep(`shut ${time.format(t)}`); }
 await at(z.tzeit + 8);
 out.night = Object.fromEntries(Object.entries(G).map(([k, id]) => [k, r2(door(id))]));
 out.shutLocks = shutLocks;
-if (shutLocks < 1) fails.push('no gate Levite barring at the shutting');
+if (shutLocks < 1) fails.push('no gate Levite at a leaf at the shutting');
 for (const k of Object.keys(G)) if (!(out.night[k] < 0.05)) fails.push(`${k} not shut at night (${out.night[k]})`);
 // the salt
 const wsa = win('ramp-salt');

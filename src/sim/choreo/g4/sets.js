@@ -18,7 +18,7 @@
 // the hand leading it, the slain lamb carried in the arms, props, turning at a natural rate), on the calling module's
 // own pools. The free props hung on the hooks are spawned here.
 import { layThrown } from '../../lib/throw.js';
-import { buildGeo } from '../g5/geo.js';
+import { buildGeo, parvahSpot } from '../g5/geo.js';
 import { Track, dressSegs, one, part, fix, cyc, segAt, sampleSeg, phaseOf, HOLD, WALK, CARRIED, WALKPH, tableOrder, carcassOf, WAVE_P } from '../g5/track.js';
 import { createSource } from '../g5/dynamic.js';
 import { handOver, HEAD_AT, leanOn, LEAN, FLAYING } from '../g5/plan.js';
@@ -31,6 +31,7 @@ import { restOf, standFor } from '../../lib/hands.js';
 import { landing } from '../../../people/contents.js';
 import { clipMin } from '../g2/lib.js';
 import { GIVE } from '../../../people/clips.js';
+import { fetchForeleg } from './nazir-fetch.js';
 import { rng, hashStr, smooth, upperBound } from '../../lib/core.js';
 
 const AM = 0.48;
@@ -83,7 +84,7 @@ function g4Places(ctx, G) {
     rings: [ringOf(16), ringOf(18)], metzoraRing: ringOf(11),
     hooks: [hook(0, 'S'), hook(7, 'S'), hook(0, 'W'), hook(7, 'E')],
     // inside the Parvah: where these sets' hides are laid, clear of G5's places and of chambers-daily's salters ⚙
-    hideSpots: [[124.6, 271.2, D16], [136.4, 271.6, D16]],
+    hideSpots: [[...parvahSpot(1), D16], [...parvahSpot(4), D16]],
     // in Lishkat HaMedichin: a third row of places for the stomach's rinsing, the aisle's south side facing the south
     // table, behind G5's two (S.medSpot; g5/geo.js medichin — qa-r2 SIM-R2-10: on the stair's treads and the table's top
     // before) ⚙
@@ -448,7 +449,9 @@ function animal(B, G, t, o) {
     go(K2, [[hs[0] - 0.6, hs[1] - 0.6, D16], hs], { prop: 'knife' });
     FL.hide.t1 = reach(K2, 20, [null, 'knife'], [CC.hide, 'knife'], 'reach_down');
     K2.walk(G, o.hideSpot, { speed: SPEED.carry, pose: 'carry_shoulder_walk', prop: CC.hide, prop2: 'knife' });
-    { const at = restOf(CC.hide, K2.p, 180), it = lay(B, { id: `hide:${o.roles}` })(CC.hide, at.at, at.h, reach(K2, 180, [CC.hide, 'knife'], ['knife', null], 'reach_down')); it.t1 = it.t0 + 15; }
+    K2.holdFor(0.05, { pose: 'lift_5_2', ph: part(0, 0.55), h: 180, prop: CC.hide, prop2: 'knife' });
+    K2.holdFor(0.04, { pose: 'lift_5_2', ph: part(0.55, 1), h: 180, prop2: 'knife' });
+    K2.holdFor(0.06, { pose: 'stand', h: 180, prop: 'knife' });
     mark(B, 'or', tO, K2.t, { type, zone: 'parvah', view: view(G.V.south), label: `${o.title}: its hide to the Parvah, to be salted` });
     o.out.orEnd = K2.t - 0.6;
     K2.walk(G, 'MOK_X', { speed: SPEED.kohen, prop: 'knife' });
@@ -758,34 +761,29 @@ export function scriptWaving(G, k, seed, sy, place, F = null) {
   const W = G.g4.wave;
   const K1 = new Track(null, 'KW', 'kohen'), K2 = new Track(null, `w${k}K3`, 'kohen'), K3 = new Track(null, `w${k}K4`, 'kohen');
   B.tracks.push(K1, K2, K3);
-  const { potAt, basketAt } = place;
+  const { giveK, atTable } = place;        // before the man at the pot who gives him the foreleg; at the table with the loaves
   const foot = [G.N.STEP_FOOT.X, G.N.STEP_FOOT.Y, G.N.STEP_FOOT.Z];
   const chamberIn = [foot, [300, 324.5, 6], [360, 321, 6], [375, 309, 6], [375, 302, 6]];
-  const atPot = [potAt[0] - 2.3, potAt[1] + 0.2, 6], atBasket = [basketAt[0] + 0.2, basketAt[1] + 1.4, 6];
   // down to the chamber
   const g1 = G.route('MOK_X', foot, { to: 'STEP_FOOT' });
   // (the graph's stair flags kept: over the duchan and the fifteen steps the physics places him — qa-r2 floors: he sank
   // 0.3 amah into the duchan on a straight slope)
-  const down = pathOf([...g1.path.points.map((p) => [p.X, p.Y, p.Z]), ...chamberIn.slice(1), atBasket], [...g1.near, ...chamberIn.slice(1).map(() => 0), 0]);
-  const dDown = down.length / SPEED.kohen / 60 + 0.2;
+  const down = pathOf([...g1.path.points.map((p) => [p.X, p.Y, p.Z]), ...chamberIn.slice(1), giveK], [...g1.near, ...chamberIn.slice(1).map(() => 0), 0]);
+  const dDown = down.length / SPEED.kohen / 60;
   K1.at(-dDown, [G.N.MOK_X.X, G.N.MOK_X.Y, G.N.MOK_X.Z], 180);
   K1.walkRoute(down, { speed: SPEED.kohen });
-  // a loaf and a wafer out of the basket on the bench, then the foreleg out of the pot
-  reach(K1, 180, null, [null, 'chavitin'], 'reach_low');
-  K1.step(atPot, { speed: 0.9, prop: 'chavitin', hand: 'left' });
-  reach(K1, 90, [null, 'chavitin'], ['limb_foreleg', 'chavitin'], 'reach_down');
-  K1.holdFor(0.1, { pose: 'carry_limbs', h: 90, prop: 'limb_foreleg', prop2: 'chavitin' });
+  const BOTH = { prop: 'limb_foreleg', prop2: 'chavitin' }, tLeg = fetchForeleg(K1, place);
   const tTake = K1.t;
   mark(B, 'nikanor', 0, tTake, { type: 'nazir', zone: 'en-chamber-nazirites', view: { at: [380, 283, 6], heading: 170 }, label: 'A kohen takes the cooked foreleg from the pot, and a loaf and a wafer from the basket (Nazir 6:9)' });
   // up with the nazir behind him to the waving place (his own side: from the west)
-  const upPts = [atPot, ...[...chamberIn].reverse().slice(1)];
+  const upPts = [atTable, ...[...chamberIn].reverse().slice(1)];
   const g2 = G.route(foot, W.kohenIn, { from: 'STEP_FOOT' }), kFrom = [W.owner[0] - GIVE.apart / AM, W.owner[1], W.owner[2]];
   const up = pathOf([...upPts, ...g2.path.points.slice(1).map((p) => [p.X, p.Y, p.Z]), kFrom], [...upPts.map((_, i) => (i === upPts.length - 1 ? 1 : 0)), ...Array.from(g2.near).slice(1), 0]);
-  K1.walkRoute(up, { speed: 1.0, pose: 'carry_limbs_walk', prop: 'limb_foreleg', prop2: 'chavitin' });
+  K1.walkRoute(up, { speed: 1.0, pose: 'carry_limbs_walk', ...BOTH });
   const tW = K1.t + 0.3, tGive = tW - 0.12;
-  K1.hold(tGive, { pose: 'carry_limbs', h: 90, prop: 'limb_foreleg', prop2: 'chavitin' });
+  K1.hold(tGive, { pose: 'carry_limbs', h: 90, ...BOTH });
   // laid on the nazir's palms at an arm's length (chambers-daily plays his side of it from sync.tGive); then in to him
-  K1.holdFor(0.045, { pose: 'give_limbs', ph: part(0, GIVE.at), h: 90, prop: 'limb_foreleg', prop2: 'chavitin' });
+  K1.holdFor(0.045, { pose: 'give_limbs', ph: part(0, GIVE.at), h: 90, ...BOTH });
   K1.holdFor(0.035, { pose: 'give_limbs', ph: part(GIVE.at, 1), h: 90 });
   K1.step(W.kohen, { pose: 'walk', speed: 0.6 });
   K1.hold(tW, { pose: 'stand', h: 90 });
@@ -849,7 +847,7 @@ export function scriptWaving(G, k, seed, sy, place, F = null) {
   uses(B, `${sy.hook.table.id}:${sy.hook.id}`, tW - 2.7, tW - 2.0);
   B.tracks = B.tracks.filter((tr) => tr.segs.length);
   B.title = { en: 'The nazir\'s waving', he: 'תְּנוּפַת הַנָּזִיר' };
-  B.sync = { tTake, tGive, tTable: [tEim, tPort, tPort], tW, dur, owner: W.owner, ownerIn: W.ownerIn };
+  B.sync = { tLeg, tTake, tGive, tTable: [tEim, tPort, tPort], tW, dur, owner: W.owner, ownerIn: W.ownerIn };
   return B;
 }
 

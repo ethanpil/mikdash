@@ -13,13 +13,16 @@
 // minute offset are reconstruction; with no data the module runs on its own fixtures. Headline cues sit CUE_LEAD after
 // their event's start (lib/cue.js), so the UI's jump-to-event plays through them.
 import { within, since, span, wrap, clamp } from '../lib/core.js';
-import { navRoute, straightRoute } from '../lib/path.js';
+import { navRoute, straightRoute, headingTo } from '../lib/path.js';
 import { doorAmount } from '../lib/world.js';
 import { cueAt, crossed, CUE_LEAD } from '../lib/cue.js';
 import { m2w } from '../../core/units.js';
 import { stagedRetime } from '../lib/watch.js';
 import { gates as inspectHooks } from './describe/dawn.js';
 import { OPEN_ALL_NIGHT, COURT_SHUT } from '../../data/schedule-festivals.js';
+import { leafShift, leavesOf, openTwo, shutTwo, openRound, shutRound, lockStep, ringPhase } from '../lib/leaf.js';
+import { Bench, atHand } from './g4/bench.js';
+import { addChamberPeople } from '../../people/chamber.js';
 
 const SEED = 0x6761;
 // the gates of the Mount that open each day — not Tadi: "טָדִי מִן הַצָּפוֹן, לֹא הָיָה מְשַׁמֵּשׁ כְּלוּם" (Middot 1:3; source-gaps #8),
@@ -27,8 +30,16 @@ const SEED = 0x6761;
 const MOUNT = ['mount.gate.shushan', 'mount.gate.chuldah-e', 'mount.gate.chuldah-w', 'mount.gate.kiponus'];
 // the seven gates of the Azarah (Middot 1:4)
 const COURT = ['azarah.gate.nikanor', 'azarah.gate.mayim', 'azarah.gate.bechorot', 'azarah.gate.delek', 'azarah.gate.korban', 'azarah.gate.nitzotz', 'azarah.gate.moked'];
-const GREAT = 'heichal.gate.great', WICKET = 'heichal.gate.wicket-n';
-const SWING = { mount: 0.6, court: 0.45, great: 0.2, wicket: 0.25 };  // minutes per swing ⚙ (great: each pair, the inner first)
+const GREAT = 'heichal.gate.great', WICKET = 'heichal.gate.wicket-n', TA_DOOR = 'heichal.ta.door-ne';
+// Nothing opens by itself (lib/leaf.js): a man at a leaf's ring swings it, leaf after leaf. The Levite of each gate of the Mount and of
+// the southern gates and Nikanor (night-watch.js); a kohen with the keys, from within, the three northern gates of the Azarah — as at
+// night "the kohen locks from within and a Levite sleeps outside" (Middot 1:9): opened here (northKohen), shut by the locking kohen of
+// g1/plan.js; the great gate by one of the two clearing men (Tamid 3:7), and in the evening by a kohen who leaves by the wicket ⚙.
+const NORTH = ['azarah.gate.nitzotz', 'azarah.gate.korban', 'azarah.gate.moked'];
+const KEEPER = { 'mount.gate.shushan': 'gate-shushan', 'mount.gate.chuldah-e': 'gate-chuldah-e', 'mount.gate.chuldah-w': 'gate-chuldah-w', 'mount.gate.kiponus': 'gate-kiponus',
+  'azarah.gate.nikanor': 'gate-nikanor', 'azarah.gate.mayim': 'gate-mayim', 'azarah.gate.bechorot': 'gate-bechorot', 'azarah.gate.delek': 'gate-delek' };
+const NORTH_CLOSE = { 'azarah.gate.nitzotz': 0.14, 'azarah.gate.korban': 0.34, 'azarah.gate.moked': 0.41 };   // of the locking window ⚙
+const SWING = { mount: 0.6, court: 0.45, great: 0.2, wicket: 0.25 };  // minutes per swing where a builder gives no leaves to take hold of
 const STAGGER = { mount: 0.15, court: 0.12 };                          // minutes between gates ⚙
 // fractions of the locking window ⚙: the Levites of the night watch shut the Azarah's and the Mount's gates when they are
 // at their posts (from tzeit, the watch's start: Rambam KhM 3:2 "שׁוֹעֲרִין לִפְתֹּחַ שַׁעֲרֵי הַמִּקְדָּשׁ וּלְהָגִיף דַּלְתוֹתָיו";
@@ -98,6 +109,7 @@ export default {
     COURT.forEach((id, k) => add(id, 'court', k));
     add(GREAT, 'great', 0);
     add(WICKET, 'wicket', 0);
+    add(TA_DOOR, 'ta', 0);
     sim.setBounds([0, 0, -30], [505, 505, 60]);
     const nik = ctx.elOpt('azarah.gate.nikanor')?.box, gg = ctx.elOpt(GREAT)?.box;
     const nv = ctx.elOpt('heichal.ulam.nivreshet')?.box;
@@ -105,8 +117,12 @@ export default {
     const state = {
       doors,
       trumpeters: sim.pool({ name: 'trumpeters', role: 'kohen', count: 2, seed: SEED + 2, importance: 2, prop: 'trumpet' }),
-      clearing: sim.pool({ name: 'clearing-men', role: 'kohen', count: 2, seed: SEED + 3, importance: 2 }),
-      opener: sim.pool({ name: 'great-gate-opener', role: 'kohen', count: 1, seed: SEED + 3, importance: 2 }),
+      clearing: sim.pool({ name: 'clearing-men', role: 'kohen', count: 2, seed: SEED + 3, importance: 2, scale: 1 }),
+      opener: sim.pool({ name: 'great-gate-opener', role: 'kohen', count: 1, seed: SEED + 3, importance: 2, scale: 1 }),
+      closer: sim.pool({ name: 'great-gate-closer', role: 'kohen', count: 1, seed: SEED + 5, importance: 2, scale: 1 }),
+      north: sim.pool({ name: 'north-gates', role: 'kohen', count: 1, seed: SEED + 7, importance: 2, scale: 1 }),
+      bench: new Bench(SEED),
+      house: houseGates(ctx, doors, gg),
       // the trumpeters at the west end of Nikanor's passage, clear of the swinging leaves, facing the Mount ⚙
       blastAt: nik ? [nik.min[0] + 0.8, (nik.min[1] + nik.max[1]) / 2, nik.min[2]] : null,
       openerAt: gg ? [gg.min[0] - 4, (gg.min[1] + gg.max[1]) / 2, gg.min[2]] : null,
@@ -133,10 +149,13 @@ export default {
     if (state.way && !state.walkBusy && (state.walkVer !== (ctx.physics?.version ?? 0) || (state.walk?.source.startsWith('straight') && ctx.nav?.isReady))) buildWalk(ctx, state);
     const P = plan(ctx, sim, state);
     if (!P) return;
+    addChamberPeople(ctx);
     for (let i = 0; i < state.doors.length; i++) {
       const d = state.doors[i];
-      if (d.kind === 'great') {
-        // from within: the inner pair first, then the outer; at the locking the outer pair is drawn shut first
+      const L = d.leaves;
+      if (L) {
+        for (let k = 0; k < L.n; k++) d.h.setLeaf(k, festivalAmount(d, P, t, L.amount(k, t)));
+      } else if (d.kind === 'great') {
         const sw = SWING.great;
         d.h.setGroup('inner', doorAmount(t, d.tOpen, wrap(d.tClose + sw), sw));
         d.h.setGroup('outer', doorAmount(t, wrap(d.tOpen + sw), d.tClose, sw));
@@ -145,13 +164,13 @@ export default {
     }
     trumpeters(ctx, state, sim, t, P);
     clearingMen(ctx, state, sim, t, P);
-    // the great gate opened from within: its opener in the doorway until the next service takes over
-    if (state.openerAt && within(t, wrap(P.great - 0.6), P.greatEnd)) {
-      const [X, Y, Z] = state.openerAt;
-      state.opener.slot(0).placeNear(X, Y, Z).heading(90).pose('stand').props('teni', 'keys').show();
-    }
+    greatGateMen(ctx, state, sim, t, P);
+    northKohen(ctx, state, sim, t, P);
+    state.bench.update(ctx, t);
     nivreshet(ctx, state, sim, t, P);
   },
+
+  dispose(ctx, state) { state.bench.dispose(); },
 
   debug(s) {
     const P = s.plan, f = s.fmt;
@@ -215,23 +234,50 @@ function plan(ctx, sim, state) {
   // the clearing men: one continuous walk — they reach the wicket AHEAD before the great gate opens; before that they
   // stand ready at the Gazit with their vessels from the start of their event
   const N = state.nominal;
+  const HW = state.house?.wicketIn, wickAt = HW ? leavesOf(HW, 5)[1] + 0.03 : AT_WICKET;      // the wicket open: his fellow follows him
   const walkMin = N ? N.approach / WALK / 60 : 1, inMin = N ? N.inside / WALK / 60 : 0.05;
-  const tArrive = wrap(great - AHEAD), tStart = wrap(tArrive - walkMin), tGone = wrap(tArrive + AT_WICKET + inMin);
+  const tArrive = wrap(great - AHEAD), tStart = wrap(tArrive - walkMin), tGone = wrap(tArrive + (HW ? HW.len : AT_WICKET + inMin));
   const tReady = within(tStart, dishun[0], tGone) ? dishun[0] : tStart;
   const P = {
     blast, blastEnd: blastsEv ? blastsEv.t1 : wrap(blast + 2), great, greatEnd, dishun, tReady, tStart, tArrive, tGone, walkMin, inMin,
-    wicket: wrap(tArrive + 0.25), niv, close,
+    wicket: wrap(tArrive + 0.25), wickAt, niv, close,
     // on the eve of Pesach the court's gates are shut on each group (Pesachim 5:5)
     shuts: Object.entries(COURT_SHUT).map(([id, [a, b]]) => { const e = ev(id); return e && [wrap(e.t0 + a), wrap(e.t0 + b)]; }).filter(Boolean),
     keyBlasts: `blasts:${Math.round(blast * 10)}`, keyNiv: niv ? `nivreshet:${Math.round(niv[0])}` : '',
+  };
+  // the men at the leaves, and each leaf as far open as its man has it (lib/leaf.js)
+  const KS = keeperShifts(ctx), NS = northShift(ctx), HS = state.house;
+  const at = (S, k, t, first) => ({ S, k, t0: wrap(t - (first ? leavesOf(S, k)[0] : 0)) });
+  P.kuzIn = span(tArrive, wrap(B.greatEv0 - 0.22));
+  P.north = NS && { S: NS.open, t0: northStart(NS, B), z: 16 };
+  if (HS) {
+    P.wicketIn = { S: HS.wicketIn, t0: tArrive };
+    P.greatIn = { S: HS.open, t0: wrap(great - HS.open.leaf0) };
+    const g0 = wrap(close[0] + CLOSE_AT.great * close[1] - HS.shut.leaf0);
+    P.greatOut = { S: HS.shut, t0: g0, walk: wrap(g0 - walkMin), end: wrap(g0 + HS.shut.len) };
+    const h = (n) => wrap(P.greatIn.t0 + n), S = HS.open;
+    state.bench.reset();
+    state.bench.place(HS.teni).lie('teni', HS.teni[0], HS.teni[1], HS.teni[2], HS.teniH, h(S.endOf('reach_down', 0)), h(S.endOf('reach_down', 2)));
+  }
+  const pair = (n, o, c) => {
+    const gap = span(o.t0, c.t0), end = (q) => wrap(q.t0 + Math.max(...q.S.segs.filter((g) => g.kind === 'leaf' && g.i >= q.k && g.i < q.k + n).map((g) => g.t1)) / 60);
+    return { n, amount: (k, t) => { const a = since(t, o.t0); return a < gap ? o.S.amount(o.k + k, a) : c.S.amount(c.k + k, a - gap); }, openEnd: end(o), shutEnd: end(c), first: wrap(o.t0 + Math.min(...o.S.segs.filter((g) => g.kind === 'leaf' && g.i >= o.k && g.i < o.k + n).map((g) => g.t0)) / 60) };
   };
   // per door: its times and cue keys, computed once here (no per-frame strings)
   const [c0, cLen] = close;
   for (const d of state.doors) {
     d.openEve = staysOpen(ctx, d.id, 'evening'); d.openNight = staysOpen(ctx, d.id, 'night');
-    if (d.kind === 'mount' || d.kind === 'court') { const T = doorTimes(B, d.kind, d.k); d.tOpen = T[0]; d.tClose = T[1]; d.tShutCue = wrap(d.tClose + SWING[d.kind]); d.keyOpen = `open:${d.id}:${Math.round(d.tOpen * 10)}`; d.keyShut = `shut:${d.id}:${Math.round(d.tClose * 10)}`; continue; }
-    if (d.kind === 'great') { d.tOpen = great; d.tClose = wrap(c0 + CLOSE_AT.great * cLen); d.tShutCue = wrap(d.tClose + 2 * SWING.great); }
-    else if (d.kind === 'wicket') { d.tOpen = P.wicket; d.tClose = wrap(c0 + CLOSE_AT.great * cLen + 2 * SWING.great + 0.2); d.tKeysCue = wrap(d.tOpen - 0.15); }
+    d.leaves = null;
+    if (d.kind === 'mount' || d.kind === 'court') {
+      const T = doorTimes(B, d.kind, d.k, d.id, NS); d.tOpen = T[0]; d.tClose = T[1]; d.tShutCue = wrap(d.tClose + SWING[d.kind]);
+      const n = NORTH.indexOf(d.id), K = KS[d.id];
+      if (n >= 0 && NS) d.leaves = pair(2, at(NS.open, 2 * n, d.tOpen, true), at(NS.shut[n], 2 * n, d.tClose, true));
+      else if (K) d.leaves = pair(2, at(K.open, 0, d.tOpen, true), at(K.shut, 0, d.tClose, true));
+      if (d.leaves) d.tShutCue = d.leaves.shutEnd; d.keyOpen = `open:${d.id}:${Math.round(d.tOpen * 10)}`; d.keyShut = `shut:${d.id}:${Math.round(d.tClose * 10)}`; continue;
+    }
+    if (d.kind === 'great') { d.tOpen = great; d.tClose = wrap(c0 + CLOSE_AT.great * cLen); d.tShutCue = wrap(d.tClose + 2 * SWING.great); if (HS) { d.leaves = pair(4, { ...P.greatIn, k: 0 }, { ...P.greatOut, k: 0 }); d.tShutCue = d.leaves.shutEnd; } }
+    else if (d.kind === 'wicket') { d.tOpen = P.wicket; d.tClose = wrap(c0 + CLOSE_AT.great * cLen + 2 * SWING.great + 0.2); d.tKeysCue = wrap(d.tOpen - 0.15); if (HS) { d.leaves = pair(1, { ...P.wicketIn, k: 5 }, { ...P.greatOut, k: 5 }); d.tOpen = d.leaves.first; d.tKeysCue = wrap(tArrive + 0.02); } }
+    else if (d.kind === 'ta') { d.tOpen = P.wicket; d.tClose = wrap(c0); d.tShutCue = NaN; if (HS) d.leaves = pair(1, { ...P.wicketIn, k: 4 }, { ...P.greatOut, k: 4 }); }
     else {
       const c = CLOSE_AT[d.kind];
       d.tOpen = wrap(d.kind === 'mount' ? blast + STAGGER.mount * d.k : blast + 0.2 + STAGGER.court * d.k);
@@ -273,11 +319,12 @@ function baseTimes(ctx, sim) {
     close = Number.isFinite(end) ? [wrap(end - 15), 20] : null;
   }
   if (!close || !Number.isFinite(blast)) return null;
-  return { blast, great, greatEnd, close, blastsEv };
+  return { blast, great, greatEnd, close, blastsEv, greatEv0: greatEv ? greatEv.t0 : wrap(great - 0.5) };
 }
 /** [tOpen, tClose] of a Mount ('mount', k = its index in MOUNT) or Azarah ('court', COURT) gate */
-function doorTimes(B, kind, k) {
-  const c = CLOSE_AT[kind];
+function doorTimes(B, kind, k, id, NS) {
+  const c = CLOSE_AT[kind], n = NORTH.indexOf(id);
+  if (n >= 0 && NS) return [wrap(northStart(NS, B) + leavesOf(NS.open, 2 * n)[0]), wrap(B.close[0] + NORTH_CLOSE[id] * B.close[1])];
   return [wrap(kind === 'mount' ? B.blast + STAGGER.mount * k : B.blast + 0.2 + STAGGER.court * k), wrap(B.close[0] + (c[0] + c[1] * k) * B.close[1])];
 }
 /**
@@ -289,9 +336,130 @@ export function gateTimes(ctx, sim) {
   const B = baseTimes(ctx, sim);
   const out = {};
   if (!B) return out;
-  MOUNT.forEach((id, k) => { const T = doorTimes(B, 'mount', k); out[id] = { tOpen: T[0], tClose: T[1], swing: SWING.mount, openEve: staysOpen(ctx, id, 'evening'), openNight: staysOpen(ctx, id, 'night') }; });
-  COURT.forEach((id, k) => { const T = doorTimes(B, 'court', k); out[id] = { tOpen: T[0], tClose: T[1], swing: SWING.court, openEve: staysOpen(ctx, id, 'evening'), openNight: staysOpen(ctx, id, 'night') }; });
+  const KS = keeperShifts(ctx), NS = northShift(ctx);
+  const add = (kind) => (id, k) => {
+    const T = doorTimes(B, kind, k, id, NS), K = KS[id], n = NORTH.indexOf(id), o = { tOpen: T[0], tClose: T[1], swing: SWING[kind], openEve: staysOpen(ctx, id, 'evening'), openNight: staysOpen(ctx, id, 'night') };
+    o.openEnd = wrap(T[0] + SWING[kind]);
+    if (K) { const [a, b] = leavesOf(K.open, 0); o.keeper = { open: K.open, shut: K.shut, tOpen: wrap(T[0] - a), tShut: wrap(T[1] - leavesOf(K.shut, 0)[0]), z: K.z }; o.openEnd = wrap(T[0] + b - a); }
+    if (n >= 0 && NS) { const [a, b] = leavesOf(NS.open, 2 * n); o.within = { shut: NS.shut[n], from: NS.wait[n], tShut: wrap(T[1] - leavesOf(NS.shut[n], 2 * n)[0]) }; o.openEnd = wrap(T[0] + b - a); }
+    out[id] = o;
+  };
+  MOUNT.forEach(add('mount'));
+  COURT.forEach(add('court'));
   return out;
+}
+
+// ------------------------------------------------------------------------------------------------ the men at the leaves
+const swingsOf = (ctx, id) => ctx.movables?.get?.(`door:${id}`)?.userData?.swing || null;
+const PART = { inner: 0.42, outer: 0.6 };          // how far a leaf is drawn before he goes round it ⚙
+const SHIFTS = new WeakMap();
+const shiftsOf = (ctx) => { let c = SHIFTS.get(ctx); if (!c) SHIFTS.set(ctx, (c = {})); return c; };
+/** the floor under a man at a gate at the head of a flight (site's steps ½ × ½ amah): his tread, his weight on the ball of the foot */
+function flightZ(ctx, id, z0) {
+  const f = ctx.elOpt(`${id}.flight`), h = f?.params?.head;
+  if (!h) return () => z0;
+  const g = Math.sign(h[1] - f.params.foot[1]);
+  return (X, Y) => { const q = ((h[1] - Y) * g) / 0.5 + 0.5; if (q <= 0) return h[2]; const n = Math.floor(q), e = clamp((q - n - 0.85) / 0.15); return h[2] - 0.5 * (n + e); };
+}
+/** gate → { open, shut (lib/leaf.js), z } of the Levite who keeps it (Middot 1:1; night-watch.js moves him) */
+function keeperShifts(ctx) {
+  const c = shiftsOf(ctx);
+  if (c.keep) return c.keep;
+  const out = {}, posts = ctx.elOpt('mount.watch-posts')?.params?.posts || [];
+  let all = true;
+  for (const [id, post] of Object.entries(KEEPER)) {
+    const sw = swingsOf(ctx, id), p = posts.find((q) => q.id === post)?.pos;
+    if (!sw || !p) { all = false; continue; }
+    const side = (p[0] - sw[0].hinge[0]) * sw[0].into[0] + (p[1] - sw[0].hinge[1]) * sw[0].into[1] > 0 ? 1 : -1;
+    const mid = [sw[0].hinge[0] + sw[0].along[0] * sw[0].w, sw[0].hinge[1] + sw[0].along[1] * sw[0].w], h = headingTo(p[0], p[1], mid[0], mid[1]);
+    const from = [p[0], p[1], h], home = ['go', p[0], p[1], h];
+    // (in the passages under the Mount the leaves fold against the passage's own walls: he goes round each)
+    const deep = p[2] < -1 && side > 0, mouth = ['via', mid[0] + sw[0].into[0] * 3.4, mid[1] + sw[0].into[1] * 3.4];
+    const op = deep ? [...openRound(sw, 0, PART.outer), mouth, ...openRound(sw, 1, PART.outer), mouth] : openTwo(0, side);
+    const cl = deep ? [mouth, ...shutRound(sw, 1, PART.outer), mouth, ...shutRound(sw, 0, PART.outer)] : shutTwo(0, side);
+    out[id] = { open: leafShift(sw, from, [...op, home]), shut: leafShift(sw, from, [...cl, home]), z: flightZ(ctx, id, p[2]) };
+  }
+  if (all) c.keep = out;
+  return out;
+}
+/**
+ * The three northern gates from within (Middot 1:9): opened in one round by a kohen with the keys, out of Lishkat HaGazit and back to it
+ * (Nitzotz, Korban, the Moked) ⚙; shut one by one by the locking kohen from where he waits (g1/plan.js).
+ */
+function northShift(ctx) {
+  const c = shiftsOf(ctx);
+  if (c.north) return c.north;
+  const S = NORTH.map((id) => swingsOf(ctx, id));
+  if (S.some((q) => !q || q.length < 2)) return null;
+  const sw = S.flat(), X = S.map((q) => q[0].hinge[0] + q[0].w), G = [[86, 376], [100, 386]];
+  const mb = ctx.el('azarah.gate.moked').box;
+  const open = leafShift(sw, [G[0][0], G[0][1], 60], [
+    ['via', X[0] - 2, 388], ['via', X[0], 393.5], lockStep(S[0], 1, 1), ...openTwo(0, 1), ['via', X[0], 395.5], ['via', X[0], 389.5],
+    ['via', X[1] - 4, 391.5], lockStep(S[1], 1, 1), ...openTwo(2, 1), ['via', X[1] + 3, 392.5], ['via', 196, 385.5],
+    ['via', X[2] - 1, mb.min[1] - 4], lockStep(S[2], -1, 1), ...openTwo(4, -1), ['via', X[2], mb.min[1] - 3], ['via', 196, 385.5], ['via', 104, 386.5], ['go', ...G[0], 240]]);
+  const wait = [[X[0], 394.6, 0], [X[1], 396.2, 15], [X[2] + 0.55, mb.max[1] + 2, 200]];
+  const shut = S.map((q, n) => leafShift(sw, wait[n], n === 2
+    // (the corner chambers stand close beside the Moked gate: its leaves lie against their walls)
+    ? [...shutRound(sw, 5, PART.outer), ['via', X[2], mb.max[1] + 1.2], ...shutRound(sw, 4, PART.outer), lockStep(q, 1, 1)]
+    : [...shutTwo(2 * n, 1), lockStep(q, 1, 1)]));
+  return (c.north = { open, shut, wait });
+}
+const northStart = (NS, B) => wrap(B.blast + 0.2 - leavesOf(NS.open, 0)[0]);
+/** the great gate, the ta's door and the wicket (leaves 0–1 outer, 2–3 inner, 4 the ta's, 5 the wicket's) and the men's shifts there */
+function houseGates(ctx, doors, gg) {
+  const g = swingsOf(ctx, GREAT), w = swingsOf(ctx, WICKET), ta = swingsOf(ctx, TA_DOOR), wb = ctx.elOpt(WICKET)?.box, tb = ctx.elOpt(TA_DOOR)?.box;
+  if (!g || g.length < 4 || !w || !ta || !gg || !wb || !tb) return null;
+  const sw = [...g, ta[0], w[0]], ax = (gg.min[1] + gg.max[1]) / 2, Z = gg.min[2], wy = (wb.min[1] + wb.max[1]) / 2, tx = (tb.min[0] + tb.max[0]) / 2;
+  const front = [wb.max[0] + 1.2, wy], inTa = [wb.min[0] - 1.6, wy + 0.6], house = [tx, tb.min[1] - 0.6], T = [150.2, 329.2], tH = 215, inWait = [tx + 2.2, tb.max[1] + 3.2, 200];
+  const wk = [w[0]], down = 1.5, turn = 0.9;
+  // the man of the Kuz and the keys opens the wicket and the ta's door before his fellow (Tamid 3:7)
+  const wicketIn = leafShift(sw, [front[0], front[1], 270], [lockStep(wk, -1, 1), ['leaf', 5, 0, 1, -1], ['via', wb.min[0] + 0.5, wy + 0.4], ['via', ...inTa], ['via', tx + 0.8, tb.max[1] + 2.6], ['leaf', 4, 0, 1, 1], ['via', tx - 1.6, tb.max[1] + 2.4], ['go', tx - 2.6, tb.max[1] + 2.2, 90]], 1, true);
+  const give = (a, b) => [['act', 'change_hands', turn / 2, b, 0, 0.5], ['act', 'change_hands', turn / 2, b, 0.5, 1]];
+  const inner = lockStep([g[2]], 1, 1), post = [gg.min[0] - 4, ax];
+  const follow = leafShift(sw, [wb.min[0] + 1, wy, 270], [['go', ...inWait]]);
+  const open = leafShift(sw, inWait, [['via', tx, tb.max[1] + 1], ['via', ...house], ['go', ...T, tH], ['act', 'reach_down', down / 2, [null, 'keys'], 0, 0.5], ['act', 'reach_down', down / 2, null, 0.5, 1],
+    ...give(null, ['keys', null]), ['via', post[0], ax - 0.5], inner, ...openRound(sw, 2, PART.inner), ['via', gg.min[0] - 2.5, ax], ...openRound(sw, 3, PART.inner), ['via', gg.min[0] - 2.2, ax],
+    ...openRound(sw, 0, PART.outer), ['via', gg.max[0] - 3, ax - 0.5], ...openRound(sw, 1, PART.outer), ['via', gg.min[0] - 1, ax], ['go', ...T, tH],
+    ...give(null, [null, 'keys']), ['act', 'reach_down', down / 2, ['teni', 'keys'], 0, 0.5], ['act', 'reach_down', down / 2, null, 0.5, 1], ['go', ...post, 90]]);
+  // evening: in by the great gate, its leaves shut from within, out by the ta and the wicket, which he locks behind him ⚙
+  const shut = leafShift(sw, [front[0] + 1.5, wy - 1, 180], [['via', gg.max[0] + 3, ax + 2], ['via', gg.max[0] - 1, ax],
+    ...shutRound(sw, 0, PART.outer), ['via', gg.max[0] - 4.2, ax], ...shutRound(sw, 1, PART.outer), ['via', gg.min[0] - 2, ax],
+    ...shutRound(sw, 2, PART.inner), ['via', gg.min[0] - 3.4, ax], ...shutRound(sw, 3, PART.inner), inner, ['via', house[0], house[1] - 1], ['via', tx, tb.max[1] + 1.4], ['via', tx - 1, tb.max[1] + 2.6],
+    ['leaf', 4, 1, 0, 1], ['via', ...inTa], ['via', front[0] - 1, wy + 0.4], ['via', front[0] + 0.6, wy], ['leaf', 5, 1, 0, -1], lockStep(wk, -1, 1)]);
+  const p = atHand(T, tH, 0.11, 0.41);
+  return { sw, open, shut, wicketIn, follow, Z, teni: [p[0], p[1], Z], teniH: tH, front };
+}
+const _man = {};
+/** a slot moved by a shift m minutes in: z(X, Y) his floor; hold: [right, left] when the act names none */
+export function manAt(ctx, slot, S, m, z, hold = null) {
+  const o = S.man(m, _man), Z = typeof z === 'function' ? z(o.X, o.Y) : z;
+  slot.placeNear(o.X, o.Y, Z).heading(o.h);
+  const h = o.held || hold;
+  if (h) slot.props(h[0], h[1]);
+  slot.pose(o.pose, o.pose === 'walk' ? walkPhase(ctx, slot, o.m) : Number.isFinite(o.ring) ? ringPhase(o.ring, Z, 1) : o.ph).show();
+  return o;
+}
+const KUZ_KEYS = ['keys', 'kuz'], BEHIND = 2.6, WITH_TENI = ['teni', 'keys'], KEYS = ['keys', null];
+function greatGateMen(ctx, state, sim, t, P) {
+  const HS = state.house;
+  if (!HS) {
+    if (state.openerAt && within(t, wrap(P.great - 0.6), P.greatEnd)) { const [X, Y, Z] = state.openerAt; state.opener.slot(0).placeNear(X, Y, Z).heading(90).pose('stand').props('teni', 'keys').show(); }
+    return;
+  }
+  const a = P.greatIn;
+  if (within(t, a.t0, P.greatEnd)) manAt(ctx, state.opener.slot(0), a.S, since(t, a.t0), HS.Z, WITH_TENI);
+  const c = P.greatOut, W = state.walk;
+  const s = state.closer;
+  if (within(t, c.t0, c.end)) manAt(ctx, s.slot(0), c.S, since(t, c.t0), HS.Z, KEYS);
+  else if (W && (within(t, c.walk, c.t0) || within(t, c.end, wrap(c.end + P.walkMin)))) {
+    // up from Lishkat HaGazit by the clearing men's way, and back by it
+    const L = W.at[W.at.length - 2], out = !within(t, c.walk, c.t0), k = clamp((out ? since(t, c.end) : since(t, c.walk)) / P.walkMin), q = W.path.sample((out ? 1 - k : k) * L, state.tmp), g = s.slot(0);
+    g.placeNear(q.X, q.Y, Number.isFinite(q.Z) ? q.Z : 22).heading(out ? (q.heading + 180) % 360 : q.heading).props('keys', null).pose('walk', walkPhase(ctx, g, k * L)).show();
+  }
+}
+function northKohen(ctx, state, sim, t, P) {
+  const N = P.north;
+  if (N && within(t, N.t0, wrap(N.t0 + N.S.len))) manAt(ctx, state.north.slot(0), N.S, since(t, N.t0), N.z, KEYS);
 }
 
 /** is the gate open through the night that begins ('evening') or ends ('night') on this date (the water-drawing rejoicing)? */
@@ -305,7 +473,7 @@ function festivalAmount(d, P, t, v) {
 
 function doorCues(ctx, state, sim, d) {
   const pos = d.pos;
-  if (!pos) return;
+  if (!pos || d.kind === 'ta') return;
   if (d.kind === 'court' && state.plan.shuts.length) {
     for (const [a, b] of state.plan.shuts) for (const x of [wrap(a + SWING.court), b]) if (crossed(state, x)) cueAt(state, `group:${d.id}:${Math.round(x * 10)}`, x, () => sim.sound('gate-boom', pos));
   }
@@ -352,8 +520,18 @@ function trumpeters(ctx, state, sim, t, P) {
  */
 function clearingMen(ctx, state, sim, t, P) {
   const W = state.walk;
-  if (!W || !within(t, P.tReady, P.tGone)) return;
-  const n = W.at.length, dFront = W.at[n - 2], dIn = W.at[n - 1];
+  if (!W || !within(t, P.tReady, state.house ? P.greatIn.t0 : P.tGone)) return;
+  const n = W.at.length, dFront = W.at[n - 2], dIn = W.at[n - 1], HS = state.house;
+  if (HS && within(t, P.tArrive, P.greatIn.t0)) {
+    // the wicket: one opens it with his key and goes in; his fellow with the Teni waits behind him and follows (Tamid 3:7)
+    const s = since(t, P.tArrive), b = state.clearing.slot(1);
+    if (s < P.kuzIn) manAt(ctx, state.clearing.slot(0), HS.wicketIn, s, HS.Z, KUZ_KEYS);     // (then the morning's work has him: g3/morning.js)
+    const u = Math.max(0, s - P.wickAt) * 60 * WALK, q = W.path.offset(clamp(dFront - BEHIND + u, 0, dIn), -0.45, 0, state.tmp2);
+    const e = (dFront - BEHIND + u - dIn) / WALK / 60;
+    if (e > 0) manAt(ctx, b, HS.follow, e, HS.Z, WITH_TENI);
+    else b.placeNear(q.X, q.Y, Number.isFinite(q.Z) ? q.Z : 22).heading(q.heading).props('teni', 'keys').pose(u > 0 ? 'walk' : 'stand', u > 0 ? walkPhase(ctx, b, dFront - BEHIND + u) : undefined).show();
+    return;
+  }
   let d = 0, pose = 'stand';
   if (within(t, P.tStart, P.tGone)) {
     const s = since(t, P.tStart);
@@ -363,11 +541,11 @@ function clearingMen(ctx, state, sim, t, P) {
   }
   for (let k = 0; k < 2; k++) {
     const a = state.clearing.slot(k);
-    const q = W.path.offset(clamp(d - k * 1.3, 0, W.path.length), k ? -0.45 : 0.45, 0, k ? state.tmp2 : state.tmp);
-    const phase = pose === 'walk' ? walkPhase(ctx, a, d - k * 1.3) : undefined;
+    const q = W.path.offset(clamp(d - k * BEHIND, 0, W.path.length), k ? -0.45 : 0.45, 0, k ? state.tmp2 : state.tmp);
+    const phase = pose === 'walk' ? walkPhase(ctx, a, d - k * BEHIND) : undefined;
     a.placeNear(q.X, q.Y, Number.isFinite(q.Z) ? q.Z : 22).heading(q.heading)
-      // four vessels in their hands: the Teni, the Kuz and two keys (Tamid 3:6); the second key not shown
-      .props(k === 0 ? 'teni' : 'kuz', k === 0 ? 'keys' : null)
+      // four vessels in their hands: the Teni, the Kuz and two keys (Tamid 3:6)
+      .props(k === 0 ? 'keys' : 'teni', k === 0 ? 'kuz' : 'keys')
       .pose(pose, phase).show();
   }
 }

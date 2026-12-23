@@ -751,7 +751,13 @@ export function beard(B, rig, lod, H, o = {}) {
  */
 export function shavenScalp(B, rig, lod, H, o = {}) {
   if (B.noHead || lod >= 3) return;
-  if (H.prep && usePart(B, `scalp_bald_${H.prep}`, { grp: o.grp ?? GRP.SHAVEN })) return;
+  const from = B.count;
+  if (H.prep && usePart(B, `scalp_bald_${H.prep}`, { grp: o.grp ?? GRP.SHAVEN })) {
+    // 4 mm out: the coarser levels' skulls, with the roots painted on them, came through it in patches
+    const n = B.nset[B.nset.length - 1][1];
+    for (let i = 0; i < (B.count - from) * 3; i++) B.pos[from * 3 + i] += n[i] * 0.004;
+    return;
+  }
   const shape = headShape(H);
   const hb = rig.index.head;
   const nu = L3(lod, 28, 12, 6), nv = L3(lod, 7, 4, 2);

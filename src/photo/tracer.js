@@ -3,8 +3,8 @@
 // and smoke over it, then bloom, exposure, the grade and anti-aliasing of render/post.js.
 import {
   WebGLRenderTarget, WebGLCubeRenderTarget, CubeCamera, Scene, Mesh, OrthographicCamera, BufferGeometry, Float32BufferAttribute,
-  RawShaderMaterial, ShaderMaterial, BoxGeometry, DataTexture, FloatType, HalfFloatType, RGBAFormat, NearestFilter, LinearFilter,
-  GLSL3, Vector2, Vector3, Vector4, Color, NoBlending, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, AlwaysDepth, BackSide,
+  RawShaderMaterial, ShaderMaterial, DataTexture, FloatType, HalfFloatType, RGBAFormat, NearestFilter, LinearFilter,
+  GLSL3, Vector2, Vector3, Vector4, Color, NoBlending, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, AlwaysDepth, DoubleSide,
 } from 'three';
 import { NODE_W, TRI_W } from './bvh.js';
 import { QUAD_VS, FIRST_FS, NEXT_FS, LIGHT_FS, SMOOTH_FS, SHOW_FS, METER_FS, addFS, MAX_FIRES } from './glsl.js';
@@ -139,13 +139,13 @@ export class PhotoTracer {
     const u = { ...live.uniforms };
     for (const n of ['uSunRadiance', 'uMoonRadiance', 'uEarthshine']) u[n] = { value: new Vector3() };
     for (const n of ['uLutScale', 'uOutScale']) u[n] = { value: live.uniforms[n].value * k };
-    const mat = new ShaderMaterial({ name: 'photo:sky', uniforms: u, vertexShader: live.vertexShader, fragmentShader: live.fragmentShader, defines, side: BackSide, depthTest: false, depthWrite: false, toneMapped: false });
+    const mat = new ShaderMaterial({ name: 'photo:sky', uniforms: u, vertexShader: live.vertexShader, fragmentShader: live.fragmentShader, defines, side: DoubleSide, depthTest: false, depthWrite: false, toneMapped: false });
     const rt = new WebGLCubeRenderTarget(128, { type: HalfFloatType, generateMipmaps: false, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
-    const scene = new Scene(), box = new Mesh(new BoxGeometry(2, 2, 2), mat), cube = new CubeCamera(0.1, 10, rt);
-    box.frustumCulled = false;
-    scene.add(box, cube);
+    const scene = new Scene(), sky = new Mesh(env.sky.geometry, mat), cube = new CubeCamera(0.1, 10, rt);
+    sky.frustumCulled = false;
+    scene.add(sky, cube);
     cube.update(this.renderer, scene);
-    mat.dispose(); box.geometry.dispose();
+    mat.dispose();
     return rt;
   }
 
