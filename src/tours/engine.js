@@ -569,7 +569,7 @@ export function createTours(app) {
   let acc = 0;
   return {
     el, start, end, moment, step, toggle, /** stand at a stop without its tour (the pictures' bake); def: the tour it belongs to, for its day */
-    placeAt: (s, def = null) => { const k = s.day || def?.day; return placeAt(s, { my: ++token, date: k ? daysFor(ctx.time.dateString, k)?.date : null }); },
+    placeAt: (s, def = null) => { const k = s.day || (def && (def.day || 'weekday')); return placeAt(s, { my: ++token, date: k ? daysFor(ctx.time.dateString, k)?.date : null }); },
     get running() { return !!tour; },
     get drone() { return drone; },
     get pose() { return tour?.pose || null; },
