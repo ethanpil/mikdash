@@ -316,8 +316,7 @@ export function buildTamid(ctx, P, cfg) {
   Rr.act(0.06, { pose: 'stand', face: sw.face, props: half });
   t.throw2 = cast(sw, 0.55, 0.3, rest);
   // the rest poured out on the southern yesod (Tamid 4:1), over the two holes that drain it (Middot 3:2)
-  const pAt = [ys.at[0] - 0.55, ys.at[1] - 0.95, Z];
-  Rr.walk([pAt], { speed: 0.7, props: rest });
+  Rr.walk([ys.stand], { speed: 0.7, props: rest });
   Rr.act(0.06, { pose: 'stand', face: ys.at, props: rest });
   t.pour = Rr.now();
   Rr.once('pour_out', { face: ys.at, props: [thrown('mizrak_silver', 0.3, 0, ys.at), null] });
