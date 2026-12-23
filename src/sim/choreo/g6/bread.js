@@ -17,7 +17,10 @@
 // altar and burn them on the incense pile (Sukkah 56b; Rambam TuM 4:11), salting the frankincense (TuM 4:10); the empty
 // bowls go back to Lishkat HaKelim ⚙. Only then is the bread eaten (TuM 4:10): the incoming divide their six loaves in
 // the north, the outgoing their six in the south (Sukkah 5:8; TuM 4:12).
-import { Script, SPEED, jit, walkMin } from '../g2/lib.js';
+import { Script, SPEED, jit, walkMin, ahead } from '../g2/lib.js';
+import { STACK as HOLD, BOWL_HIGH, HUMAN_CLIPS } from '../../../people/clips.js';
+import { landing, RELEASE } from '../../../people/contents.js';
+import { shulchanBowl } from '../../../world/heichal/vessels.js';
 import { rampUp, rampDown, circuit } from '../g2/places.js';
 import { SEEDS } from '../g2/tamid.js';
 import { POOLS as G3_POOLS } from '../g3/day.js';
@@ -37,9 +40,46 @@ export const N_KGK = 12;                  // six places, each kept by two men in
 const STACK = 'showbread_stack';
 const HALF = 'showbread_half';
 const PIECE = 'bread_piece';
-const BOWL = 'bazach';                    // a bowl (bazach) of frankincense
+const BOWL = 'bazach:levonah/0.90';        // a bowl (bazach) of frankincense
 const CARRY = 1.0;                        // m/s with the bread ⚙
 const HAND = 0.12;                        // min: the Kohen Gadol's man receiving his half from a group's leader ⚙
+
+const hOf2 = (p, q) => ((Math.atan2(q[0] - p[0], q[1] - p[1]) * 57.2958) + 360) % 360;
+/** how far into the lowering (0–1) a stack in his arms has come down by the share x of it (stack_set: a smooth step) */
+const lowerPhase = (x) => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (m * m * (3 - 2 * m) < x) a = m; else b = m; } return a; };
+/** where a man stands, facing h, for a thing at C to be `fwd` m before him and `right` m to his right */
+const standAt = (C, h, fwd, right = 0) => { const p = ahead(C, h, -fwd, -right); return [p[0], p[1], ZH]; };
+/** before a table with a stack in his arms (he stands standAt(C, h, -HOLD.push)): set on its edge, pushed home; → { t, keys } for the free prop */
+function setStack(s, C, h) {
+  const at = (t, d) => { const p = ahead(C, h, -d, 0); return { t, X: p[0], Y: p[1], Z: C[2], h: h % 180 ? 0 : 90 }; };
+  s.once('stack_set', { phase: [0, HOLD.under], heading: h, props: [STACK, null] });
+  const t = s.now();
+  s.once('stack_set', { phase: [HOLD.under, HOLD.face], heading: h });
+  const a = s.now();
+  s.once('stack_set', { phase: [HOLD.face, HOLD.home], heading: h });
+  const b = s.now();
+  s.once('stack_set', { phase: [HOLD.home, 1], heading: h });
+  return { t, keys: [at(t, HOLD.z - HOLD.push), at(a, HOLD.z - HOLD.push), at(b, 0)] };
+}
+/** … and drawn out to the edge and taken up; → { t, keys } (keys: from the drawing on) */
+function takeStack(s, C, h) {
+  const at = (t, d) => { const p = ahead(C, h, -d, 0); return { t, X: p[0], Y: p[1], Z: C[2], h: h % 180 ? 0 : 90 }; };
+  s.once('stack_set', { phase: [1, HOLD.home], heading: h });
+  const a = s.now();
+  s.once('stack_set', { phase: [HOLD.home, HOLD.face], heading: h });
+  const b = s.now();
+  s.once('stack_set', { phase: [HOLD.face, HOLD.under], heading: h });
+  const t = s.now();
+  s.once('stack_set', { phase: [HOLD.under, 0], heading: h, props: [STACK, null] });
+  return { t, keys: [at(a, 0), at(b, HOLD.z - HOLD.push)] };
+}
+/** a bowl set in, or taken out of, a top loaf's trough from its open end (he stands standAt(B, h, -BOWL_HIGH.z, BOWL_HIGH.x)); → the minute */
+function highBowl(s, h, put) {
+  s.once('bowl_high', { phase: [0, 0.52], heading: h, props: put ? [BOWL, null] : null });
+  const t = s.now();
+  s.once('bowl_high', { phase: [0.52, 1], heading: h, props: put ? null : [BOWL, null] });
+  return t;
+}
 
 /** the plan for the current date (null when it is not Shabbat); cached per runtime generation */
 export function breadPlan(ctx, sim) {
@@ -73,158 +113,185 @@ function build(ctx, sim) {
   const outOfUlam = (y) => [[169, y, ZH], ...[...H.stepsN(y)].reverse()];
   const throughGate = [H.gateE, H.gateW];
   const backThroughGate = [H.gateW, H.gateE];
-  // around the Shulchan (its long axis E–W, 2½ amot off the north wall): F the front rows at its long sides (the stack-men
-  // at the change); B where the second pair of each side waits — the outgoing stack-men 2 amot back on the south, the
-  // incoming bowl-men out past the table's corners on the north (the wall is 2½ amot off); S where the bowl-men (south)
-  // and the stack-men (north) step aside to, past the ends. Each man ≥ 1.2 amot from the next, so the two rows at the
-  // table read from the east ⚙
-  const sh = H.sh;
-  const xW = sh.min[0] + 0.08, xE = sh.max[0] - 0.08;
-  const N = { F: [[xW, sh.max[1] + 0.55, ZH], [xE, sh.max[1] + 0.55, ZH]], B: [[sh.min[0] - 0.95, sh.max[1] + 1.35, ZH], [sh.max[0] + 0.8, sh.max[1] + 1.45, ZH]], S: [[sh.min[0] - 1.3, sh.max[1] + 0.3, ZH], [sh.max[0] + 1.3, sh.max[1] + 0.3, ZH]] };
-  const S = { F: [[xW, sh.min[1] - 0.5, ZH], [xE, sh.min[1] - 0.5, ZH]], B: [[xW, sh.min[1] - 2.0, ZH], [xE, sh.min[1] - 2.0, ZH]], S: [[sh.min[0] - 1.45, sh.min[1] - 1.2, ZH], [sh.max[0] + 1.45, sh.min[1] - 1.4, ZH]] };
+  // around the Shulchan (its long axis E–W, 2½ amot off the north wall). Of each four two hold the stacks, at the table's long
+  // sides: those who take out at the south facing north, those who bring in at the north facing south (Menachot 11:7). The
+  // loaves' walls stand north and south, so a bowl in the top loaf is reached from its open end: the two with the bowls go up
+  // to the table's ends, from the same side of it ⚙
+  const sh = H.sh, shY = (sh.min[1] + sh.max[1]) / 2;
   // amot the old stacks are drawn out to the south: the Shulchan's bread movable slides by its own depth plus the horns
-  // (world-4-fix: 0.616 m), and the men's hands go with it ⚙
-  const DRAW = 0.616 / 0.48;
+  // (0.616 m), and the men's hands go with it ⚙
+  const DRAW = sh.max[1] - sh.min[1] + 0.45;
   const stackX = [H.sxW, H.sxE];
-  // the Ulam tables (against the Heichal's front wall): stand east of them / beside them ⚙
+  const S = { step: stackX.map((x) => standAt([x, shY], 0, -HOLD.push)), wait: stackX.map((x) => [x, shY - 3.1, ZH]) };
+  const N = { step: stackX.map((x) => standAt([x, shY], 180, -HOLD.push)), wait: stackX.map((x) => [x, shY + DRAW - HOLD.z / 0.48, ZH]), corner: [[sh.min[0] - 1.5, sh.max[1] + 0.7, ZH], [sh.max[0] + 1.5, sh.max[1] + 0.7, ZH]] };
+  const END_H = [90, 270], end = [0, 1].map((j) => standAt(shulchanBowl(sh, j), END_H[j], -BOWL_HIGH.z, BOWL_HIGH.x));
+  const beside = [[sh.min[0] - 1.6, sh.min[1] - 1.0, ZH], [sh.max[0] + 1.6, sh.min[1] - 1.0, ZH]];        // clear of the stacks, to the south
+  // the Ulam's two tables (against the Heichal's front wall): a stack at each half of the table, level with its long side
+  // where the man who sets it stands (side: 1 = north, -1 = south), its edge under his hands; the bowls one behind the
+  // other in the top loaf of the eastern stack, reached from the table's open east end ⚙
   const mt = H.marble, gt = H.gold;
-  // at the marble table: the stack-men on its north and east, the bowl-men on its south and south-east corner,
-  // >= 1.2 amot apart, each facing it; the one on the north (by the Heichal's wall) leaves past the one on the east ⚙
-  const mSpots = [[mt.min[0] + 0.55, mt.max[1] + 1.0, ZH], [mt.max[0] + 0.8, mt.min[1] + 0.3, ZH], [mt.min[0] + 0.55, mt.min[1] - 1.0, ZH], [mt.max[0] + 0.7, mt.min[1] - 0.95, ZH]];
-  const mC = [(mt.min[0] + mt.max[0]) / 2, (mt.min[1] + mt.max[1]) / 2];
-  const mFace = mSpots.map((p) => ((Math.atan2(mC[0] - p[0], mC[1] - p[1]) * 57.2958) + 360) % 360);
-  // at the gold table: O0 on its south (the west stack), O1 at its south-east corner (the east stack), O2 on its north
-  // (the west bowl), O3 at its north-east corner; ≥ 1.6 amot apart, each facing the table, its east side open toward
-  // the Ulam's open front (the view) ⚙
-  const gSpots = [[gt.min[0] + 0.55, gt.min[1] - 1.0, ZH], [gt.max[0] + 0.45, gt.min[1] - 0.5, ZH], [gt.min[0] + 0.55, gt.max[1] + 1.0, ZH], [gt.max[0] + 0.7, gt.max[1] + 0.95, ZH]];
+  const side = (b, k) => (b === mt ? 1 : -1) * (k ? -1 : 1), face = (b, k) => (side(b, k) > 0 ? 180 : 0);
+  const onTable = (b, k) => [b.min[0] + (k % 2 ? 1.5 : 0.5), (b.min[1] + b.max[1]) / 2 + side(b, k % 2) * ((b.max[1] - b.min[1]) / 2 - 5 / 12), b.max[2] + 0.004];
+  const bowlOn = (b, k) => { const p = onTable(b, 1); return [p[0] + 5 / 12 - (k === 2 ? 0.4 : 0.14), p[1], b.max[2] + (BOWL_HIGH.y - 0.6) / 0.48]; };
+  const spots = (b) => [0, 1, 2, 3].map((k) => (k < 2 ? standAt(onTable(b, k), face(b, k), -HOLD.push) : standAt(bowlOn(b, k), 270, -BOWL_HIGH.z, BOWL_HIGH.x)));
+  const mSpots = spots(mt), gSpots = spots(gt);
+  const mFace = [face(mt, 0), face(mt, 1), 270, 270], gFace = [face(gt, 0), face(gt, 1), 270, 270];
   const gC = [(gt.min[0] + gt.max[0]) / 2, (gt.min[1] + gt.max[1]) / 2];
-  const gFace = gSpots.map((p) => ((Math.atan2(gC[0] - p[0], gC[1] - p[1]) * 57.2958) + 360) % 360);
-  const onTable = (b, k) => [b.min[0] + (b.max[0] - b.min[0]) * [0.27, 0.73, 0.27, 0.73][k], (b.min[1] + b.max[1]) / 2 + [0.05, -0.05, 0.05, -0.05][k], b.max[2] + 0.005];
-  // the bowls on top of the stacks on the Ulam tables ⚙: a stack of six loaves is 6 × 2½ tefachim high (people's
-  // showbread_stack, Menachot 11:4–5 — no kanim on Shabbat)
-  const bowlOn = (b, k) => { const p = onTable(b, k - 2); return [p[0], p[1], p[2] + 2.5]; };
 
   // ================================================================== the incoming: the new bread brought in
   const items = { swap: [], div: [] };
   const I = [], O = [];
   const tLeaveI = T - 6.3;
-  const hallWait = [[B.hall[0] - 0.4, B.hall[1] + 0.9, Z], [B.hall[0] - 1.6, B.hall[1] + 1.3, Z], [B.hall[0] + 0.6, B.hall[1] + 1.8, Z], [B.hall[0] - 2.6, B.hall[1] + 0.4, Z]];
+  const hallWait = [[B.hall[0] - 0.4, B.hall[1] + 0.9, Z], [B.hall[0] - 1.6, B.hall[1] + 1.3, Z]];
   const toBakery = [gz.door, P.way.gazitToNW[0], P.way.gazitToNW[1], P.way.gazitToNW[2], [200, 386.6, Z], B.gateOut, B.gateIn];
-  const doorway = [B.door[0], B.door[1] - 1.45, Z];                         // a step inside the chamber's door ⚙
-  const tPick = [], tPlaceNew = [];
+  // the new stacks wait since Friday's baking on Beit Garmu's table (it is higher than those of the Ulam: less far to bend) ⚙
+  const kt = ctx.anchors?.get?.('courts.moked.showbread.knead')?.table || [[B.door[0] - 1.8, 392.4, Z], [B.door[0] + 0.2, 393.8, Z + 1.7]];
+  const bakeAt = [0, 1].map((k) => [kt[0][0] + (k ? 1.5 : 0.5), kt[1][1] - 5 / 12 + (HOLD.z - HOLD.push) / 0.48, kt[1][2] + 0.004]);
+  const kLow = 0.4 * lowerPhase((HOLD.y + HOLD.down - (kt[1][2] - Z) * 0.48) / HOLD.down);
+  const tPick = [], tPlaceNew = [], newKeys = [], bakeKeys = [];
   for (let k = 0; k < 4; k++) {
-    const s = Script.from(tLeaveI + 0.08 * k, gz.inside, 90, `in${k}`);
-    s.walk([...toBakery, hallWait[k]], { speed: SPEED.walk });
-    // one at a time through the chamber's door: the stacks, then the bowls, from Beit Garmu's table ⚙ (Yoma 38a)
-    const t0 = T - 5.1 + 0.4 * k;
-    s.until(t0, { pose: 'stand', face: B.door, sway: 10, seed: SEED_IN + k });
-    s.walk([B.door, doorway], { speed: SPEED.slow });
-    s.act(0.1, { pose: 'bow', phase: [0, 0.42], heading: 180 });
-    tPick[k] = s.now();
-    const props = [k < 2 ? STACK : BOWL, null];
-    const pose = k < 2 ? 'carry' : 'stand';
-    s.act(0.1, { pose: 'bow', phase: [0.7, 1], heading: 180, props });
-    s.walk([B.door, hallWait[k]], { speed: SPEED.slow, pose: k < 2 ? 'carry_walk' : 'walk', props });
-    s.until(T - 3.55 + 0.05 * k, { pose, heading: 230, sway: 6, seed: SEED_IN + 10 + k, props });
-    // out through the Moked gate, along the west of the slaughterhouse, up the Ulam steps to the marble table
+    const bread = k < 2, s = Script.from(bread ? tLeaveI + 0.08 * k : T - 5 + 0.1 * k, gz.inside, 90, `in${k}`), props = [bread ? STACK : BOWL, null];
     const y = 336.2 + 0.7 * (k % 2) - 0.35 * (k >> 1);
-    s.walk([B.gateIn, B.gateOut, [200, 386.6, Z], [197.6, 346, Z], [P.apronX, 341.2, Z], ...intoUlamN(y), ...(k === 0 ? [[mt.max[0] + 1.1, mt.max[1] + 1.3, ZH]] : []), mSpots[k]], { speed: CARRY, pose: k < 2 ? 'carry_walk' : 'walk', props });
-    s.act(0.12, { pose: 'bow', phase: [0, 0.42], face: k < 2 ? onTable(mt, k) : bowlOn(mt, k), props });
-    tPlaceNew[k] = s.now();
-    s.act(0.12, { pose: 'bow', phase: [0.7, 1], face: onTable(mt, k % 2) });
+    if (bread) {
+      s.walk([...toBakery, hallWait[k]], { speed: SPEED.walk });
+      // one at a time through the chamber's door ⚙ (Yoma 38a)
+      s.until(T - 5.1 + 0.55 * k, { pose: 'stand', face: B.door, sway: 10, seed: SEED_IN + k });
+      const st = [bakeAt[k][0], bakeAt[k][1] - HOLD.z / 0.48, Z];
+      s.walk([B.door, [B.door[0], B.door[1] - 1.6, Z], st], { speed: SPEED.slow });
+      s.once('stack_set', { phase: [0, kLow], heading: 180 });
+      tPick[k] = s.now();
+      s.once('stack_set', { phase: [kLow, 0], heading: 180, props });
+      s.walk([[B.door[0], B.door[1] - 1.6, Z], B.door, hallWait[k]], { speed: SPEED.slow, pose: 'carry_walk', props });
+      // out through the Moked gate, along the west of the slaughterhouse, up the Ulam steps to the marble table
+      s.walk([B.gateIn, B.gateOut, [200, 386.6, Z], [197.6, 346, Z], [P.apronX, 341.2, Z], ...intoUlamN(y), ...(k === 0 ? [[mt.max[0] + 1.1, mt.max[1] + 1.3, ZH]] : []), mSpots[k]], { speed: CARRY, pose: 'carry_walk', props });
+      const r = setStack(s, onTable(mt, k), mFace[k]);
+      tPlaceNew[k] = r.t; newKeys[k] = r.keys;
+    } else {
+      // the frankincense in its bowls ⚙ from the Gazit's side; set in the top loaf once the bread stands there, the inner one first
+      s.walk([...gazitToApron, ...intoUlamN(y), [mt.max[0] + 1.7 + 0.5 * (k - 2), mt.min[1] + 1.2 * (k - 2) - 0.2, ZH]], { speed: SPEED.walk, props });
+      s.until(k === 2 ? I[1].now() + 0.03 : tPlaceNew[2] + 0.09, { pose: 'stand', heading: 270, props, sway: 6, seed: SEED_IN + 10 + k });
+      s.walk([mSpots[k]], { speed: SPEED.slow, props });
+      tPlaceNew[k] = highBowl(s, 270, true);
+      const p = bowlOn(mt, k);
+      newKeys[k] = [{ t: tPlaceNew[k], X: p[0], Y: p[1], Z: p[2], h: 90 }];
+      s.shift(k === 2 ? [mt.max[0] + 1.9, mt.max[1] + 0.9, ZH] : [mSpots[3][0] + 0.7, mSpots[3][1], ZH], 0.03, { pose: 'walk', heading: 270 });
+    }
     I.push(s);
   }
-  // they wait by the marble table; "four went in before them" — then take the bread up again and go in after them
-  const tTakeNew = T - 0.95;
-  const tPickNew = [];
-  for (let k = 0; k < 4; k++) {
-    const s = I[k];
-    s.until(tTakeNew + 0.04 * k, { pose: 'stand', heading: mFace[k], sway: 12, seed: SEED_IN + 20 + k });
-    s.act(0.1, { pose: 'bow', phase: [0, 0.42], face: onTable(mt, k % 2) });
-    tPickNew[k] = s.now();
-    const props = [k < 2 ? STACK : BOWL, null];
-    s.act(0.1, { pose: 'bow', phase: [0.7, 1], face: onTable(mt, k % 2), props });
-    const dest = k < 2 ? N.F[k] : N.B[k - 2];
-    const behindRow = k === 2 ? [[sh.max[0] + 1.0, sh.max[1] + 1.85, ZH], [sh.min[0] - 0.2, sh.max[1] + 1.95, ZH]] : [];
-    s.walk([...(k === 0 ? [[mt.max[0] + 1.0, mt.max[1] + 1.4, ZH]] : []), [168.6, 334.6 + 0.4 * k, ZH], ...throughGate, ...H.toNorth, ...behindRow, dest], { speed: SPEED.slow, pose: k < 2 ? 'carry_walk' : 'walk', props });
-    s.until(T + 0.05, { pose: k < 2 ? 'carry' : 'stand', heading: 180, props });
+  // they wait by the marble table; "four went in before them" — then take the bread up again and go in after them: the outer
+  // bowl first, then the inner and the stacks
+  const tTakeNew = T - 1.15;
+  const tPickNew = [], go = [];
+  for (const k of [3, 2, 0, 1]) {
+    const s = I[k], props = [k < 2 ? STACK : BOWL, null];
+    s.until(k === 3 ? tTakeNew : k === 2 ? tPickNew[3] + 0.06 : tPickNew[2] + 0.04 + 0.05 * k, { pose: 'stand', heading: mFace[k], sway: 6, seed: SEED_IN + 20 + k });
+    if (k < 2) {
+      const r = takeStack(s, onTable(mt, k), mFace[k]);
+      tPickNew[k] = r.t; newKeys[k].push(...r.keys);
+    } else {
+      s.walk([mSpots[k]], { speed: SPEED.slow });
+      tPickNew[k] = highBowl(s, 270, false);
+      s.shift([mSpots[k][0] + (k === 3 ? 1.6 : 0.8), mSpots[k][1] - (k === 3 ? 1.4 : 0.2), ZH], 0.035, { pose: 'walk', heading: 270, props });
+    }
+    go[k] = s.now();
   }
-  // the new bread on the marble table from its placing until it is taken up
-  for (let k = 0; k < 4; k++) {
-    const at = k < 2 ? onTable(mt, k) : bowlOn(mt, k);
-    items.swap.push({ name: k < 2 ? STACK : BOWL, show: [tPlaceNew[k], tPickNew[k]], keys: [{ t: tPlaceNew[k], X: at[0], Y: at[1], Z: at[2], h: 90 }] });
+  // the one for the far (west) end first, then the two stacks, then the near end's
+  const last = [2, 0, 1, 3];
+  for (const [q, k] of last.entries()) {
+    const s = I[k], props = [k < 2 ? STACK : BOWL, null], still = { pose: k < 2 ? 'carry' : 'stand', props };
+    s.until(Math.max(go[k], (q ? go[last[q - 1]] : 0) + 0.035), { ...still, heading: mFace[k] });
+    go[k] = s.now();
+    s.walk([...(k === 0 ? [[mt.max[0] + 1.0, mt.max[1] + 1.4, ZH]] : []), [168.6, 334.6 + 0.3 * k, ZH], ...throughGate, ...H.toNorth, ...(k === 2 ? [[131.5, 339.7, ZH], [N.corner[0][0] + 0.6, 339.4, ZH]] : k === 0 ? [[132.4, 339.8, ZH]] : []), k < 2 ? N.wait[k] : N.corner[k - 2]], { speed: 1.05, pose: k < 2 ? 'carry_walk' : 'walk', props });
+    if (s.now() > T + 0.5) warn.push(`in${k} late at the Shulchan ${(s.now() - T).toFixed(2)}`);
+    s.until(T + 0.55, { ...still, heading: 180 });
   }
+  // the new bread: on the bakers' table until it is fetched, on the marble table from its placing until it is taken up
+  for (let k = 0; k < 2; k++) items.swap.push({ name: STACK, show: [T - 150, tPick[k]], keys: [{ t: T - 150, X: bakeAt[k][0], Y: bakeAt[k][1], Z: bakeAt[k][2], h: 90 }] });
+  for (let k = 0; k < 4; k++) items.swap.push({ name: k < 2 ? STACK : BOWL, show: [tPlaceNew[k], tPickNew[k]], keys: newKeys[k] });
 
   // ================================================================== the outgoing go in before them
   const tLeaveO = T - 2.75;
   for (let k = 0; k < 4; k++) {
     const s = Script.from(tLeaveO + 0.07 * k, gz.inside, 90, `out${k}`);
-    // the stack-men behind, the bowl-men in front (the bowls come off first) ⚙
-    const dest = k < 2 ? S.B[k] : S.F[k - 2];
+    // the two for the stacks before the table's south side, the two for the bowls at its ends (the bowls come off first) ⚙
+    const dest = k < 2 ? [S.wait[k]] : k === 2 ? [[sh.min[0] - 0.6, sh.min[1] - 1.4, ZH], end[0]] : [end[1]];
     const y = 326.4 + 0.65 * (k % 2) + 0.3 * (k >> 1);
-    s.walk([...gazitToApron, ...H.stepsS(y), [169, y, ZH], [164.6, 329.4, ZH], [H.gateW[0], 329.6, ZH], ...H.toSouth, dest], { speed: SPEED.walk });
+    s.walk([...gazitToApron, ...H.stepsS(y), [169, y, ZH], [164.6, 329.4, ZH], [H.gateW[0], 329.6, ZH], ...H.toSouth, ...dest], { speed: SPEED.walk });
     if (s.now() > T + 0.5) warn.push(`out${k} late at the table`);
-    s.until(T + 0.6, { pose: 'stand', heading: 0, sway: 4, seed: SEED_OUT + k });
+    s.until(T + 0.6, { pose: 'stand', heading: k < 2 ? 0 : END_H[k - 2], sway: 4, seed: SEED_OUT + k });
     O.push(s);
   }
 
-  // ================================================================== the change (Menachot 11:7) ⚙ minutes
-  const tLift = T + 0.6, tSlide = [T + 1.45, T + 2.25], tBowlsOn = T + 2.75, tOut = T + 3.05;
+  // ================================================================== the change (Menachot 11:7) ⚙ minutes: each act at a man's
+  // own pace. The stacks go off and on together, "these draw out and those lay down": the old at the south, the new from the north
+  const tLift = T + 0.6;
   const tBowlsOff = [], tBowlsSet = [];
-  // the outgoing bowl-men lift the bowls off the stacks and step aside
+  // the bowls lifted out of the top loaves, both at once; their two men step aside to the south
   for (let j = 0; j < 2; j++) {
     const s = O[2 + j], ph = [BOWL, null];
-    s.act(0.12, { pose: 'bow', phase: [0, 0.42], heading: 0 });
-    tBowlsOff[j] = s.now();
-    s.act(0.12, { pose: 'bow', phase: [0.7, 1], heading: 0, props: ph });
-    s.shift(S.S[j], 0.18, { pose: 'walk', heading: 0, props: ph });
-    s.until(tOut + 0.1 * j, { pose: 'stand', heading: j ? 330 : 30, props: ph });
+    tBowlsOff[j] = highBowl(s, END_H[j], false);
+    s.shift(beside[j], 0.05, { pose: 'walk', heading: END_H[j], props: ph });
   }
-  // the outgoing stack-men step up, take hold, draw the old stacks out to the south — the bread on the table is the
-  // world's movable (heichal.shulchan.bread slide, shabbat-showbread.js) while it slides; in their hands once it is off
+  // the stack-men step up and take hold of the old stacks by the foot of their near walls
+  const reach = 0.2 * (1 / (HUMAN_CLIPS.stack_set.rate * 60));
+  const tSlide = [tLift + 0.17, tLift + 0.17 + 0.2], Ts = tSlide[1] - tSlide[0], m = 1 / 0.48;
   for (let j = 0; j < 2; j++) {
     const s = O[j];
-    s.until(tLift + 0.46, { pose: 'stand', heading: 0, sway: 3, seed: SEED_OUT + 5 + j });
-    s.shift(S.F[j], 0.2, { pose: 'walk', heading: 0 });
-    s.until(tSlide[0], { pose: 'semichah', heading: 0 });
-    s.shift([S.F[j][0], S.F[j][1] - DRAW, ZH], tSlide[1] - tSlide[0], { pose: 'carry', heading: 0, props: null });
-    s.until(tOut + 0.12 * j, { pose: 'carry', heading: 0, props: [STACK, null] });
+    s.until(tSlide[0] - reach - 0.05, { pose: 'stand', heading: 0, sway: 3, seed: SEED_OUT + 5 + j });
+    s.shift(S.step[j], 0.05, { pose: 'walk', heading: 0 });
+    s.act(reach, { pose: 'stack_set', phase: [1, HOLD.home], heading: 0 });
+    // the bread on the table is the world's movable (heichal.shulchan.bread, shabbat-showbread.js) while it slides. He draws it
+    // to his arms; at the table's edge they go under it; so it comes away with him as he steps back
+    const back = (dm, a, b, ph) => s.shift([s.cur[0], s.cur[1] - dm * m, ZH], Ts * (b - a), { pose: 'stack_set', phase: ph, heading: 0 });
+    const D = DRAW * 0.48, arm = HOLD.z - HOLD.push;
+    back(0.3 * D - arm, 0, 0.3, [HOLD.home, HOLD.face]); back(0.08 * D, 0.3, 0.38, [HOLD.face, HOLD.under]); back(0.62 * D, 0.38, 1, [HOLD.under, HOLD.under]);
+    s.once('stack_set', { phase: [HOLD.under, 0], heading: 0, props: [STACK, null] });
   }
-  // the incoming stack-men slide the new stacks on, from the north, as the old come off (the movable
-  // heichal.shulchan.bread.incoming from the moment they set it to the table's edge)
+  // the incoming lower the new stacks to the table's height at its north edge and lay them on as the old come off (the movable
+  // heichal.shulchan.bread.incoming from that moment): borne in on their arms, then pushed home
   for (let j = 0; j < 2; j++) {
-    const s = I[j];
-    s.until(tSlide[0], { pose: 'carry', heading: 180, props: [STACK, null] });
-    s.shift([N.F[j][0], N.F[j][1] - 0.3, ZH], tSlide[1] - tSlide[0], { pose: 'carry', heading: 180, props: null });
-    s.act(0.12, { pose: 'bow', phase: [0.15, 0.4], heading: 180 });
-    s.shift(N.S[j], 0.2, { pose: 'walk', heading: 180 });
-    s.until(tOut + 0.25 + 0.08 * j, { pose: 'stand', heading: j ? 210 : 150 });
+    const s = I[j], low = HOLD.under / (HUMAN_CLIPS.stack_set.rate * 60);
+    s.until(tSlide[0] - low, { pose: 'carry', heading: 180, props: [STACK, null] });
+    s.act(low, { pose: 'stack_set', phase: [0, HOLD.under], heading: 180, props: [STACK, null] });
+    const on = (dm, a, b, ph) => s.shift([s.cur[0], s.cur[1] - dm * m, ZH], Ts * (b - a), { pose: 'stack_set', phase: ph, heading: 180 });
+    const D = DRAW * 0.48, arm = HOLD.z - HOLD.push;
+    on(0.62 * D, 0, 0.62, [HOLD.under, HOLD.under]); on(0.08 * D, 0.62, 0.7, [HOLD.under, HOLD.face]); on(0.3 * D - arm, 0.7, 1, [HOLD.face, HOLD.home]);
+    s.once('stack_set', { phase: [HOLD.home, 1], heading: 180 });
+    s.shift([s.cur[0], s.cur[1] + 0.7, ZH], 0.04, { pose: 'walk', heading: 180 });
   }
-  // the incoming bowl-men step up and set the new bowls on the stacks
+  // the new bowls set in the new stacks' top loaves from the table's ends
   for (let j = 0; j < 2; j++) {
     const s = I[2 + j], ph = [BOWL, null];
-    s.until(tSlide[1] + 0.36, { pose: 'stand', heading: 180, props: ph });
-    s.shift([stackX[j] + (j ? 0.15 : -0.15), N.F[j][1], ZH], 0.2, { pose: 'walk', heading: 180, props: ph });
-    s.act(0.12, { pose: 'bow', phase: [0, 0.38], heading: 180, props: ph });
-    tBowlsSet[j] = s.now();
-    s.act(0.12, { pose: 'bow', phase: [0.7, 1], heading: 180 });
-    s.until(tOut + 0.2 + 0.08 * j, { pose: 'stand', heading: 180 });
+    s.until(tSlide[1] + 0.02, { pose: 'stand', heading: 180, props: ph });
+    s.walk([end[j]], { speed: SPEED.slow, props: ph });
   }
-  if (I[2].now() > tOut + 0.4) warn.push('bowls late');
+  for (let j = 0; j < 2; j++) {
+    const s = I[2 + j], ph = [BOWL, null];
+    s.until(Math.max(I[2].now(), I[3].now()), { pose: 'stand', heading: END_H[j], props: ph });
+    tBowlsSet[j] = highBowl(s, END_H[j], true);
+    s.shift(N.corner[j], 0.05, { pose: 'walk', heading: END_H[j] });
+  }
+  const tBowlsOn = Math.max(...tBowlsSet), tOut = Math.max(O[0].now(), O[1].now()) + 0.05;
 
   // ================================================================== the old bread to the gold table (Menachot 11:7)
-  const tPlaceOld = [];
-  const goOrder = [0.12, 0.06, 0.18, 0];             // the nearest to the way out first ⚙
-  for (let k = 0; k < 4; k++) {
-    const s = O[k];
-    const props = [k < 2 ? STACK : BOWL, null];
-    const y = 327.6 - 0.55 * k;
-    s.until(tOut + 0.14 + goOrder[k], { pose: k < 2 ? 'carry' : 'stand', heading: 0, props });
-    const round = k === 0 ? [[167.6, 325.6, ZH], [167.6, 321.4, ZH], [165.0, 321.1, ZH]] : k === 1 ? [[167.3, 325.4, ZH], [166.9, 323.2, ZH]] : [];
-    s.walk([[134.5, 335.0 - 0.3 * k, ZH], [141, 333.0 - 0.4 * k, ZH], [151.5, y, ZH], [164.8, y - 0.4, ZH], ...round, gSpots[k]], { speed: SPEED.slow, pose: k < 2 ? 'carry_walk' : 'walk', props });
-    s.act(0.12, { pose: 'bow', phase: [0, 0.42], face: k < 2 ? onTable(gt, k) : bowlOn(gt, k), props });
-    tPlaceOld[k] = s.now();
-    s.act(0.12, { pose: 'bow', phase: [0.7, 1], face: onTable(gt, k % 2) });
+  const tPlaceOld = [], oldKeys = [];
+  const order = [1, 0, 2, 3];             // the nearest to the way out first; the bowls after the stack that is to hold them ⚙
+  for (const [q, k] of order.entries()) {
+    const s = O[k], props = [k < 2 ? STACK : BOWL, null];
+    const y = 327.6 - 0.55 * k, still = { pose: k < 2 ? 'carry' : 'stand', props };
+    s.until(tOut + 0.05 * q, { ...still, heading: k < 2 ? 0 : END_H[k - 2] });
+    s.walk([[134.5, 335.0 - 0.3 * k, ZH], [141, 333.0 - 0.4 * k, ZH], [151.5, y, ZH], [164.8, y - 0.4, ZH], ...(k === 0 ? [[167.8, 325.6, ZH], [167.8, 321.6, ZH]] : k > 1 ? [[167.4 + 0.7 * (k - 2), 325.2, ZH]] : [[165.4, 326.2, ZH]]), k < 2 ? gSpots[k] : [gSpots[2][0] + 1.1 + 0.7 * (k - 2), gSpots[2][1] + 0.5 * (k - 2), ZH]], { speed: SPEED.slow, pose: k < 2 ? 'carry_walk' : 'walk', props });
+    if (k < 2) {
+      const r = setStack(s, onTable(gt, k), gFace[k]);
+      tPlaceOld[k] = r.t; oldKeys[k] = r.keys;
+    } else {
+      s.until(Math.max(s.now(), k === 2 ? O[1].now() : tPlaceOld[2] + 0.09), { ...still, heading: 270 });
+      s.walk([gSpots[k]], { speed: SPEED.slow, props });
+      tPlaceOld[k] = highBowl(s, 270, true);
+      const p = bowlOn(gt, k);
+      oldKeys[k] = [{ t: tPlaceOld[k], X: p[0], Y: p[1], Z: p[2], h: 90 }];
+      s.shift([gt.max[0] + 2.2, gSpots[2][1] + (k === 2 ? 1.5 : 0), ZH], 0.045, { pose: 'walk', heading: 270 });
+    }
     // their service is done: they wait for the division without the sha'atnez avnet (Rambam KhM 8:11; qa-r2 SIM-R2-1),
     // as shabbat-mishmar's Scripts continue them from D0
     s.avnet(false);
@@ -232,13 +299,13 @@ function build(ctx, sim) {
   // the four who took the bread out stay by it (bread-warm: participants); one lays his hand on the loaves ⚙
   const tTouch = warm[0] + 0.6;
   const B0 = baz[0];
-  const aside = [null, null, [gt.min[0] + 0.4, gt.max[1] + 2.9, ZH], [gt.max[0] + 1.5, gt.max[1] + 4.2, ZH]];
+  const aside = [null, null, [gt.max[0] + 1.6, gt.max[1] + 2.6, ZH], [gt.max[0] + 3.4, gt.min[1] - 0.6, ZH]];
   for (let k = 0; k < 4; k++) {
     const s = O[k];
     let h = gFace[k];
     if (k === 0) {
       s.until(tTouch - 0.15, { pose: 'stand', heading: h, sway: 10, seed: SEED_OUT + 30 });
-      s.act(0.45, { pose: 'semichah', face: onTable(gt, 0) });
+      s.once('touch_loaf', { heading: gFace[0] });
       s.act(0.1, { pose: 'stand', face: onTable(gt, 0) });
     }
     if (aside[k]) {
@@ -259,17 +326,17 @@ function build(ctx, sim) {
   for (let j = 0; j < 2; j++) {
     const s = I[j];
     const y = 334.8 + 0.7 * j;
-    s.until(tOut + 0.45 + 0.1 * (1 - j), { pose: 'stand', heading: j ? 210 : 150 });
+    s.until(tOut + 0.42 - 0.07 * j, { pose: 'stand', heading: 180 });
     s.walk([...H.toNorth.slice().reverse(), ...backThroughGate, ...outOfUlam(y), ...apronToGazit], { speed: SPEED.walk });
   }
   // I2, I3: in the Ulam by the gold table until the frankincense is to be burned after the musafim
   const ulamWait = [[165.6, 327.6, ZH], [169.6, 327.4, ZH]];
   for (let j = 0; j < 2; j++) {
     const s = I[2 + j];
-    s.until(tOut + 0.55 + 0.1 * j, { pose: 'stand', heading: 180 });
+    s.until(tOut + (j ? 0.3 : 0.5), { pose: 'stand', heading: j ? 230 : 130 });
     s.walk([...H.toNorth.slice().reverse(), ...backThroughGate, ulamWait[j]], { speed: SPEED.slow });
     s.until(B0 - 0.55 - 0.05 * j, { pose: 'stand', face: H.goldTop, sway: 14, seed: SEED_IN + 60 + j });
-    s.walk([gSpots[2 + j]], { speed: SPEED.slow });
+    s.walk([[gSpots[2][0] + 0.9 + 0.9 * (1 - j), gSpots[2][1] + 0.7 * (1 - j), ZH]], { speed: SPEED.slow });
   }
 
   // ================================================================== the bazichin (Sukkah 56b; Rambam TuM 4:10–11)
@@ -277,13 +344,13 @@ function build(ctx, sim) {
   const A = P.altar, R = P.ramp, ZT = A.ZT;
   const pileC = [(A.incense.min[0] + A.incense.max[0]) / 2, (A.incense.min[1] + A.incense.max[1]) / 2, ZT];
   const frank = [];
-  const atPile = [[pileC[0] - 0.4, A.incense.max[1] + 1.6, ZT], [pileC[0] + 1.9, A.incense.max[1] + 1.35, ZT]];
-  for (let j = 0; j < 2; j++) {
+  const atPile = [[pileC[0] - 0.9, A.incense.max[1] + 0.6, ZT], [pileC[0] + 1.1, A.incense.max[1] + 0.6, ZT]];
+  for (const j of [1, 0]) {
     const s = I[2 + j], ph = [BOWL, null];
-    s.until(B0 + 0.05 + 0.08 * j, { pose: 'stand', face: bowlOn(gt, 2 + j) });
-    s.act(0.1, { pose: 'bow', phase: [0, 0.42], face: bowlOn(gt, 2 + j) });
-    tTakeBaz[j] = s.now();
-    s.act(0.1, { pose: 'bow', phase: [0.7, 1], face: bowlOn(gt, 2 + j), props: ph });
+    s.until(j ? B0 + 0.03 : tTakeBaz[1] + 0.07, { pose: 'stand', heading: 270 });
+    s.walk([gSpots[2 + j]], { speed: SPEED.slow });
+    tTakeBaz[j] = highBowl(s, 270, false);
+    s.shift([gSpots[2 + j][0] + (j ? 1.5 : 0.8), gSpots[2 + j][1] - (j ? 1.6 : 0), ZH], 0.045, { pose: 'walk', heading: 270, props: ph });
     // out of the Ulam, down its steps, round the west and south of the altar to the ramp; up its east half; to the
     // right round the top (Zevachim 6:3) to the incense pile at the south-west ⚙
     const y = 325.8 - 0.7 * j;
@@ -292,12 +359,15 @@ function build(ctx, sim) {
     s.walk([...circuit(P, 'se', 'nw'), [A.wk.W + 0.2 + 0.9 * j, pileC[1] + 4.2, ZT], atPile[j]], { speed: SPEED.walk, props: ph });
     // the frankincense "requires salt like the other offerings" (TuM 4:10): a pinch from the salt kept on the top ⚙
     s.act(0.1, { pose: 'stand', face: pileC, props: ph });
-    s.act(0.28, { pose: 'salt', face: pileC, props: ph });
-    tPour[j] = s.now() + 0.12;
+    s.once('kemitzah', { face: pileC, props: [null, BOWL] });
+    s.act(0.03, { pose: 'stand', face: pileC, props: ph });
     // the frankincense falls from the bowl on the coals between the wood (world/altar/burning.js)
-    frank.push({ name: 'bazichin', t: wrap(tPour[j]), from: [(atPile[j][0] * 2 + pileC[0]) / 3, (atPile[j][1] * 2 + pileC[1]) / 3, ZT + 2.3], near: [pileC[0] + 0.35 * (j ? 1 : -1), pileC[1] + 0.35], pile: 'incense' });
-    s.act(0.34, { pose: 'pour', phase: [0, 1], face: pileC, props: ph });
-    s.act(0.25, { pose: 'stand', face: pileC, props: ph });
+    tPour[j] = s.now() + RELEASE.pour.at[0] / (HUMAN_CLIPS.pour.rate * 60);
+    const h = hOf2(atPile[j], pileC), lip = ahead(atPile[j], h, 0.46, 0, ZT + 1.1);
+    frank.push({ name: 'bazichin', t: wrap(tPour[j]), from: ahead(atPile[j], h, 0.4, 0.05, ZT + 2.3), near: [pileC[0] + 0.35 * (j ? 1 : -1), pileC[1] + 0.35], pile: 'incense' });
+    s.once('pour', { face: pileC, props: [landing('bazach:levonah/0.90>0', ...lip), null] });
+    ph[0] = 'bazach';
+    s.act(0.06, { pose: 'stand', face: pileC, props: ph });
     // on round the SW corner (west of the pile, along the edge walk) to the ramp's head, down its west half (Zevachim
     // 6:3); the empty bowls back to Lishkat HaKelim ⚙
     const wx = R.west + (j ? 0.55 : -0.45);
@@ -309,9 +379,8 @@ function build(ctx, sim) {
   }
   // the bread on the gold table (and the bowls until they are taken)
   for (let k = 0; k < 4; k++) {
-    const at = k < 2 ? onTable(gt, k) : bowlOn(gt, k);
-    const end = k < 2 ? D0 : tTakeBaz[k - 2];
-    items.swap.push({ name: k < 2 ? STACK : BOWL, show: [tPlaceOld[k], end], keys: [{ t: tPlaceOld[k], X: at[0], Y: at[1], Z: at[2], h: 90 }] });
+    const until = k < 2 ? D0 : tTakeBaz[k - 2];
+    items.swap.push({ name: k < 2 ? STACK : BOWL, show: [tPlaceOld[k], until], keys: oldKeys[k] });
   }
 
   // ================================================================== the division (Sukkah 5:8; Rambam TuM 4:12)
@@ -346,7 +415,7 @@ function build(ctx, sim) {
     if (s.now() > D0 + 0.01) warn.push(`I${2 + j} late for the division`);
   }
   // ---- the bread fetched from the gold table: O0 (south) at D0; I0 with I1 from the Gazit
-  const tTakeOld = [];
+  const tTakeOld = [], takeKeys = [];
   {
     // O0..O3 continue (their swap Scripts end at D0 by the gold table)
     for (let k = 0; k < 4; k++) {
@@ -354,9 +423,8 @@ function build(ctx, sim) {
       const sp = k === 0 ? lead.S : spotsS[k - 1];
       if (k === 0) {
         s.act(0.08, { pose: 'stand', face: onTable(gt, 0) });
-        s.act(0.1, { pose: 'bow', phase: [0, 0.42], face: onTable(gt, 0) });
-        tTakeOld[0] = s.now();
-        s.act(0.1, { pose: 'bow', phase: [0.7, 1], face: onTable(gt, 0), props: [STACK, null] });
+        const r = takeStack(s, onTable(gt, 0), gFace[0]);
+        tTakeOld[0] = r.t; takeKeys[0] = r.keys;
       } else s.act(0.28 + 0.05 * k, { pose: 'stand', face: gSpots[0] });
       const y = 324.4 - 0.5 * (k % 2) + 0.4 * (k >> 1);
       const props = k === 0 ? [STACK, null] : null;
@@ -373,9 +441,8 @@ function build(ctx, sim) {
       if (j === 0) {
         s.until(Math.max(s.now(), D0 + 0.5), { pose: 'stand', face: H.goldTop, sway: 8, seed: SEED_IN + 80 });
         s.walk([gSpots[1]], { speed: SPEED.slow });
-        s.act(0.1, { pose: 'bow', phase: [0, 0.42], face: onTable(gt, 1) });
-        tTakeOld[1] = s.now();
-        s.act(0.1, { pose: 'bow', phase: [0.7, 1], face: onTable(gt, 1), props: [STACK, null] });
+        const r = takeStack(s, onTable(gt, 1), gFace[1]);
+        tTakeOld[1] = r.t; takeKeys[1] = r.keys;
       } else s.until(Math.max(s.now(), D0 + 0.75), { pose: 'stand', face: H.goldTop, sway: 8, seed: SEED_IN + 81 });
       const sp = j === 0 ? lead.N : spotsN[0];
       const props = j === 0 ? [STACK, null] : null;
@@ -389,7 +456,7 @@ function build(ctx, sim) {
   // the bread on the gold table between D0 and its taking (the swap module shows it until D0)
   for (let k = 0; k < 2; k++) {
     const at = onTable(gt, k);
-    items.div.push({ name: STACK, show: [D0, tTakeOld[k]], keys: [{ t: D0, X: at[0], Y: at[1], Z: at[2], h: 90 }] });
+    items.div.push({ name: STACK, show: [D0, tTakeOld[k]], keys: [{ t: D0, X: at[0], Y: at[1], Z: at[2], h: 90 }, ...takeKeys[k]] });
   }
   // ---- the rest of each watch out of the Gazit: the incoming to the north, the outgoing round the ramp to the south.
   // Their ways stay on the court's pavement, so they stand at the authored height (exact: no floor query per frame for

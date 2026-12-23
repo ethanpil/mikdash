@@ -20,6 +20,8 @@ export function audit({ touch = false } = {}) {
     }
     return [[0, 0, 0], [255, 255, 255]].map((v) => layers.reduceRight((b, a) => over(a, b), v));
   }
+  // (wrapped out of its clipped line: not to be seen, as the place strip means it)
+  const wrappedAway = (el, r) => { const w = el.closest('.mk-place__when'), b = w && w !== el && w.getBoundingClientRect(); return !!b && r.top >= b.bottom - 2; };
   const visible = (el) => {
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.top >= H || r.right <= 0 || r.left >= W) return null;
@@ -35,6 +37,7 @@ export function audit({ touch = false } = {}) {
     if (el instanceof SVGElement && el.tagName !== 'text') continue;
     const r = visible(el);
     if (!r) continue;
+    if (wrappedAway(el, r)) continue;
     const cs = getComputedStyle(el);
     const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     if (own && shown(el, r)) {

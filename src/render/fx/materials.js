@@ -276,11 +276,20 @@ void main() {
   if (cover < 0.004) discard;
   float T = clamp(s.y * 1.1 + 0.5 * vLayer.x, 0.0, 1.0);
   float kE = inten * vEmit * uP * uFireGain;
+#ifdef LOW_Q
+  // in the dark (uFireGain: 1 by day, near 0 at night) there is no bloom here, and tongues blended after the tone mapping
+  // came out at a fraction of what they are: brighter, and thin gas shows as much as it glows
+  float dark = 1.0 - uFireGain;
+  kE *= 1.0 + dark;
+  cover = mix(cover, sqrt(cover) * smoothstep(0.004, 0.06, cover), dark);
+#else
+  const float dark = 0.0;
+#endif
   // (the cap in the flame's own colour: it may not wash out to white)
   // (a room's white balance, which the tone mapping applies to the whole picture, undone as in capEmission: it turned the
   // flames green in every room lit by fire)
   vec3 col = woodFire(T) * (0.3 + 1.0 * T) / mix(vec3(1.0), max(uWB, vec3(0.05)), 0.85);
-  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722)) * kE, cap = uCap * ${SIM_CAP};
+  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722)) * kE, cap = uCap * ${SIM_CAP} * (1.0 + 1.2 * dark);
   col *= kE * cap * (1.0 - exp(-lum / cap)) / max(lum, 1e-6);
   float softness = clamp(0.18 * vSize.x, 0.05, 0.4);
   float fade = softFade(vViewZ, softness) * (1.0 - fogAmount()) * vGraze * min(inten, 1.0);
@@ -289,7 +298,9 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
   ${OUTPUT}
   // (blended after the tone mapping: what it covers it must hide as much as it adds, or the layers sum to white)
-  gl_FragColor = vec4(gl_FragColor.rgb * cover * fade, cover * 0.97 * fade);
+  // (in the dark it adds its light to what is behind, and keeps the deep colour the tone curve washes out of bright gas)
+  gl_FragColor.rgb *= mix(vec3(1.0), vec3(1.9, 1.62, 1.05), dark);
+  gl_FragColor = vec4(gl_FragColor.rgb * cover * fade, cover * mix(0.97, 0.7, dark) * fade);
 #else
   gl_FragColor = vec4(col * cover * fade, occ * fade);
   ${OUTPUT}
@@ -476,7 +487,8 @@ void main() {
   g = 0.4 * g + 0.6 * exp(-r2 * 30.0) * (1.0 - r2);
   float hv = softFade(vViewZ, 2.0) * (1.0 - fogAmount()) * vShare;
   vec3 col = capEmission(vColor * vInten * uP * uFireGain) * g * hv;
-  gl_FragColor = vec4(col, clamp(2.0 * g * hv, 0.0, 1.0)); // alpha: emitter coverage (setBlend)
+  // (a fire that is out covers nothing: the unlit lamps of the Menorah showed as pale dots over their cups)
+  gl_FragColor = vec4(col, vInten > 0.0 ? clamp(2.0 * g * hv, 0.0, 1.0) : 0.0); // alpha: emitter coverage (setBlend)
   ${OUTPUT}
 }
 `;

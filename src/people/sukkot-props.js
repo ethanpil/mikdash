@@ -99,15 +99,15 @@ export function sukkotProps({ S, vessel, rod, rodY, curve, sg, eul, ID, PROPS })
     const n = 14, f = (j) => { const q = j / n, y = y0 + (y1 - y0) * q; return V(amp * Math.sin(q * waves), y, 0.6 * amp * Math.cos(q * waves * 0.8)); };
     B.tube(Array.from({ length: n + 1 }, (_, j) => ({ c: f(j), rx: w, rz: 0.0022 })), { seg: 6, bone: 0, capA: 'flat', capB: 'flat' });
   };
-  const JAR = [[0.001, 0], [0.06, 0], [0.105, 0.05], [0.134, 0.15], [0.137, 0.23], [0.112, 0.33], [0.066, 0.385], [0.056, 0.42], [0.072, 0.445]];   // 30 log ≈ 10 l (Sukkah 52b)
+  const JAR = [[0.001, 0], [0.0533, 0], [0.0932, 0.0444], [0.119, 0.1332], [0.1216, 0.2042], [0.0994, 0.293], [0.0586, 0.3418], [0.0497, 0.3728], [0.0639, 0.395]];   // thirty log (Sukkah 52b): 10.4 l
   RELEASE.pour_high = { at: [0.36, 0.78], kind: 'pour', fall: [0.04, 1.2] };
   RELEASE.tip_jar = { at: [0.36, 0.84], kind: 'pour', fall: [0.03, 0.16] };
-  INSIDE.flask = { inside: [[0.045, 0.004], [0.066, 0.04], [0.065, 0.11], [0.038, 0.148], [0.013, 0.172], [0.012, 0.205], [0.018, 0.216]] };
+  INSIDE.flask = { inside: [[0.0384, 0.004], [0.0562, 0.0339], [0.0553, 0.0932], [0.0316, 0.1271], [0.0104, 0.1441], [0.0096, 0.1737], [0.0155, 0.1822]] };
   INSIDE.oil_jar = { inside: JAR.slice(1).map(([r, y]) => [r - 0.007, Math.max(0.006, y)]) };
   PROPS.flask.big = true;                                          // seen from the court, on the altar
   return {
     lulav: { big: true, build: (B, lod) => lulav(B, lod), grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: eul(0, 0, 82), pos: [0, 0.03, 0] } } },
-    lulav_small: { big: true, build: (B, lod) => lulav(B, lod, 0.72), grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: eul(0, 0, 82), pos: [0, 0.024, 0] } } },   // four hands long: the least measure (Sukkah 3:1)
+    lulav_small: { big: true, build: (B, lod) => lulav(B, lod, 0.72), grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: eul(0, 0, 82), pos: [0, 0.024, 0] } } },   // a boy's: its spine above seven hands, its myrtle and willow above four (the least are four and three, Sukkah 3:1, 32b)
     etrog: { build: (B, lod) => etrog(B, lod), grips: { fist: { grip: [0, -0.004, 0.006], rot: ID() }, free: { rot: eul(0, 0, 80), pos: [0, 0.033, 0] } } },
     etrog_eaten: { build: (B, lod) => etrog(B, lod, true), grips: { fist: { grip: [0, -0.004, 0.006], rot: ID() }, free: { rot: eul(0, 0, 80), pos: [0, 0.033, 0] } } },
     willow_tall: willow(1), willow_tall_b: willow(2),
@@ -130,9 +130,9 @@ export function sukkotProps({ S, vessel, rod, rodY, curve, sg, eul, ID, PROPS })
       big: true, poses: { stand: 'carry_shoulder', walk: 'carry_shoulder_walk' },
       build(B, lod) {
         S(B, 'clay', { color: '#a5694a' }); vessel(B, JAR, sg(lod, 26, 12), 0.007);
-        for (const s of [1, -1]) { S(B, 'clay', { color: '#9a5f42' }); curve(B, [V(0, 0.415, s * 0.056), V(0, 0.43, s * 0.105), V(0, 0.39, s * 0.142), V(0, 0.31, s * 0.123)], [[0.014, 0.008], [0.013, 0.008], [0.013, 0.008], [0.015, 0.009]], sg(lod, 8, 5)); }
+        for (const s of [1, -1]) { S(B, 'clay', { color: '#9a5f42' }); curve(B, [V(0, 0.368, s * 0.05), V(0, 0.382, s * 0.093), V(0, 0.346, s * 0.126), V(0, 0.275, s * 0.109)], [[0.014, 0.008], [0.013, 0.008], [0.013, 0.008], [0.015, 0.009]], sg(lod, 8, 5)); }
       },
-      grips: { shoulder: { grip: [-0.09, 0.02, 0.02], rot: eul(0, 0, -6) }, pour: { grip: [0, 0.385, 0.142], rot: PROPS.wine_jug.grips.pour.rot }, fist: { grip: [0, 0.385, 0.142], rot: ID() }, free: FREE },
+      grips: { shoulder: { grip: [-0.08, 0.02, 0.02], rot: eul(0, 0, -6) }, pour: { grip: [0, 0.342, 0.126], rot: PROPS.wine_jug.grips.pour.rot }, fist: { grip: [0, 0.342, 0.126], rot: ID() }, free: FREE },
     },
     wick_strip: { build(B) { // a strip of a worn garment being rolled into a wick: rolled above, still cloth below
       S(B, 'linen', { color: '#d9d0bb', pat: PAT.CORD }); rod(B, V(0, -0.16, 0), V(0, 0.05, 0), 0.0065, 7);

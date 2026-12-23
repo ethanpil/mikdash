@@ -738,6 +738,8 @@ export async function init(ctx) {
     const Edir = st.keyE * Math.max(st.keyDir.y, 0) * (useTerrainVis ? 1 : vis);
     let La = Math.max((0.6 * SCENE_ALBEDO * (Edir + Esky) + 0.4 * Esky) / Math.PI, 1e-7);
     let fireShare = 0;
+    interiors?.updateLift(La, smooth(-0.5, 1.5, Math.log10(La))); // dim rooms by day (docs/decisions/room-light.md)
+    let lift = 1;
     if (ci && ci.s > 0) {
       // the room's fires: its surfaces' mean luminance from them as rendered (interiors.fireLuminance: the fires'
       // flux over the room's area, interreflected) × the log-average / mean ratio of a lamp-lit room — the same
@@ -765,6 +767,8 @@ export async function init(ctx) {
       const est = Math.exp((1 - wv) * Math.log(Math.max(Lopen + Lf, 1e-9)) + wv * Math.log(Math.max(Lview + Lf, 1e-9)));
       const w = rp ? probes.coverage(rp.id) : 0;
       const Lroom = Math.max(w > 0 ? Math.exp(w * Math.log(Math.max(probes.roomLuminance(rp, camera.getWorldDirection(tmp)), 1e-9)) + (1 - w) * Math.log(est)) : est, 1e-9);
+      // the room's light is lifted by the shader: the exposure gives that back, so the room looks as it would unlifted
+      lift = Math.pow(interiors.liftAt(ci.vol, Math.min(1, Math.sqrt(Math.max(ci.raw ?? 1, 1e-4) * Math.max(Vv ?? ci.raw ?? 1, 1e-4)))), ci.s);
       const lo = Math.log(La);
       const leff = Lroom >= La ? Math.log(Lroom) : lo - Math.min(INTERIOR_ADAPT * (lo - Math.log(Lroom)), FAST_ADAPT_DECADES * Math.LN10);
       La = Math.max(Math.exp(lo + ci.s * (leff - lo)), 1e-7);
@@ -787,7 +791,8 @@ export async function init(ctx) {
     const lg = Math.log10(La);
     let keyV = keyFor(lg);
     keyV *= 1 - FIRE_GLARE * fireShare;
-    const target = Math.log(keyV / La);
+    const target = Math.log(keyV / (La * lift));
+    api.roomLift = lift;
     // adaptation runs in real time (τ 0.7 s) AND sim time (τ 0.5 sim-min): at 1× the sim term is negligible; in a
     // 600× time-lapse twilight brightens ~1000× in 2.5 s and a real-time-only eye would overexpose dawn / crush dusk
     const simDt = Math.abs(time.frameDelta || 0);

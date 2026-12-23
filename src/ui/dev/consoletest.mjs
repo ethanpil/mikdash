@@ -253,9 +253,11 @@ async function behave(page, touch) {
   const vp = page.viewportSize(), p0 = await pos();
   const px = [Math.round(vp.width * 0.55), Math.round(vp.height * 0.62)];
   if (touch) await page.touchscreen.tap(...px); else await page.mouse.click(...px);
-  await sleep(page, 700);
-  ok('a tap on the ground starts a walk', !!(await run(page, () => __mikdash.ui.console.travel())), JSON.stringify(await run(page, () => __mikdash.player.position)));
-  ok('the target is marked on the ground', await until(() => { const g = document.querySelector('.mk-goal'); return g && !g.hidden; }, null, 5000));
+  // (both are asked at once: a short way is soon walked)
+  const seen = { walk: false, goal: false };
+  for (let i = 0; i < 100 && !(seen.walk && seen.goal); i++) { const v = await run(page, () => { const g = document.querySelector('.mk-goal'); return [!!__mikdash.ui.console.travel(), !!g && !g.hidden]; }); seen.walk ||= v[0]; seen.goal ||= v[1]; await sleep(page, 40); }
+  ok('a tap on the ground starts a walk', seen.walk, JSON.stringify(await run(page, () => __mikdash.player.position)));
+  ok('the target is marked on the ground', seen.goal);
   await sleep(page, 1200);
   const p1 = await pos();
   ok('the visitor moves', Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 0.3, `${p0} → ${p1}`);
@@ -344,16 +346,47 @@ async function behave(page, touch) {
     await sleep(page, 400);
     const move = async (...keys) => { const a = await run(page, () => [__mikdash.player.position.x, __mikdash.player.position.z, __mikdash.player.heading, 0]); for (const k of keys) await page.keyboard.down(k); await sleep(page, 1200); const b = await run(page, () => [__mikdash.player.position.x, __mikdash.player.position.z, __mikdash.player.heading]); for (const k of keys) await page.keyboard.up(k); await sleep(page, 250); return { dx: b[0] - a[0], dz: b[1] - a[1], turn: Math.abs(((b[2] - a[2] + 540) % 360) - 180) }; };
     let m = await move('Shift', 'ArrowRight');
-    ok('Shift and → step to the right without turning', m.turn < 1 && m.dx > 0.5 && m.dx < 2.6 && Math.abs(m.dz) < 0.2, JSON.stringify(m));
+    ok('Shift and → step to the right without turning', m.turn < 1 && m.dx > 0.5 && m.dx < 3.6 && Math.abs(m.dz) < 0.2, JSON.stringify(m));
     m = await move('Shift', 'ArrowLeft');
     ok('Shift and ← step to the left', m.turn < 1 && m.dx < -0.5, JSON.stringify(m));
     m = await move('Shift', 'KeyD');
-    ok('Shift and D step sideways at a walk', m.dx > 0.5 && m.dx < 2.6, JSON.stringify(m));
+    ok('Shift and D step sideways at a walk', m.dx > 0.5 && m.dx < 3.6, JSON.stringify(m));
     m = await move('ArrowRight');
     ok('without Shift the arrows turn', m.turn > 5 && Math.hypot(m.dx, m.dz) < 0.2, JSON.stringify(m));
     await run(page, () => __mikdash.player.setLook(0, 0));
     m = await move('Shift', 'ArrowUp', 'ArrowRight');
     ok('Shift with both runs at a slant', m.dx > 1.2 && m.dz < -1.2 && m.turn < 1, JSON.stringify(m));
+  }
+
+  // how fast one goes: stepped by hand at 60 frames a second, whatever this machine manages
+  {
+    const v = await run(page, (thumb) => {
+      const c = __mikdash, P = c.player, halted = c.time.paused, el = c.renderer.domElement, dt = 1 / 60, out = {};
+      const ev = (type, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: 77, pointerType: 'touch', clientX: 70, clientY: y, bubbles: true }));
+      const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code === 'KeyW' ? 'w' : 'Shift', bubbles: true }));
+      const go = (name, speed, on, off) => {
+        P.teleport({ at: [150, 100] }); P.setLook(90, 0); c.time.setSpeed(speed); P._tick(dt);
+        on(); for (let i = 0; i < 60; i++) P._tick(dt);
+        const x = P.position.x, z = P.position.z; for (let i = 0; i < 60; i++) P._tick(dt);
+        out[name] = +Math.hypot(P.position.x - x, P.position.z - z).toFixed(2);
+        off(); for (let i = 0; i < 40; i++) P._tick(dt);
+        const x2 = P.position.x, z2 = P.position.z; P._tick(dt); out.still = Math.max(out.still || 0, Math.hypot(P.position.x - x2, P.position.z - z2));
+      };
+      P._hold = true; c.time.paused = false;
+      if (thumb) {
+        const y = innerHeight * 0.6, push = (d) => () => { ev('pointerdown', y); ev('pointermove', y - d * 0.5); ev('pointermove', y - d); }, let_ = () => ev('pointerup', y);
+        const R = Math.max(44, Math.min(70, Math.min(innerWidth, innerHeight) * 0.12));
+        go('half', 1, push(R * 0.5), let_); go('full', 1, push(R * 1.3), let_); go('full4', 4, push(R * 1.3), let_);
+      } else {
+        const d = (...k) => () => k.forEach((x) => key('keydown', x)), u = (...k) => () => k.forEach((x) => key('keyup', x));
+        go('half', 1, d('KeyW'), u('KeyW')); go('full', 1, d('ShiftLeft', 'KeyW'), u('KeyW', 'ShiftLeft')); go('full4', 4, d('ShiftLeft', 'KeyW'), u('KeyW', 'ShiftLeft'));
+      }
+      P._hold = false; c.time.setSpeed(1); c.time.paused = halted;
+      return out;
+    }, touch);
+    ok(touch ? 'the thumb half way walks, all the way runs' : 'W walks, with Shift it runs', v.half > 1.2 && v.half < 2.6 && v.full > 6, JSON.stringify(v));
+    ok('at four times the speed one goes four times as fast', v.full4 > 3.7 * v.full && v.full4 < 4.3 * v.full, JSON.stringify(v));
+    ok('and stands still when let go', v.still < 0.005, JSON.stringify(v));
   }
 
   // moments

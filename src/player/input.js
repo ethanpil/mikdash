@@ -31,6 +31,8 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
     run: false, // Shift / gamepad / touch latch
     side: false, // Shift with a side key alone: sideways at a walk (on foot)
     touchRun: false,
+    stick: 0, // how far the thumb stick is pushed, 0..1 (0: not in use)
+    rate: 1, // the clock's speed: the visitor moves with it (index.js)
     /** any input enabled (the boolean form of setEnabled) */
     get enabled() { return FIELDS.some((k) => en[k]); },
     locked: false,
@@ -297,6 +299,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
   /** Poll per frame. dt seconds. */
   function update(dt) {
     let fwd = kb.fwd, strafe = kb.strafe, up = kb.up, turn = kb.turn, run = kb.run, side = kb.side;
+    state.stick = 0;
     const now = performance.now();
     const step = Math.min(HOLD_STEP, Math.max(0, now - (lastUpdate || now)));
     lastUpdate = now;
@@ -312,7 +315,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
     }
     if (joyId !== null && en.move) {
       const m = Math.hypot(joyX, joyY);
-      if (m > 0.12) { fwd = -joyY; strafe = joyX; side = false; onIntent('move'); const t = touches.get(joyId); if (t) t.moved = true; }
+      if (m > 0.12) { fwd = -joyY; strafe = joyX; side = false; state.stick = m; onIntent('move'); const t = touches.get(joyId); if (t) t.moved = true; }
       run = run || state.touchRun;
     }
     if (vertical) up = vertical;
@@ -334,7 +337,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
       if (back && !prev.b) onPadBack();
       prev.x = x; prev.y = y; prev.b = back;
     }
-    if (!en.move) { fwd = strafe = up = turn = 0; run = false; }
+    if (!en.move) { fwd = strafe = up = turn = 0; run = false; state.stick = 0; }
     state.fwd = Math.max(-1, Math.min(1, fwd));
     state.strafe = Math.max(-1, Math.min(1, strafe));
     state.up = up; state.turn = turn; state.run = run; state.side = side && run;

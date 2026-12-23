@@ -17,6 +17,7 @@
 //   twist_wick  a strip of worn linen rolled between the palms (Sukkah 5:3)
 import { Vector3 } from 'three';
 import { TAU, smooth, lerp } from './util.js';
+import { FLASK_NECK } from './contents.js';
 
 const V = (x, y, z) => new Vector3(x, y, z);
 const sin = Math.sin, cos = Math.cos, D2R = Math.PI / 180;
@@ -75,7 +76,7 @@ export function sukkotClips({ stance, armHang, fist, openHand, walkBody, breathe
   const flaskArms = (P, r, u = 0) => {
     const k = K(r), c = V(0.03 * k, r.dims.H * 0.63 + u, -0.3 * k), f = V(1, 0, -0.35).normalize(), n = V(0, 1, 0);
     fist(P, r, 'r', c, n, V(-1, 0, 0), { curl: 80, icurl: 76, thumb: 34, elbow: [0.9, -0.7, 0.25] });
-    openHand(P, 'l', V(c.x, c.y - 0.188, c.z).addScaledVector(f, -0.075).addScaledVector(n, -0.03), new Vector3().crossVectors(n, f), f, { curl: 16, icurl: 12, thumb: 18, spread: 4, elbow: [0.8, -0.8, 0.3] });
+    openHand(P, 'l', V(c.x, c.y - FLASK_NECK, c.z).addScaledVector(f, -0.075).addScaledVector(n, -0.03), new Vector3().crossVectors(n, f), f, { curl: 16, icurl: 12, thumb: 18, spread: 4, elbow: [0.8, -0.8, 0.3] });
   };
   const branchArms = (P, r, foot, z, open = 0, away = 0) => {     // both fists on the stem whose foot is at height `foot`, z ahead
     const at = (y) => V(0.02, foot + y, -z - BRANCH.lean(y));
@@ -171,7 +172,7 @@ export function sukkotClips({ stance, armHang, fist, openHand, walkBody, breathe
         stance(P, r, { lean: -3 * up, chest: 2 * up, head: -4 + 4 * up, lz: 0.06 * k, rz: -0.06 * k });
         const c = V(0.03 * k, H * 0.63, -0.3 * k).lerp(V(0.045 * k, H * 1.0, -0.36 * k), up);
         fist(P, r, 'r', c, n, V(-1, 0, 0), { curl: 80, icurl: 76, thumb: 34, elbow: [0.9, -0.7, 0.25] });
-        const base = c.clone().addScaledVector(n, -0.188);
+        const base = c.clone().addScaledVector(n, -FLASK_NECK);
         const f = V(1, 0, -0.35).lerp(V(0.25, 1, 0), smooth(20 * D2R, 85 * D2R, a)).normalize(), t = new Vector3().crossVectors(n, f);
         openHand(P, 'l', base.addScaledVector(f, -0.075).addScaledVector(n, -0.03), t, f, { curl: 16, icurl: 12, thumb: 18, spread: 4, elbow: [0.8, -0.8, 0.3] });
       },
@@ -251,7 +252,7 @@ export function sukkotClips({ stance, armHang, fist, openHand, walkBody, breathe
       fn(P, r, ph) {
         const k = K(r), H = r.dims.H; climbing(P, r, 0, { still: true });
         const a = 88 * D2R * smooth(0.18, 0.4, ph) * (1 - smooth(0.82, 0.95, ph));
-        fist(P, r, 'r', V(0.16 * k, H * (0.82 + 0.11 * smooth(0.06, 0.24, ph) * (1 - smooth(0.92, 1, ph))), (-0.34 - 0.15 * smooth(0.16, 0.3, ph) * (1 - smooth(0.86, 0.96, ph))) * k), V(0, -sin(a), -cos(a)), V(0, -cos(a), sin(a)), { elbow: [0.9, -0.7, 0.3] });
+        fist(P, r, 'r', V(0.16 * k, H * (0.82 + 0.09 * smooth(0.06, 0.24, ph) * (1 - smooth(0.92, 1, ph))), (-0.34 - 0.15 * smooth(0.16, 0.3, ph) * (1 - smooth(0.86, 0.96, ph))) * k), V(0, -sin(a), -cos(a)), V(0, -cos(a), sin(a)), { elbow: [0.9, -0.7, 0.3] });
       },
     },
     light_high: {

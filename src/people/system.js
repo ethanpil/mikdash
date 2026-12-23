@@ -443,6 +443,7 @@ export class Actor {
     this.garb = roleDef?.garb || null;
     if (this.garb) garbTint(this.tint, this._tint0, this.garb);
     this.mask = makeMask(R, roleDef);
+    this.aloft = false;       // carried in the air: no contact shadow under it
     const sc = roleDef?.scale || [0.97, 1.03];
     this.scale = lerp(sc[0], sc[1], R());
     this._scale0 = this.scale;

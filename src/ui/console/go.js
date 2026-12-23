@@ -50,7 +50,7 @@ export function createTravel(app) {
       // announced once the distance is known (travel:start)
       setTimeout(() => { if (trip?.key === my) say(`${going(way, label)}${trip.distance ? `, ${t('{n} metres', { n: Math.round(trip.distance) })}` : ''}`); }, 350);
     }
-    return new Promise((res) => res(P().goTo(target, { way, pace, label: { en: label || 'that spot' } }))).then((ok) => {
+    return new Promise((res) => res(P().goTo(target, { way, pace, brisk: true, label: { en: label || 'that spot' } }))).then((ok) => {
       if (my !== token) return ok;
       const done = trip;
       trip = null;

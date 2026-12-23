@@ -88,7 +88,7 @@ layout( std140 ) uniform MkInteriors {
   vec4 mkOcc[ ${MK_LIMITS.occ} ];   // the occluded fire lights: xyz their centroid (world), w record + 4 × their light mask + radius / 4
   uvec4 mkGrid[ ${MK_LIMITS.grid} ]; // plan grid over the union box (${MK_LIMITS.gridX} × ${MK_LIMITS.gridZ} cells of 16 bits): up to 4 room slots + 1
   vec4 mkVolE[ ${MK_LIMITS.vol} ];  // the room's brick in mkVisRoom: texture coordinates = world × xyz + ( w, mkVolF.xy )
-  vec4 mkVolF[ ${MK_LIMITS.vol} ];  // xy see mkVolE
+  vec4 mkVolF[ ${MK_LIMITS.vol} ];  // xy see mkVolE; z how much the eye lifts the room's own light (− 1; env/interiors.js updateLift)
   uvec4 mkVolW[ ${MK_LIMITS.vol} ]; // x, y: its openings' weights (openness × brightness beyond) as half2 ( 0, 1 ), ( 2, 3 )
   vec4 mkVis;                       // the precinct AO grid: xyz its origin (world), w the cell (m)
   vec4 mkVisN;                      // xyz its cells, w the strength it is applied with (0: none yet)
@@ -138,6 +138,7 @@ float mkVol = 0.0;    // its volume slot + 1 (0 outdoors)
 float mkS = 0.0;      // how far inside it
 float mkSun = 1.0;    // the key light's way out of the room (1 outdoors)
 uint mkHw = 0u;       // its packed record word: gold gain (3 × 10 bits / 256), bit 30 its own probe (mkVolH.w)
+float mkLift = 1.0;   // the eye's local adaptation to a dim room by day: its light × this (1 outdoors, toward 1 by the open door)
 float mkFill = 0.0;   // the room's own fires, interreflected (rooms without a probe; × insideness)
 int mkOccMask = 0;     // the occluded fire lights' shader indices (bit mask)
 float mkOccV0 = 1.0;   // … and their visibility from this fragment
@@ -517,6 +518,12 @@ void mkRoom( vec4 UA, vec4 UB, vec3 viewPos, vec3 n, float rough, vec3 P, vec3 N
   mkHw = hw;
   mkBoxLo = A.xyz; mkBoxHi = bHi;
   if ( C.w > 0.0 ) mkFill = C.w * best;
+  // rooms by day, seen from outside and from within alike: G / ( 1 + ( G − 1 ) V ) — the whole lift where the sky is
+  // hardly seen, none in the open doorway. Not in a probe's capture (it would compound)
+  if ( ( mkFlags & MK_F_CAPTURE ) == 0 ) {
+    float lg = mkVolF[ bi ].z, lv = clamp( v, 0.0, 1.0 );
+    mkLift = 1.0 + best * lg * ( 1.0 - lv ) / ( 1.0 + lg * lv );
+  }
 }
 
 void mkSetup( vec3 viewPos, vec3 viewN, vec3 n, float rough ) {
@@ -558,7 +565,7 @@ float mkPtOccL( int i ) {
     float lv = float( ( u >> 16 ) & 15u );
     k *= ( lv > 0.5 && abs( lv - mkVol ) < 0.5 ) ? 1.0 / max( unpackHalf2x16( u ).x, 1e-4 ) : mkVap;
   }
-  return k;
+  return k * mkLift;
 }
 #define mkPtOccAt( i ) mkPtOccL( i )
 
@@ -820,6 +827,8 @@ void mkIBL( vec3 geoPos, vec3 viewDir, vec3 normal, float roughness ) {
   mkIrr *= ao;
   mkRad *= mix( 1.0, ao, roughness );
   #endif
+  mkIrr *= mkLift;
+  mkRad *= mkLift;
   #ifdef MK_SSR
   if ( ( mkFlags & MK_F_CAPTURE ) == 0 ) {
     vec4 rf = mkReflect( Pw, Nw, Rw, roughness );

@@ -6,7 +6,15 @@ import { EYE_HEIGHT } from '../core/units.js';
 export const BODY = {
   radius: 0.3, height: 1.75, stepUp: 0.35, snapDown: 0.45, gravity: 9.81, terminal: 30, eye: EYE_HEIGHT,
 };
-export const MOVE = { walk: 1.4, run: 4.5, fly: 6, flyFast: 22 };
+/** m/s: the visitor's own legs. Brisker than the people around them (1.4), or nobody could be caught up with */
+export const MOVE = { walk: 2, run: 7, fly: 6, flyFast: 22 };
+/** the thumb stick, pushed m of the way (0..1): half way a walk, all the way a run; `run` (two fingers tapped) faster still */
+export function stickSpeed(m, run = false) {
+  const v = m < 0.55 ? 0.3 + (MOVE.walk - 0.3) * (m / 0.55) : MOVE.walk + (6.5 - MOVE.walk) * ((m - 0.55) / 0.45);
+  return run ? v * 1.7 : v;
+}
+/** how far one step of the collision goes, and how many a frame may take: what a frame can cover at most */
+const STEP_M = 0.12, STEPS = 24;
 
 export function createController(ctx, physics) {
   const cam = ctx.camera;
@@ -105,12 +113,15 @@ export function createController(ctx, physics) {
     // accelerate the horizontal velocity toward the wish (vector move-toward)
     const dx = tx - vel.x, dz = tz - vel.z;
     const dl = Math.hypot(dx, dz);
-    const accel = s.grounded ? (Math.hypot(tx, tz) > Math.hypot(vel.x, vel.z) ? 9 : 12) : 1.5;
+    // (a fast visitor gets going and stops as quickly as a slow one: within about a fifth of a second)
+    const want = Math.hypot(tx, tz), has = Math.hypot(vel.x, vel.z);
+    const accel = s.grounded ? (want > has ? Math.max(9, 5 * want) : Math.max(12, 7 * has)) : 1.5;
     const k = dl > 0 ? Math.min(1, (accel * dt) / dl) : 0;
     vel.x += dx * k; vel.z += dz * k;
 
-    const horiz = Math.hypot(vel.x, vel.z) * dt;
-    const n = Math.min(12, Math.max(1, Math.ceil(Math.max(horiz / 0.12, Math.abs(vel.y) * dt / 0.3))));
+    let horiz = Math.hypot(vel.x, vel.z) * dt;
+    if (horiz > STEP_M * STEPS) { const k = (STEP_M * STEPS) / horiz; vel.x *= k; vel.z *= k; horiz *= k; } // no step may pass through a wall
+    const n = Math.min(STEPS, Math.max(1, Math.ceil(Math.max(horiz / STEP_M - 1e-6, Math.abs(vel.y) * dt / 0.3))));
     const h = dt / n;
     const startY = feet.y, startX = feet.x, startZ = feet.z;
     for (let it = 0; it < n; it++) {
@@ -178,7 +189,8 @@ export function createController(ctx, physics) {
 
   /**
    * Per-frame update.
-   *  manual: input state { fwd, strafe, up, run, side (sideways: at a walk, though Shift is held) } (camera-relative)   — or —
+   *  manual: input state { fwd, strafe, up, run, side (sideways: at a walk, though Shift is held),
+   *  stick (0..1: how far the thumb stick is pushed; 0 none), rate (the clock's speed, so moving people can be kept up with) } (camera-relative)   — or —
    *  cmd: { dirX, dirZ, speed, fly } world-space command from the auto-walker (fly: a feet position to
    *       glide to; a walking command while flying hovers)
    *  noCam: leave the camera alone (the caller sub-steps and applies it once per frame)
@@ -194,7 +206,7 @@ export function createController(ctx, physics) {
       let fz = -cy * cp * manual.fwd - sy * manual.strafe;
       const l = Math.hypot(fx, fy, fz);
       if (l > 1) { fx /= l; fy /= l; fz /= l; }
-      fly(dt, fx, fy, fz, manual.run ? MOVE.flyFast : MOVE.fly);
+      fly(dt, fx, fy, fz, (manual.run ? MOVE.flyFast : MOVE.fly) * Math.min(3, manual.rate || 1));
     } else if (cmd) {
       if (cmd.fly) { feet.copy(cmd.fly); vel.set(0, 0, 0); s.grounded = false; }
       else if (s.mode === 'fly') { vel.set(0, 0, 0); s.speedH = 0; }
@@ -202,9 +214,9 @@ export function createController(ctx, physics) {
     } else {
       let dx = -sy * manual.fwd + cy * manual.strafe;
       let dz = -cy * manual.fwd - sy * manual.strafe;
-      const l = Math.hypot(dx, dz);
-      if (l > 1) { dx /= l; dz /= l; }
-      walk(dt, dx, dz, manual.run && !manual.side ? MOVE.run : MOVE.walk);
+      const l = Math.hypot(dx, dz), stick = manual.stick > 0;
+      if (l > 1 || (stick && l > 1e-6)) { dx /= l; dz /= l; } // (a stick's push is in the speed)
+      walk(dt, dx, dz, (stick ? stickSpeed(manual.stick, manual.run) : manual.run && !manual.side ? MOVE.run : MOVE.walk) * (manual.rate || 1));
     }
     if (!noCam) applyCamera(dt);
   }
@@ -222,7 +234,7 @@ export function createController(ctx, physics) {
     if (bobOn === null) readBob();
     let bobY = 0, bobX = 0, bobZ = 0;
     if (dt > 0) {
-      const walking = bobOn && !s.noBob && s.mode === 'walk' && s.grounded && s.speedH > 0.15;
+      const walking = bobOn && !s.noBob && s.speedH < 9 && s.mode === 'walk' && s.grounded && s.speedH > 0.15;
       const runK = Math.min(1, Math.max(0, (s.speedH - 1.6) / 2.6));
       if (walking) s.bobPhase += (s.speedH * dt) / (0.74 + 0.6 * runK);
       const targetAmp = walking ? Math.min(1, s.speedH / 1.3) : 0;

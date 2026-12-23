@@ -17,7 +17,7 @@ import { places } from './g3/places.js';
 import { runScripts, FreeProps, evalScript } from './g3/script.js';
 import { POOLS, newDay, finish } from './g3/day.js';
 import { windows, prostPhase, PROSTRATE_S, CUE_LEAD, BLESS_DOWN } from './g3/plan.js';
-import { buildMorning } from './g3/morning.js';
+import { buildMorning, onStep } from './g3/morning.js';
 import { buildAfternoon } from './g3/afternoon.js';
 import { buildSongs } from './g3/song.js';
 import { crossed, cueAt } from '../lib/cue.js';
@@ -28,7 +28,7 @@ import { ketoret as inspectHooks } from './describe/sanctuary.js';
 
 const SEED = 0x6730;
 const CURTAIN = 'curtain:heichal.gate-curtain';
-const PROPS = ['keys', 'trumpet', 'trumpet#1', 'coals_scattered', 'coal_bed', 'incense_bed', 'teni', 'kuz', 'machtah_gold', 'kaf', 'kaf_covered', 'kaf_cover', 'bazach_open', 'magrefah', 'psachter', 'psachter_inverted'];
+const PROPS = ['keys', 'trumpet', 'trumpet#1', 'coals_scattered', 'coal_bed', 'coal_bed_aside', 'incense_bed', 'teni', 'kuz', 'machtah_gold', 'kaf', 'kaf_covered', 'kaf_cover', 'bazach_open', 'magrefah', 'psachter', 'psachter_inverted', 'tongs', 'oil_flask', 'wicks', ...Array.from({ length: 7 }, (_, i) => `lamp_fill#${i}`)];
 const CROWD_AREA = [{ min: [260, 263, 6], max: [395, 398, 7.5] }, { min: [244, 263, 13.5], max: [255, 398, 15] }];
 const TEXT = {
   maamad: { en: 'The men of this week\'s ma\'amad stand in Ezrat Yisrael over the offering of all Israel — "how can a man\'s offering be brought and he not stand by it?" (Taanit 4:2)', he: 'אַנְשֵׁי מַעֲמָד' },
@@ -53,7 +53,7 @@ export default {
     // down (morning.js); the staging keeps the data's window (qa-r1 SIM-3)
     sim.schedule?.retime?.('birkat-kohanim', (t0, t1) => [t0, since(t1, t0) > BLESS_DOWN ? wrap(t0 + BLESS_DOWN) : t1]);
     const pools = {};
-    for (const [k, s] of Object.entries(POOLS)) pools[k] = sim.pool({ name: k, role: s.role, count: s.count, seed: s.seed, importance: s.importance });
+    for (const [k, s] of Object.entries(POOLS)) pools[k] = sim.pool({ name: k, role: s.role, count: s.count, seed: s.seed, importance: s.importance, ...(s.scale ? { scale: s.scale } : {}) });
     // "Go" for the coal-pan follows the fire-pan man (gazit 4: from his niche up the ramp, at the incense pile, down to
     // the gold pan), watched from behind him, down the ramp (gate-sim-data: the kevesh stand faced an empty altar while
     // he was still at the ramp's foot behind it)
@@ -149,12 +149,16 @@ function plan(ctx, sim, state) {
   // it is cleared the next morning (Tamid 3:9, 6:2)
   const C = P.heichal.goldC, bed = (m) => `coal_bed:${m}`, q5 = (x) => (Math.round(x * 20) / 20).toFixed(2);
   const on = D.coals.map((c) => c.on), clear = D.ash;
-  (D.props.coal_bed = []);
+  (D.props.coal_bed = []); (D.props.coal_bed_aside = []);
   D.coals.forEach((c, i) => {
     const next = i + 1 < on.length ? on[i + 1] : clear[1] + 1440;
     D.props.coal_bed.push({ t0: c.on, t1: Math.min(next, c.burn + 22), at: C, h: 0, c: (m) => bed(`coals/${q5(m < 0.03 ? 0.05 + 0.5 * (m / 0.03) : 0.55 + 0.45 * clamp((m - 0.04) / (c.spread - c.on - 0.04)))}`) });
-    if (next > c.burn + 22) D.props.coal_bed.push({ t0: c.burn + 22, t1: next, at: C, h: 0, c: (m) => { const t = c.burn + 22 + m - (i + 1 < on.length ? 0 : 1440); return bed(`ash/${q5(i + 1 < on.length || t < clear[0] ? 0.5 : clear[2](t))}`); } });
+    // (on Yom Kippur its ash is pushed aside for the seven sprinklings: Yoma 59a; g9/yk/service.js)
+    const aside = D.ashAside > c.burn + 22 && D.ashAside < next ? D.ashAside : next;
+    if (aside < next) D.props.coal_bed_aside.push({ t0: aside, t1: next, at: [C[0] - 0.13, C[1] + 0.13, C[2]], h: 315, c: () => 'coal_bed_aside:ash/0.50' });
+    if (next > c.burn + 22) D.props.coal_bed.push({ t0: c.burn + 22, t1: aside, at: C, h: 0, c: (m) => { const t = c.burn + 22 + m - (i + 1 < on.length ? 0 : 1440); return bed(`ash/${q5(i + 1 < on.length || t < clear[0] ? 0.5 : clear[2](t))}`); } });
   });
+  lampWindows(P.heichal, D);
   // the vessels' days: wrapped so the free props' windows read on the cyclic clock
   for (const name of PROPS) state.props.setWindows(name, (D.props[name] || []).map((w) => ({ t0: wrap(w.t0), t1: wrap(w.t1), at: w.at, h: w.h, c: w.c })));
   D.crowdWins = [
@@ -166,6 +170,23 @@ function plan(ctx, sim, state) {
   state.planGen = sim.generation;
   stagedEnds(ctx, sim, state, D);
   return D;
+}
+
+/** what stands at the Menorah all day but while a man has it: the wick and the oil in each lamp, the tools on the stone's second step */
+function lampWindows(H, D) {
+  const DAY = 1440, q = (x) => (Math.round(clamp(x) * 20) / 20).toFixed(2);
+  for (let i = 0; i < H.nLamps; i++) {
+    const F = D.lampFill[i], light = D.lampLight[i], w = { at: H.bowl(i), h: H.lampDir(i) < 0 ? 270 : 90 };
+    // the oil of the night: full from the pouring to the lighting, then burnt down slowly till it is dressed
+    if (!F || !(F.in > F.out)) { (D.props[`lamp_fill#${i}`] = []).push({ ...w, t0: 0, t1: DAY - 1e-3, c: 'lamp_fill:oil/0.6' }); continue; }
+    const burn = Number.isFinite(light) ? light : F.in + 600, end = F.out + DAY;
+    (D.props[`lamp_fill#${i}`] = []).push({ ...w, t0: F.in, t1: end, c: (m) => { const t = F.in + m; return `lamp_fill:oil/${q(t < F.pour[1] ? 0.9 * clamp((t - F.pour[0]) / (F.pour[1] - F.pour[0])) : t < burn ? 0.9 : 0.9 - (0.65 * (t - burn)) / (end - burn))}`; } });
+  }
+  for (const name of ['tongs', 'oil_flask', 'wicks']) {
+    const held = D.stepTools.filter((x) => x[0] === name).sort((a, b) => a[1] - b[1]), W = (D.props[name] = []), c = name === 'oil_flask' ? 'oil_flask:oil/0.90' : null, at = onStep(H, name), h = 180;
+    if (!held.length) W.push({ t0: 0, t1: DAY - 1e-3, at, h, c });
+    held.forEach((x, k) => W.push({ t0: x[2], t1: k + 1 < held.length ? held[k + 1][1] : held[0][1] + DAY, at, h, c }));
+  }
 }
 
 // the rows retimed to their staged end (init: stagedRetime)
@@ -245,7 +266,7 @@ function fires(ctx, S, D, t, sim) {
   if (inc > 0 && !S.incense && fx.smokeColumn) {
     // half a maneh with maaleh ashan: a full, straight staff up to the ceiling (Yoma 38a, 53a; Keritot 6a); 0.35 m at the
     // altar, 0.8 m at the top ⚙. fx lights it by its room's share of the sky, so one density serves every tier
-    const foot = [H.goldC[0], H.goldC[1], H.goldC[2] + 0.15];
+    const foot = [H.goldC[0], H.goldC[1], H.goldC[2] + 0.08];
     try { S.incense = fx.smokeColumn({ pos: foot, height: amot(H.kod.max[2] - foot[2]), width: 0.35, density: 0.85, kind: 'incense', rise: 0.6, spread: 1.3, diss: 0.07 }); } catch { S.incense = null; }
     S.incenseV = -1;
   }

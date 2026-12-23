@@ -19,6 +19,7 @@ import { runScripts, FreeProps, evalScript } from './g2/lib.js';
 import { lastNear, stagedRetime, siteOf } from '../lib/watch.js';
 import { within, wrap, smooth, clamp, since, span } from '../lib/core.js';
 import { breadPlan, SEED_OUT, SEED_IN } from './g6/bread.js';
+import { kanimToday, kanimAt } from './g6/kanim.js';
 import { say, aggadahOn } from './g6/common.js';
 import { shabbatShowbread as inspectHooks } from './describe/sanctuary.js';
 
@@ -59,8 +60,8 @@ export default {
   init(ctx, events, sim) {
     sim.setBounds([85, 270, 0], [252, 400, 30]);
     const state = {
-      O: sim.pool({ name: 'outgoing', role: 'kohen', count: 4, seed: SEED_OUT, importance: 3 }),
-      I: sim.pool({ name: 'incoming', role: 'kohen', count: 4, seed: SEED_IN, importance: 3 }),
+      O: sim.pool({ name: 'outgoing', role: 'kohen', count: 4, seed: SEED_OUT, scale: 1, importance: 3 }),
+      I: sim.pool({ name: 'incoming', role: 'kohen', count: 4, seed: SEED_IN, scale: 1, importance: 3 }),
       props: new FreeProps(ctx),
       fx: { steam: null, puff: null, made: false },
       plan: null, planGen: -1, out: {}, fnsO: [], fnsI: [],
@@ -82,7 +83,7 @@ export default {
 
   update(ctx, state, t, dt, sim) {
     const B = plan(ctx, sim, state);
-    shulchan(ctx, state, B, t);
+    shulchan(ctx, state, B, t, sim);
     if (!B) { state.props.hideAll(); fxSet(state, 0, 0); return; }
     runScripts(ctx, state.O, B.swapO, t, state.out, state.fnsO);
     runScripts(ctx, state.I, B.swapI, t, state.out, state.fnsI);
@@ -189,16 +190,15 @@ const _sh = { ...DEFAULTS };
  * identical, so nothing visible changes). The kanim out from Friday after the afternoon service until Sunday by day
  * (Menachot 11:6; Rambam TuM 5:11) ⚙ the hours. A pure function of (t, date).
  */
-function shulchan(ctx, state, B, t) {
+function shulchan(ctx, state, B, t, sim) {
   const S = _sh;
   Object.assign(S, DEFAULTS);
-  const dt = ctx.time?.dayType, z = ctx.time?.zmanim || {};
-  // the kanim: drawn out on Friday by the kohen of 'kanim-out' (Menachot 11:6), out all Shabbat, put back on Sunday by
-  // day at 'kanim-in' (Rambam TuM 5:11) — at the middle of each event's window (temple-duties stages the man) ⚙
-  const mid = (id) => { const e = ctx.schedule?.byId?.(id); return e && Number.isFinite(e.t0) ? e.t0 + since(e.t1, e.t0) / 2 : NaN; };
-  if (dt === 'friday') { const m = mid('kanim-out'); if (t >= (Number.isFinite(m) ? m : (z.minchaKetana ?? 900) + 60)) S.kanim = false; }
+  const dt = ctx.time?.dayType;
+  // the kanim: drawn out on Friday by the kohen of 'kanim-out' (Menachot 11:6), out all Shabbat, put back on Sunday by day
+  // at 'kanim-in' (Rambam TuM 5:11): layer by layer as his hands draw or put them (g6/kanim.js) ⚙ the hours
   if (dt === 'shabbat') S.kanim = false;
-  if (ctx.time?.weekday === 0) { const m = mid('kanim-in'); if (t < (Number.isFinite(m) ? m : (z.sunrise ?? 360) + 80)) S.kanim = false; }
+  const K = kanimToday(ctx, sim);
+  if (K) S.kanim = kanimAt(K, t) || K.id === 'kanim-out';
   const T = B?.t;
   if (T && Number.isFinite(T.swapBack)) {
     const s0 = T.slide[0], s1 = T.slide[1], back = T.swapBack;

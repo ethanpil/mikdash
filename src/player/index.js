@@ -35,7 +35,9 @@ const HOLD = { dirX: 0, dirZ: 0, speed: 0, fly: null };
  * controller sub-steps its collision further at 12 cm); at most MAX_SUB steps per frame, after which the pace
  * actually run is MAX_SUB·SUB/dt (reported as effectivePace). At 60 fps 10× takes 9 steps.
  */
-const SUB = 1 / 50, MAX_SUB = 12;
+const SUB = 1 / 50, MAX_SUB = 20, MAX_PACE = 24;
+/** the clock's speed as the visitor's legs feel it: at 4× the priests go 4× as fast, and so do they; a halted clock does not hold them */
+const RATE_MAX = 8;
 /** free look during a trip: the view eases back to the walk's look-ahead LOOK_HOLD s after the last look input,
  * exponentially (τ LOOK_TAU s) plus a constant LOOK_MIN rad/s so it lands (a 90° look in 0.9 s); the pitch offset is
  * clamped */
@@ -209,9 +211,9 @@ export async function init(ctx) {
 
   /** one frame of guided movement: sub-stepped at the trip's pace (walk, climb), scaled (glide), real time otherwise */
   function stepAuto(dt) {
-    let camDt = dt;
+    let camDt = dt, pace = auto.pace;
+    if (auto.brisk) pace = Math.min(MAX_PACE, pace * auto.brisk * clockRate());
     if (auto.paced) {
-      const pace = auto.pace;
       if (auto.phase === 'glide') {
         const h = dt * pace;
         ctrl.update(h, auto.update(h) || HOLD, null, true);
@@ -238,12 +240,13 @@ export async function init(ctx) {
       cs.offPitch = ease(cs.offPitch);
     }
     // head bob is off for a trip at 5× and faster (comfort; the vignette is the UI's)
-    cs.noBob = auto.active && auto.pace >= 5;
+    cs.noBob = auto.active && pace >= 5;
     ctrl.applyCamera(Math.min(camDt, 0.25));
     auto.tick(dt);
   }
 
   // test hook (src/player/dev/trip.js): _hold = true stops the engine's stepping; _tick(dt) steps one frame by hand
+  const clockRate = () => { const T = ctx.time; return !T || T.paused ? 1 : Math.max(1, Math.min(RATE_MAX, Math.abs(T.speed) || 1)); };
   let held = false;
   function update(dt) {
     clock += dt;
@@ -252,6 +255,7 @@ export async function init(ctx) {
     else {
       cs.noBob = false;
       foldLook();
+      input.state.rate = clockRate();
       ctrl.update(dt, null, input.state);
     }
   }

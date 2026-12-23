@@ -292,12 +292,13 @@ export function createInteriors(ctx, opts = {}) {
         na++;
       }
       buf.volC.set([a0, na - a0, v.margin, v.fill || 0], i * 4);
+      buf.volF[i * 4 + 2] = (v.lift || 1) - 1;
       buf.volD.set(v.fillAt ? [v.fillAt.x, v.fillAt.y, v.fillAt.z, v.fillR2 || 1] : [0, 0, 0, 1], i * 4);
       // lowend-visuals: the room's brick in the visibility volume and its openings' weights (as the exact path packs them)
       const br = vis?.brick(v);
       if (br) {
         buf.volE.set([br.S[0], br.S[1], br.S[2], br.O[0]], i * 4);
-        buf.volF.set([br.O[1], br.O[2], 0, 0], i * 4);
+        buf.volF[i * 4] = br.O[1]; buf.volF[i * 4 + 1] = br.O[2];
         const w = [0, 1, 2, 3].map((q) => { const a = v.apertures[q]; return a && a.index >= a0 && a.index < na ? (u8(a.openness) / 255) * (u8(a.beyond) / 255) : 0; });
         buf.volW[i * 4] = (half(w[0]) | (half(w[1]) << 16)) >>> 0;
         buf.volW[i * 4 + 1] = (half(w[2]) | (half(w[3]) << 16)) >>> 0;
@@ -319,7 +320,8 @@ export function createInteriors(ctx, opts = {}) {
     uni.set('mkVolD', buf.volD);
     uni.setU32('mkApU', buf.apU);
     uni.setU32('mkVolH', buf.volH);
-    if (vis) { uni.set('mkVolE', buf.volE); uni.set('mkVolF', buf.volF); uni.setU32('mkVolW', buf.volW); }
+    uni.set('mkVolF', buf.volF);
+    if (vis) { uni.set('mkVolE', buf.volE); uni.setU32('mkVolW', buf.volW); }
     writeIntP();
   }
 
@@ -681,6 +683,45 @@ export function createInteriors(ctx, opts = {}) {
     }
   }
 
+  // The eye's local adaptation (docs/decisions/room-light.md). One exposure for the whole picture showed every roofed room as
+  // a black hole from the sunlit court, and the room lit up, and the court burnt out, on the step through its door: real
+  // eyes adapt locally, and see into a dim room from outside. So a room darker than LIFT_FROM of the court's level has its
+  // light lifted toward it (in log, by 1 − LIFT_KEEP of what is missing, at most LIFT_MAX), whoever looks and from where;
+  // env's exposure for an eye inside is lowered by the same factor, so the room itself looks as it did from within, and the
+  // view out through its door is that much less blown out. By day only: at night a lamp-lit room is the bright one.
+  const LIFT_FROM = 0.5, LIFT_KEEP = 0.2, LIFT_MAX = 16;
+  const _lp = new Vector3();
+  function roomSky(v) {
+    _lp.set((v.min.x + v.max.x) / 2, Math.min(v.min.y + 1.5, v.max.y), (v.min.z + v.max.z) / 2);
+    let V = v.base;
+    for (const a of v.apertures) V += apertureFraction(_lp, a);
+    return Math.min(1, V);
+  }
+  /** a room's lift for the outdoor level La (cd/m²); k 0..1: how much of it applies (daylight) */
+  let liftOn = ctx.params?.raw?.get?.('roomlift') !== '0'; // ?roomlift=0: one exposure for all, as before (comparison)
+  function liftOf(v, La, k) {
+    if (!liftOn || !(k > 0) || v.colonnade || !(La > 0)) return 1;
+    const V = Math.min(0.95, Math.max(roomSky(v), 1e-4)), g = gilded(v) ? GOLD_GAIN : [1, 1, 1];
+    const r = V * (0.2126 * g[0] + 0.7152 * g[1] + 0.0722 * g[2]) + (v.fireL || 0) / La;
+    if (r >= LIFT_FROM) return 1;
+    const L = Math.min(LIFT_MAX, Math.pow(LIFT_FROM / r, (1 - LIFT_KEEP) * k), 0.95 / V);
+    return Math.min(LIFT_MAX, (L * (1 - V)) / (1 - L * V)); // so that the room as a whole (V) is lifted by L
+  }
+  /** env, per frame: the outdoor level the eye would adapt to and the share of daylight (0..1) in it */
+  function updateLift(La, k) {
+    let changed = false;
+    for (const v of selected) {
+      const G = liftOf(v, La, k);
+      if (Math.abs(G - (v.lift || 1)) > 0.004 * G) { v.lift = G; buf.volF[v.slot * 4 + 2] = G - 1; changed = true; }
+    }
+    if (changed) uni.set('mkVolF', buf.volF);
+  }
+  /** the lift of room v's light where it sees V of the sky (the shader's own form) */
+  function liftAt(v, V) {
+    const g = v ? (v.lift || 1) - 1 : 0;
+    return 1 + (g * (1 - V)) / (1 + g * V);
+  }
+
   const cam = { V: 1, vol: null, s: 0, raw: 1 };
   /** per frame (env update): door states, camera visibility, volume selection around the camera */
   function update(probeFor = null) {
@@ -826,6 +867,10 @@ export function createInteriors(ctx, opts = {}) {
     viewOut: (vol, cam) => (vol && vol.colonnade ? viewOut(vol, cam) : 0),
     /** a gilded room's interreflection gain for the light from its openings (rgb), else [1, 1, 1] */
     roomGain: (vol) => (gilded(vol) ? GOLD_GAIN : [1, 1, 1]),
+    /** the eye's local adaptation to dim rooms by day: updateLift(La, k) every frame; liftAt(vol, V) as the shader applies it */
+    updateLift,
+    liftAt,
+    set lift(on) { liftOn = !!on; },
     beginCapture,
     endCapture,
     apply: () => uni.apply(),

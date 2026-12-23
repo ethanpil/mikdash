@@ -12,6 +12,8 @@ import { Trip, clampPace } from './trip.js';
 /** m/s; 'instant' teleports */
 export const SPEEDS = { slow: 0.8, walk: 1.4, fast: 2.4, run: 4.5 };
 const DEG = Math.PI / 180;
+/** a trip asked for by the visitor: metres up to → times the walk */
+const BRISK = [[15, 1.4], [50, 2], [130, 2.8], [300, 3.8], [Infinity, 5]];
 /**
  * How a goTo arrives (docs/decisions/qa-r1-player.md). Pitch toward the target's `look` point (aimed `aimUp` over it:
  * an event's point is the floor its people stand on) clamped to pitchMin…pitchMax, else `pitch`. The stand keeps
@@ -47,7 +49,8 @@ export function speedOf(speed) {
 
 /**
  * goTo's second argument → { v (m/s, 0 = instant), way, pace, label }. A string or number keeps its old meaning (pace
- * 1); an object is { way: 'instant'|'walk'|'run'|number (m/s), pace: 0.25..10, label?: string | { en } }.
+ * 1); an object is { way: 'instant'|'walk'|'run'|number (m/s), pace: 0.25..10, label?: string | { en }, brisk?: a trip the
+ * visitor asked for: a long way is gone faster, and the clock's speed counts too (a tour keeps its own time) }.
  */
 export function tripOpts(speedOrOpts) {
   if (speedOrOpts && typeof speedOrOpts === 'object') {
@@ -55,7 +58,7 @@ export function tripOpts(speedOrOpts) {
     const v = speedOf(w);
     const way = v === 0 ? 'instant' : typeof w === 'number' ? w : w === 'run' ? 'run' : 'walk';
     const l = speedOrOpts.label;
-    return { v, way, pace: clampPace(speedOrOpts.pace ?? 1), label: l == null ? null : typeof l === 'string' ? { en: l } : l };
+    return { v, way, pace: clampPace(speedOrOpts.pace ?? 1), brisk: !!speedOrOpts.brisk, label: l == null ? null : typeof l === 'string' ? { en: l } : l };
   }
   const v = speedOf(speedOrOpts);
   return { v, way: v === 0 ? 'instant' : speedOrOpts === 'run' ? 'run' : typeof speedOrOpts === 'number' ? speedOrOpts : 'walk', pace: 1, label: null };
@@ -576,6 +579,8 @@ export function createAuto(ctx, ctrl, physics, nav, hooks = {}) {
     /** does the pace multiplier apply now (a walk, a climb or a glide; never a teleport or the arrival's turn) */
     get paced() { return !!job && PACED.has(job.phase); },
     get pace() { return job ? job.pace : 1; },
+    /** a trip the visitor asked for goes the faster the longer it is (index.js multiplies by it and by the clock's speed) */
+    get brisk() { return job?.brisk ? BRISK.find(([m]) => (job.trip?.total || 0) < m)[1] : 0; },
 
     goTo(target, speedOrOpts = 'walk') {
       if (job) finish(false, 'superseded');
@@ -587,7 +592,7 @@ export function createAuto(ctx, ctrl, physics, nav, hooks = {}) {
       const label = o.label || (typeof tl === 'string' ? { en: tl } : tl?.en ? tl : null);
       return new Promise((resolve) => {
         const j = {
-          target, r, speed: v, pace: v === 0 ? 1 : o.pace, resolve, phase: 'plan', t: 0, v: 0, s: 0, seg: 0, lastS: 0, stuckT: 0, nudges: 0,
+          target, r, speed: v, brisk: !!o.brisk, pace: v === 0 ? 1 : o.pace, resolve, phase: 'plan', t: 0, v: 0, s: 0, seg: 0, lastS: 0, stuckT: 0, nudges: 0,
           look: lookPoint(physics, target), autoPitch: r.pitch == null, autoHeading: r.heading == null, reframed: false,
         };
         j.trip = new Trip({ id: ++tripSeq, label, way: o.way, pace: j.pace, mps: v, to: siteOf(r.feet), zoneAt, snap });

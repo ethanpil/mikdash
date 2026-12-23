@@ -187,7 +187,14 @@ const SHULCHAN = [10 * TEFACH, 5 * TEFACH]; // top 10 x 5 tefachim — lock #31 
 const SHULCHAN_H = 1.5 * 5 * TEFACH;     // 1½ "amot" in R' Yehudah's 5-tefach vessel-amah = 1.25 (Shemot 25:23) ⚙ consistency
 const VESSEL_WALL_OFF = 2.5;             // Shulchan/Menorah 2½ amot from the walls — Yoma 33b; Menachot 98b
 const MENORAH_H = 18 * TEFACH;           // 18 tefachim — Menachot 28b; Rambam BhB 3:10
-const GOLDEN_ALTAR = [1, 1, 2];          // 1 x 1 x 2 — Shemot 30:2; Rambam BhB 3:17
+const GOLDEN_ALTAR = [5 * TEFACH, 5 * TEFACH, 10 * TEFACH]; // 1 x 1 x 2 (Shemot 30:2; Rambam BhB 3:17) in the amah of five tefachim: here R' Meir and
+                                         //   R' Yehudah agree (Kelim 17:10; Menachot 97a), one by naming this altar, the other by all the vessels
+const GOLDEN_HORN = TEFACH;              // ⚙ its horns a tefach high, within its 2 amot (as the outer altar's ten count its horns, Middot 3:1):
+                                         //   its top, where the coals lie, is 9 tefachim up
+// the stone before the Menorah (Tamid 3:9; Rambam BhB 3:11): three steps, no measure given ⚙. The Menorah stands about a man's height,
+// and he must rise a little to dress its lamps (Rambam on Tamid 3:9): steps of one tefach bring the lamps to his chest. As wide as the row of
+// lamps, the top tread an amah deep to stand on, the two below it half an amah
+const MENORAH_STONE = { width: 2, rise: TEFACH, treads: [1, 0.5, 0.5] };
 const EVEN_SHETIYAH_H = 3 * ETZBA;       // 3 etzba'ot above the floor — Yoma 5:2 (53b)
 
 // --- chambers & attached structures (footprints unsourced: lock §58 "nominal boxes") ---
@@ -1211,10 +1218,10 @@ add('heichal.ulam', { en: 'The Ulam (porch hall)', he: 'אולם', kind: 'zone',
     upperStorey: bx(X_ULAM_IN_W, Y_ULAM_S + ULAM_END_WALL, Z_ALIYAH, X_ULAM_IN_E, Y_ULAM_N - ULAM_END_WALL, Z_ALIYAH_TOP),
     upperStoreyNote: 'no source describes the Ulam block above its ceiling — treat as closed', roofCourses: bx(X_ULAM_IN_W, Y_ULAM_S + ULAM_END_WALL, Z_ALIYAH_TOP, X_ULAM_IN_E, Y_ULAM_N - ULAM_END_WALL, Z_ROOF) } });
 add('heichal.ulam.tables', { en: 'Showbread tables in the Ulam (marble N, gold S)', he: 'שני שלחנות באולם', kind: 'fixture',
-  b: H(X_ULAM_IN_W + 0.5, AXIS_Y - GATE_W / 2 - 2.5, Z_HEICHAL, X_ULAM_IN_W + 2.5, AXIS_Y + GATE_W / 2 + 2.5, Z_HEICHAL + 1.5), src: ['Shekalim 6:4', 'Menachot 99b', 'Rambam BhB 3:16'], c: 'reconstruction',
-  der: '"inside the Ulam at the entrance of the House"; which side each stands is unsourced ⚙',
-  p: { marble: bx(X_ULAM_IN_W + 0.5, AXIS_Y + GATE_W / 2 + 1.5, Z_HEICHAL, X_ULAM_IN_W + 2.5, AXIS_Y + GATE_W / 2 + 2.5, Z_HEICHAL + 1.5),
-    gold: bx(X_ULAM_IN_W + 0.5, AXIS_Y - GATE_W / 2 - 2.5, Z_HEICHAL, X_ULAM_IN_W + 2.5, AXIS_Y - GATE_W / 2 - 1.5, Z_HEICHAL + 1.5), rule: 'marble for the incoming bread, gold for the outgoing' } });
+  b: H(X_ULAM_IN_W + 0.5, AXIS_Y - GATE_W / 2 - 2.5, Z_HEICHAL, X_ULAM_IN_W + 2.5, AXIS_Y + GATE_W / 2 + 2.5, Z_HEICHAL + SHULCHAN_H), src: ['Shekalim 6:4', 'Menachot 99b', 'Rambam BhB 3:16'], c: 'reconstruction',
+  der: '"inside the Ulam at the entrance of the House"; which side each stands is unsourced ⚙; as high as the Shulchan, whose bread they hold ⚙',
+  p: { marble: bx(X_ULAM_IN_W + 0.5, AXIS_Y + GATE_W / 2 + 1.5, Z_HEICHAL, X_ULAM_IN_W + 2.5, AXIS_Y + GATE_W / 2 + 2.5, Z_HEICHAL + SHULCHAN_H),
+    gold: bx(X_ULAM_IN_W + 0.5, AXIS_Y - GATE_W / 2 - 2.5, Z_HEICHAL, X_ULAM_IN_W + 2.5, AXIS_Y - GATE_W / 2 - 1.5, Z_HEICHAL + SHULCHAN_H), rule: 'marble for the incoming bread, gold for the outgoing' } });
 add('heichal.ulam.vine', { en: 'The golden vine over the Heichal entrance', he: 'גפן של זהב', kind: 'fixture',
   b: H(X_ULAM_IN_W, AXIS_Y - 12, Z_HEICHAL + GATE_H + 0.5, X_ULAM_IN_W + 1, AXIS_Y + 12, Z_HEICHAL + GATE_H + 5), src: ['Middot 3:8'], c: 'reconstruction',
   der: 'over the Heichal entrance, trained on cedar posts; extent ⚙', p: { posts: 'kelunsot (cedar)', donors: 'leaves, berries, clusters' } });
@@ -1294,13 +1301,14 @@ add('heichal.menorah', { en: 'The Menorah', he: 'מנורה', kind: 'fixture',
         eastWest: { lamp: 1, source: 'Raavad on Rambam BhB 3:12; Tamid 3:9, 6:1; Rashi — lamps E–W, the ner ma\'aravi the second from the east (the model)' },
         northSouth: { lamp: 3, source: 'Rambam BhB 3:8, 3:12 — lamps N–S "across the width of the House", the ner ma\'aravi the middle lamp, facing the KhK (Register #11)' } } },
     branches: 'straight diagonals (lock #30)', span: 2,
-    stone: { box: bx(X_VESSELS - 0.5, Y_KOD_S + VESSEL_WALL_OFF + 0.75, Z_HEICHAL, X_VESSELS + 0.5, Y_KOD_S + VESSEL_WALL_OFF + 2.25, Z_HEICHAL + 1.5), steps: 3, note: 'stone with three steps before it; the kuz rests on the second (Tamid 3:9) — on its north (front) side ⚙' } } });
+    stone: { box: bx(X_VESSELS - MENORAH_STONE.width / 2, Y_KOD_S + VESSEL_WALL_OFF + 0.75, Z_HEICHAL, X_VESSELS + MENORAH_STONE.width / 2, Y_KOD_S + VESSEL_WALL_OFF + 0.75 + MENORAH_STONE.treads.reduce((a, b) => a + b, 0), Z_HEICHAL + 3 * MENORAH_STONE.rise),
+      steps: 3, rise: MENORAH_STONE.rise, treads: MENORAH_STONE.treads, note: 'stone with three steps before it (no measure in the sources ⚙); treads from the top one (by the Menorah) down to the north; the kuz rests on the second (Tamid 3:9)' } } });
 add('heichal.mizbach-hazahav', { en: 'The golden altar (incense)', he: 'מזבח הזהב', kind: 'fixture',
   b: H(X_VESSELS + 2 - GOLDEN_ALTAR[0] / 2, AXIS_Y - GOLDEN_ALTAR[1] / 2, Z_HEICHAL, X_VESSELS + 2 + GOLDEN_ALTAR[0] / 2, AXIS_Y + GOLDEN_ALTAR[1] / 2, Z_HEICHAL + GOLDEN_ALTAR[2]),
-  src: ['Shemot 30:1–10', 'Yoma 33b', 'Rambam BhB 3:17'], c: 'reconstruction',
-  der: 'centered N–S, "between the Shulchan and the Menorah, drawn outward" (east) by 2 ⚙; inside the inner ⅔',
+  src: ['Shemot 30:1–10', 'Kelim 17:10', 'Menachot 97a', 'Yoma 33b', 'Rambam BhB 3:17'], c: 'reconstruction',
+  der: 'an amah square and two high in the amah of five tefachim, on which R\' Meir and R\' Yehudah agree for this altar (Kelim 17:10); centered N–S, "between the Shulchan and the Menorah, drawn outward" (east) by 2 ⚙; inside the inner ⅔',
   fc: { size: 'explicit', centredNorthSouth: 'explicit', drawnOutward: 'explicit', offset: 'reconstruction' },
-  p: { size: GOLDEN_ALTAR, horns: 4, kelimAlt: 'Kelim 17:10 (R\' Meir): 5-tefach amot → 0.83 x 0.83 x 1.67' } });
+  p: { size: GOLDEN_ALTAR, horns: 4, hornH: GOLDEN_HORN, topZ: Z_HEICHAL + GOLDEN_ALTAR[2] - GOLDEN_HORN } });
 add('heichal.sotah-slab', { en: 'The Sotah slab (marble, with ring)', he: 'טבלא של שיש — עפר סוטה', kind: 'slab',
   b: H(X_KODESH_E - 2, AXIS_Y + GATE_W / 2 + 1.5, Z_HEICHAL - 0.25, X_KODESH_E - 1, AXIS_Y + GATE_W / 2 + 2.5, Z_HEICHAL),
   src: ['Sotah 2:2', 'Shiltei HaGiborim 33 (Part X §53)', 'Part IX §37.1', 'Part VII §22 F13'], c: 'reconstruction',
@@ -1954,6 +1962,7 @@ export function runChecks() {
   // containment
   for (const id of ['heichal.shulchan', 'heichal.menorah', 'heichal.mizbach-hazahav', 'heichal.sotah-slab']) check(`${id} inside the Kodesh`, inside({ min: [...E(id).box.min.slice(0, 2), Z_HEICHAL], max: [...E(id).box.max.slice(0, 2), Z_HEICHAL + 1] }, E('heichal.kodesh').box));
   for (const id of ['heichal.shulchan', 'heichal.menorah', 'heichal.mizbach-hazahav']) check(`${id} within the inner two-thirds (Rambam BhB 3:17)`, E(id).box.max[0] <= X_THIRD);
+  { const st = E('heichal.menorah').params.stone, b = st.box; check('the Menorah\'s stone: three steps, lower than its knobs, under the lamps\' row', st.treads.length === 3 && b.max[2] - b.min[2] <= 1 && b.max[0] - b.min[0] === 2 && b.min[1] >= E('heichal.menorah').box.max[1]); }
   check('golden altar east of the Shulchan/Menorah ("drawn outward")', E('heichal.mizbach-hazahav').box.min[0] > (E('heichal.shulchan').box.min[0] + E('heichal.shulchan').box.max[0]) / 2);
   check('Even Shetiyah inside the KhK', inside(E('heichal.even-shetiyah').box, E('heichal.khk').box));
   check('kiyor between the Ulam and the altar (X)', E('altar.kiyor').box.min[0] >= X_ULAM_E && E('altar.kiyor').box.max[0] <= X_ALT_W);
