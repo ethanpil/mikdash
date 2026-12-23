@@ -126,7 +126,7 @@ export class Script {
     // he turns to a thing before his hands go to it
     if ((WORK.test(opts.pose) || isGesture(handPose(opts.pose || '', opts.phase, 2))) && !(Array.isArray(opts.phase) && opts.phase[0] > 0.02)) this._turn(h);
     const st = { kind: 'act', d: min, pos: this.cur.slice(), pose: handPose(opts.pose || 'stand', opts.phase, opts.table ? 2 : ((opts.at || opts.face)?.[2] ?? NaN) - this.cur[2]), phase: opts.phase ?? null, h, props: opts.props || null,
-      sway: opts.sway ?? 0, seed: opts.seed ?? 0, turn: opts.turn ?? TURN, zx: !!(opts.zExact ?? this.exactZ) };
+      sway: opts.sway ?? 0, seed: opts.seed ?? 0, turn: opts.turn ?? TURN, zx: !!(opts.zExact ?? this.exactZ), slab: opts.slab };
     this._push(st);
     this.h = h;
     st.hOut = h;
@@ -226,7 +226,7 @@ export const ahead = (p, h, fwd, right, Z) => {
 /** the whole script dressed for what the hands do (lib/hands.js dressSteps), once it is written */
 function fitScript(S) {
   const steps = [];
-  dressSteps(S.steps.map((st) => ({ d: st.d, still: st.kind === 'act', pose: st.pose, h: st.kind === 'act' ? st.h : null, pos: st.kind === 'act' ? st.pos : null, r: st.props?.[0], l: st.props?.[1], table: st.table,
+  dressSteps(S.steps.map((st) => ({ d: st.d, still: st.kind === 'act', pose: st.pose, slab: st.slab, h: st.kind === 'act' ? st.h : null, pos: st.kind === 'act' ? st.pos : null, r: st.props?.[0], l: st.props?.[1], table: st.table,
     phase: Array.isArray(st.phase) && st.kind === 'act' ? st.phase : null, hide: st.kind === 'hide' }))).forEach((parts, i) => {
     const st = S.steps[i];
     let u0 = st.u0;

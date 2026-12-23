@@ -824,7 +824,7 @@ function scriptAnimal(P, job, lane) {
     if (type !== 'olah') takeKnife();
     const hs = standFor(CC.hide, hideAt, 20, 16);
     go(K2, [[hs[0] - 0.6, hs[1] - 0.6, 16], hs], { prop: 'knife' });
-    FL.hide.t1 = reach(K2, 20, ['knife'], [CC.hide, 'knife'], 'reach_down');
+    FL.hide.t1 = reach(K2, 20, [null, 'knife'], [CC.hide, 'knife'], 'reach_down');
     K2.walk(G, S.parSpot[lane], { speed: SPEED.carry, pose: 'carry_shoulder_walk', prop: CC.hide, prop2: 'knife' });
     { const at = restOf(CC.hide, K2.p, 180), it = onTable(CC.hide, at.at, at.h, reach(K2, 180, [CC.hide, 'knife'], ['knife', null], 'reach_down')); it.n = 1; it.t1 = it.t0 + 15; }     // (salted there: Middot 5:3)
     tHideEnd = K2.t;
@@ -1077,7 +1077,7 @@ function scriptAnimal(P, job, lane) {
     // its hide, which is the owner's (Zevachim 12:3), laid by for him ⚙
     const hs = standFor(CC.hide, hideAt, 20, 16);
     go(K2, [[hs[0] - 0.6, hs[1] - 0.6, 16], hs], { prop: 'knife' });
-    FL.hide.t1 = reach(K2, 20, ['knife'], [CC.hide, 'knife'], 'reach_down');
+    FL.hide.t1 = reach(K2, 20, [null, 'knife'], [CC.hide, 'knife'], 'reach_down');
     K2.walk(G, 'MOK_X', { speed: SPEED.kohen, pose: 'carry_shoulder_walk', prop: CC.hide, prop2: 'knife' });
     const exit = type === 'bechor' ? 'BECH_FOOT' : 'CHEL_FOOT';
     const tOut = owner.t;

@@ -145,7 +145,7 @@ export function chalifotTrip(s, P, before, after) {
   s.walk(w.slice(3), { speed: SPEED.walk, props: before });
   // the knives lie in the niche of his mishmar before him ⚙: a hand to each
   s.act(0.08, { pose: 'stand', heading: 0, props: before });
-  s.once('reach_table', { phase: [0, 0.55], heading: 0, props: before });
+  s.once('reach_table', { phase: [0, 0.55], heading: 0, props: before, slab: false });       // (the niche's floor is higher than a marble table)
   const at = s.now();
   s.once('reach_table', { phase: [0.55, 1], heading: 0, props: after });
   s.walk([w[4], w[3]], { speed: SPEED.walk, props: after });
@@ -538,7 +538,6 @@ export function buildTamid(ctx, P, cfg) {
   atTable('knife', tKnifeDown, tKnifePick);
   // the lamb at the ring until he lifts it (then the carried prop, then the hook's states)
   {
-    lamb.until(cut.carry, { pose: 'bound', phase: 0, heading: 180 });
     lamb.until(t.lift, { pose: 'bound', phase: 0, heading: 180 });
   }
   // the hook's states (free props, origin at the hook)

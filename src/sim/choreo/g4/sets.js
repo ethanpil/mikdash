@@ -446,7 +446,7 @@ function animal(B, G, t, o) {
     if (type !== 'olah') takeKnife();
     const hs = standFor(CC.hide, hideAt, 20, D16);
     go(K2, [[hs[0] - 0.6, hs[1] - 0.6, D16], hs], { prop: 'knife' });
-    FL.hide.t1 = reach(K2, 20, ['knife'], [CC.hide, 'knife'], 'reach_down');
+    FL.hide.t1 = reach(K2, 20, [null, 'knife'], [CC.hide, 'knife'], 'reach_down');
     K2.walk(G, o.hideSpot, { speed: SPEED.carry, pose: 'carry_shoulder_walk', prop: CC.hide, prop2: 'knife' });
     { const at = restOf(CC.hide, K2.p, 180), it = lay(B, { id: `hide:${o.roles}` })(CC.hide, at.at, at.h, reach(K2, 180, [CC.hide, 'knife'], ['knife', null], 'reach_down')); it.t1 = it.t0 + 15; }
     mark(B, 'or', tO, K2.t, { type, zone: 'parvah', view: view(G.V.south), label: `${o.title}: its hide to the Parvah, to be salted` });

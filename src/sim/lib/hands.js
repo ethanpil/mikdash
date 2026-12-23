@@ -43,6 +43,7 @@ export function fitReaches(steps) {
     let sfx = '';
     for (let q = i; q <= j && !sfx; q++) { const p = steps[q].props; if (p) sfx = SUFFIX(baseProp(p[0]), baseProp(p[1])); }
     if (/^_(small|brand)$/.test(sfx) ? !/^reach_(down|table)$/.test(steps[i].pose) : steps[i].pose === 'give' && !/^_limb/.test(sfx)) sfx = '';
+    if (sfx === '_small' && (steps[i].slab === false || (steps[i].pose === 'reach_down' && !steps[i].props?.some((n) => /^(hide|kuz)/.test(n || '')) && !steps[j].props?.some((n) => /^(hide|kuz)/.test(n || ''))))) sfx = '';
     if (sfx === '_tool' && steps[i].props?.some((n) => SUFFIX(baseProp(n)) === '_tool')) sfx = '_tool_by';      // laid by, not taken up
     if (sfx) for (let q = i; q <= j; q++) steps[q].pose += sfx;
     i = j;
