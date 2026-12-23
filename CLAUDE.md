@@ -252,4 +252,7 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   `AAAA` records on the apex and `www` → `ethanpil.github.io`, all "DNS only" so GitHub can issue and renew the
   certificate. Before turning on the Cloudflare proxy, set SSL/TLS mode to Full (strict).
 - `npm run dev` / `npm run build`
+- `node src/world/dev/scale-check.mjs --all` (`--built low,high` measures the drawn world in a browser): sizes of places, vessels,
+  props, beasts and men against their sources; run it after changing any. Its table, and what differs and waits for a decision
+  (the golden altar's amah of five first): docs/scale-audit.md. A vessel's profile, its `INSIDE`, `POUR` and grips change together.
 - `node tools/shot.mjs "at=X,Y&look=heading,pitch&t=sunrise+10"` → `shots/*.png` + console/draw-call report.
