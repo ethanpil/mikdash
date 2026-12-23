@@ -6,7 +6,7 @@
 //   tellStory(ctx, probe, stop, opts) -> generator; its return value is the story:
 //     { kind: 'people' | 'thing' | 'place', n, step, focus, stand, tracks, lead: Int16Array(n), act: Uint8Array(n),
 //       base, chest, work, head: Float64Array(3n), heading: Float64Array(n), group: { at, r, list }, radius, face }
-//   A stop may help with  drone: { subject: 'pose:throw' | 'pool:name' | 'thing' | 'place', side, dist, wide }.
+//   A stop may help with  drone: { subject: 'pose:throw' | 'pool:name' | 'crowd' | 'thing' | 'place', side, dist, wide }.
 import { m2w } from '../../core/units.js';
 import { PT } from './probe.js';
 
@@ -70,6 +70,7 @@ export function* tellStory(ctx, probe, stop, { t0, speed = 1, n = 45, step = 0.5
 
   // (the stop waits for what the crowd does: the crowd is the subject)
   if (/^cue:crowd/.test(stop.act || '')) { crowdsOf(ctx, entries, story); return story; }
+  if (hint.subject === 'crowd') { crowdsOf(ctx, R.entries.filter((e) => e.relevant && e.inited && !e.failed), story); return story; }
 
   // ---- where they will be
   const reg = new Map(), tracks = story.tracks;

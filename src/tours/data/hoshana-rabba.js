@@ -13,7 +13,7 @@ export default [
     title: { en: 'A prayer without words', he: 'נסכו לפניי מים בחג' },
     text: { en: 'Summer in the Land of Israel is dry, and the rains should start now. “Pour water before Me on the festival,” says God, “so that the rains of the year may be blessed for you.”', he: 'הקיץ בארץ ישראל יבש, ועכשיו מגיעה עונת הגשמים. ״אמר הקדוש ברוך הוא: נסכו לפניי מים בחג, כדי שיתברכו לכם גשמי שנה.״' },
     sources: ['Rosh HaShanah 16a', 'Sukkah 4:9'] },
-  { event: 'fest-hallel', t: 'sunrise+113', stay: 28, act: 'cue:fest-wave', at: [243.2, 361.5, 16], look: [250.5, 368, 15.4],
+  { event: 'fest-hallel', t: 'sunrise+113', stay: 28, act: 'cue:fest-wave', at: [243.2, 361.5, 16], look: [250.5, 368, 15.4], drone: { subject: 'crowd' },
     title: { en: 'Seven days here, one day at home', he: 'במקדש שבעה ובמדינה יום אחד' },
     text: { en: 'In the rest of the land the lulav is taken only on the first day. In the Temple it is taken all seven. After the Temple was destroyed, Rabban Yochanan ben Zakkai ruled that everyone should take it for seven days, so that this place would be remembered.', he: 'בכל הארץ נוטלים את הלולב רק ביום הראשון, ובמקדש כל שבעה. משחרב בית המקדש התקין רבן יוחנן בן זכאי שיהא לולב ניטל בכל מקום שבעה, זכר למקדש.' },
     sources: ['Sukkah 3:12', 'Vayikra 23:40'] },

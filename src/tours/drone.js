@@ -205,7 +205,7 @@ export function createDrone(app) {
     if (job?.first) return;
     // (a feast's people may be made ready only when its day is come: once they stand there, they are the story)
     if (S.kind !== 'people') {
-      if (clock > LATE || !stop.event || /^(thing|place)$/.test(S.hint?.subject || '') || /^(door|cue):/.test(stop.act || '')) return;
+      if (clock > LATE || !stop.event || /^(thing|place|crowd)$/.test(S.hint?.subject || '') || /^(door|cue):/.test(stop.act || '')) return;
       const m = company(S.focus);
       if (m > cur.company && (!cur.company || m > cur.company + 2)) { next = null; begin({ t0: ctx.time.t, first: true, from: null, opening: false }); }
       return;

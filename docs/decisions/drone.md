@@ -20,7 +20,7 @@ setting `tourDrone` (off by default), and it works at every stop of every tour w
    place or a crowd has a fixed middle instead.
 3. **`sight.js`, what is in the way.** Walls are the collision mesh. Door leaves and curtains are not in it: their boxes
    are read from the drawn meshes at each plan. Flames, the pillar of smoke and the holy vessels keep the camera off, and the
-   Holy of Holies is closed to it altogether.
+   Holy of Holies is closed to it, unless the stop itself stands there (Yom Kippur's incense and blood).
 4. **`plan.js`, the way.** Every 1.5 seconds some 200 to 250 places round the man are weighed: three-quarter front, face and
    hands both seen, nobody and nothing between, the size of the picture (wide, the man, his hands), a height a little over
    the eyes, the sun behind the camera, the rite's place behind him, one metre at least from anybody. The best chain
@@ -45,6 +45,11 @@ before its end the next stretch is planned from the point where it will take ove
 - A man who walks into the camera, or a turn too fast for the eye, becomes one cut to where the view is good again.
 - A wide view of a place keeps the ground before the stop in the picture (the stop often speaks of what is there), and must
   see what the stop looks at.
+- A curtain is a row of boxes that must touch: with slits between them the check saw through the cloth.
+- A feast's people may be made ready only when its day comes. In a stop's first 12 seconds, when people appear where a plan
+  found none, it is planned again.
+- A stretch that begins with another man, more than 3.5 m away, begins with a cut and not with a flight to him.
+- The moon (`find: { sky: 'moon' }`) is taken far away along its line, so it stays in the picture as the camera moves.
 - Nobody is followed while he stands within a door leaf, bathes or dresses.
 
 ## What a stop can carry
@@ -56,13 +61,15 @@ not behind it. Where that is not enough, `drone: { … }` with any of:
 | field | meaning |
 |---|---|
 | `subject: 'pose:receive'`, `'pool:lambs'` | follow whoever takes this pose, or this pool of the module |
+| `subject: 'crowd'` | the crowd nearest to the `look` (people drawn as a crowd hold the lulavim, not single figures) |
 | `subject: 'thing'` or `'place'` | nobody is followed: a slow glide at the thing or the place that is looked at |
 | `look` | what to look at, if it is not the stop's own `look` (same forms) |
 | `side: 'left' \| 'right' \| 'back'` | from which side of the man, when his front hides the work |
 | `dist: 1.35` | farther (or nearer) than usual, 0.4 to 3; helps in a tight group |
 | `wide: true` | stay with the whole group |
 
-Only the lamb between the hooks (morning) needs one. Mend the general rule before adding another, and look at the sheet: a
+Five stops of the 248 have one: the lamb between the hooks (morning), the third group (erev Pesach), and the lulavim (Sukkot
+twice, Hoshana Rabba). Mend the general rule before adding another, and look at the sheet: a
 hint that raised the number (`side: 'left'` there) cut off the men's heads.
 
 ## The check
