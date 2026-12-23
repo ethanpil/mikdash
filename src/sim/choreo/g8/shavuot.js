@@ -133,7 +133,8 @@ function planShare(e) {
     M.act(g * 0.6, { pose: 'give', phase: [0, 0.6], face: Dp }); M.act(g * 0.4, { pose: 'give', phase: [0.6, 1], face: Dp, props: ['loaf_piece', null] });
     const eat = side ? [at[0] - 3.4 - (r % 2) * 1.6, at[1] + 3.4 + (r % 4) * 1.6, Z] : [at[0] - 6.2 - (r % 2) * 1.6, at[1] - 5 - (r % 4) * 1.6, Z];      // (clear of the hearth)
     M.walk([[spot[0] - 0.9, spot[1] + (side ? 1 : -0.4), Z], ...(side ? [] : [[234.4, at[1] - 2.4, Z]]), eat], { speed: 0.9, props: ['loaf_piece', null] });
-    M.until(M.now() + 1.4, { pose: 'eat', face: [Bp[0] - 2, Bp[1]], props: ['loaf_piece', null] });
+    const V = { pose: 'eat', face: [Bp[0] - 2, Bp[1]] }, L = { props: ['loaf_piece', null] };
+    M.until(M.now() + 1.4, { ...V, ...L }); M.act(0.035, { ...V, phase: [0, 0.42], ...L }).act(0.048, { ...V, phase: [0.42, 1] });      // (the last of it)
     M.walk([[234.6, eat[1], Z], [235, side ? 328 : 277, Z]], { speed: 0.9 });
     return M;
   });

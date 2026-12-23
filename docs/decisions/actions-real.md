@@ -158,6 +158,20 @@ ten, 3 m for the farthest: those in the pile's middle are tossed, not laid.
 Check: `actions-check.mjs` has the kind `itself` (a log, board or shovelful with no man letting it go at its minute and
 place, or the other way round); it must be 0.
 
+## 4b. The festivals and the Mount, looked at again
+
+- A clip is baked for a rig only if the rig is listed: the men's rigs carry the service clips, women and children only
+  `SERVICE_ANY`, and `SERVICE_ALSO[rig]` besides. A pose a rig lacks falls back to `stand` without a word, and the checks in
+  node do not see it (they read the clip's function, not the rig's own set): women put coins into the chests with their arms
+  at their sides. After giving a woman or a child a new act, look at it in the browser.
+- What hangs below the hand (a cage, a pot, a carcass) is set down with `reach_down_6`, `_10`, `_20`: the hand stops that many
+  centimetres higher. `PROPS[k].poses.reach_down` names it, so scripts still say `reach_down`.
+- `PROPS[k].poses2` names the clip for a prop that goes with another in the left hand (matzah and bowl).
+- `actor.aloft = true` puts out the shadow under a figure that is carried or stands on a ladder.
+- What passes from one man to another is seen on its way: the lamb's fats (`eimurim_held`), the wicks, the meat in the cauldron.
+- A man who waits (`walkAt`'s `wait`) has nothing in his hands unless the wait says so.
+- Before `reach_down` or a kneeling act he turns, in a step of its own; a turn inside the bend swings the hand past the thing.
+
 ## 5. What remains
 
 - On Yom Kippur the knife held beside the innards' fat is not drawn for about four seconds (minute 522.8).

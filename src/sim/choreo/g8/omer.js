@@ -89,7 +89,7 @@ function planPrepared(e) {
     const t0 = bend(s, hr, null, 'reeds');
     s.once('kneel', { phase: [0, 0.35], heading: B.h, props: ['reeds', null] });
     kneel(s, T.beat[1] + i * 0.05, B.h, 'beat', 0.75, T.beat[0] + i * 0.009, ['reeds', null]);
-    s.act(0.03, { pose: 'stand', heading: B.h, props: ['reeds', null] });
+    s.act(0.03, { pose: 'hold_up', heading: B.h, props: ['reeds', null] });
     const t1 = bend(s, hr, 'reeds', null);
     still('reeds', e - 0.5, t0, [rd.at[0], rd.at[1], Z + 0.05], hr); still('reeds', t1, e + 60, [rd.at[0], rd.at[1], Z + 0.05], hr);
     // what comes out of the ears lies under them; he sweeps it together with his hands
@@ -163,7 +163,7 @@ function planPrepared(e) {
     const g = s.now(), end = Math.min(a + 3.35, T.mill[1] + 0.3);
     for (let c = 0; c < 6; c++) kneel(s, g + ((end - g) * (c + 1)) / 6, q.h, 'sift', 0.7, g, [`sieve:meal/${(0.5 - 0.09 * c).toFixed(2)}`, null]);
     s.walk([standFor('sieve', dn, 180, Z)], { speed: 0.9, pose: 'carry_walk', props: N });
-    s.act(0.03, { pose: 'stand', heading: 180, props: N });
+    s.act(0.03, { pose: 'carry', heading: 180, props: N });
     const t1 = bend(s, 180, N[0], null);
     still('sieve:none', e - 0.5, t0, up, k * 40); still('sieve:none', t1, e + 60, dn, k * 40);
     given[i]++;
@@ -251,7 +251,8 @@ function planHandful(e, P) {
     const p = [197.4 + (i % 5) * 1.75 + (i > 4 ? 0.8 : 0), 288.6 - (i > 4 ? 2.6 : 0) - ((i % 5) - 2) ** 2 * -0.2, Z], c = [201, 291, Z];
     const S = S16(e + 4.4 + i * 0.07, [206 + (i % 3), 270 - (i % 2), Z], 300, 'eater').walk([[203.4, 275 + (i % 2), Z], p], { speed: 0.9, props: ['matzah_piece', null] });
     S.until(e + 5.5 + i * 0.05, { pose: 'stand', face: c, sway: 9, seed: i, props: ['matzah_piece', null] });
-    S.until(e + 11.4 + i * 0.05, { pose: 'eat', face: c, props: ['matzah_piece', null] });
+    S.until(e + 11.3 + i * 0.05, { pose: 'eat', face: c, props: ['matzah_piece', null] });
+    S.act(0.035, { pose: 'eat', phase: [0, 0.42], face: c, props: ['matzah_piece', null] }).act(0.048, { pose: 'eat', phase: [0.42, 1], face: c });      // (the last of it)
     S.walk([[204, 274, Z], [207 + (i % 3), 268.8, Z]], { speed: 0.9 });
     return S;
   });
