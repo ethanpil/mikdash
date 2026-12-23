@@ -97,7 +97,7 @@
 [data-layout="sheet-portrait"] .mk-welcome__logo { width: 2.9rem; height: 2.9rem; margin: 0; }
 [data-layout="sheet-portrait"] .mk-welcome__title { font-size: 1.55rem; }
 [data-layout="sheet-portrait"] .mk-welcome__text { font-size: 1rem; line-height: 1.35; grid-column: 1 / -1; max-width: none; margin: .2rem 0 0 !important; }
-[data-layout="sheet-portrait"] .mk-welcome__doors { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; gap: .55rem; margin-top: .4rem; }
+[data-layout="sheet-portrait"] .mk-welcome__doors { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.4rem, 40%)), 1fr)); gap: .55rem; margin-top: .4rem; }
 [data-layout="sheet-portrait"] .mk-welcome__foot { grid-column: 1 / -1; margin-top: .45rem; gap: .5rem; }
 #ui-root[data-layout="sheet-portrait"] button.mk-door { grid-template: auto auto / 2rem minmax(0, 1fr); column-gap: .6rem; row-gap: 0; justify-items: start; align-content: center; text-align: start; padding: .7rem .75rem; min-height: 3.4rem; }
 [data-layout="sheet-portrait"] .mk-door--main { grid-column: 1 / -1; }
