@@ -6,11 +6,12 @@
 //   tellStory(ctx, probe, stop, opts) -> generator; its return value is the story:
 //     { kind: 'people' | 'thing' | 'place', n, step, focus, stand, tracks, lead: Int16Array(n), act: Uint8Array(n),
 //       base, chest, work, head: Float64Array(3n), heading: Float64Array(n), group: { at, r, list }, radius, face }
-//   A stop may help with  drone: { subject: 'pose:throw' | 'pool:name' | 'crowd' | 'thing' | 'place', side, dist, wide }.
+//   A stop may help with  drone: { subject: 'pose:throw' | 'pool:name' | 'crowd' | 'thing' | 'place', side, dist, wide,
+//     follow: 'pool#3' (this one man on his whole way, while he holds something: wood from the pile below to the fire) }.
 import { m2w } from '../../core/units.js';
 import { PT } from './probe.js';
 
-const WORK = /^(throw|pour|sprinkle|slaughter|receive|semichah|kemitzah|melikah|salt|toss|lay_heavy|flay|wave|tend_lamp|sweep|stoke|blow_|play_|strike|knock|call|raise_hands|crank|windlass|lock|circle_lot|lift_mitre|kiddush|rinse|knead|wipe|prostrate|staff$)/;
+const WORK = /^(throw|pour|sprinkle|slaughter|receive|semichah|kemitzah|melikah|salt|toss|lay_heavy|lay_wood|take_load|shoulder_load|scoop_shovel|cast_shovel|flay|wave|tend_lamp|sweep|stoke|blow_|play_|strike|knock|call|raise_hands|crank|windlass|lock|circle_lot|lift_mitre|kiddush|rinse|knead|wipe|prostrate|staff$)/;
 const BUSY = /^(carry|lead|torch|point|hold_legs|kneel|bow|sing|eat|warm|drink|stand_hold|walk_hold)/;
 const LOW = /^(prostrate|sleep|lie|sit|sit_floor|bound)/;
 const REST = /^(sleep|lie|sit|sit_floor|bound)/;
@@ -102,7 +103,7 @@ export function* tellStory(ctx, probe, stop, { t0, speed = 1, n = 45, step = 0.5
   if (!tracks.length) { crowdsOf(ctx, entries, story); return story; }
 
   // ---- how much each is worth watching
-  const actPose = /^pose:(.+)$/.exec(stop.act || '')?.[1] || null, want = /^(pose|pool):(.+)$/.exec(hint.subject || '');
+  const actPose = /^pose:(.+)$/.exec(stop.act || '')?.[1] || null, doesAct = (p) => p === actPose || p === `${actPose}_x`, want = /^(pose|pool):(.+)$/.exec(hint.subject || '');
   let known = 0; // how many the module puts at this very event
   for (const tr of tracks) {
     // is he at this very event? (the module's own account of its people, as Inspect reads it)
@@ -121,15 +122,16 @@ export function* tellStory(ctx, probe, stop, { t0, speed = 1, n = 45, step = 0.5
     // (a chamber's men, once they are known, are not passed over for those who walk by outside)
     const match = tr.match < 1 && known ? 0.15 : tr.match;
     let acts = false;
-    if (actPose) for (let k = 0; k < n; k++) if (tr.on[k] && tr.pose[k] === actPose) { acts = true; break; }
+    if (actPose) for (let k = 0; k < n; k++) if (tr.on[k] && doesAct(tr.pose[k])) { acts = true; break; }
     let hidden = null;
     for (let k = 0; k < n; k++) {
       if (!tr.on[k]) continue;
       const o = k * PT, d = hyp(tr.at[o] - focus.x, tr.at[o + 2] - focus.z, (tr.at[o + 1] + 1.2 - focus.y) * 1.5);
       let w = weightOf(tr.pose[k], tr.prop[k]) * match * (tr.own ? 1 : 0.45) * (0.05 + Math.exp(-((d / 9) ** 2)));
       if (tr.animal) w *= 0.3; // (the man who tends it shows both)
-      if (acts) w *= tr.pose[k] === actPose ? 3 : 1.7;
+      if (acts) w *= doesAct(tr.pose[k]) ? 3 : 1.7;
       if (want && (want[1] === 'pose' ? tr.pose[k] === want[2] : tr.pool === want[2])) w *= 5;
+      if (hint.follow === `${tr.pool}#${tr.slot.index}` && (tr.prop[k] || WORK.test(tr.pose[k]))) w = 30;
       if (wasLead === tr.key && k < 6) w *= 1.5;
       // (whoever waits within a door leaf cannot be shown)
       if (inside && w > 0.4) { if (!(k % 2) || hidden === null) hidden = inside(tr.at[o + 3], tr.at[o + 4], tr.at[o + 5]); if (hidden) w *= 0.1; }

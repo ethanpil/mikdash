@@ -34,6 +34,8 @@ const POSE_VERB = {
   rinse: 'rinsing', carry_lamb: 'carrying a lamb', carry_lamb_walk: 'carrying a lamb', pour_low: 'pouring', wave_sudar: 'waving the flag', tend_lamp: 'dressing the lamps',
   warm: 'warming himself', bathe: 'immersing', eat: 'eating', knead: 'kneading', wave_under: 'waving the offering', wave_basket: 'waving the basket',
   carry_stack: 'carrying the bread', carry_stack_walk: 'carrying the bread', carry_slain: 'carrying the carcass', carry_slain_walk: 'carrying the carcass',
+  carry_load: 'carrying wood', carry_load_walk: 'carrying wood', take_load_0: 'taking up wood', take_load_1: 'taking up wood', take_load_2: 'taking up wood', take_load_3: 'taking up wood', shoulder_load: 'taking up wood', lay_wood: 'laying wood on the fire', lay_wood_x: 'laying wood on the fire',
+  scoop_shovel: 'shovelling the ashes', hold_shovel: 'shovelling the ashes', hold_shovel_walk: 'shovelling the ashes', cast_shovel: 'heaping up the ashes',
   carry_log: 'carrying wood', carry_log_walk: 'carrying wood', stand_hold: 'holding a vessel', walk_hold: 'carrying a vessel', lift_mitre: 'counting the lots',
   // animals
   bound: 'bound', bound_tied: 'bound', struggle: 'bound', walk_led: 'being led', stand_led: 'held on a lead', stand_halter: 'on a halter', drink: 'drinking',

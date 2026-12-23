@@ -18,6 +18,9 @@ import { restOf } from '../../lib/hands.js';
 import { Track, SitePath, downHoldUp, lotHand, win, hTo, cycles, ramp } from './util.js';
 import { mokedPlaces, altarPlaces, gazitPlaces } from './places.js';
 import { AMAH } from '../../../core/units.js';
+import { LOAD, LOAD_AT, WOOD } from '../../../people/clips.js';
+import { nightLays } from '../g2/woodwork.js';
+import { clipMin } from '../g2/lib.js';
 
 /** people's station geometry (src/people/clips.js, figure frame at scale 1, metres → amot here) */
 export const MITRE_GRASP = 0.33;                    // ctx.people.stations.mitreGrasp: lift_mitre's grasp phase
@@ -1101,7 +1104,7 @@ function forkUp(tr, i) {
  * Shabbat's limbs on before sunset and tend them after it (Rambam MK 4:3).
  */
 function altarPlan(P, T, M, A, altarAtNight) {
-  const out = { episodes: {}, eveningHand: {}, wicket: [], fire: null, stack: [], pile: [], spring: null, tosses: [], turns: [], y0hand: 0 };   // (turns: minutes a limb is turned with the fork after midnight)
+  const out = { episodes: {}, eveningHand: {}, wicket: [], fire: null, wood: [], stack: [], pile: [], spring: null, tosses: [], turns: [], y0hand: 0 };   // (turns: minutes a limb is turned with the fork after midnight)
   const Z16 = 16;
   const GO = M.gateOut, GI = M.gateIn;
   // from the foot of the ramp's west half round the altar's east to the Moked (⚙ open pavement)
@@ -1415,15 +1418,26 @@ function limbTrip(tr, A, jb, out) {
   tr.hold(0.15, { h: 270, pose: 'stand' });
 }
 
-/** a log for the fire ⚙ (Tamid 2:3 — "they began to bring up logs"; the evening's are reconstruction) */
+/** two logs for the fire ⚙ (Tamid 2:3 — "they began to bring up logs"; the evening's are reconstruction): off the pile by the
+ *  ramp, up on the shoulder, each laid where one of the shoulder's logs has burnt away (g2/woodwork.js, wood-live.js night) */
 function woodTrip(tr, A, out) {
-  const from = [A.xE + 3.4, A.yFoot - 2.6, 16];
+  const k = out.wood.length / 2, from = [A.xE + 3.2 + 1.8 * k, A.yFoot - 2.6, 16], L = 'firewood_2';
+  const move = (pose, a, b, h, props) => tr.hold(clipMin(pose) * (b - a), { h, pose, turn: 0.012, phase: (l, d) => a + (b - a) * clamp(l / d), props });
   tr.walk([A.downTop, A.downFoot, [A.xW + 1, A.yFoot - 1.8, 16], from], { speed: WALK });
-  tr.hold(0.12, { h: 180, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d) });
-  tr.hold(0.1, { h: 180, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d), prop: 'log' });
-  tr.walk([[A.xE, A.yFoot - 0.6, 16], A.upFoot, A.upTop, [A.g.max[0] + 1.6, A.gy + 0.65, A.Zt]], { speed: WALK * 0.85, pose: 'carry_shoulder_walk', prop: 'log' });
+  move('take_load_0', 0, LOAD.take, 180, null);
+  out.stack.push({ name: L, at: [from[0], from[1] - LOAD_AT / AMAH, 16], h: 90, from: out.E[0] - 2, until: tr.now() });
+  move('take_load_0', LOAD.take, 1, 180, [L, null]);
+  move('shoulder_load', 0, 1, 180, [L, null]);
+  const at = [A.g.max[0] + 1.3, A.gy + 0.65, A.Zt];
+  tr.walk([[A.xE, A.yFoot - 0.6, 16], A.upFoot, A.upTop, at], { speed: WALK * 0.85, pose: 'carry_load_walk', props: [L, null] });
   out.tosses.push(tr.now() + 0.08);
-  tr.hold(0.16, { h: 270, pose: 'toss', phase: (l, d) => clamp(l / d), props: ['log', null] });
+  nightLays(at, out.wood.length).forEach((w, q) => {
+    const rest = q ? null : 'firewood_1';
+    move(w.pose, 0, WOOD.take, w.h, [null, `firewood_${2 - q}`]);
+    move(w.pose, WOOD.take, WOOD.go, w.h, ['billet', rest]);
+    out.wood.push({ t: tr.now(), from: w.from, h: w.h, x: w.x });
+    move(w.pose, WOOD.go, 1, w.h, [null, rest]);
+  });
 }
 
 /** a limb that sprang off the fire before midnight is put back (Zevachim 9:6; Rambam MK 6:3) ⚙ where it lands */

@@ -21,6 +21,7 @@ const TAU = 2 * Math.PI;
  */
 export function makeLog(o, rnd) {
   const { len, r, kind = 'round', sp = 1, seg = 10, rows = 5 } = o;
+  if (kind === 'board') return makeBoard(len, r, rnd);
   const S = WOOD.size;
   const f1 = rnd() * TAU, f2 = rnd() * TAU, f3 = rnd() * TAU, lob = 0.03 + 0.05 * rnd();
   const straight = kind === 'half' || kind === 'quarter' ? 0.3 : 1;      // what splits well is the straight wood
@@ -107,6 +108,28 @@ export function makeLog(o, rnd) {
   return { p, n, uv, cap, idx };
 }
 
+/** a gizer of Moshe's measure (Zevachim 62b): a riven board, `len` square, `th` thick, its faces a little uneven */
+function makeBoard(len, th, rnd) {
+  const p = [], n = [], uv = [], cap = [], idx = [], N = 6, S = WOOD.size, [v0, v1] = WOOD.split, h = len / 2, t = th / 2, u0 = rnd();
+  const bump = Array.from({ length: 49 }, () => (rnd() - 0.5) * 0.22 * th);
+  const face = (A, B, nx, ny, nz, m, end) => {        // A, B → the point at (i, j)
+    const b = p.length / 3;
+    for (let j = 0; j <= m; j++) for (let i = 0; i <= N; i++) {
+      p.push(...A(i / N, j / m, i, j)); n.push(nx, ny, nz); cap.push(end ? 1 : 0);
+      uv.push((u0 + (B(i / N, j / m)[0] * 0.48) / S) * S, (v0 + (v1 - v0) * (0.04 + 0.92 * B(i / N, j / m)[1])) * S);
+    }
+    for (let j = 0; j < m; j++) for (let i = 0; i < N; i++) { const a = b + j * (N + 1) + i, c = a + N + 1; idx.push(a, a + 1, c, a + 1, c + 1, c); }
+  };
+  const z = (i, j, up) => up * t + (i % N && j % N ? up * bump[(j * 7 + i) % 49] : 0);
+  face((u, v, i, j) => [(u - 0.5) * len, (v - 0.5) * len, z(i, j, 1)], (u, v) => [u * len, v], 0, 0, 1, N);
+  face((u, v, i, j) => [(0.5 - u) * len, (v - 0.5) * len, z(i, j, -1)], (u, v) => [u * len, 1 - v], 0, 0, -1, N);
+  for (const s of [1, -1]) {
+    face((u, v) => [s * (0.5 - u) * len, s * h, (v - 0.5) * th], (u, v) => [u * len, 0.1 + 0.1 * v], 0, s, 0, 1);
+    face((u, v) => [s * h, s * (u - 0.5) * len, (v - 0.5) * th], (u, v) => [0.05 * v, u], s, 0, 0, 1, true);
+  }
+  return { p, n, uv, cap, idx };
+}
+
 /** turn a log's points / normals: about its own axis by `roll`, then to `yaw` (rad from +X, counter-clockwise in plan) */
 export function turn(v, yaw, roll) {
   const c = Math.cos(yaw), s = Math.sin(yaw), a = Math.cos(roll), b = Math.sin(roll), o = new Float32Array(v.length);
@@ -128,7 +151,7 @@ export function tilted(v, q, X = 0, Y = 0, Z = 0) {
 }
 
 /** a laid log's record [X, Y, Z, yaw, roll, sx, sy, len, r, kind, sp, seed] → its mesh, placed (site amot) */
-export const KINDS = ['round', 'half', 'quarter'];
+export const KINDS = ['round', 'half', 'quarter', 'board'];
 const stream = (a) => () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export function laidLog([X, Y, Z, yaw, roll, sx, sy, len, r, kind, sp, seed], seg, rows) {
   const g = makeLog({ len, r, kind: KINDS[kind], sp, seg, rows }, stream(seed)), q = { sx, sy };

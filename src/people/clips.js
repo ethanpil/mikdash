@@ -2194,6 +2194,109 @@ export const CLIP_ALIASES = {
 };
 // service clips baked for every human rig (the rest only for the men's rigs that serve — SERVICE_RIGS)
 export const SERVICE_RIGS = new Set(['man', 'elder']);
+// ------------------------------------------------------------------------------------------- the altar's wood and ash
+// carry_load(_walk): four billets on the left shoulder, the left palm up under their front end; the prop in his left hand
+//   (firewood_4 … firewood_1), so that his right is free.
+// lay_wood, lay_wood_x: the right hand goes up to the load, closes on the uppermost billet (WOOD.take), draws it off
+//   forward past his face and down before him, and lets it go (WOOD.go) — lying the way he faces, or across him (_x).
+// scoop_shovel, hold_shovel(_walk), cast_shovel: ash on the magrefah's blade (Tamid 2:2): pushed under it, carried level
+//   and cast up on the heap (SHOVEL.take, .go).
+export const WOOD = { take: 0.27, go: 0.6 };
+/** where his palms are under a load before him (m, for a man of 1.67) */
+export const LOAD = { take: 0.42, hold: [0.2, 0.86, -0.42] };
+export const SHOVEL = { take: 0.46, go: 0.5 };
+function loadArm(P, r) {                               // logArm's mirror, wider: the load stands out from the neck
+  const k = r.dims.H / 1.67, I = r.index, cw = P.world(I.clav_l);
+  const a = V(-r.dims.shX * 0.86, r.rest[I.uarm_l].y + 0.072 * k, 0.03 * k).sub(r.rest[I.clav_l]).applyQuaternion(cw.q).add(cw.p);
+  openHand(P, 'l', a.clone().add(V(-0.05 * k, -0.045 * k, -0.24 * k)), V(0.9, 0.15, -0.35), V(0.1, 0.5, -0.85), { curl: 40, icurl: 34, thumb: 30, elbow: [0.35, -1, -0.3] });
+  return a;
+}
+const LOAD_LEAN = { cr: 3, hr: 6, hy: 4 };
+function layWood(P, r, ph, across) {
+  const k = r.dims.H / 1.67, e = smooth(WOOD.take + 0.04, WOOD.go - 0.03, ph) * (1 - smooth(WOOD.go + 0.08, 0.98, ph));
+  stance(P, r, { ...LOAD_LEAN, dy: -0.05 * k * e, pz: 0.05 * k * e, pp: -5 * e, lean: -15 * e, chest: -8 * e, cy: 5 * (1 - e), head: -7 * e, neck: -3 * e, lz: -0.14 * e * k, rz: 0.06 * e * k });
+  const a = loadArm(P, r);
+  const keys = [                                       // [phase, centre of the fist, thumb, fingers, curl]
+    [0, V(0.2 * k, 0.86 * k, -0.12 * k), V(-0.35, 0.15, -1), V(-0.1, -1, -0.15), 36],
+    [WOOD.take - 0.07, a.clone().add(V(0.05, 0.27, -0.24).multiplyScalar(k)), V(0, 0.1, 1), V(-1, 0.25, 0), 14],
+    [WOOD.take, a.clone().add(V(-0.01, 0.225, -0.21).multiplyScalar(k)), V(0, 0.05, 1), V(-1, -0.1, 0), 46],
+    [WOOD.take + 0.1, a.clone().add(V(0.06, 0.21, -0.5).multiplyScalar(k)), V(0.05, 0.0, 1), V(-1, -0.1, 0), 50],
+    [WOOD.go - 0.04, V(0.04 * k, 0.99 * k, -0.68 * k), across ? V(-1, 0.05, 0.1) : V(0, 0.12, 1), across ? V(0, -0.2, -1) : V(-1, -0.15, 0), 46],
+    [WOOD.go + 0.06, V(0.05 * k, 1.0 * k, -0.72 * k), across ? V(-1, 0.05, 0.1) : V(0, 0.12, 1), across ? V(0, 0.1, -1) : V(-1, 0.1, 0), 10],
+    [1, V(0.2 * k, 0.86 * k, -0.12 * k), V(-0.35, 0.15, -1), V(-0.1, -1, -0.15), 36],
+  ];
+  let i = 0;
+  while (i < keys.length - 2 && ph >= keys[i + 1][0]) i++;
+  const [p0, c0, t0, f0, q0] = keys[i], [p1, c1, t1, f1, q1] = keys[i + 1], u = smooth(p0, p1, ph);
+  // (round the face, not through it: what comes off the shoulder goes out before it comes down)
+  const c = c0.clone().lerp(c1, u);
+  fist(P, r, 'r', c, t0.clone().lerp(t1, u), f0.clone().lerp(f1, u), { curl: lerp(q0, q1, u), icurl: lerp(q0, q1, u) * 0.9, thumb: 22, elbow: [0.75, -0.8, 0.2] });
+}
+/** the shovel's shaft: the right fist at its end `c`, the left 0.35 on; pitch: degrees below the level */
+function shovelArms(P, r, c, pitch, x = -0.25) {
+  const k = r.dims.H / 1.67, a = (pitch * Math.PI) / 180, ax = V(x, -sin(a), -cos(a)).normalize();
+  fist(P, r, 'r', c, ax.clone().negate(), V(-1, 0, 0), { elbow: [0.6, -1, 0.5] });
+  fist(P, r, 'l', c.clone().addScaledVector(ax, 0.35 * k), ax.clone().negate(), V(1, 0.15, 0), { elbow: [0.6, -1, 0.3] });
+}
+Object.assign(SERVICE_CLIPS, {
+  carry_load: { frames: 16, loop: true, rate: 0.2, grip: 'shoulder', hand: 'l', fn(P, r, ph) { stance(P, r, LOAD_LEAN); armHang(P, 'r'); loadArm(P, r); breathe(P, ph); } },
+  carry_load_walk: { frames: 32, loop: true, stride: 'stride', grip: 'shoulder', hand: 'l', fn(P, r, ph) { walkBody(P, r, ph); P.add('head', 0, 4, 6); loadArm(P, r); } },
+  // a load off the pile by the ramp, its layer 0 … 3 (30 cm each): both palms go in under it (LOAD.take), and up before him
+  ...Object.fromEntries([0, 1, 2, 3].map((q) => [`take_load_${q}`, {
+    frames: 32, loop: false, rate: 1 / 2, grip: 'palm', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, y = [0.04, 0.2, 0.5, 0.9][q], low = (0.95 - y) / 0.89, e = smooth(0, LOAD.take - 0.04, ph) * (1 - smooth(LOAD.take + 0.06, 1, ph));
+      stance(P, r, { noLegs: true, dy: -0.52 * low * low * k * e, pz: 0.19 * low * k * e, pp: (-8 - 26 * low) * e, lean: -9 - (1 + 20 * low) * e, chest: -4 - 14 * low * e, head: -6, neck: 6 * low * e });
+      for (const [s, sg] of [['r', 1], ['l', -1]]) { const w = r.dims.hipX * 1.02 + 0.012; P.leg(s, V(sg * (w + 0.05 * e * low * k), r.dims.ankleY, -0.03 * e * k), { yaw: 7, knee: [sg * (0.2 + 0.35 * low) * e, 0.3 * e, -1] }); }
+      const u = e, before = 1 - smooth(LOAD.take - 0.02, LOAD.take + 0.02, ph);          // (the hands come to it empty, from his sides)
+      for (const [s, sg] of [['r', 1], ['l', -1]]) {
+        const from = V(sg * lerp(LOAD.hold[0], 0.24, before) * k, lerp(LOAD.hold[1], 0.84, before) * k, lerp(LOAD.hold[2], -0.12, before) * k);
+        openHand(P, s, from.lerp(V(sg * LOAD.hold[0] * k, y * k, (LOAD.hold[2] - 0.06) * k), u), V(sg * 0.98, 0.1, 0.1), V(0, lerp(0.05, -0.12, u), -1), { curl: 22, icurl: 18, thumb: 24, elbow: [sg * 0.5, -1, 0.5] });
+      }
+    },
+  }])),
+  // from both his hands up on the left shoulder: the right on the load, the left under its fore end
+  shoulder_load: {
+    frames: 32, loop: false, rate: 1 / 1.5, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, u = smooth(0.12, 0.86, ph), up = smooth(0.05, 0.66, ph), e = 1 - u;
+      stance(P, r, { cr: 3 * u, hr: 6 * u, hy: 4 * u - 10 * sin(Math.PI * u), dy: -0.05 * k * sin(Math.PI * Math.min(1, ph * 1.6)), lean: -9 * e, chest: -4 * e, cy: 8 * sin(Math.PI * u), head: -6 * e, lz: -0.1 * k, rz: 0.05 * k });
+      const a = loadArm(P, r), th = u * Math.PI / 2, out = 0.12 * sin(Math.PI * u);
+      const c = V(lerp(0, a.x - 0.2 * k, u), lerp(1.17 * k, a.y + 0.225 * k, up), lerp(-0.52 * k, a.z - 0.05 * k, u) - out * k);
+      fist(P, r, 'r', c, V(-cos(th), 0.03, sin(th)), V(-sin(th) * 0.6, -0.35, -cos(th) * 0.8 - 0.1), { curl: 30, icurl: 26, thumb: 20, elbow: [0.75, -0.7, 0.2] });
+      const w0 = V(-0.2 * k, 0.86 * k, -0.42 * k), l0 = a.clone().add(V(-0.05 * k, -0.045 * k, -0.24 * k));
+      openHand(P, 'l', w0.lerp(l0, u), V(0.9, 0.15, -0.35 * u), V(0.1 * u, 0.5, -0.85), { curl: 40, icurl: 34, thumb: 30, elbow: [0.35 * u - 0.5 * e, -1, -0.3 * u] });
+    },
+  },
+  lay_wood: { frames: 48, loop: false, rate: 1 / 2.1, grip: 'fist', hand: 'r', grip2: 'shoulder', fn(P, r, ph) { layWood(P, r, ph, false); } },
+  lay_wood_x: { frames: 48, loop: false, rate: 1 / 2.1, grip: 'fist', hand: 'r', grip2: 'shoulder', fn(P, r, ph) { layWood(P, r, ph, true); } },
+  hold_shovel: { frames: 16, loop: true, rate: 0.2, grip: 'fist', hand: 'r', fn(P, r, ph) { const k = r.dims.H / 1.67; stance(P, r, { lean: -3, cy: 9, hy: -5 }); shovelArms(P, r, V(0.15 * k, 1.05 * k, 0.04 * k), 30); breathe(P, ph); } },
+  hold_shovel_walk: { frames: 32, loop: true, stride: 'stride', grip: 'fist', hand: 'r', fn(P, r, ph) { const k = r.dims.H / 1.67; walkBody(P, r, ph, { noArms: true }); P.add('chest', -2, 7, 0); shovelArms(P, r, V(0.15 * k, (1.05 + 0.006 * cos(2 * TAU * ph)) * k, 0.04 * k), 30); } },
+  scoop_shovel: {
+    frames: 40, loop: false, rate: 1 / 2.4, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, e = smooth(0, 0.26, ph) * (1 - smooth(0.52, 0.94, ph)), f = smooth(0.26, 0.46, ph) * (1 - smooth(0.5, 0.86, ph));
+      stance(P, r, { noLegs: true, dy: -0.14 * k * e, pz: (0.1 * e - 0.1 * f) * k, pp: -12 * e, lean: -3 - 11 * e, chest: -6 * e, cy: 9 + 2 * e, head: -6 * e, neck: 4 * e });
+      for (const [s, sg] of [['r', 1], ['l', -1]]) { const w = r.dims.hipX * 1.02 + 0.012; P.leg(s, V(sg * (w + 0.03 * e * k), r.dims.ankleY, (s === 'l' ? -0.2 : 0.14) * e * k), { yaw: 7, knee: [sg * 0.25, 0.2 * e, -1] }); }
+      shovelArms(P, r, V(0.15 * k, (1.05 - 0.31 * e) * k, (0.04 - 0.07 * e - 0.2 * f) * k), 30 + 1.5 * e);
+    },
+  },
+  cast_shovel: {
+    frames: 32, loop: false, rate: 1 / 1.7, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, b = smooth(0, 0.22, ph) * (1 - smooth(0.24, 0.4, ph)), u = smooth(0.24, 0.52, ph) * (1 - smooth(0.66, 1, ph));
+      stance(P, r, { dy: (-0.05 * b + 0.01 * u) * k, pz: (0.05 * b - 0.05 * u) * k, lean: -3 - 3 * b - 5 * u, chest: -4 * u, cy: 9 + 4 * b - 4 * u, head: -4 * u, lz: -0.16 * u * k, rz: 0.06 * u * k });
+      shovelArms(P, r, V(0.15 * k, (1.05 - 0.06 * b + 0.08 * u) * k, (0.04 + 0.08 * b - 0.24 * u) * k), 30 + 6 * b - 36 * u);
+    },
+  },
+});
+Object.assign(HUMAN_CLIPS, SERVICE_CLIPS);
+/** the middle of what he lets go, at that moment (m, in the frame of a man of 1.67: before him, to his right, up) */
+export const WOOD_GO = { lay_wood: [0.42, 0.06, 1.0], lay_wood_x: [0.62, -0.1, 0.97] };
+export const SHOVEL_GO = [1.5, -0.18, 1.33];
+/** … and of a load as he takes it up from its layer */
+export const LOAD_AT = 0.54;
+
 export const SERVICE_ANY = new Set(['sit_floor', 'warm', 'eat', 'reach_down', 'reach_table']);
 export { handQ, fist };
 /** what festival-clips.js builds its poses from */

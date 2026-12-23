@@ -52,7 +52,7 @@ function bakeClips(rig, set, names) {
     clips.push({
       name, base: name.split('~')[0], start: f, frames: c.frames, loop: !!c.loop, rate: c.rate ?? 0.2,
       stride: typeof c.stride === 'string' ? rig.dims[c.stride] : (c.stride || 0),
-      grip: c.grip || 'fist', hand: c.hand || null, halter: !!c.halter, cord: !!c.cord, pairGrip: c.pairGrip || null,
+      grip: c.grip || 'fist', hand: c.hand || null, halter: !!c.halter, cord: !!c.cord, pairGrip: c.pairGrip || null, grip2: c.grip2 || null,
     });
     for (let i = 0; i < c.frames; i++) {
       const ph = c.loop ? i / c.frames : i / (c.frames - 1);

@@ -330,19 +330,26 @@ let kiddushClearance = '';
   const [p2, g2] = await amt(P.SP[1] + 1);
   const [, g0] = await amt(P.TP[0] - 0.2);
   ok('pile built at night', p0 > 0.99, p0);
-  ok('pile cleared after the tapuach', p1 < 0.05, p1);
+  ok('the night\'s pile taken down to its lowest logs', p1 > 0.2 && p1 < 0.45, p1);
   ok('pile rebuilt by the second pile', p2 > 0.99, p2);
   ok('tapuach heaped', g0 < g1 && g1 > 0.99 && g2 > 0.99, `${g0} ${g1} ${g2}`);
   let mid = null;
   for (let t = P.GP[0]; t < P.GP[1] + 2; t += 0.25) { const [a] = await amt(t); if (a > 0.05 && a < 0.95) { mid = a; break; } }
   ok('pile grows load by load', mid != null, mid);
-  // branches on the shoulder (Tamid 2:3)
+  // every log lies where a hand lays it, from the moment it lets go (Tamid 2:3–5): between two of them nothing is added
+  {
+    const G = P.piles.great, u = mv('altar.maarachah.great.pile').userData, w = (x) => ((x % 1440) + 1440) % 1440, L = G.lays.map((l) => l.t).sort((x, y) => x - y);
+    let bad = 0;
+    for (let k = 4; k < L.length; k += 7) { const n = u.list(w(L[k] - 1e-4)).length - u.list(w(L[k - 1] + 1e-4)).length; if (n > 2) bad++; }
+    ok('the pile grows log by log from the hands', L.length === G.off.length && !bad && u.list(w(L.at(-1) + 0.1)).length === u.billets, `${L.length} laid, ${G.off.length} taken down, ${bad} jumps`);
+  }
+  // wood on the shoulder (Tamid 2:3)
   let br = false;
   for (let t = P.GP[0] - 1; t < P.GP[1] && !br; t += 0.1) {
     ctx.time.set(((t % 1440) + 1440) % 1440); await frames(2);
-    br = slots(TH, 'brothers').some((s2) => s2._g2r === 'gizrin_branch' || s2._g2r === 'branch_bundle');
+    br = ['brothers', 'wood-carriers'].some((n) => slots(TH, n).some((s2) => /^firewood/.test(s2._g2r || s2._g2l || '')));
   }
-  ok('gizrin branches carried', br);
+  ok('wood carried on the shoulder', br);
   // the slain lamb in the arms; the innards rinsed
   const TM = rt.choreo('tamid-morning');
   let lamb = false, rinse = false;

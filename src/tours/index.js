@@ -16,7 +16,7 @@ export const TOURS = [
   { id: 'full-day', group: 'day', minutes: 11, stops: 26, cover: 8, load: () => import('./data/full-day.js'),
     title: { en: 'A whole day in the Temple', he: 'יום שלם במקדש' },
     lead: { en: 'One weekday from before dawn until the fire burns low at night, with the people as well as the priests.', he: 'יום חול אחד, מלפני עלות השחר ועד עומק הלילה, עם הכהנים ועם כל העם.' } },
-  { id: 'morning', group: 'day', minutes: 6, stops: 15, cover: 12, load: () => import('./data/morning.js'),
+  { id: 'morning', group: 'day', minutes: 7, stops: 15, cover: 12, load: () => import('./data/morning.js'),
     title: { en: 'The morning offering', he: 'קרבן התמיד של שחר' },
     lead: { en: 'From the lottery before dawn to the song of the Levites: how every day began.', he: 'מן הפיס שלפני עלות השחר ועד שירת הלויים: כך התחיל כל יום.' } },
   { id: 'midday', group: 'day', minutes: 5, stops: 12, cover: 6, load: () => import('./data/midday.js'),

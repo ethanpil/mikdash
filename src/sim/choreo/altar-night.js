@@ -104,6 +104,8 @@ function prepare(ctx, state, P, sim) {
   A.turns.slice().sort((a, b) => a - b).forEach((t, i) => { if (kept.length) (kept[i % kept.length].turns ||= []).push(t >= 720 ? t : t + 1440); });
   const eve = small ? laid.map((p) => ({ ...p, t: p.t - 1440, turns: p.turns?.map((q) => q - 1440), tag: p.persist === LEFT.length ? LAST_LIMB : undefined })) : [];
   ctx.altarFire?.lay('night', [...laid, ...eve]);
+  // the evening's wood, each log from the hand that lays it (world/altar/wood-live.js)
+  ctx.movables?.get?.('altar.maarachah.great.pile')?.userData?.night?.(A.wood || []);
   state.props.set(items);
   // the fire's window: from sunset (fats-burning) until terumat-hadeshen's wants begin (muchni.t0 − 0.5); in its last
   // minutes (from `back`) the pile sinks to the embers that module starts from ⚙

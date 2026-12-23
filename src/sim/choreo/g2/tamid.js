@@ -17,9 +17,9 @@
 // Times are fractions of the schedule's windows; ⚙ = staging (logged in docs/decisions/choreo-g2-altar.md).
 // Every Script here stands at its authored Z (Script.exact): the pavement, the ramp's slope and the altar top are
 // exact; legs over stairs (the Ulam's steps, the duchan) query the floor.
-import { Script, jit, SPEED, wrap, since, walkMin, seedFrom, landMin, ahead } from './lib.js';
+import { Script, jit, SPEED, wrap, since, walkMin, seedFrom, landMin, ahead, clipMin } from './lib.js';
 import { restOf } from '../../lib/hands.js';
-import { emptied } from '../../lib/throw.js';
+import { emptied, LET_GO } from '../../lib/throw.js';
 import { GIVE } from '../../../people/clips.js';
 import { altarCorner, southernYesod, markItems, thrown } from './blood.js';
 import { landing } from '../../../people/contents.js';
@@ -108,7 +108,20 @@ export function tamidWindows(ctx, sim) {
  *  terumat-hadeshen (the stack, the two logs on the pile) and tamid-afternoon (the bearers): one place decides */
 export function pmLogs(up) {
   if (!up) return null;
-  return { pick: [wrap(up[0] + 1.1), wrap(up[0] + 1.25)], lay: wrap(up[0] + 3.0) };
+  return { pick: [wrap(up[0] + 1.1), wrap(up[0] + 1.25)], lay: [up[0] + 3.0, up[0] + 3.12] };
+}
+/** the way each of the two faces as he lays his */
+export const PM_H = [272, 288];
+/** where one stands to lay a gizer on the great pile, north of the middle of its face: the morning's one man, the afternoon's
+ *  two (j) ⚙ (world/altar/woodpile-laid.js TWO is where they lie) */
+export function boardAt(A, j = 0.5) { return [A.great.max[0] + 1.25, A.greatFace[1] + 1.0 + 1.5 * (j - 0.5), A.ZT]; }
+const BOARD_GO = [0.58, -0.02, 1.23];                   // m: the board's middle as the palms let it go (clips.js toss_limb at LET_GO)
+export const boardFrom = (at, h) => ({ from: ahead(at, h, BOARD_GO[0], BOARD_GO[1], at[2] + BOARD_GO[2] / 0.48), h, x: false });
+/** a gizer (or two) let down on the pile off both palms, until it leaves them → { t, from, h, x } */
+export function layBoard(s, props, h = 285) {
+  s.act(0.02, { pose: 'carry_shoulder', heading: h, turn: 0.015, props });
+  s.once('toss', { phase: [0, LET_GO], heading: h, props });
+  return { t: s.now(), ...boardFrom(s.cur, h) };
 }
 
 /** a lamb walking behind its leader: the leader's points with the last one drawn back `back` amot */
@@ -723,7 +736,7 @@ export function planAfternoon(ctx, P, Wall) {
   const times = [0.8, 1.2, 1.6, 2.0, 2.4, 2.8, 4.1, 4.8].map((x) => u0 + x);
   const up = limbsUp(P, A, scripts, order, times, null);
   if (logs) {
-    const tPick = [u0 + 1.1, u0 + 1.25], tLay = u0 + 3.0;
+    const tPick = [u0 + 1.1, u0 + 1.25];
     for (let j = 0; j < 2; j++) {
       const s = A.crew[CREW.LOGS[j]];
       const st = stackPoint(j);
@@ -735,9 +748,9 @@ export function planAfternoon(ctx, P, Wall) {
       const ex = R.east + jit(0x6c, 0.4, 'lx', j);
       s.walk([[ex, R.foot - 1.2, Z], [ex, R.foot, R.z(R.foot)]], { speed: SPEED.walk, pose: 'carry_shoulder_walk', props: ['log', null] });
       s.walk(rampUp(P, ex), { speed: SPEED.ramp, pose: 'carry_shoulder_walk', props: ['log', null] });
-      s.walkBy(tLay - 0.12, [[P.altar.wk.E, P.altar.wk.S, P.altar.ZT], [P.altar.greatFace[0], P.altar.greatFace[1] + (j ? 1.2 : -1.2), P.altar.ZT]], { pose: 'carry_shoulder_walk', props: ['log', null] });
-      s.once('toss', { phase: [0, 0.5], heading: 270, props: ['log', null] });
-      s.once('toss', { phase: [0.5, 1], heading: 270 });
+      s.walkBy(logs.lay[j] - 0.02 - LET_GO * clipMin('toss'), [[P.altar.wk.E, P.altar.wk.S, P.altar.ZT], [P.altar.wk.E, P.altar.greatFace[1] - 0.4, P.altar.ZT], boardAt(P.altar, j)], { pose: 'carry_shoulder_walk', props: ['log', null] });
+      layBoard(s, ['log', null], PM_H[j]);
+      s.once('toss', { phase: [LET_GO, 1], heading: PM_H[j] });
       s.walk([[P.altar.wk.E, P.altar.wk.N, P.altar.ZT], [P.altar.wk.W, P.altar.wk.N, P.altar.ZT], [P.altar.wk.W, P.altar.wk.S, P.altar.ZT], [R.west, P.altar.wk.S, P.altar.ZT]], { speed: SPEED.walk });
       s.walk(rampDown(P, R.west), { speed: 1.05 });
       s.walk(back, { speed: SPEED.walk });
@@ -754,9 +767,9 @@ export function planAfternoon(ctx, P, Wall) {
   return { A, up, logs, order };
 }
 
-/** the stack boards the two afternoon log bearers take (terumat-hadeshen's spots 14, 15) — same arithmetic as there ⚙ */
+/** the two piles of gizrin by the ramp, north of the wood (terumat-hadeshen): the afternoon's two men take one from each ⚙ */
 export function stackPoint(j) {
-  return [230.9, 276.7 + j * 2.15, 16];
+  return [230.9, 286.6 + j * 2.15, 16];
 }
 
 /** the vessels brought out of Lishkat HaKelim (Tamid 3:4: ninety-three of silver and gold) — what is shown of them: per
