@@ -28,7 +28,7 @@ export default [
     title: { en: 'The lamb', he: 'הכבש' },
     text: { en: 'Lambs wait in a chamber here and are looked over for four days before their turn. This one drinks from a cup of gold, and by torchlight they check once more that it has no blemish.', he: 'הכבשים מחכים בלשכה כאן ונבדקים ארבעה ימים לפני שחיטתם. את הכבש הזה משקים בכוס של זהב, ולאור האבוקות בודקים שוב שאין בו מום.' },
     sources: ['Tamid 3:3–4', 'Arachin 2:5', 'Pesachim 96a'] },
-  { event: 'great-gate', t: 'sunrise-4.6', stay: 34, act: 'door:heichal.gate.great',   // (the inner pair moves at sunrise-4.5, the outer after it)
+  { event: 'great-gate', t: 'sunrise-3.68', stay: 40, act: 'door:heichal.gate.great',   // (the inner pair, unseen, moves from sunrise-4.5; the outer, leaf by leaf, from -3.56 to -3.09)
     at: [184, 331, 22], look: [160, 330.5, 29],
     title: { en: 'The great doors open', he: 'השער הגדול נפתח' },
     text: { en: 'A priest draws the bolts and opens the tall doors of the Sanctuary. Until that sound is heard, the offering does not begin. The Mishnah says it was heard in Jericho.', he: 'כהן מסיר את הנגר ופותח את דלתות ההיכל הגבוהות. עד שלא נשמע הקול הזה לא מתחילים בקרבן. במשנה נאמר שקולו נשמע ביריחו.' },

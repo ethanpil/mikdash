@@ -275,7 +275,8 @@ function plan(ctx, sim, state) {
       else if (K) d.leaves = pair(2, at(K.open, 0, d.tOpen, true), at(K.shut, 0, d.tClose, true));
       if (d.leaves) d.tShutCue = d.leaves.shutEnd; d.keyOpen = `open:${d.id}:${Math.round(d.tOpen * 10)}`; d.keyShut = `shut:${d.id}:${Math.round(d.tClose * 10)}`; continue;
     }
-    if (d.kind === 'great') { d.tOpen = great; d.tClose = wrap(c0 + CLOSE_AT.great * cLen); d.tShutCue = wrap(d.tClose + 2 * SWING.great); if (HS) { d.leaves = pair(4, { ...P.greatIn, k: 0 }, { ...P.greatOut, k: 0 }); d.tShutCue = d.leaves.shutEnd; } }
+    // (its great sound is the outer pair's, the one that is seen from the court: its first leaf's first movement)
+    if (d.kind === 'great') { d.tOpen = d.tHeard = great; d.tClose = wrap(c0 + CLOSE_AT.great * cLen); d.tShutCue = wrap(d.tClose + 2 * SWING.great); if (HS) { d.leaves = pair(4, { ...P.greatIn, k: 0 }, { ...P.greatOut, k: 0 }); d.tShutCue = d.leaves.shutEnd; for (let u = 0; u < 4; u += 0.01) if (d.leaves.amount(0, wrap(great + u)) > 1e-3) { d.tHeard = wrap(great + u); break; } } }
     else if (d.kind === 'wicket') { d.tOpen = P.wicket; d.tClose = wrap(c0 + CLOSE_AT.great * cLen + 2 * SWING.great + 0.2); d.tKeysCue = wrap(d.tOpen - 0.15); if (HS) { d.leaves = pair(1, { ...P.wicketIn, k: 5 }, { ...P.greatOut, k: 5 }); d.tOpen = d.leaves.first; d.tKeysCue = wrap(tArrive + 0.02); } }
     else if (d.kind === 'ta') { d.tOpen = P.wicket; d.tClose = wrap(c0); d.tShutCue = NaN; if (HS) d.leaves = pair(1, { ...P.wicketIn, k: 4 }, { ...P.greatOut, k: 4 }); }
     else {
@@ -478,8 +479,8 @@ function doorCues(ctx, state, sim, d) {
     for (const [a, b] of state.plan.shuts) for (const x of [wrap(a + SWING.court), b]) if (crossed(state, x)) cueAt(state, `group:${d.id}:${Math.round(x * 10)}`, x, () => sim.sound('gate-boom', pos));
   }
   if (d.kind === 'great') {
-    if (crossed(state, d.tOpen)) {
-      cueAt(state, d.keyOpen, d.tOpen, () => {
+    if (crossed(state, d.tHeard)) {
+      cueAt(state, d.keyOpen, d.tHeard, () => {
         sim.sound('great-gate-open', pos);
         if (near(ctx, d.centre, CAPTION_RANGE)) sim.caption({ en: 'The great gate of the Heichal is opened from within: the slaughterer waits for its sound, heard as far as Yericho (Tamid 3:7–8)', he: 'קוֹל שַׁעַר הַגָּדוֹל שֶׁנִּפְתָּח' }, { id: 'great-gate-open', duration: 7 });
       });
