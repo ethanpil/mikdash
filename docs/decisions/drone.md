@@ -79,3 +79,6 @@ hint that raised the number (`side: 'left'` there) cut off the men's heads.
 stepped by hand and measures, from the figures as they are (not as planned): the share of the time in which the head and a
 hand are in the free part of the picture with nothing before them, frames inside something solid, the least distance to
 walls and people, the greatest speed and turn. Look at the sheets too: numbers do not see a dull picture.
+
+`node src/tours/dev/droneui.mjs` tries the button, the look round and "Go on"; `node src/tours/dev/dronewalk.mjs` walks to a stop
+found by its action and to one on another kind of day, with the drone off and on.
