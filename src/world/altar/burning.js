@@ -127,6 +127,7 @@ export function createBurning(A) {
   function room(d, n) {
     if (n <= d.cap) return;
     d.cap = Math.max(4, n + 2);
+    const was = d.mesh && { m: d.mesh.instanceMatrix.array, s: d.state.array, b: d.more.array };
     if (d.mesh) { root.remove(d.mesh); d.mesh.dispose(); }
     d.state = new InstancedBufferAttribute(new Float32Array(d.cap * 4), 4).setUsage(DynamicDrawUsage);
     d.more = new InstancedBufferAttribute(new Float32Array(d.cap * 2), 2).setUsage(DynamicDrawUsage);
@@ -137,6 +138,8 @@ export function createBurning(A) {
     d.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     d.mesh.frustumCulled = false;
     d.mesh.castShadow = d.mesh.receiveShadow = true;
+    // (it grows in the middle of a frame's writing: what is written stays)
+    if (was) { d.mesh.instanceMatrix.array.set(was.m); d.state.array.set(was.s); d.more.array.set(was.b); }
     root.add(d.mesh);
   }
   /** the part's matrix: plan pose → world (the plan's X, Y, Z are the world's x, −z, y) */

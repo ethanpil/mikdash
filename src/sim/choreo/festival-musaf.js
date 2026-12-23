@@ -3,4 +3,4 @@
 // are made on the first date that has a festival's musaf: an ordinary day carries none.
 import musaf from './g7/festival.js';
 
-export default { id: 'festival-musaf', ...musaf };
+export default { id: 'festival-musaf', lays: true, ...musaf };

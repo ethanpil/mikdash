@@ -41,6 +41,7 @@ const TEXT = {
 
 export default {
   id: 'rosh-chodesh-musaf',
+  lays: true,       // (runtime.js layQuietly)
   describe: inspectHooks.describe,
   locate: inspectHooks.locate,
   lead: 9,          // the animals come up the flight of Sha'ar HaKorban ~8½ minutes before the window
