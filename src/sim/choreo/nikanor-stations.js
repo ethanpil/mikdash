@@ -28,7 +28,6 @@ import { visit, fitAt, release } from './g4/mount.js';
 import { g4Book, planBefore } from './g4/book.js';
 import { geoOf, scriptMetzora, placeSet, bookSet, SetCast, g5PlanOf, setsSource } from './g4/sets.js';
 import { restOf, standFor } from '../lib/hands.js';
-import { onHeap, heapOf } from './g4/hides.js';
 import { METZORA_T, VESSEL_START, PINCHAS, TO_RING, vesselKohen, vesselAt, FLASK, TOUCH, ASHAM, AT_RING, TAKE } from './g4/metzora.js';
 import { flayStand, FLAY } from './g2/carcass.js';
 import { clipMin } from './g2/lib.js';
@@ -409,12 +408,10 @@ function metzora(state, P, seed, sim, ctx) {
   KD.stand(0.3, 180);
   KD.done();
   const item = (name, a, b, X, Y, Z, h) => ({ name, show: [a, b], at: [X, Y, Z], h }), H6 = L6.hook, A6 = (u) => aT0 + u, D6 = (u) => at(kd0) + u, HH = 225;
-  // (on the hides that have come to that table before it: g4/hides.js)
-  const P5 = g5PlanOf(ctx, sim), brought = P5?.ok ? P5.insts.flatMap((i) => i.tracks || []) : [];
-  const lies = onHeap(G.S.parSpot[1][0], heapOf(brought, G.S.parSpot[1][0], D6(dLaid)));
+  M.hide = { segs: [{ pose: 'lift_5_2', prop: 'hide', X: G.S.parSpot[1][0], t1: D6(dLaid) }] };        // (it lies on the table there: chambers-daily's parvah, g4/hides.js)
   M.items = [item('lamb_hung', A6(aHang), A6(aOpen), ...H6, HH), item('carcass_flaying', A6(aOpen), A6(aBare), ...H6, HH), item('carcass_hung', A6(aBare), A6(aTake), ...H6, HH),
     item('knife', D6(dKnife), A6(aKnife), ...kLies.at, kLies.h), item('knife', A6(aKnife2), w1 + 20, ...kLies.at, kLies.h),
-    item('hide', A6(aBare), D6(dHide), ...hideAt, 80), item('hide', D6(dLaid), w1 + 20, ...lies.at, lies.h)];
+    item('hide', A6(aBare), D6(dHide), ...hideAt, 80)];
   // B: out of Pinchas' door with the mizrak; waits; follows to the ring; receives; the NE and SW corners; back for the
   // oil — the shared itinerary (g4/metzora.js), so private-offerings books the corners for exactly his minutes there
   const VK = vesselKohen(T), KB = VK.it;

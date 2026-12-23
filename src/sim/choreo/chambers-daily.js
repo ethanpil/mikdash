@@ -774,8 +774,8 @@ function parvah(state, P, seed, sim, ctx) {
   const G = geoOf(ctx);
   const inWay = graphPts(G, 'MOK_X', 'S_PAR', {});
   const outWay = graphPts(G, 'S_PAR', 'MOK_X', {});
-  const J = saltHides(P.bench, w0, w1), P5 = g5PlanOf(ctx, sim);
-  hidesBrought(P.bench, [...(P5?.ok ? P5.insts.flatMap((i) => i.tracks) : []), ...P.sets.flatMap((B) => B.tracks)].filter((tr) => tr.slot == null || tr.slot >= 0));
+  const J = saltHides(P.bench, w0, w1), P5 = g5PlanOf(ctx, sim), n4 = sim.planOf?.('nikanor-stations');
+  hidesBrought(P.bench, [...(n4?.M?.hide ? [n4.M.hide] : []), ...(n4?.sets || []).flatMap((B) => B.tracks), ...(P5?.ok ? P5.insts.flatMap((i) => i.tracks) : []), ...P.sets.flatMap((B) => B.tracks)].filter((tr) => tr.slot == null || tr.slot >= 0));
   const eps = [0, 1, 2].map((k) => {
     const make = (tIn) => {
       const it = new Itin(), first = k < 2 ? J.S[k].at : PARVAH.wait.at;

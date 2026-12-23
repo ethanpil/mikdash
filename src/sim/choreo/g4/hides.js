@@ -12,14 +12,12 @@ export const TABLES = [[123.6, 271.75], [136.9, 271.75]];
 const N = 14;                                // hides a man salts in the day ⚙
 
 const RECEIVE = [128.89, 131.61].map((x) => [x, 270.7]);
+/** where a hide lies that is laid down from x on k others, its bearer facing south (lift_5) */
+const onHeap = (x, k) => ({ at: [x, 271.75 - LIFT.z / A, TOP - 0.042 + (k * HIDE) / A], h: 180 + 6 * Math.sin(k * 2.3 + x) });
 /**
  * The hides as they are brought from the flaying (private-offerings, the nazirites' sets), each laid on those that came before it on
  * the two tables in the middle; they wait there their turn. tracks: the bearers' (g5/track.js)
  */
-/** where a hide lies that is laid down from x on k others, its bearer facing south (lift_5) */
-export const onHeap = (x, k) => ({ at: [x, 271.75 - LIFT.z / A, TOP - 0.042 + (k * HIDE) / A], h: 180 + 6 * Math.sin(k * 2.3 + x) });
-/** how many of them have been laid from x by the minute t */
-export const heapOf = (tracks, x, t) => tracks.reduce((n, tr) => n + tr.segs.filter((s) => s.pose === 'lift_5_2' && /^hide/.test(s.prop || '') && Math.abs(s.X - x) < 0.1 && s.t1 < t).length, 0);
 export function hidesBrought(bench, tracks) {
   const B = bench.place([130.25, 271, Z]), n = new Map(), come = [];
   for (const c of RECEIVE) B.lie('work_table', c[0], c[1], Z, 0, 0, 1439.99);          // (a window is shorter than a day: core.js within)
