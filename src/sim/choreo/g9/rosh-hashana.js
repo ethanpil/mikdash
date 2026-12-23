@@ -2,6 +2,8 @@
 // (sanhedrin.js seats it, from the beginning of rh-new-moon), and the shofar between two trumpets before the Nikanor gate.
 import { festivalModule, CourtCrowd } from '../festival/kit.js';
 import { Script, evalScript, walkPhaseFn } from '../g3/script.js';
+import { Script as Walk, runScripts } from '../g2/lib.js';
+import { places } from '../g3/places.js';
 import { SHOFAR_SET } from '../../../audio/timeline.js';
 
 // ------------------------------------------------------------------------------------------------ the new moon
@@ -43,8 +45,20 @@ const AT = [268.6, 330.5, 13.5];                 // the head of the fifteen step
 const MOUTH = [AT[0], AT[1], AT[2] + 3.2];
 // Each time one set, teki'ah teru'ah teki'ah: three of three (Rosh Hashana 4:9). Minutes into the event (FESTIVAL_ACTIONS
 // 'rh-shofar'); the figures blow for as long as the set is heard (audio/timeline.js), at the clock's own pace.
-const BLASTS = [0.7, 4, 7.5], RAISE = 0.03, END = SHOFAR_SET.at(-1), LONG = (END.t1 + 0.4) / 60, SHORT = (END.brass[1] + 0.4) / 60;
+const BLASTS = [0.7, 4, 7.5], RAISE = 0.03, END = SHOFAR_SET.at(-1), LONG = (END.t1 + 0.4) / 60, SHORT = (END.brass[1] + 0.4) / 60, END_AT = 9.4;
 const TEXT = { en: 'The shofar sounds long and the trumpets short, for the commandment of the day is the shofar (Rosh Hashana 3:3)', he: 'שׁוֹפָר מַאֲרִיךְ וַחֲצוֹצְרוֹת מְקַצְּרוֹת, שֶׁמִּצְוַת הַיּוֹם בַּשּׁוֹפָר' };
+
+/** the three: out of the court by the great gate to the head of the steps, the blasts, and in again */
+function blowers(P, e) {
+  const [W, ...out] = [P.doors.medichin, ...P.way.medichinOut.slice(0, 2), [203.4, 279.5, 16], [207.5, 275.4, 16], [231, 272, 16], [237.6, 298, 16], [239.5, 324, 16], [250, 330.5, 13.5]];
+  return [0, -1, 1].map((d) => {
+    const props = [d ? 'trumpet' : 'shofar_gold', null], at = [AT[0], AT[1] + d * 1.9, AT[2]], lane = (p) => [p[0], p[1] + d * 0.9, p[2]];
+    const S = Walk.from(e - 1.7 + 0.04 * (d + 1), W, 0, 'blower').walk([...out.slice(0, -1), lane(out.at(-1)), at], { speed: 1.0, props, zExact: false });
+    for (const b of BLASTS) S.until(e + b - RAISE, { pose: 'stand', heading: 90, props, sway: 3, seed: 4 + d }).until(e + b + (d ? SHORT : LONG), { pose: d ? 'blow_trumpet' : 'blow_shofar', heading: 90, props });
+    S.until(e + END_AT + 0.04 * (d + 1), { pose: 'stand', heading: 90, props });
+    return S.walk([lane(out.at(-1)), ...out.slice(0, -1).reverse(), W], { speed: 1.05, props, zExact: false }).hide(S.now() + 0.01);
+  });
+}
 
 export default festivalModule({
   importance: 3,
@@ -77,17 +91,15 @@ export default festivalModule({
     },
     'rh-shofar': {
       lead: 3, lag: 3,
-      init: ({ sim }) => ({
-        shofar: sim.pool({ name: 'rh-shofar', role: 'kohen', count: 1, seed: 0x9201, importance: 3 }),
-        trumpets: sim.pool({ name: 'rh-trumpets', role: 'kohen', count: 2, seed: 0x9210, importance: 3 }),
+      init: ({ ctx, sim }) => ({
+        P: places(ctx), out: {}, f: [],
+        three: sim.pool({ name: 'rh-shofar', role: 'kohen', count: 3, seed: 0x9201, importance: 3 }),   // the shofar, and a trumpet at either side
         people: [new CourtCrowd(sim, 'israelSouth', { count: 40, seed: 60 }), new CourtCrowd(sim, 'israelNorth', { count: 40, seed: 61 }), new CourtCrowd(sim, 'womenWest', { count: 60, seed: 62, roles: { israelite: 3, woman: 3, child: 1 } })],
       }),
-      update({ say }, m, S, ev) {
-        const k = BLASTS.findIndex((b) => m >= b - RAISE && m < b + LONG);
-        // in the last teki'ah the trumpets are let down while the shofar goes on
-        const horn = k >= 0, trumpet = k >= 0 && m < BLASTS[k] + SHORT;
-        S.shofar.slot(0).show(true).place(AT[0], AT[1], AT[2]).heading(90).prop('shofar_gold').pose(horn ? 'blow_shofar' : 'stand');
-        for (let i = 0; i < 2; i++) S.trumpets.slot(i).show(true).place(AT[0], AT[1] + (i ? 1.9 : -1.9), AT[2]).heading(90).prop('trumpet').pose(trumpet ? 'blow_trumpet' : 'stand');
+      plan: (k, ev, S) => blowers(S.P, ev.t0),
+      update({ ctx, t, say }, m, S, ev) {
+        // (in the last teki'ah the trumpets are let down while the shofar goes on)
+        runScripts(ctx, S.three, S.plan, t, S.out, S.f);
         for (const c of S.people) c.show('stand');
         BLASTS.forEach((b, i) => say(`rh-shofar-${i}`, ev.t0 + b, AT, i ? null : TEXT, { id: 'rh-shofar', dur: 10, range: 120, sound: ['shofar-set', MOUTH] }));
       },

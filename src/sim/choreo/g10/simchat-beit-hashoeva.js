@@ -9,7 +9,7 @@ import { landing } from '../../../people/contents.js';
 import { places } from '../g3/places.js';
 import { D_SET } from '../g3/plan.js';
 import { addSukkotPeople } from '../../../people/sukkot.js';
-import { LADDER, CLIMB, JUGGLE, FAN } from '../../../people/sukkot-clips.js';
+import { LADDER, CLIMB, JUGGLE, FAN, WICK } from '../../../people/sukkot-clips.js';
 import { maamadLulav } from './four-kinds.js';
 import { m2w, AMAH } from '../../../core/units.js';
 
@@ -74,6 +74,8 @@ function ladders(b) {
   }
 }
 
+/** the torch he takes out of its pot: metres before him and to his right, how far he bends, its foot's height in the pot (amot) */
+const TAKE = [0.34, 0.14, 0.25, 0.12];
 const LIT = 8, EACH = 6 / BOWLS.length;           // minutes into sbh-lighting (FESTIVAL_ACTIONS): one bowl after another
 const OIL_DOOR = [280, 306.2, Z0];                // the chamber of oils (Middot 2:5): the jars come from there
 /** the man with the burning torch by each lampstand, from whose flame the climbers light theirs ⚙ */
@@ -94,17 +96,20 @@ function planLighting(k, ev, S) {
     M.act(d, { pose: 'tip_jar', phase: [0, 1], heading: h, props: [landing('oil_jar:oil/0.9>0', LX + R * Math.cos(DIAG[q.k]), LY + R * Math.sin(DIAG[q.k]), RIM), null] });
     climb(M, q, false, 'climb_jar', ['oil_jar:none', null]);
     // the jar set down behind the ladder's foot, the unlit torch taken up there
-    const spot = out(1.6, 1.3), rd = clipMin('reach_down'), put = ahead(spot, h + 90, 0.42, 0.1, Z0), take = ahead(spot, h + 90, 0.42, 0.13, Z0);
-    M.walk([spot], { props: ['oil_jar:none', null], speed: 0.8 });
-    const t1 = M.now() + rd * 0.5;
-    M.act(rd * 0.5, { pose: 'reach_down', phase: [0, 0.5], heading: h + 90, props: ['oil_jar:none', null] }).act(rd * 0.5, { pose: 'reach_down', phase: [0.5, 1], props: null });
-    props.push({ name: 'oil_jar', show: [t1, S.until], keys: [{ t: t1, X: put[0], Y: put[1], Z: Z0, h }] });
+    const spot = out(1.6, 1.3), turned = h + 90, put = ahead(spot, turned, 0.42, 0, Z0), aside = h + 150, take = ahead(spot, aside, TAKE[0], TAKE[1], Z0);
+    M.walk([spot], { props: ['oil_jar:none', null], speed: 0.8 }).act(0.04, { pose: 'carry_shoulder', heading: turned, props: ['oil_jar:none', null], turn: 0.035 });
+    // (he lets it down from his shoulder between his two hands: it goes its own way, free, while he bends)
+    const t1 = M.now(), from = ahead(spot, turned, 0.12, 0.27, Z0 + 1.38 / K);
+    M.act(0.06, { pose: 'reach_down', phase: [0, 0.55], props: null }).act(0.035, { pose: 'reach_down', phase: [0.55, 1], props: null });
+    props.push({ name: 'oil_jar', show: [t1, S.until], keys: [{ t: t1, X: from[0], Y: from[1], Z: from[2], h: turned }, { t: t1, X: put[0], Y: put[1], Z: Z0, h: turned, lerp: true, dur: 0.052 }] });
     const lit = e + LIT + i * EACH, burn = lit - UP_MIN - 0.32, L = LIGHTER[q.lamp], side = q.k === 0 || q.k === 3 ? 0 : 180;
-    const by = ahead(L, side, 0.86, 0.36, Z0), go = burn - 0.06 - (Math.hypot(by[0] - spot[0], by[1] - spot[1]) * K) / 72;
-    M.until(go - rd, { pose: 'stand', heading: h, sway: 5, seed: i });
-    const t2 = M.now() + rd * 0.45;
-    M.act(rd * 0.45, { pose: 'reach_down', phase: [0, 0.45], heading: h + 90 }).act(rd * 0.55, { pose: 'reach_down', phase: [0.45, 1], props: ['torch_unlit', null] });
-    props.push({ name: 'torch_unlit', show: [e - 3, t2], keys: [{ t: e - 3, X: take[0], Y: take[1], Z: Z0, h: h + 40 }] });
+    const by = ahead(L, side, 0.86, 0.47, Z0), go = burn - 0.1 - (Math.hypot(by[0] - spot[0], by[1] - spot[1]) * K) / 72;
+    M.until(go - 0.1, { pose: 'stand', heading: h, sway: 5, seed: i }).act(0.05, { pose: 'stand', heading: aside, turn: 0.04 });
+    // the unlit torch stands in a pot beside him ⚙: his hand closes on its middle, and he draws it out
+    M.act(0.03, { pose: 'reach_down', phase: [0, TAKE[2]], heading: aside });
+    const t2 = M.now();
+    M.act(0.03, { pose: 'reach_down', phase: [TAKE[2], 0], heading: aside, props: ['torch_unlit', null] });
+    props.push({ name: 'clay_pot', show: [e - 3, S.until], keys: [{ t: e - 3, X: take[0], Y: take[1], Z: Z0, h }] }, { name: 'torch_upright', show: [e - 3, t2], keys: [{ t: e - 3, X: take[0], Y: take[1], Z: Z0 + TAKE[3], h: h + 40 }] });
     M.walkBy(burn, [by], { pose: 'torch_walk', props: ['torch_unlit', null] });
     M.act(sec(2.6), { pose: 'kindle', heading: side + 180, props: ['torch_unlit', null] }).act(sec(1), { pose: 'kindle', props: ['torch', null] });
     M.walkBy(lit - UP_MIN - 0.03, [out(1.4), foot], { pose: 'torch_walk', props: ['torch', null] });
@@ -125,7 +130,24 @@ function planLighting(k, ev, S) {
   return { e, men, lighters, props };
 }
 /** three who sit by the heap of worn linen and roll wicks (Sukkah 5:3), near the oil chamber ⚙ */
-const WICKS = { heap: [296, 317.5], men: [[294.6, 318.6, 125], [297.6, 318.8, 222], [296.2, 315.4, 355]], light: [293.2, 316, 60] };
+const WICKS = { heap: [296, 317.5], light: [293.2, 316, 60], from: -1.4, each: 1.4, n: 6 };
+WICKS.men = [305, 42, 175].map((b) => { const a = MathUtils.degToRad(b); return [WICKS.heap[0] + 1.5 * Math.sin(a), WICKS.heap[1] + 1.5 * Math.cos(a), (b + 180) % 360]; });
+/** where his wicks lie: at his left */
+const wickHeap = ([x, y, h]) => ahead([x, y, Z0], h, 0.33, -0.34, Z0);
+/** he rolls a wick, lays it with the others and takes the next strip; when he has his six he sits and looks up at the lamps ⚙ */
+function rollWicks(k, S, e, t) {
+  const lay = clipMin('lay_wick');
+  WICKS.men.forEach(([x, y, h], i) => {
+    const u = t - e - WICKS.from - i * 0.4, c = Math.floor(u / WICKS.each), w = u - c * WICKS.each - (WICKS.each - lay), s = S.wicks.slot(i).show().place(x, y, Z0).heading(h), q = w / lay;
+    if (u < 0 || c < WICKS.n && w < 0) s.pose('twist_wick').prop('wick_strip');
+    else if (c >= WICKS.n) s.pose('sit_floor').prop(null);
+    else s.pose('lay_wick', q).prop(q < WICK.lay || (q > WICK.take && c < WICKS.n - 1) ? 'wick_strip' : null);
+  });
+}
+const wickItems = (e, until) => WICKS.men.flatMap((m, i) => Array.from({ length: WICKS.n }, (_, c) => {
+  const at = (j) => e + WICKS.from + i * 0.4 + (j + 1) * WICKS.each - clipMin('lay_wick') * (1 - WICK.lay), p = wickHeap(m);
+  return { name: `wicks_${c + 1}`, show: [at(c), c < WICKS.n - 1 ? at(c + 1) : until], keys: [{ t: at(c), X: p[0], Y: p[1], Z: Z0, h: m[2] + 90 }] };
+}));
 
 // ------------------------------------------------------------------------------------------------ the dance
 const MID = [322, 330.5], RAD = 3.5 / AMAH, P_MIN = 0.4, WALK = 16, HALF = Math.PI;       // a round of the figure: 24 s, half the ring in 16 s, then in their places
@@ -349,13 +371,15 @@ export default festivalModule({
         lighters: sim.pool({ name: 'sbh-lighters', role: 'kohen', count: LIGHTER.length, seed: 0x9460, importance: 3, scale: 1, avnet: false }),
         wicks: sim.pool({ name: 'sbh-wicks', role: 'kohen', count: 4, seed: 0x9470, importance: 3, avnet: false }),
       }),
-      plan(k, ev, S) { S.until = ev.t1; const T = planLighting(k, ev, S); S.props.setPlan([...T.props, { name: 'worn_linen', show: [ev.t0 - 3, ev.t1], keys: [{ t: ev.t0 - 3, X: WICKS.heap[0], Y: WICKS.heap[1], Z: Z0, h: 20 }] }]); return T; },
+      plan(k, ev, S) { S.until = ev.t1; const T = planLighting(k, ev, S); S.props.setPlan([...T.props, ...wickItems(ev.t0, ev.t1), { name: 'worn_linen', show: [ev.t0 - 3, ev.t1], keys: [{ t: ev.t0 - 3, X: WICKS.heap[0], Y: WICKS.heap[1], Z: Z0, h: 20 }] }]); return T; },
       update(k, m, S, ev) {
         const { ctx, sim, t, say } = k, T = S.plan;
         BOWLS.forEach((q, i) => sim.fireWant(q.id, m >= LIT + i * EACH ? 1 : 0));
-        runScripts(ctx, S.climbers, T.men, t, S.out, S.f[0]); runScripts(ctx, S.lighters, T.lighters, t, S.out, S.f[1]);
+        runScripts(ctx, S.climbers, T.men, t, S.out, S.f[0]);
+        for (let i = 0; i < BOWLS.length; i++) { const a = S.climbers.slot(i).actor; if (a) a.aloft = a.object3D.position.y > (Z0 + 0.3) * AMAH; }   // (no shadow hangs in the air under him)
+        runScripts(ctx, S.lighters, T.lighters, t, S.out, S.f[1]);
         S.props.update(t);
-        WICKS.men.forEach(([x, y, h], i) => S.wicks.slot(i).show().place(x, y, Z0).heading(h).pose('twist_wick').prop('wick_strip'));
+        rollWicks(k, S, ev.t0, t);
         S.wicks.slot(3).show().place(...WICKS.light.slice(0, 2), Z0).heading(WICKS.light[2]).pose('torch').prop('torch');   // they work by his light ⚙
         people(k.own, false); band(k, k.own, ev, false);
         say('sbh-jars', ev.t0 + 0.2, [318, 330, 8], TEXT.jars, { id: 'sbh-jars', dur: 10, range: 90 });

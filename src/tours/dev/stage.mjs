@@ -93,7 +93,8 @@ export function sight(X, E, f, others = X.figures(), wall = null) {
   const b = X.body(f), top = project(E, b.head.clone().setY(b.head.y + 0.1)), foot = project(E, b.feet), c = project(E, b.chest);
   if (c.z < 0.3) return { seen: false, share: 0, side: 180, dist: c.z, hands: 0, why: 'behind the eye' };
   const dx = E.eye.x - f.x, dz = E.eye.z - f.z, to = Math.atan2(dx, -dz) / RAD, side = Math.abs(((to - f.h + 540) % 360) - 180);
-  const near = others.filter((o) => o.slot !== f.slot && Math.hypot(o.x - E.eye.x, o.z - E.eye.z) < Math.hypot(dx, dz) + 0.6);
+  const near = others.filter((o) => o.slot !== f.slot && Math.hypot(o.x - E.eye.x, o.z - E.eye.z) < Math.hypot(dx, dz) + 0.6
+    && !(o.pose === 'bound' && Math.hypot(o.x - f.x, o.z - f.z) < 0.9));      // (what he has on his arms is what is to be seen)
   const hid = (q) => {
     for (const o of near) { const h = o.animal ? (/bull|ox|cow/.test(o.role) ? 1.4 : 0.8) : 1.78 * o.scale; if (gap(E.eye, q, o, o.y, o.y + h) < (o.animal ? 0.4 : 0.24)) return `${o.owner}/${o.pool}#${o.i}`; }
     return wall && wall(E.eye, q) ? 'a wall' : null;

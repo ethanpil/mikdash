@@ -230,6 +230,7 @@ export class Itin {
     const from = this.end && opts.ease > 0 ? [this.end.X, this.end.Y, this.end.Z] : null;
     const leg = { kind: STAND, t0: this.T, t1: this.T + min, X: at[0], Y: at[1], Z: at[2], h: heading, hIn: NaN, hOut: NaN, from, ease: opts.ease || 0,
       pose: opts.pose || 'stand', phase: opts.phase ?? null, prop: opts.prop ?? null, hand: opts.hand || 'right', props2: opts.left ?? null,
+      table: opts.table,                            // what he takes up or puts down here is at a table's height (true) or on the floor (false)
       turn: opts.turn !== false, m0: this.m };
     this.legs.push(leg);
     this.T += min;

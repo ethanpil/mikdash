@@ -15,6 +15,7 @@
 //   take_handful the handful of the omer (Menachot 11a) from above its vessel's rim; the vessel on the left palm
 //   lay_handful the handful let go over the vessel another holds (contents.js RELEASE.lay_handful)
 //   tip_basket  a basket held by its rims, emptied forward (contents.js RELEASE.tip_basket)
+//   light_low   a torch's head put to what lies on the floor (the fire under the pipe)
 //   sift, beat, grind, turn_pipe, spread_grain   kneeling at work on the omer's barley (Menachot 10:4)
 //   reap        stooped, a handful of stalks in the left hand, the sickle in the right drawn through it
 import { Vector3 } from 'three';
@@ -222,6 +223,15 @@ export function festivalClips({ stance, armHang, fist, openHand, walkBody, breat
         P.rot('chest', -10, -5 * cos(a), 0);
         fist(P, r, 'r', V(x * k, (MILL.y + 0.045) * k, z * k), UP, V(-0.6, 0, -1), { elbow: [0.8, -0.5, 0.4] });
         fist(P, r, 'l', V(x * k, (MILL.y + 0.1) * k, z * k), UP, V(0.6, 0, -1), { elbow: [0.8, -0.5, 0.4] });
+      },
+    },
+    light_low: { // he bends, and holds the torch's head into what is laid on the floor before him
+      frames: 48, loop: false, rate: 1 / 5, grip: 'fist', hand: 'r',
+      fn(P, r, ph) {
+        const d = r.dims, k = d.H / 1.67, dn = smooth(0, 0.34, ph) * (1 - smooth(0.7, 1, ph)), w = sin(ph * TAU * 3) * dn;
+        stance(P, r, { dy: -0.3 * k * dn, pz: 0.18 * k * dn, pp: -32 * dn, lean: -24 * dn, chest: -8 * dn, neck: 20 * dn, head: -14 * dn, rz: -0.06 * k * dn, lz: 0.07 * k * dn });
+        armHang(P, 'l', { elbow: 20 });
+        fist(P, r, 'r', V(0.24 * k, d.H * 0.66, -0.2 * k).lerp(V((0.12 + 0.015 * w) * k, 0.46 * k, -0.44 * k), dn), V(0.1, 1, -0.1).lerp(V(-0.12, -0.62, -0.8), dn).normalize(), V(-1, 0.1, -0.25), { elbow: [0.7, -0.8, 0.3] });
       },
     },
     turn_pipe: {

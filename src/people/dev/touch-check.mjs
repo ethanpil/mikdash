@@ -95,7 +95,7 @@ const { ANIMALS, ARCHETYPES } = await S.load('/src/people/roles.js');
 const { buildHumanGeometry } = await S.load('/src/people/human.js');
 const { clothCage, clothSkin } = await S.load('/src/people/cloth.js');
 const { MAX_BONES } = await S.load('/src/people/rig.js');
-const { SERVICE_CLIPS, SERVICE_RIGS, SERVICE_ANY } = await S.load('/src/people/clips.js');
+const { SERVICE_CLIPS, SERVICE_RIGS, SERVICE_ANY, SERVICE_ALSO } = await S.load('/src/people/clips.js');
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), A = S.AMAH, C = S.ctx;
 
 // ---- the built world: one tree of all that stands still, one for each mesh that moves
@@ -357,7 +357,7 @@ for (let t = T0; t < T1; t += STEP) {
     if (!f.animal && !done.has(`no ${f.arch} ${f.a.pose}`)) {
       done.add(`no ${f.arch} ${f.a.pose}`); const rig = ARCHETYPES[f.arch].rig;
       if (f.clip === 'stand' && !/^stand/.test(f.a.pose || 'stand')) flag('missing', `${f.a.pose} (${f.owner})`, now, f, 0, 'no such pose');
-      else if (!SERVICE_RIGS.has(rig) && SERVICE_CLIPS[f.clip] && !SERVICE_ANY.has(f.clip)) flag('missing', `${f.a.pose} (${f.owner})`, now, f, 0, `not baked for a ${rig}`);
+      else if (!SERVICE_RIGS.has(rig) && SERVICE_CLIPS[f.clip] && !SERVICE_ANY.has(f.clip) && !SERVICE_ALSO[rig]?.has(f.clip)) flag('missing', `${f.a.pose} (${f.owner})`, now, f, 0, `not baked for a ${rig}`);
     }
     samples++;
     if (f.animal || (only && !`${f.owner}|${f.pool}`.includes(only)) || (clipRe && !clipRe.test(f.clip))) continue;

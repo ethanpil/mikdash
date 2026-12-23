@@ -159,7 +159,7 @@ function plannedKeys(t0, len) {
   const inWin = (x) => Number.isFinite(x) && (((x - t0) + 1440) % 1440) > 0 && (((x - t0) + 1440) % 1440) <= len;
   const cp = cd.state.plan;
   for (const g of cp.greets) if (inWin(g.at + 0.06)) keys.push(`courts-daily|${g.key}`);
-  if (cp.keyBreak && inWin(cp.breakAt)) keys.push(`courts-daily|${cp.keyBreak}`);
+  for (const b of cp.breaks || []) if (inWin(b.t)) keys.push(`courts-daily|break:${Math.round(b.t * 10)}`);
   const np = ns.state.plan;
   for (const c of np.cueKeys) if (inWin(c.at)) keys.push(`nikanor-stations|${c.key}`);
   for (const h of np.handovers) if (inWin(h.t + 0.1)) keys.push(`nikanor-stations|${h.key}`);
@@ -322,7 +322,7 @@ out.cost = cost;
   // the scouring: the pot broken, its sherds where it fell
   ctx.time.setDate('2026-11-02'); await frames(3);
   const CP = cd.state.plan;
-  if (CP.sherds) { await go(CP.sherds.t0 + 0.2); ok('sherds of the broken pot', cd.state.sherdsOn); }
+  if (CP.breaks) { await go(CP.breaks[0].t + 0.2); ok('sherds of the broken pot', cd.state.pots.items.some((it) => it.name === 'clay_pot_broken' && it.slot.vis)); }
   // coins into the shofarot (a weekday)
   let coins = false;
   for (let t = ctx.time.parse('sunrise+60'); t < ctx.time.parse('d10') && !coins; t += 1) {

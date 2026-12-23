@@ -1404,7 +1404,7 @@ export const SERVICE_CLIPS = {
 //               and the bowls; receiving and carrying are the right hand's: Zevachim 2:1, Rambam Bi'at HaMikdash 5:18)
 //   hold_jug    a jug by its handle, upright, before the hip
 //   hold_pan    a coal-pan by its handle, level, its pan ahead of him
-//   hold_tool   keys, a cage by its ring: a quiet fist at the side
+//   hold_tool   keys: a quiet fist at the side
 //   hold_blade  a knife or razor low before the hip, its point ahead and down
 //   hold_up     a trumpet (its bell down along the thigh), a pipe, a taper, a cloth: the fist before the waist, thumb up
 //   hold_over   a fork or shovel over the shoulder, its head up behind him
@@ -1494,6 +1494,8 @@ function cupArms(P, r, c, part = 0, tilt = 0.3) {
     openHand(P, s, V(c.x + sg * (0.044 + part) * k, c.y, c.z + 0.075 * k), V(sg, tilt, -0.12), V(-0.12 * sg, 0.12, -1), { curl: 26, icurl: 20, thumb: 18, elbow: [0.5, -1, 0.35] });
   }
 }
+/** drop_coins: the moment the coins leave the hand */
+export const COINS_FALL = 0.48;
 const CUP = (r) => { const k = r.dims.H / 1.67; return V(0, r.dims.H * 0.6, -0.33 * k); };
 Object.assign(SERVICE_CLIPS, {
   // the handful of a meal-offering put into the vessel another holds before him (Zevachim 6:1): his right hand, closed on
@@ -1560,8 +1562,11 @@ Object.assign(SERVICE_CLIPS, {
 // '_small': a knife, a cup, a torch, a folded hide: held near its underside, so the hand goes down to the slab with it;
 // '_brand': a torch, its burning end put to the floor before him;
 // '_body': a whole carcass, 0.19 m thick under the hands; '_cage': by the ring on its top, 0.2 m over its floor; '_pan': a pan by its handle, the hand over it; '_kaf': the ladle, whose handle rises 19° from the level
-for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36, -32, -20, 0.2, -0.4], ['reach_table', 0.86, -0.04, -12, -16, -8, 0.05, -0.55], ['reach_low', 0.395, -0.32, -26, -26, -14, 0.12, -0.55]]) {
-  for (const sfx of name === 'reach_low' ? ['', '_pan', '_kaf', '_cage', '_body'] : ['', '_pan', '_kaf', '_cage', '_body', '_small', '_brand']) {
+for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36, -32, -20, 0.2, -0.4], ['reach_table', 0.86, -0.04, -12, -16, -8, 0.05, -0.55], ['reach_low', 0.395, -0.32, -26, -26, -14, 0.12, -0.55],
+  // (what hangs below his hand: so many cm higher, so that it is its underside that comes to the floor; props.js `poses`)
+  ['reach_pot', 0.555, -0.16, -24, -24, -13, 0.1, -0.62],                 // … into the cauldron on the hearth
+  ['reach_down_6', 0.17, -0.49, -36, -32, -20, 0.2, -0.4], ['reach_down_10', 0.215, -0.47, -36, -31, -18, 0.2, -0.4], ['reach_down_20', 0.31, -0.42, -34, -28, -16, 0.18, -0.42]]) {
+  for (const sfx of /\d$|pot/.test(name) ? [''] : name === 'reach_low' ? ['', '_pan', '_kaf', '_cage', '_body'] : ['', '_pan', '_kaf', '_cage', '_body', '_small', '_brand']) {
     SERVICE_CLIPS[name + sfx] = {
       frames: 32, loop: false, rate: 1 / 4, grip: 'fist', hand: 'r',
       fn(P, r, ph) {
@@ -1916,6 +1921,8 @@ Object.assign(HUMAN_CLIPS, SERVICE_CLIPS);
 //   eat         a piece raised to the mouth and bitten, lowered, chewed (the showbread eaten standing in the court,
 //               Rambam MK 10:3; Sukkah 5:8): rest 0–0.1, up by 0.3, at the mouth 0.3–0.46 (the bite pulls away at
 //               ≈ 0.42), down by 0.64, chewing to 1. Right hand, grip 'palm' (bread_piece), the left arm at rest
+//   eat_bowl    the same out of a bowl by its rim in the left hand (bowl_piece, bowl_piece_walk: held so)
+//   scour       on his knees: a pot in the basin before him (its mouth 0.46 m ahead, 0.2 m up) held by its rim, the cloth round within it
 //   knead       kneading dough in a trough or on a table whose working surface is KNEAD.surface high, KNEAD.reach
 //               ahead: the heels of both hands push the dough forward and down (0–0.45), fold it back (0.45–0.75),
 //               press (0.75–1) — the meal offerings and the showbread (Menachot 5:1–2; Beit Garmu, Yoma 38a)
@@ -2002,8 +2009,8 @@ function stackArms(P, r, lift = 0) {
   }
 }
 
-export const PEOPLE4_CLIPS = {
-  eat: {
+/** eat; eat_bowl: the same out of a bowl held in the left hand, each piece taken up from it */
+const eating = (bowl) => ({
     frames: 32, loop: true, rate: 0.2, grip: 'fist', hand: 'r',
     fn(P, r, ph) {
       const d = r.dims, k = d.H / 1.67, hs = d.headS;
@@ -2013,7 +2020,7 @@ export const PEOPLE4_CLIPS = {
       const chew = ph > 0.44 ? Math.max(0, sin((ph - 0.44) * TAU * 6)) * (1 - smooth(0.92, 1, ph)) : 0;
       stance(P, r, { lean: -1.5 * up, neck: 3 * up, head: -6 * up + 1.6 * chew - 2.5 * bite, hy: 2.5 * sin(ph * TAU) * (1 - up), hr: -2 * up });
       breathe(P, ph);
-      armHang(P, 'l', { flex: 6, elbow: 14 });
+      if (bowl) HOLD_ARMS.hold_bowl(P, r, 'l', -1, 0.6 * sin(ph * TAU)); else armHang(P, 'l', { flex: 6, elbow: 14 });
       // the lips' front (head bone frame) after the stance
       const M = headPt(P, 0.004 * hs, 0.012 * hs, -0.112 * hs);
       // the piece held between the thumb and the curled fingers, its broken edge out of the top of the fist (the fist's
@@ -2021,9 +2028,56 @@ export const PEOPLE4_CLIPS = {
       // the lips, the knuckles forward, the edge between the lips; the bite pulls it a little down and away
       const t0 = V(0.05, 1, -0.1).normalize(), f0 = V(-0.35, 0, -1).normalize();
       const t1 = V(-0.12, 0.72, 0.68).normalize(), f1 = V(-0.4, 0.25, -0.85).normalize();
-      const c0 = V(0.11 * k, d.H * 0.575, -0.23 * k);
+      const c0 = bowl ? V(-0.045 * k, d.H * 0.605 + 0.055 * k, -0.27 * k) : V(0.11 * k, d.H * 0.575, -0.23 * k);
       const c1 = M.clone().addScaledVector(t1, -EAT.reach * k).add(V(0.006, -0.008 * bite, -0.012 - 0.018 * bite));
       openFist(P, r, c0.lerp(c1, up), t0.lerp(t1, up).normalize(), f0.lerp(f1, up).normalize());
+    },
+});
+// the bowl in his left hand and the piece he eats with it in his right, standing and walking (eat_bowl's own rest)
+function bowlAndPiece(P, r, w) {
+  const d = r.dims, k = d.H / 1.67;
+  HOLD_ARMS.hold_bowl(P, r, 'l', -1, w);
+  openFist(P, r, V(-0.045 * k, d.H * 0.605 + 0.055 * k + 0.003 * w, -0.27 * k), V(0.05, 1, -0.1).normalize(), V(-0.35, 0, -1).normalize());
+}
+export const PEOPLE4_CLIPS = {
+  bowl_piece: {
+    frames: 48, loop: true, rate: 0.0625, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const w = sin(ph * TAU * 2), g = glance(ph, 0.35, 11);
+      stance(P, r, { px: 0.008 * w, pr: -1 * w, sr: 0.7 * w, cr: 0.4 * w, hy: 2 * sin(ph * TAU * 2 + 1.3) + g, ny: 0.45 * g, hr: 0.8 * w, head: -3 });
+      bowlAndPiece(P, r, w); breathe(P, ph * 4);
+    },
+  },
+  bowl_piece_walk: { frames: 32, loop: true, stride: 'stride', grip: 'fist', hand: 'r', fn(P, r, ph) { walkBody(P, r, ph); bowlAndPiece(P, r, cos(2 * TAU * (ph - 0.3))); } },
+  eat: eating(false),
+  eat_bowl: eating(true),
+  drop_coins: { // into the narrow mouth of a chest (a shofar) before him: the fist over it, and it opens at COINS_FALL
+    frames: 40, loop: false, rate: 1 / 5, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, up = smooth(0, 0.34, ph) * (1 - smooth(0.7, 1, ph)), open = smooth(COINS_FALL - 0.04, COINS_FALL + 0.08, ph) * (1 - smooth(0.74, 0.95, ph));
+      stance(P, r, { lean: -3 - 5 * up, chest: -3 * up, neck: -4, head: -8 - 10 * up });
+      fist(P, r, 'r', V(0.15 * k, 0.99 * k, -0.24 * k).lerp(V(0.02 * k, 1.21, -0.375), up), V(-1, 0, -0.1), V(0, -0.35 - 0.65 * up, -1 + 0.8 * up), { curl: 84 - 50 * open, icurl: 80 - 52 * open, thumb: 44 - 26 * open, elbow: [0.8, -0.8, 0.3] });
+      armHang(P, 'l');
+    },
+  },
+  stir_pot: { // the flesh-fork going round in the cauldron on the hearth before him
+    frames: 24, loop: true, rate: 0.4, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, w = ph * TAU, c = cos(w), s = sin(w), at = V((0.1 + 0.035 * c) * k, (1.08 + 0.008 * s) * k, (-0.36 + 0.03 * s) * k), tip = V(0.06 * c, 0.47, -0.65 + 0.055 * s);
+      stance(P, r, { lean: -7, chest: -4, neck: -4, head: -20, cy: 2 * c });
+      fist(P, r, 'r', at.clone(), at.sub(tip).normalize(), V(-1, -0.1, 0.1), { elbow: [0.7, -0.8, 0.4] });
+      armHang(P, 'l', { flex: 10, elbow: 26 }); breathe(P, ph);
+    },
+  },
+  scour: {
+    frames: 24, loop: true, rate: 0.9, grip: 'palm', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, w = ph * TAU, c = cos(w), s = sin(w);
+      keyKneel(P, r);
+      P.rot('pelvis', -24, 0, 0); P.rot('spine', -21, -3 + 2 * c, 0); P.rot('chest', -16 + 1.5 * s, -4 + 3 * c, 0); P.rot('neck', 4, 0, 0); P.rot('head', -10, 4, 0);
+      for (const [q, sg] of [['l', -1], ['r', 1]]) { P.rot(`thigh_${q}`, 22, 0, 4 * sg); P.rot(`shin_${q}`, -90, 0, 0); P.rot(`foot_${q}`, -70, 0, 0); }
+      openHand(P, 'r', V((0.03 + 0.035 * c) * k, 0.2 * k, (-0.43 + 0.035 * s) * k), V(-0.9, 0.2, -0.3), V(-0.1, -0.92, -0.38), { curl: 30, icurl: 26, thumb: 24, elbow: [0.9, 0.3, 0.4] });
+      openHand(P, 'l', V(-0.12 * k, 0.235 * k, -0.4 * k), V(0.55, 0.2, -0.8), V(0.55, -0.75, -0.35), { curl: 46, icurl: 40, thumb: 30, elbow: [0.9, 0.2, 0.4] });
     },
   },
   knead: {
@@ -2359,6 +2413,8 @@ export const SHOVEL_GO = [1.5, -0.18, 1.33];
 export const LOAD_AT = 0.54;
 
 export const SERVICE_ANY = new Set(['sit_floor', 'warm', 'eat', 'reach_down', 'reach_table', 'give', 'change_hands']);
+// … and for one rig besides: the women's coins at the chests, the cages of birds the mothers bring
+export const SERVICE_ALSO = { woman: new Set(['hold_palm', 'hold_palm_walk', 'drop_coins', 'reach_down_10', 'change_hands']) };
 export { handQ, fist };
 /** what festival-clips.js builds its poses from */
 export const CLIP_KIT = { stance, armHang, fist, openHand, walkBody, breathe, glance, keyKneel, palmUp, feetCycle, keySitFloor };

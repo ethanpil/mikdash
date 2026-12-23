@@ -31,6 +31,7 @@ export const CONTENTS = {
   salt: { h: 0.25, color: '#efede6', rough: 0.5, drop: 0.0024, n: 34 },
   ash: { h: 0.3, color: '#a49d92', rough: 0.98, drop: 0.0075, n: 40 },
   coals: { h: 0.34, color: '#241d1a', rough: 0.95, drop: 0.013, n: 30 },
+  meat: { h: 0.4, color: '#7a4a34', rough: 0.7, drop: 0.012, n: 12 },      // cooked, in pieces
   coins: { h: 0.2, color: '#c9ccd0', rough: 0.3, drop: 0.009, n: 16 },
 };
 

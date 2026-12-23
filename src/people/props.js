@@ -2031,14 +2031,24 @@ function showbreadStack(B, lod, n) {
  *  of the floor with the stub of a wall, crust outside, the pale crumb on the broken faces. Natural frame (palm grip):
  *  lying on the palm, y up from it, −z toward the fingertips, +x toward the thumb */
 const PIECE = 0.82;   // the piece's scale (a share in one hand)
-function breadPiece(B, lod) {
+function breadPiece(B, lod, color = SHOWBREAD) {
   B.transform(new Matrix4().makeScale(PIECE, PIECE, PIECE));
-  try { breadPieceShape(B, lod); } finally { B.transform(null); }
+  try { breadPieceShape(B, lod, color); } finally { B.transform(null); }
 }
-function breadPieceShape(B, lod) {
+/** a piece torn off a flat unleavened loaf: a finger thick, blistered and scorched, its broken edges pale */
+function matzahPiece(B, lod) {
+  const n = sg(lod, 14, 7), m = sg(lod, 5, 3);
+  S(B, 'bread', { color: '#c9a56c' });
+  slabC(B, V(0, 0.0065, 0), [0.1, 0.012, 0.074], { round: 0.35, nu: n, nv: m, deform: (l) => { const e = Math.sin(l.x * 150 + 1) * Math.sin(l.z * 170); l.y += 0.0014 * e; l.z += 0.005 * Math.sin(l.x * 60); l.x += 0.004 * Math.sin(l.z * 90 + 2); return l; } });
+  S(B, 'bread', { color: '#7d5230' });
+  for (const [x, z, r] of [[-0.022, 0.012, 0.007], [0.018, -0.014, 0.009], [0.03, 0.016, 0.005], [-0.034, -0.016, 0.005]]) B.ellipsoid(V(x, 0.0118, z), [r, 0.0022, r * 0.8], { nu: lod ? 6 : 9, nv: 4 });
+  S(B, 'flour', { color: '#ead9b8', rough: 0.95 });
+  slabC(B, V(0.0495, 0.0065, 0), [0.004, 0.0095, 0.066], { round: 0.5, nu: 3, nv: m });
+}
+function breadPieceShape(B, lod, color) {
   const tw = 1.25 * ETZ, y0 = 0.006;
   const nu = sg(lod, 12, 6), nv = sg(lod, 6, 3);
-  S(B, 'bread', { color: SHOWBREAD });
+  S(B, 'bread', { color });
   slabC(B, V(0.004, y0 + tw / 2, -0.014), [0.08, tw, 0.076], { round: 0.42, nu, nv, deform: (l) => { l.y += 0.002 * Math.sin(l.x * 70 + 1) * smooth(-0.02, 0.04, l.z); return l; } });
   slabC(B, V(-0.032, y0 + 0.031, -0.014), [tw, 0.054, 0.072], { round: 0.42, nu: nv + 2, nv: nu, xf: new Matrix4().makeRotationZ(0.08) });
   // the broken faces: the front edge, the thumb side and the wall's top — ragged, the crumb showing
@@ -2210,7 +2220,7 @@ function hideKind(B, lod, kind) {
 function eimurim(B, lod, o = {}) {
   S(B, 'silver');
   const prof = [[0.11, 0], [0.145, 0.025], [0.162, 0.05], [0.165, 0.056]];
-  vessel(B, [[0.001, 0], ...prof], sg(lod, 24, 12), 0.003);
+  if (o.dish !== false) vessel(B, [[0.001, 0], ...prof], sg(lod, 24, 12), 0.003);
   const sheep = o.alyah !== false;
   const y0 = 0.006;
   // raw fat is waxy and opaque, not the carcass's thin fell (no red showing through): plain, with a soft mottle; the
@@ -2334,6 +2344,11 @@ function clayPot(B, lod) {
     curve(B, Array.from({ length: 25 }, (_, a) => V(Math.cos(a / 24 * Math.PI * 2) * (r + 0.0015), y, Math.sin(a / 24 * Math.PI * 2) * (r + 0.0015))), Array(25).fill(0.0016), 4);
   }
   for (const s of [-1, 1]) curve(B, [V(s * 0.068, 0.196, 0), V(s * 0.1, 0.19, 0), V(s * 0.112, 0.15, 0), V(s * 0.108, 0.13, 0)], [[0.006, 0.0025], [0.007, 0.0028], [0.007, 0.0028], [0.006, 0.0025]], sg(lod, 6, 4));
+}
+/** a copper cooking pot, as the two that stand to drain by the scouring basin (world/altar/kitchen.js); soot: 0 scoured … 1 from the fire */
+function copperPot(B, lod, soot = 0) {
+  S(B, 'copper', soot ? { color: ['#7c5138', '#4a3a31'][soot - 1], rough: 0.4 + 0.2 * soot, metal: 1 - 0.35 * soot } : {});
+  vessel(B, [[0.001, 0], [0.082, 0], [0.091, 0.004], [0.12, 0.025], [0.134, 0.058], [0.132, 0.082], [0.115, 0.121], [0.098, 0.152], [0.113, 0.163], [0.12, 0.172], [0.113, 0.178]], sg(lod, 26, 12), 0.003);
 }
 /** the pot's outer profile by arc-length fraction s (0 the base centre … 1 the rim): radius, height, outward normal */
 const POT_S = (() => { const L = [0]; for (let i = 1; i < POT_PROF.length; i++) L.push(L[i - 1] + Math.hypot(POT_PROF[i][0] - POT_PROF[i - 1][0], POT_PROF[i][1] - POT_PROF[i - 1][1])); return L.map((l) => l / L[L.length - 1]); })();
@@ -2491,6 +2506,21 @@ export const PEOPLE4_PROPS = {
   sal_matzot: { big: true, build(B, lod) { salMatzot(B, lod); }, grips: { tray: { grip: [0, -0.02, 0.1], rot: ID() }, shoulder: { grip: [-0.05, 0, 0], rot: eul(0, 0, -12) }, fist: { grip: [0.245, 0.11, 0], rot: eul(0, -90, 0) }, free: { rot: ID(), pos: [0, 0, 0] } } },
   razor: { build(B, lod) { razor(B, lod); }, grips: { fist: { grip: [0, 0.035, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.007, 0] } } },
   clay_pot: { build(B, lod) { clayPot(B, lod); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, fist: { grip: [0.11, 0.16, 0], rot: eul(0, -90, 0) }, pour: { grip: [0, 0.17, 0.11], rot: PAN_FIST }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  cauldron_meat: { big: true, build(B, lod) { // the offering's meat in its broth, seen in the cauldron's mouth
+    S(B, 'copper', { color: '#5e3a22', rough: 0.22, metal: 0 }); lathe(B, [[0.168, -0.004], [0.166, 0], [0.001, 0.001]], sg(lod, 20, 10));
+    for (let i = 0; i < (lod ? 6 : 11); i++) { const a = i * 2.4, q = 0.035 + 0.1 * ((i * 0.37) % 1); S(B, 'flour', { color: ['#7a4a34', '#8a5a40', '#693d2a', '#b99b72'][i % 4], rough: 0.6 }); B.ellipsoid(V(q * Math.cos(a), 0.002, q * Math.sin(a)), [0.03 + 0.008 * (i % 3), 0.013, 0.022], { nu: lod ? 6 : 9, nv: 5 }); }
+  }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
+  flesh_fork: { // mazleg: the cook's own, an amah and a half, two prongs of bronze
+    build(B, lod) {
+      S(B, 'wood'); rodY(B, -0.58, 0.14, 0.011, 0.013, sg(lod, 8, 5), { capA: 'flat' });
+      S(B, 'bronze'); lathe(B, [[0.013, -0.6], [0.016, -0.585], [0.016, -0.55], [0.012, -0.54]], sg(lod, 8, 5));
+      for (const s of [1, -1]) curve(B, [V(0, -0.59, 0), V(s * 0.024, -0.62, 0), V(s * 0.026, -0.68, 0.004), V(s * 0.024, -0.73, 0.012)], [[0.006, 0.006], [0.006, 0.006], [0.0045, 0.0045], [0.002, 0.002]], sg(lod, 6, 4));
+    },
+    grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.017, 0] } },
+  },
+  copper_pot: { build(B, lod) { copperPot(B, lod); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, fist: { grip: [0.113, 0.17, 0], rot: eul(0, -90, 0) }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  copper_pot_dull: { build(B, lod) { copperPot(B, lod, 1); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, fist: { grip: [0.113, 0.17, 0], rot: eul(0, -90, 0) }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  copper_pot_sooty: { build(B, lod) { copperPot(B, lod, 2); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, fist: { grip: [0.113, 0.17, 0], rot: eul(0, -90, 0) }, free: { rot: ID(), pos: [0, 0, 0] } } },
   clay_pot_broken: { build(B, lod) { clayPotBroken(B, lod); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
   coins: { build(B, lod) { coins(B, lod); }, grips: { palm: { grip: [0, -0.003, 0], rot: PALM }, fist: { grip: [0, 0, 0], rot: eul(0, 0, 90) }, free: { rot: ID(), pos: [0, 0, 0] } } },
   seal: { build(B, lod) { S(B, 'clay', { color: '#a9795a' }); lathe(B, [[0.001, 0], [0.0125, 0.0006], [0.0145, 0.003], [0.012, 0.0062], [0.0102, 0.0056], [0.001, 0.0054]], sg(lod, 14, 7), { capA: 'flat', capB: 'flat' }); }, grips: { palm: { grip: [0, -0.002, 0], rot: PALM }, fist: { grip: [0, 0, 0], rot: eul(0, 0, 90) }, free: { rot: ID(), pos: [0, 0, 0] } } },
@@ -2976,7 +3006,7 @@ for (const [k, g] of Object.entries(POUR)) {
 // sudar too — the segan's waved cloth is a signal seen across the court (Tamid 7:3: Ben Arza and the Levites act on it)
 export const HELD_VESSELS = new Set(['mizrak_gold', 'mizrak_silver', 'machtah_silver', 'machtah_gold', 'machtah_gold_yk', 'kaf', 'kaf_covered',
   'bazach', 'kuz', 'teni', 'flask', 'bowl', 'cup_gold', 'wine_jug', 'oil_flask', 'solet', 'solet_cakes', 'chavitin', 'entrails_bazach', 'machavat', 'marcheshet',
-  'sudar', 'eimurim', 'eimurim_goat', 'measure', 'clay_pot',
+  'sudar', 'eimurim', 'eimurim_goat', 'measure', 'clay_pot', 'copper_pot', 'copper_pot_sooty',
   // what the pose is about: without it a trumpeter raises empty hands and a flayer strokes the air (LOD 2 begins ≈ 3 m away on low)
   'kinnor', 'trumpet', 'chalil', 'shofar', 'cymbal', 'knife', 'knife_flay']);   // (and the limbs, below)
 
@@ -3002,6 +3032,8 @@ PROPS._string = { cache: true, grips: { free: { rot: ID(), pos: [0, 0, 0] } }, b
   S(B, 'string');
   for (const s of [-1, 1]) B.ribbon(Array.from({ length: lod ? 5 : 9 }, (_, i, n = lod ? 4 : 8) => V(s * Math.sin((i / n) * Math.PI), i / n, 0)), 0.25, { side: V(1, 0, 0), weights: 0 });
 } };
+PEOPLE4_PROPS.matzah_piece = { build(B, lod) { matzahPiece(B, lod); }, grips: PEOPLE4_PROPS.bread_piece.grips };       // the unleavened bread of the offerings' meals
+PEOPLE4_PROPS.loaf_piece = { build(B, lod) { breadPiece(B, lod, '#9c7343'); }, grips: PEOPLE4_PROPS.bread_piece.grips };   // … and of Shavuot's leavened loaves
 Object.assign(PROPS, OFFERING_PROPS, SERVICE_PROPS, PEOPLE4_PROPS, BULL_PROPS, contentProps(S, sg), markProps(S), festivalProps({ S, sg, curve, eul }));
 for (const [poses, names] of [
   [{ stand: 'cup_hands' }, ['handful']],
@@ -3026,19 +3058,24 @@ const held = (stand, walk = `${stand}_walk`) => ({ stand, walk });
 for (const [poses, names] of [
   [{ ...held('hold_blade'), carry: 'hold_blade', carry_walk: 'hold_blade_walk' }, ['knife', 'knife_flay', 'razor']],
   [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'shofar_gold', 'taper', 'taper_out', 'reed_pen', 'sudar', 'cymbal', 'lot']],
-  [held('hold_over'), ['magrefah', 'fork']],
-  [held('hold_tool'), ['keys', 'migbaat', 'bird_cage', 'bird_cage_pigeons']],
-  [held('hold_palm'), ['salt', 'coins', 'seal', 'bread_piece', 'wipe_cloth', 'palm_oil', 'palm_blood']],
+  [held('hold_over'), ['magrefah', 'fork', 'flesh_fork']],
+  [held('hold_tool'), ['keys', 'migbaat']],
+  [held('hold_palm'), ['salt', 'coins', 'seal', 'bread_piece', 'matzah_piece', 'loaf_piece', 'wipe_cloth', 'palm_oil', 'palm_blood']],
   [held('torch'), ['torch', 'torch_out']],
   [held('carry_limb'), ['dove_held', 'measure']],
-  [held('carry'), ['scroll', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'lamb_carcass', 'lamb_dead', 'sal_matzot']],
+  [held('carry'), ['bird_cage', 'bird_cage_pigeons', 'scroll', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'copper_pot', 'copper_pot_sooty', 'lamb_carcass', 'lamb_dead', 'sal_matzot']],
   [held('carry_shoulder'), ['log', 'hide', 'hide_goat']],
+  // … and set down on its own underside, not into the floor
+  [{ reach_down: 'reach_down_6' }, ['copper_pot', 'copper_pot_dull', 'copper_pot_sooty', 'clay_pot', 'kuz', 'flask', 'basket']],
+  [{ reach_down: 'reach_down_10' }, ['bird_cage', 'bird_cage_pigeons']],
+  [{ reach_down: 'reach_down_20' }, ['lamb_carcass', 'lamb_dead']],
 ]) for (const k of names) PROPS[k].poses = { ...poses, ...PROPS[k].poses };
 
 // what can stand in them (contents.js): the pans' floors, whose sizes follow the amah; the kaf
 for (const [k, p] of [['machtah_silver', PAN.silver], ['machtah_gold', PAN.daily], ['machtah_gold_yk', PAN.yk]]) {
   INSIDE[k] = { inside: [[0.8, p.wall * 1.1], [0.9, p.h]], sx: (p.w / 2) * 1.04, sz: (p.d / 2) * 1.04, spill: 0.5 };
 }
+PROPS.matzah_piece.poses2 = { stand: 'bowl_piece', hold_bowl_l: 'bowl_piece', walk: 'bowl_piece_walk' };
 INSIDE.kaf = { inside: KAF.prof.slice(1).map(([r, y]) => [Math.max(0.002, r - 0.003), y + 0.002]) };
 
 // ---------------------------------------------------------------------------------------------- placement
@@ -3092,6 +3129,8 @@ function placementMatrix(name, cls, side) {
 /** the same matrix, kept: the prop's own frame → the attach bone's (contents.js places what a vessel holds with it) */
 export function propPlacement(name, cls, side) { return cached3(_placements, name, cls, side, () => placementMatrix(name, cls, side)); }
 const _placements = new Map();
+// the same fats without the dish: as he who takes them out of the lamb has them in his hands
+PROPS.eimurim_held = { ...PROPS.eimurim, build(B, lod) { eimurim(B, lod, { dish: false }); } };
 // the vessels as they are once their contents have been cast on the fire (sim/lib/throw.js emptied)
 for (const n of ['solet', 'eimurim', 'eimurim_goat', 'entrails_bazach', 'chavitin']) {
   const o = PROPS[n];
