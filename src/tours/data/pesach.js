@@ -26,7 +26,7 @@ export default [
     title: { en: 'A finger on each horn', he: 'באצבעו על ארבע הקרנות' },
     text: { en: 'The goat is brought to atone for the people. The priest goes up to the ledge that runs round the altar and walks along it, and with his finger he puts the blood on each of the four corners.', he: 'השעיר בא לכפר על העם. הכהן עולה אל הסובב שמסביב למזבח ומהלך עליו, ובאצבעו הוא נותן מן הדם על כל אחת מארבע הקרנות.' },
     sources: ['Bamidbar 28:22', 'Zevachim 5:3'] },
-  { event: 'fest-musaf-limbs', t: 'sunrise+151.4', stay: 26, at: [242, 297, 16], look: [226, 290, 21],
+  { event: 'fest-musaf-limbs', t: 'sunrise+145.5', stay: 40, act: 'pose:carry_heavy_walk', at: [213, 299, 22.4], look: [220.5, 292, 22.2],
     title: { en: 'Up the ramp', he: 'עולים בכבש' },
     text: { en: 'It takes twenty-four priests to carry one bull. They go up in a line, with the parts, the flour and the wine. Every one of them won his share in a lottery this morning.', he: 'עשרים וארבעה כהנים נושאים פר אחד. הם עולים בשורה, ובידיהם האברים, הסולת והיין. כל אחד מהם זכה בחלקו בפיס של הבוקר.' },
     sources: ['Yoma 2:7'] },

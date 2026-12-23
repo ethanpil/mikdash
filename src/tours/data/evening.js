@@ -16,7 +16,7 @@ export default [
     title: { en: 'The day turns', he: 'היום פונה' },
     text: { en: 'From the top of the fifteen steps you look back over the Court of the Women to the Mount of Olives. In the Torah a day begins with its evening, “and there was evening and there was morning”. In the Temple it is the other way: the night still belongs to the day before it.', he: 'מראש חמש עשרה המעלות מביטים אחורה, מעל עזרת הנשים, אל הר הזיתים. בתורה היום מתחיל בערב, ״ויהי ערב ויהי בוקר״. במקדש זה הפוך: הלילה הולך אחר היום שלפניו.' },
     sources: ['Bereshit 1:5', 'Chullin 83a'] },
-  { event: 'locking-up', t: 'tzeit-15.08', stay: 26, act: 'door:heichal.gate.great', at: [184, 331, 22], look: [160, 330.5, 29],
+  { event: 'locking-up', t: 'tzeit-15.08', stay: 40, act: 'door:heichal.gate.great', at: [184, 331, 22], look: [160, 330.5, 29],
     title: { en: 'The great doors close', he: 'השער הגדול ננעל' },
     text: { en: 'The doors of the Sanctuary swing shut. The lamps go on burning behind them, with nobody there to see: a sign that the light was never needed by the One who lives in this House.', he: 'דלתות ההיכל נסגרות. הנרות ממשיכים לדלוק מאחוריהן, ואין שם איש לראותם: סימן שהשוכן בבית הזה אינו צריך לאורם.' },
     sources: ['Menachot 86b', 'Rambam Klei HaMikdash 7:3'] },
