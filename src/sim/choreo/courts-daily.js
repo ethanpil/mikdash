@@ -25,6 +25,9 @@
 // through the door of Pinchas' chamber (the kohanim by day) and Beit HaMoked's wicket (the kohanim at night).
 import { clamp, smooth, rand, since, within, wrap } from '../lib/core.js';
 import { landing } from '../../people/contents.js';
+import { clipMin as clipMinOf, FreeProps } from './g2/lib.js';
+import { LET_GO } from '../lib/throw.js';
+import { restOf, standFor } from '../lib/hands.js';
 import { crossed } from '../lib/cue.js';
 import { AMAH, w2m } from '../../core/units.js';
 import { SITE } from '../../data/site.js';
@@ -55,7 +58,7 @@ const POSTS = [
 // the cook tends the cauldron from the hearth's west side: its east side (offerings.js STATIONS.kitchen, the stoking
 // mouth) is where private-offerings brings the meat and fries the meal-offerings ⚙
 const COOK = [235.05, 295.3, 16];
-const SERVE = [235.4, 297.5, 16];
+const SERVE = [235.9, 297.1, 16], TO_COOK = 205;          // an arm's length and a bowl from him
 const GROUPS_DAY = [{ c: [237.2, 301.6], n: 4 }, { c: [239.9, 305.4], n: 3 }, { c: [236.6, 309.0], n: 3 }];
 const GROUPS_NIGHT = [{ c: [237.2, 301.6], n: 4 }, { c: [239.9, 305.4], n: 3 }, { c: [236.6, 309.2], n: 3 }, { c: [239.7, 313.4], n: 2 }];
 // the way in and out by day: Pinchas' chamber (its door to Ezrat Yisrael) and up over the duchan ⚙
@@ -65,10 +68,12 @@ const MOKED_WAY = [[240.4, 318, 16], [240.6, 352, 16], [240.6, 387.4, 16], [216,
 // the scouring, at the copper basin south of the hearth (build-altar kitchen.js) ⚙
 const BASIN = [237.15, 292.95];
 const SCOUR = [
-  { at: [238.25, 292.45, 16], face: 285 },   // scours the copper pot at the basin
-  { at: [236.6, 291.3, 16], face: 10 },      // pours hot water from the cauldron's ladle-jug
-  { at: [235.1, 293.1, 16], face: 75 },      // the earthenware pot, broken
+  { at: [238.08, 293.2, 16], face: 255 },    // on his knees at the basin, scours
+  { at: [237.37, 292.12, 16], face: 345 },   // brings the pots to it, pours the hot water and the cold, sets them to drain
+  { at: [235, 292.6, 16], face: 270 },       // the earthenware pots, broken
 ];
+const COPPERS = 10, BREAKS = [0.14, 0.38, 0.62, 0.84];      // the pots of an evening ⚙; when in the window an earthenware one is broken
+const dirtyAt = (i) => [237.9 + 0.62 * (i % 5), 289.6 - 0.75 * ((i / 5) | 0), 16], drainAt = (i) => [241.7 - 0.7 * ((i / 5) | 0), 290.6 + 0.6 * (i % 5), 16], clayAt = (j) => [233.9 + 0.6 * j, 290.3, 16];
 
 export default {
   id: 'courts-daily',
@@ -120,7 +125,7 @@ export default {
       meal: sim.pool({ name: 'meal', role: 'kohen', count: 12, seed: SEED + 8, importance: 1, prop: null, avnet: false }),
       cook: sim.pool({ name: 'cook', role: 'kohen', count: 1, seed: SEED + 9, importance: 1, prop: null, avnet: false }),
       plan: null, planGen: -1, troupes: [],
-      sherds: undefined, sherdsOn: false,
+      pots: new FreeProps(ctx),          // the pots at the scouring: standing, in the basin, draining, broken
       pish: sim.door(PISH),
       kfLevel: -1,
       fmt: (m) => ctx.time?.format?.(m) ?? hm(m),
@@ -147,11 +152,12 @@ export default {
     for (const x of P.pishPass) { const d = t - x; if (d > -0.12 && d < 0.16) pw = Math.max(pw, smooth(-0.12, -0.06, d) * (1 - smooth(0.1, 0.16, d))); }
     if (pw > 0) state.pish.set(pw);
     kitchenFire(state, sim, t, P);
-    sherds(ctx, state, P, t);
+    if (state.pots.plan !== P) { state.pots.plan = P; state.pots.setPlan(P.pots || []); }
+    state.pots.update(t);
     cues(ctx, state, sim, t, P);
   },
 
-  release(ctx, state) { state.kfLevel = 0; if (state.sherdsOn) { state.sherds?.setVisible(false); state.sherdsOn = false; } },
+  release(ctx, state) { state.kfLevel = 0; state.pots.hideAll(); },
 
   debug(s) {
     const P = s.plan;
@@ -186,7 +192,7 @@ function* planSteps(ctx, state, sim) {
   };
   const dayType = ctx.time?.dayType || 'weekday';
   const P = { W, seed, pishPass: [], mourners: [], greets: [], nCirc: 0, nEn: 0, dropped: 0, dayType, sunset: z.sunset, chatzot: z.chatzot,
-    metzora: sim.schedule?.byId?.('metzora'), breakAt: NaN, keyBreak: '', watch: [], circEps: [], midIn: [], midOut: [] };
+    metzora: sim.schedule?.byId?.('metzora'), pots: [], breaks: null, watch: [], circEps: [], midIn: [], midOut: [] };
   // the mourners first (their greetings are fixed moments the greeters meet), then the stream, Ezrat Nashim and the
   // gatekeepers, each booking the Mount as it is planned
   const ms = P.ms = {};
@@ -1141,50 +1147,55 @@ function meal(state, P, seed, sim) {
     return r;
   };
   const dayP = places(GROUPS_DAY), nightP = places(GROUPS_NIGHT);
-  // the three places before the cook, a pace apart, one kohan at a time at each
-  const serveBook = [[], [], []];
-  const serveFree = (q, a, b) => !serveBook[q].some(([x, y]) => a < y && b > x);
-  const eatFor = (it, min, pl, k, tag, t0abs = -1e9, serveUntil = 1e9) => {
-    // eating: the bowl held up, a pause, again; now and then to the cook for more while he is there ⚙ ('eat' gesture
-    // requested)
+  // A kohen comes with his bowl, is served by the cook, eats his portion standing, and goes; another comes a while after him ⚙
+  const FULL = 0.62, PIECE = 'bread_piece', EMPTY = 'bowl:none', dish = (f) => `bowl:meat/${f.toFixed(2)}`;
+  const served = [];                                     // the minutes at which the cook gives, at least SERVE_GAP apart
+  const SERVE_GAP = 0.8;
+  const slotAt = (t) => { while (served.some((x) => Math.abs(x - t) < SERVE_GAP)) t += 0.1; served.push(t); return t; };
+  /** the way between a point and his place that does not pass through his fellows: by the outside of the ring */
+  const outside = (pl) => { const dx = pl.at[0] - pl.c[0], dy = pl.at[1] - pl.c[1], L = Math.hypot(dx, dy) || 1, o = [pl.at[0] + (dx / L) * 1.4, pl.at[1] + (dy / L) * 1.4, 16]; return o; };
+  const lane = (pl) => (pl.at[0] < pl.c[0] ? 234.7 : 241.7);
+  /** at his place: piece after piece out of the bowl, which empties; now and then he only stands */
+  const eatFor = (it, min, pl, k, tag, n0) => {
     let left = min, n = 0;
-    while (left > 0.05 && n < 1500) {
-      const r = rand(seed, 'ea', tag, k * 131 + n);
-      const q = k % 3;
-      // only those standing on the cook's side of their group go to him (the others would walk through their fellows)
-      const toCook = (pl.at[0] - pl.c[0]) * (SERVE[0] - pl.c[0]) + (pl.at[1] - pl.c[1]) * (SERVE[1] - pl.c[1]) > 0.3;
-      if (toCook && r < 0.12 && left > 3 && t0abs + it.T < serveUntil - 2 && serveFree(q, t0abs + it.T, t0abs + it.T + 1.2)) {
-        serveBook[q].push([t0abs + it.T, t0abs + it.T + 1.2]);
-        const t0 = it.T;
-        const sv = [SERVE[0] + (q - 1) * 1.3, SERVE[1] + 0.25, 16];
-        it.walkTo([pl.at, sv], 1.0, { prop: 'bowl' });
-        it.stand(0.35, 195, { pose: 'carry', prop: 'bowl' });
-        it.walkTo([sv, pl.at], 1.0, { prop: 'bowl' });
-        left -= it.T - t0;
-      } else {
-        const d = Math.min(left, 0.8 + 2.8 * rand(seed, 'ed', tag, k * 131 + n));
-        it.stand(d, pl.face + (rand(seed, 'eh', tag, k * 7 + n) - 0.5) * 30, { pose: r < 0.7 ? 'carry' : 'stand', prop: 'bowl', at: pl.at, turn: true });
-        left -= d;
-      }
-      n++;
+    while (left > 0.02 && n < 60) {
+      const r = rand(seed, 'ea', tag, k * 131 + n0 * 17 + n), d = Math.min(left, n % 3 === 2 ? 0.25 + 0.35 * r : 0.9 + 0.9 * r), f = FULL * Math.max(0.12, left / min);
+      const h = pl.face + (rand(seed, 'eh', tag, k * 7 + n0 * 5 + n) - 0.5) * 24;
+      if (n % 3 === 2) it.stand(d, h, { pose: 'hold_bowl_l', prop: PIECE, left: dish(f), at: pl.at });
+      else for (let m = 0, q = Math.max(1, Math.round(d / 0.4)); m < q; m++) it.stand(d / q, h, { pose: 'eat_bowl', prop: PIECE, left: dish(FULL * Math.max(0.1, (left - (d * m) / q) / min)), at: pl.at, turn: m === 0 });
+      left -= d; n++;
     }
+  };
+  /** one man's meal: in by `way`, to the cook (t0abs: his start on the clock; hot: is the cook there at a minute), to his place, out */
+  const dine = (it, t0abs, way, pl, k, tag, n0, until, hot) => {
+    const tc = t0abs + it.T, out = outside(pl), W = { prop: null, left: EMPTY };
+    if (hot(tc + 1)) {
+      it.walkTo([...way, [236.8, 299.2, 16], SERVE], 1.2, W);
+      const ts = slotAt(t0abs + it.T + 0.25);
+      it.stand(ts - (t0abs + it.T), TO_COOK, { pose: 'hold_bowl_l', left: EMPTY, at: SERVE });
+      it.stand(0.18, TO_COOK, { pose: 'hold_bowl_l', left: dish(FULL), at: SERVE });
+      it.walkTo([SERVE, [lane(pl), 299.4, 16], [lane(pl), out[1], 16], out, pl.at], 1.0, { prop: null, left: dish(FULL) });
+    } else it.walkTo([...way, [lane(pl), 300, 16], out, pl.at], 1.2, { prop: null, left: dish(FULL) });      // (cooked before)
+    eatFor(it, Math.max(1.5, until - (t0abs + it.T)), pl, k, tag, n0);
   };
   // by day: in from Pinchas' chamber over the duchan, eat, and out the same way
   if (P.W.meal) {
     const [w0, w1] = P.W.meal;
     const nDay = tierCount(sim, dayP.length, 4, 0.6);
-    const planDay = (k) => {
-      if (k >= nDay) return [];
-      const pl = dayP[k];
-      const arrive = w0 + 0.4 + k * 0.55 + rand(seed, 'da', k) * 3, leave = w1 - 0.2 - rand(seed, 'dl', k) * 4;
-      const it = new Itin();
-      it.walkTo([...PINCHAS_WAY, pl.at], 1.2, { prop: null });
-      const mark = it.T;
-      eatFor(it, Math.max(2, leave - arrive), pl, k, 'd', arrive - mark, w1 - 8);
-      it.walkTo([pl.at, ...[...PINCHAS_WAY].reverse()], 1.2);
-      it.done();
-      return [{ t0: arrive - mark, T: it.T, it }];
-    };
+    const hot = (t) => t > w0 - 21 && t < w1 - 10, day = Array.from({ length: state.meal.count }, (_, k) => {
+      const eps = [];
+      if (k >= nDay) return eps;
+      for (let n = 0, t = w0 + 0.4 + k * 1.1 + rand(seed, 'da', k) * 2; t < w1 - 12 && n < 20; n++) {
+        const it = new Itin();
+        dine(it, t, PINCHAS_WAY, dayP[k], k, 'd', n, Math.min(w1 - 1, t + 10 + 6 * rand(seed, 'dl', k, n)), hot);
+        it.walkTo([dayP[k].at, outside(dayP[k]), [lane(dayP[k]), 316, 16], ...[...PINCHAS_WAY].reverse()], 1.2, { left: EMPTY });
+        it.done();
+        eps.push({ t0: t, T: it.T, it });
+        t += it.T + 3 + 9 * rand(seed, 'dg', k, n);
+      }
+      return eps;
+    });
+    const planDay = (k) => day[k];
     out.push(Object.assign(new Troupe(state.meal, { plan: planDay, legs: legsOf }), { tag: 'day' }));
   }
   // the cook leaves the evening's hearth before Shabbat on Friday, else when the scouring begins
@@ -1196,28 +1207,36 @@ function meal(state, P, seed, sim) {
     const [w0, w1] = P.W.night;
     const nN = tierCount(sim, nightP.length, 4, 0.6);
     const sc = P.W.scour;
-    if (sc) { P.breakAt = sc[0] + (sc[1] - sc[0]) * 0.38; P.keyBreak = `break:${Math.round(P.breakAt * 10)}`; }
-    const planNight = (k) => {
-      if (k >= nN) return [];
-      const pl = nightP[k];
-      const arrive = w0 + 0.5 + k * 0.6 + rand(seed, 'na', k) * 6;
-      const scourer = sc && k < 3;
-      // the others leave between about two hours after nightfall and midnight; the last ones stay to the end
-      const late = k < 3 ? 1 : rand(seed, 'nl', k);
-      const leave = scourer ? sc[0] + 0.3 * k : Math.min(w1 - 0.5 - 0.4 * k, w1 - 260 * (1 - late));
-      const it = new Itin();
-      it.walkTo([...PINCHAS_WAY, pl.at], 1.2);
-      const mark = it.T;
-      eatFor(it, Math.max(2, leave - arrive), pl, k, 'n', arrive - mark, cookEndNight);
-      let from = pl.at;
-      if (scourer) { scourAt(it, k, pl.at, sc, P, arrive - mark, seed); from = SCOUR[k].at; }
-      const tOut = it.T;
-      it.walkTo([from, [240.3, 300 + k, 16], ...MOKED_WAY], 1.15);
-      it.done();
-      const e = { t0: arrive - mark, T: it.T, it };
-      P.pishPass.push(e.t0 + tOut + passTime(it, tOut));
-      return [e];
-    };
+    P.pots = [];
+    // they come by Pinchas' chamber till the locking, then by the Moked's wicket; the last three stay on for the pots
+    const shut = Number.isFinite(P.sunset) ? P.sunset + 15 : w0 + 120, hot = (t) => t > w0 - 3 && t < cookEndNight - 2;
+    const night = Array.from({ length: state.meal.count }, (_, k) => {
+      const eps = [];
+      if (k >= nN) return eps;
+      const pl = nightP[k], scourer = sc && k < 3, end = scourer ? sc[0] - 22 : w1 - 14;
+      const one = (t, n, until, last) => {
+        const it = new Itin(), byDay = t < shut, way = byDay ? PINCHAS_WAY : [...[...MOKED_WAY].reverse(), [240.3, 316, 16]];
+        if (!byDay) P.pishPass.push(t + 0.06);
+        dine(it, t, way, pl, k, 'n', n, until, hot);
+        let from = pl.at;
+        if (last) { it.walkTo([pl.at, outside(pl)], 0.9, { left: EMPTY }); scourAt(it, k, outside(pl), sc, P, t); from = [239.7 + 0.55 * k, 295.6, 16]; }
+        const tOut = it.T, back = t + it.T < shut && !last;
+        it.walkTo([from, ...(last ? [] : [outside(pl)]), [last ? 240.3 : lane(pl), 302 + (last ? k : 14), 16], ...(back ? [...PINCHAS_WAY].reverse() : MOKED_WAY)], 1.15, { left: EMPTY });
+        it.done();
+        eps.push({ t0: t, T: it.T, it });
+        if (!back) P.pishPass.push(t + tOut + passTime(it, tOut));
+        return it.T;
+      };
+      let t = w0 + 0.5 + k * 1.2 + rand(seed, 'na', k) * 4, n = 0;
+      for (; t < end - 14 && n < 24; n++) {
+        // thinning out toward midnight ⚙
+        const thin = 1 + 2.5 * smooth(w0 + 150, w1 - 30, t);
+        t += one(t, n, t + 10 + 6 * rand(seed, 'nl', k, n), false) + (4 + 9 * rand(seed, 'ng', k, n)) * thin;
+      }
+      if (scourer) one(Math.max(t, end), 99, sc[0] - 1.5 + 0.3 * k, true);
+      return eps;
+    });
+    const planNight = (k) => night[k];
     nightTr.push(Object.assign(new Troupe(state.meal, { plan: planNight, legs: legsOf }), { tag: 'night' }));
   }
   // the day and night meals share the meal pool: one Troupe per window, the other's slots idle meanwhile
@@ -1235,23 +1254,35 @@ function meal(state, P, seed, sim) {
   const cookIt = (a, b, night) => {
     const it = new Itin();
     it.walkTo([...PINCHAS_WAY, [239.6, 300.5, 16], [234.6, 298.4, 16], COOK], 1.2);
-    const mark = it.T;
-    let left = b - a, n = 0;
-    while (left > 0.05 && n < 1500) {
-      const d = Math.min(left, 1.5 + 3 * rand(seed, 'ck', night ? 1 : 0, n));
-      const r = rand(seed, 'cp', night ? 1 : 0, n);
-      const h = 90 + (r - 0.5) * 20;
-      if (r < 0.55 || d < 1) it.stand(d, h, { pose: 'stoke', prop: 'fork', at: COOK, turn: n === 0 });
-      else if (r < 0.8) it.stand(d, h, { pose: 'stand', at: COOK, turn: n === 0 });
-      else {      // water into the cauldron, from the jug that stands by him
-        const a = (h * Math.PI) / 180, w = 'wine_jug:water/0.85';
-        it.stand(0.3, h, { pose: 'carry', prop: w, at: COOK, turn: n === 0 });
-        it.stand(0.1, h, { pose: 'pour', phase: (q) => q, prop: landing(`${w}>0.55`, COOK[0] + Math.sin(a) * 1.0, COOK[1] + Math.cos(a) * 1.0, 17.6), at: COOK, turn: false });
-        it.stand(0.15, h, { pose: 'carry', prop: 'wine_jug:water/0.55', at: COOK, turn: false });
-        it.stand(d - 0.55, h, { pose: 'stand', at: COOK, turn: false });
+    const mark = it.T, fork = { prop: 'fork', at: COOK, table: false }, now = () => a - mark + it.T, H = 90;
+    const gives = served.filter((x) => x > a + 1 && x < b).sort((p, q) => p - q);
+    let n = 0;
+    // stirring, and standing over it; every half an hour or so water into the cauldron
+    const tend = (to) => {
+      while (now() < to - 0.02 && n < 3000) {
+        const r = rand(seed, 'cp', night ? 1 : 0, n), d = Math.min(to - now(), 0.7 + 1.1 * rand(seed, 'ck', night ? 1 : 0, n)), h = H + (r - 0.5) * 20;
+        if (n % 24 === 11 && d > 0.6) {
+          const g = (h * Math.PI) / 180, w = 'wine_jug:water/0.85';
+          it.stand(0.18, h, { ...fork, pose: 'carry', prop: w });
+          it.stand(0.1, h, { ...fork, pose: 'pour', phase: (q) => q, prop: landing(`${w}>0.55`, COOK[0] + Math.sin(g) * 1.0, COOK[1] + Math.cos(g) * 1.0, 17.6), turn: false });
+          it.stand(0.18, h, { ...fork, pose: 'carry', prop: 'wine_jug:water/0.55', turn: false });
+        } else it.stand(d, h, { ...fork, pose: n % 2 ? 'stand' : 'stoke' });
+        n++;
       }
-      left -= d; n++;
+    };
+    // … and what he gives: the dish filled at the hearth, and emptied into the bowl that is held out to him
+    for (const x of gives) {
+      if (x - 0.34 < now()) continue;
+      tend(x - 0.34);
+      it.stand(0.13, H, { ...fork, pose: 'stand', prop: 'bowl:none' });
+      it.stand(0.045, H, { ...fork, pose: 'reach_table', phase: (q) => q * 0.55, prop: 'bowl:none', table: true, turn: false });
+      it.stand(0.035, H, { ...fork, pose: 'reach_table', phase: (q) => 0.55 + q * 0.45, prop: dish(FULL), table: true, turn: false });
+      it.stand(0.06, TO_COOK - 180, { ...fork, pose: 'stand', prop: dish(FULL) });
+      const p = clipMinOf('pour'), g = ((TO_COOK - 180) * Math.PI) / 180;
+      it.stand(p, TO_COOK - 180, { ...fork, pose: 'pour', phase: (q) => q, prop: landing(`${dish(FULL)}>0.02`, COOK[0] + Math.sin(g) * 1.24, COOK[1] + Math.cos(g) * 1.24, 18.15), turn: false });
+      it.stand(0.12, H, { ...fork, pose: 'stand', prop: 'bowl:none' });
     }
+    tend(b);
     const tOut = it.T;
     it.walkTo([COOK, [234.6, 298.4, 16], [239.6, 300.5, 16], ...(night ? MOKED_WAY.slice(0) : [...PINCHAS_WAY].reverse())], 1.2);
     it.done();
@@ -1268,40 +1299,91 @@ function meal(state, P, seed, sim) {
 }
 
 /**
- * The scouring (Zevachim 11:7), by the last three at the meal, at the copper basin south of the hearth, until the
- * window's end: k 0 scours the copper pot kneeling at the basin; k 1 pours hot water; k 2 holds the earthenware pot,
- * breaks it (P.breakAt) and sweeps up the sherds. e0 = the itinerary's start on the clock.
+ * The scouring (Zevachim 11:7), by the last three at the meal, at the copper basin south of the hearth, until the window's
+ * end: k 1 brings a sooty pot to the basin and pours hot water in it, k 0 scours it on his knees till it shines, k 1 rinses it with
+ * cold and sets it to drain, and so with the next; k 2 breaks the earthenware ones on the pavement, one after another. Their
+ * sherds lie there: "they were swallowed where they were" (Yoma 21a). e0 = the itinerary's start on the clock. What stands and
+ * lies there is P.pots (free props) ⚙ how many, and who does what.
  */
-function scourAt(it, k, from, sc, P, e0, seed) {
-  const S = SCOUR[k];
-  it.walkTo([from, S.at], 0.9);
-  const end = sc[1] - 1.0 - 0.25 * k;       // clock minute they set off for the Moked
-  const dur = Math.max(1, end - (e0 + it.T));
+function scourAt(it, k, from, sc, P, e0) {
+  const S = SCOUR[k], now = () => e0 + it.T, Z = 16, B = S.at, [w0, w1] = sc, end = w1 - 0.9 - 0.2 * k, cyc = (w1 - 2 - w0 - 0.5) / COPPERS;
+  const till = (t, h, o = {}) => { if (t > now() + 1e-4) it.stand(t - now(), h, o); };
+  const put = (name, at, h, a, b) => P.pots.push({ name, show: [a, b], keys: [{ t: a, X: at[0], Y: at[1], Z: at[2] ?? Z, h }] });
+  // his own bowl stands by meanwhile
+  const bAt = [239.7 + 0.55 * k, 295.6, Z], bowl = restOf('bowl', bAt, 180);
+  it.walkTo([from, [from[0] < 238 ? 234.7 : 241.7, 299, Z], bAt], 0.95, { left: 'bowl:none' });
+  it.stand(0.12, 180, { left: 'bowl:none', table: false }); const tBowl = now(); it.stand(0.1, 180, { table: false });
+  const hot = (i) => w0 + 0.5 + i * cyc, pour = clipMinOf('pour_low');
   if (k === 0) {
-    it.stand(dur, S.face, { pose: 'kneel', prop: 'bowl', phase: (q, u) => (u < 0.35 ? (u / 0.35) * 0.5 : u > dur - 0.35 ? 0.5 + ((u - dur + 0.35) / 0.35) * 0.5 : 0.5 + 0.022 * Math.sin(u * 420) * Math.max(0, Math.sin(u * 23)) ** 0.5) });      // rubbing, with pauses
-  } else if (k === 1) {
-    let left = dur - 0.35, n = 0;
-    it.stand(0.35, S.face, { pose: 'stand', prop: 'wine_jug:water/0.85' });     // (the jug of hot water taken up from beside the hearth)
-    while (left > 0.05 && n < 300) {
-      const d = Math.min(left, 1.2 + 2 * rand(seed, 'sp', n)), f = Math.max(0.1, 0.85 - 0.12 * (n >> 1)), g = Math.max(0.1, f - 0.12), a = (S.face * Math.PI) / 180;
-      if (n % 2 || d < 0.3) it.stand(d, S.face, { pose: 'stand', prop: `wine_jug:water/${(n % 2 ? g : f).toFixed(2)}`, turn: n === 0 });
-      else {
-        it.stand(0.1, S.face, { pose: 'pour', phase: (q) => q, prop: landing(`wine_jug:water/${f.toFixed(2)}>${g.toFixed(2)}`, S.at[0] + Math.sin(a) * 0.9, S.at[1] + Math.cos(a) * 0.9, 16.3), turn: n === 0 });
-        it.stand(d - 0.1, S.face, { pose: 'stand', prop: `wine_jug:water/${g.toFixed(2)}`, turn: false });
-      }
-      left -= d; n++;
+    const cloth = { prop: 'wipe_cloth' };
+    it.walkTo([bAt, [239.1, 294, Z], B], 0.9);
+    it.stand(0.05, S.face, { pose: 'kneel', phase: (q) => q * 0.3, ...cloth });
+    for (let i = 0; i < COPPERS; i++) {
+      const a = hot(i) + 0.62, d = cyc - 1.45;
+      till(a, S.face, { pose: 'kneel', phase: 0.5, ...cloth });
+      for (let m = 1; m <= 3; m++) till(a + (d * m) / 3, S.face, { pose: 'scour', turn: false, ...cloth });
     }
+    till(end - 0.05, S.face, { pose: 'kneel', phase: 0.5, ...cloth });
+    it.stand(0.05, S.face, { pose: 'kneel', phase: (q) => 0.7 + 0.3 * q, ...cloth });
+    it.walkTo([B, [239.1, 294, Z], bAt], 0.9);
+  } else if (k === 1) {
+    const jugs = [[172, 0.85], [218, 0.85]].map(([h, f], q) => ({ h, f, q, ...restOf('wine_jug', B, h), free: tBowl - 30 })), J = (f) => `wine_jug:water/${f.toFixed(2)}`;
+    /** a jug taken up from beside him, a measure of it poured into the pot, and set down again */
+    const give = (j) => {
+      const g = j.f - 0.075, o = { at: B, table: false };
+      it.stand(0.1, j.h, o); put(J(j.f), j.at, j.h, j.free, now());
+      it.stand(0.1, j.h, { ...o, prop: J(j.f) });
+      it.stand(0.045, S.face, { ...o, prop: J(j.f) });
+      it.stand(pour, S.face, { ...o, pose: 'pour_low', phase: (q) => q, prop: landing(`wine_jug:water/${j.f.toFixed(2)}>${g.toFixed(2)}`, BASIN[0], BASIN[1], Z + 0.12) });
+      it.stand(0.1, j.h, { ...o, prop: J(g) }); j.free = now(); j.f = g;
+      it.stand(0.08, j.h, o);
+    };
+    let at = bAt, way = [[239.3, 293.4, Z]];
+    for (let i = 0; i < COPPERS; i++) {
+      const D = dirtyAt(i), C = drainAt(i), a = standFor('copper_pot', D, 180), c = standFor('copper_pot', C, 90), h = hot(i), o = { table: false }, SOOTY = 'copper_pot_sooty';
+      it.walkTo([at, ...way, a], 1.0);
+      till(Math.max(now() + 0.1, h - 0.28), 180, { at: a, ...o }); put(SOOTY, D, 0, P.W.night[0], now());
+      it.stand(0.09, 180, { at: a, pose: 'carry', prop: SOOTY, ...o });
+      it.walkTo([a, [Math.min(a[0], 238.4), 291, Z], B], 0.9, { pose: 'carry_walk', prop: SOOTY });
+      it.stand(0.1, S.face, { at: B, pose: 'carry', prop: SOOTY, ...o }); const tIn = now();
+      it.stand(0.08, S.face, { at: B, ...o });
+      give(jugs[0]);
+      const s0 = h + 0.62, d = cyc - 1.45, z = [BASIN[0], BASIN[1], Z + 0.05];
+      till(s0 + d, S.face, { at: B });
+      give(jugs[1]);
+      it.stand(0.1, S.face, { at: B, ...o }); const tOut = now();
+      put(SOOTY, z, 0, tIn, s0 + d * 0.4); put('copper_pot_dull', z, 0, s0 + d * 0.4, s0 + d * 0.75); put('copper_pot', z, 0, s0 + d * 0.75, tOut);
+      it.stand(0.09, S.face, { at: B, pose: 'carry', prop: 'copper_pot', ...o });
+      it.walkTo([B, [238.6, 291.2, Z], c], 0.95, { pose: 'carry_walk', prop: 'copper_pot' });
+      it.stand(0.1, 90, { at: c, pose: 'carry', prop: 'copper_pot', ...o }); put('copper_pot', C, 0, now(), 1e6);
+      it.stand(0.08, 90, { at: c, ...o });
+      at = c; way = [];
+    }
+    for (const j of jugs) put(J(j.f), j.at, j.h, j.free, 1e6);
+    it.walkTo([at, [239.9, 293.6, Z], bAt], 0.95);
   } else {
-    // the earthenware pot (people's clay_pot, the period's Jerusalem cooking ware) thrown down and broken (Lev 6:21 —
-    // in a holy place, Zevachim 11:4), its sherds swept up (clay_pot_broken where it fell, until swept) ⚙ who, how
-    const tb = Math.max(0.3, P.breakAt - (e0 + it.T));
-    it.stand(Math.max(0.2, tb - 0.25), S.face, { pose: 'carry', prop: 'clay_pot' });
-    it.stand(0.25, S.face, { pose: 'toss', phase: (q) => q, prop: 'clay_pot', turn: false });
-    const tSweep = it.T;
-    it.stand(Math.max(0.2, dur - tb), S.face + 180, { pose: 'sweep', prop: null });
-    const a = (S.face * Math.PI) / 180;
-    P.sherds = { t0: P.breakAt, t1: e0 + tSweep + Math.max(0.2, dur - tb) * 0.85, at: [S.at[0] + Math.sin(a) * 0.9, S.at[1] + Math.cos(a) * 0.9, 16], h: S.face };
+    let at = bAt, way = [[241.7, 297.6, Z], [234.6, 297.6, Z], [234.6, 293.5, Z]];
+    it.walkTo([at, ...way, B], 0.95); at = B;
+    P.breaks = [];
+    BREAKS.forEach((f, j) => {
+      const C = clayAt(j), a = standFor('clay_pot', C, 180), T = w0 + (w1 - w0) * f, h = 247 + j * 17, toss = clipMinOf('toss'), o = { table: false }, r = (h * Math.PI) / 180, fwd = (m, z) => [B[0] + (Math.sin(r) * m) / AMAH, B[1] + (Math.cos(r) * m) / AMAH, z];
+      till(T - 0.42, 80, { at: B });                                      // (he watches the two at the basin)
+      it.walkTo([B, a], 0.8); it.stand(0.1, 180, { at: a, ...o }); put('clay_pot', C, 0, P.W.night[0], now());
+      it.stand(0.09, 180, { at: a, pose: 'carry', prop: 'clay_pot', ...o });
+      it.walkTo([a, B], 0.8, { pose: 'carry_walk', prop: 'clay_pot' });
+      till(Math.max(now() + 0.05, T - toss * LET_GO), h, { at: B, pose: 'carry', prop: 'clay_pot' });
+      it.stand(toss * LET_GO, h, { at: B, pose: 'toss', phase: (q) => q * LET_GO, prop: 'clay_pot', turn: false }); const t0 = now(), fall = 0.42 / 60, p = fwd(0.5, Z + 2.1), q = fwd(0.8, Z + 1.55), g = fwd(1.05, Z);
+      it.stand(toss * (1 - LET_GO), h, { at: B, pose: 'toss', phase: (q) => LET_GO + q * (1 - LET_GO), turn: false });
+      const K = (t, v, dur) => ({ t, X: v[0], Y: v[1], Z: v[2], h, lerp: !!dur, dur });
+      P.pots.push({ name: 'clay_pot', show: [t0, t0 + fall], keys: [K(t0, p), K(t0, q, fall * 0.55), K(t0 + fall * 0.55, g, fall * 0.45)] });
+      put('clay_pot_broken', g, h, t0 + fall, 1e6);
+      P.breaks.push({ t: t0 + fall, at: g });
+    });
+    it.stand(0.5, 80, { at: B });
+    it.walkTo([B, ...[...way].reverse(), bAt], 0.95);
   }
+  till(Math.max(now() + 0.12, end), 180, { at: bAt, table: false }); put('bowl', bowl.at, 180, tBowl, now());
+  it.stand(0.1, 180, { at: bAt, left: 'bowl:none', table: false });
 }
 
 
@@ -1351,10 +1433,11 @@ function cues(ctx, state, sim, t, P) {
       sim.caption(text, { id: 'entry-circuit', duration: 7 });
     });
   }
-  if (P.keyBreak && Number.isFinite(P.breakAt) && crossed(state, P.breakAt)) {
-    sim.cueAt(P.keyBreak, P.breakAt, () => {
-      // the sound of the pot breaking (audio's 'pot-break', render-audio-3)
-      sim.sound('pot-break', P.sherds?.at || [235.9, 293.3, 16]);
+  if (P.breaks) for (let i = 0; i < P.breaks.length; i++) {
+    const b = P.breaks[i];
+    if (!crossed(state, b.t)) continue;
+    sim.cueAt(`break:${Math.round(b.t * 10)}`, b.t, () => {
+      sim.sound('pot-break', b.at);
       if (observerNear(ctx, [BASIN[0], BASIN[1], 16], CAPTION_RANGE)) {
         sim.caption({ en: 'An earthenware pot in which a sin-offering was cooked is broken (Lev 6:21; Zevachim 11:4); a copper one is scoured with hot water and rinsed with cold (Zevachim 11:7)', he: 'כְּלִי חֶרֶס יִשָּׁבֵר — וְאִם בִּכְלִי נְחֹשֶׁת, וּמֹרַק וְשֻׁטַּף' }, { id: 'scouring', duration: 6 });
       }
@@ -1387,16 +1470,4 @@ function chestFor(ctx, who, spot, seed, i) {
   if (!list.length) return null;
   list.sort((p, q) => Math.hypot(p.stand[0] - spot[0], p.stand[1] - spot[1]) - Math.hypot(q.stand[0] - spot[0], q.stand[1] - spot[1]));
   return list[Math.min(list.length - 1, Math.floor(rand(seed, 'chest', who, i) * 3))];
-}
-
-/** the sherds of the broken pot where it fell, until they are swept up (P.sherds) */
-function sherds(ctx, state, P, t) {
-  const S = P.sherds;
-  const want = !!S && within(t, S.t0, S.t1);
-  if (want && state.sherds === undefined) {
-    try { state.sherds = ctx.people?.spawnProp?.('clay_pot_broken', { seed: SEED + 77 }) || null; state.sherds?.setVisible(false); } catch { state.sherds = null; }
-  }
-  if (!state.sherds) return;
-  if (want && state.sherdsAt !== S) { state.sherdsAt = S; state.sherds.setSite(S.at[0], S.at[1], S.at[2]); state.sherds.setHeading(S.h); }
-  if (want !== state.sherdsOn) { state.sherdsOn = want; state.sherds.setVisible(want); }
 }

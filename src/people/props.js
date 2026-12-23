@@ -2288,6 +2288,11 @@ function clayPot(B, lod) {
   }
   for (const s of [-1, 1]) curve(B, [V(s * 0.068, 0.196, 0), V(s * 0.1, 0.19, 0), V(s * 0.112, 0.15, 0), V(s * 0.108, 0.13, 0)], [[0.006, 0.0025], [0.007, 0.0028], [0.007, 0.0028], [0.006, 0.0025]], sg(lod, 6, 4));
 }
+/** a copper cooking pot, as the two that stand to drain by the scouring basin (world/altar/kitchen.js); soot: 0 scoured … 1 from the fire */
+function copperPot(B, lod, soot = 0) {
+  S(B, 'copper', soot ? { color: ['#7c5138', '#4a3a31'][soot - 1], rough: 0.4 + 0.2 * soot, metal: 1 - 0.35 * soot } : {});
+  vessel(B, [[0.001, 0], [0.082, 0], [0.091, 0.004], [0.12, 0.025], [0.134, 0.058], [0.132, 0.082], [0.115, 0.121], [0.098, 0.152], [0.113, 0.163], [0.12, 0.172], [0.113, 0.178]], sg(lod, 26, 12), 0.003);
+}
 /** the pot's outer profile by arc-length fraction s (0 the base centre … 1 the rim): radius, height, outward normal */
 const POT_S = (() => { const L = [0]; for (let i = 1; i < POT_PROF.length; i++) L.push(L[i - 1] + Math.hypot(POT_PROF[i][0] - POT_PROF[i - 1][0], POT_PROF[i][1] - POT_PROF[i - 1][1])); return L.map((l) => l / L[L.length - 1]); })();
 function potAt(s) {
@@ -2443,6 +2448,9 @@ export const PEOPLE4_PROPS = {
   sal_matzot: { big: true, build(B, lod) { salMatzot(B, lod); }, grips: { tray: { grip: [0, -0.02, 0.1], rot: ID() }, shoulder: { grip: [-0.05, 0, 0], rot: eul(0, 0, -12) }, fist: { grip: [0.245, 0.11, 0], rot: eul(0, -90, 0) }, free: { rot: ID(), pos: [0, 0, 0] } } },
   razor: { build(B, lod) { razor(B, lod); }, grips: { fist: { grip: [0, 0.035, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.007, 0] } } },
   clay_pot: { build(B, lod) { clayPot(B, lod); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, fist: { grip: [0.11, 0.16, 0], rot: eul(0, -90, 0) }, pour: { grip: [0, 0.17, 0.11], rot: PAN_FIST }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  copper_pot: { build(B, lod) { copperPot(B, lod); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, fist: { grip: [0.113, 0.17, 0], rot: eul(0, -90, 0) }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  copper_pot_dull: { build(B, lod) { copperPot(B, lod, 1); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, fist: { grip: [0.113, 0.17, 0], rot: eul(0, -90, 0) }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  copper_pot_sooty: { build(B, lod) { copperPot(B, lod, 2); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, fist: { grip: [0.113, 0.17, 0], rot: eul(0, -90, 0) }, free: { rot: ID(), pos: [0, 0, 0] } } },
   clay_pot_broken: { build(B, lod) { clayPotBroken(B, lod); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
   coins: { build(B, lod) { coins(B, lod); }, grips: { palm: { grip: [0, -0.003, 0], rot: PALM }, fist: { grip: [0, 0, 0], rot: eul(0, 0, 90) }, free: { rot: ID(), pos: [0, 0, 0] } } },
   seal: { build(B, lod) { S(B, 'clay', { color: '#a9795a' }); lathe(B, [[0.001, 0], [0.0125, 0.0006], [0.0145, 0.003], [0.012, 0.0062], [0.0102, 0.0056], [0.001, 0.0054]], sg(lod, 14, 7), { capA: 'flat', capB: 'flat' }); }, grips: { palm: { grip: [0, -0.002, 0], rot: PALM }, fist: { grip: [0, 0, 0], rot: eul(0, 0, 90) }, free: { rot: ID(), pos: [0, 0, 0] } } },
@@ -2923,7 +2931,7 @@ for (const [k, g] of Object.entries(POUR)) {
 // sudar too — the segan's waved cloth is a signal seen across the court (Tamid 7:3: Ben Arza and the Levites act on it)
 export const HELD_VESSELS = new Set(['mizrak_gold', 'mizrak_silver', 'machtah_silver', 'machtah_gold', 'machtah_gold_yk', 'kaf', 'kaf_covered',
   'bazach', 'kuz', 'teni', 'flask', 'bowl', 'cup_gold', 'wine_jug', 'oil_flask', 'solet', 'chavitin', 'entrails_bazach', 'machavat', 'marcheshet',
-  'sudar', 'eimurim', 'eimurim_goat', 'measure', 'clay_pot',
+  'sudar', 'eimurim', 'eimurim_goat', 'measure', 'clay_pot', 'copper_pot', 'copper_pot_sooty',
   // what the pose is about: without it a trumpeter raises empty hands and a flayer strokes the air (LOD 2 begins ≈ 3 m away on low)
   'kinnor', 'trumpet', 'chalil', 'shofar', 'cymbal', 'knife', 'knife_flay']);   // (and the limbs, below)
 
@@ -2969,7 +2977,7 @@ for (const [poses, names] of [
   [held('hold_palm'), ['salt', 'coins', 'seal', 'bread_piece', 'wipe_cloth', 'palm_oil', 'palm_blood']],
   [held('torch'), ['torch', 'torch_out']],
   [held('carry_limb'), ['dove_held', 'measure']],
-  [held('carry'), ['scroll', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'lamb_carcass', 'lamb_dead', 'sal_matzot']],
+  [held('carry'), ['scroll', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'copper_pot', 'copper_pot_sooty', 'lamb_carcass', 'lamb_dead', 'sal_matzot']],
   [held('carry_shoulder'), ['log', 'hide', 'hide_goat']],
 ]) for (const k of names) PROPS[k].poses = { ...poses, ...PROPS[k].poses };
 

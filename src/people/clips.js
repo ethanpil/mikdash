@@ -1857,6 +1857,8 @@ Object.assign(HUMAN_CLIPS, SERVICE_CLIPS);
 //   eat         a piece raised to the mouth and bitten, lowered, chewed (the showbread eaten standing in the court,
 //               Rambam MK 10:3; Sukkah 5:8): rest 0–0.1, up by 0.3, at the mouth 0.3–0.46 (the bite pulls away at
 //               ≈ 0.42), down by 0.64, chewing to 1. Right hand, grip 'palm' (bread_piece), the left arm at rest
+//   eat_bowl    the same out of a bowl by its rim in the left hand
+//   scour       on his knees: a pot in the basin before him (its mouth 0.46 m ahead, 0.2 m up) held by its rim, the cloth round within it
 //   knead       kneading dough in a trough or on a table whose working surface is KNEAD.surface high, KNEAD.reach
 //               ahead: the heels of both hands push the dough forward and down (0–0.45), fold it back (0.45–0.75),
 //               press (0.75–1) — the meal offerings and the showbread (Menachot 5:1–2; Beit Garmu, Yoma 38a)
@@ -1943,8 +1945,8 @@ function stackArms(P, r, lift = 0) {
   }
 }
 
-export const PEOPLE4_CLIPS = {
-  eat: {
+/** eat; eat_bowl: the same out of a bowl held in the left hand, each piece taken up from it */
+const eating = (bowl) => ({
     frames: 32, loop: true, rate: 0.2, grip: 'fist', hand: 'r',
     fn(P, r, ph) {
       const d = r.dims, k = d.H / 1.67, hs = d.headS;
@@ -1954,7 +1956,7 @@ export const PEOPLE4_CLIPS = {
       const chew = ph > 0.44 ? Math.max(0, sin((ph - 0.44) * TAU * 6)) * (1 - smooth(0.92, 1, ph)) : 0;
       stance(P, r, { lean: -1.5 * up, neck: 3 * up, head: -6 * up + 1.6 * chew - 2.5 * bite, hy: 2.5 * sin(ph * TAU) * (1 - up), hr: -2 * up });
       breathe(P, ph);
-      armHang(P, 'l', { flex: 6, elbow: 14 });
+      if (bowl) HOLD_ARMS.hold_bowl(P, r, 'l', -1, 0.6 * sin(ph * TAU)); else armHang(P, 'l', { flex: 6, elbow: 14 });
       // the lips' front (head bone frame) after the stance
       const M = headPt(P, 0.004 * hs, 0.012 * hs, -0.112 * hs);
       // the piece held between the thumb and the curled fingers, its broken edge out of the top of the fist (the fist's
@@ -1962,9 +1964,23 @@ export const PEOPLE4_CLIPS = {
       // the lips, the knuckles forward, the edge between the lips; the bite pulls it a little down and away
       const t0 = V(0.05, 1, -0.1).normalize(), f0 = V(-0.35, 0, -1).normalize();
       const t1 = V(-0.12, 0.72, 0.68).normalize(), f1 = V(-0.4, 0.25, -0.85).normalize();
-      const c0 = V(0.11 * k, d.H * 0.575, -0.23 * k);
+      const c0 = bowl ? V(-0.045 * k, d.H * 0.605 + 0.055 * k, -0.27 * k) : V(0.11 * k, d.H * 0.575, -0.23 * k);
       const c1 = M.clone().addScaledVector(t1, -EAT.reach * k).add(V(0.006, -0.008 * bite, -0.012 - 0.018 * bite));
       openFist(P, r, c0.lerp(c1, up), t0.lerp(t1, up).normalize(), f0.lerp(f1, up).normalize());
+    },
+});
+export const PEOPLE4_CLIPS = {
+  eat: eating(false),
+  eat_bowl: eating(true),
+  scour: {
+    frames: 24, loop: true, rate: 0.9, grip: 'palm', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, w = ph * TAU, c = cos(w), s = sin(w);
+      keyKneel(P, r);
+      P.rot('pelvis', -24, 0, 0); P.rot('spine', -21, -3 + 2 * c, 0); P.rot('chest', -16 + 1.5 * s, -4 + 3 * c, 0); P.rot('neck', 4, 0, 0); P.rot('head', -10, 4, 0);
+      for (const [q, sg] of [['l', -1], ['r', 1]]) { P.rot(`thigh_${q}`, 22, 0, 4 * sg); P.rot(`shin_${q}`, -90, 0, 0); P.rot(`foot_${q}`, -70, 0, 0); }
+      openHand(P, 'r', V((0.03 + 0.035 * c) * k, 0.2 * k, (-0.43 + 0.035 * s) * k), V(-0.9, 0.2, -0.3), V(-0.1, -0.92, -0.38), { curl: 30, icurl: 26, thumb: 24, elbow: [0.9, 0.3, 0.4] });
+      openHand(P, 'l', V(-0.12 * k, 0.235 * k, -0.4 * k), V(0.55, 0.2, -0.8), V(0.55, -0.75, -0.35), { curl: 46, icurl: 40, thumb: 30, elbow: [0.9, 0.2, 0.4] });
     },
   },
   knead: {
