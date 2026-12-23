@@ -177,11 +177,13 @@ export const headStand = (T) => [T.x + 0.2, T.y + 0.9, D16];
  */
 export function saltRow(G, C, pairs, salter, lay, arrive) {
   const n = C.length, dy = n > 6 ? 1.2 : 1.3, X = 215.7, y = (k) => 276.3 + dy * (n - 1 - k), O = (P) => ({ prop: P[0], prop2: P[1] });
+  // which one of its kind it is (two dishes of an ox's innards, two legs): each is a thing of its own
+  const copy = (name, k, q) => { let m = 0; pairs.slice(0, k + 1).forEach((P, i) => P.forEach((x, j) => { if (x === name && (i < k || j < q)) m++; })); return m; };
   const items = [], last = Math.max(...C.map((c, k) => {
     const st = [X, y(k), G.kevZ(y(k))], P = pairs[k];
     c.walk(G, st, { speed: 0.9, pose: walkPose(P), ...O(P), to: 'K_FW' });
     const t = reach(c, 270, P, null, 'reach_down');
-    P.forEach((name, q) => { if (name) { const at = restOf(name, st, 270, st[2], false, P[1] ? (q ? -1 : 1) : 0); items.push([k, lay(name, at.at, at.h, t, q && P[0] === name ? 1 : name === 'limb' && k ? 1 : 0)]); } });
+    P.forEach((name, q) => { if (name) { const at = restOf(name, st, 270, st[2], false, P[1] ? (q ? -1 : 1) : 0); items.push([k, lay(name, at.at, at.h, t, copy(name, k, q))]); } });
     return c.t;
   }));
   const S = (k) => [X - 1.95, y(k), G.kevZ(y(k))], salt = { prop: 'salt', hand: 'left' };

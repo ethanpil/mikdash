@@ -46,6 +46,9 @@ function scripts(P) {
   return L;
 }
 
+/** the pose asked for, or the same act at the height of another beast (semichah_ram, slaughter_low, hold_legs_lamb) */
+export const samePose = (pose, what) => pose === what || /^(semichah|slaughter|hold_legs)$/.test(what) && !!pose?.startsWith(`${what}_`);
+
 const list = (x) => (x == null ? null : Array.isArray(x) ? x : [x]);
 
 /** the first planned pose that a find asks for at or after minute t → { t0, t1, at: [X, Y, Z] } | null */
@@ -74,7 +77,7 @@ export function nextPose(ctx, f, t) {
     if (kinds && !kinds.includes(tr.inst?.species)) continue;
     for (const s of tr.segs || []) {
       if (s.t0 < t || (best && s.t0 >= best.t0)) continue;
-      if (!poses.some((p) => s.pose === p || s.pose?.startsWith(`${p}_`)) || s.X === undefined) continue;
+      if (!poses.some((p) => samePose(s.pose, p)) || s.X === undefined) continue;
       if (f.near && Math.hypot(s.X - f.near[0], s.Y - f.near[1]) > f.near[2]) continue;
       best = { t0: s.t0, t1: s.t1, at: [s.X, s.Y, s.Z], h: s.h, type: tr.inst?.type, species: tr.inst?.species };
     }

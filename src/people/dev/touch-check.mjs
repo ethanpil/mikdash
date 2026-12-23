@@ -269,7 +269,7 @@ function judge(now, f, w) {
       } else if (by === 'seat') { const P = poseOf(f, ph), p = P.worldPos('pelvis'); p.y -= 0.1; p.applyMatrix4(frameM(f)); r = nearest([p, p.clone().add(V(0, -0.04, 0)), p.clone().add(V(0, 0.04, 0))], around(now, f, w.on)); r.deep = 0; } else if (by === 'mate') {
         const M = mate(now, f); let d = REACH;
         const mine = [...handPts(f, ph, 'r'), ...handPts(f, ph, 'l'), ...holds(f, ph).flatMap((h) => verts(h, () => true))];
-        for (const o of M) if (/give|wave|palm|hold_legs|stand|reach/.test(o.clip)) { const q = o.C.loop ? phaseOf(o) : /^give_on/.test(o.clip) ? 0.5 : 0.6, his = [...handPts(o, /^wave/.test(o.clip) ? ph : q, 'r'), ...handPts(o, /^wave/.test(o.clip) ? ph : q, 'l'), ...holds(o, q).flatMap((h) => verts(h, () => true))]; for (const a of mine) for (const b of his) d = Math.min(d, a.distanceTo(b)); }
+        for (const o of M) if (/give|wave|palm|hold_legs|stand|reach|semichah_parts/.test(o.clip)) { const q = o.C.loop ? phaseOf(o) : /^give_on/.test(o.clip) ? 0.5 : 0.6, his = [...handPts(o, /^wave/.test(o.clip) ? ph : q, 'r'), ...handPts(o, /^wave/.test(o.clip) ? ph : q, 'l'), ...holds(o, q).flatMap((h) => verts(h, () => true))]; for (const a of mine) for (const b of his) d = Math.min(d, a.distanceTo(b)); }
         return d > (w.d || 0.12) ? [{ kind: 'apart', v: d, extra: M.length ? '' : 'nobody stands before him' }] : [{ kind: 'ok' }];
       }
       if (!r) {

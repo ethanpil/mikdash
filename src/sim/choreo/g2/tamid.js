@@ -443,11 +443,13 @@ export function buildTamid(ctx, P, cfg) {
       s.walk([[gapX + 0.4, 376.2, Z], [gapX + 0.4, 371, Z], [h[0], h[1], Z]], { speed: SPEED.walk });
     } else {
       if (TORCH) {
-        // beaten out on the pavement and left there
-        s.once('bow', { phase: [0, 0.45], heading: aw[2], props: TORCH });
-        const r = restOf('torch', s.cur, aw[2]), u = s.now();
-        items.push({ name: 'torch_out', show: [u, u + 90], keys: [{ t: u, X: r.at[0], Y: r.at[1], Z, h: aw[2] + 96 }] });
-        s.once('bow', { phase: [0.6, 1], heading: aw[2] });
+        // turned away from the lamb, beaten out on the pavement and left there
+        const out = (aw[2] + 160) % 360;
+        s.act(0.03, { pose: 'torch', heading: out, props: TORCH });
+        s.once('bow', { phase: [0, 0.45], heading: out, props: TORCH });
+        const r = restOf('torch', s.cur, out), u = s.now();
+        items.push({ name: 'torch_out', show: [u, u + 90], keys: [{ t: u, X: r.at[0], Y: r.at[1], Z, h: out + 96 }] });
+        s.once('bow', { phase: [0.6, 1], heading: out });
       }
       s.walk([[waterAt[0] + 0.4 - 0.7 * (i % 3), waterAt[1] - 1.0, Z], ...toRing.slice(0, 4), [h[0], h[1], Z]], { speed: SPEED.lamb * 0.95 });
     }
