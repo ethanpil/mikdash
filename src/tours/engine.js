@@ -65,7 +65,12 @@ export function createTours(app) {
   /** the kind of day a stop is shown on */
   let settled = null; // the stop with the minute and view of its action (find.js)
   const kindOf = (s) => s.day || tour?.def.day || 'weekday';
+  /** a stop as it will be found, where its day is the one that is shown already (else as it is written) */
+  const asToday = (s) => { const d = tour?.days.of.get(kindOf(s)); return !d || d === ctx.time.dateString ? settle(ctx, s) : s; };
   function toDate(date) { if (date && date !== ctx.time.dateString) ctx.time.setDate(date); }
+
+  /** the scenes of a festival are fetched on its date: wait for them behind the veil (8 s at most) */
+  const scenes = () => Promise.race([ctx.schedule?.runtime?.loads, new Promise((r) => { setTimeout(r, 8000); })]);
 
   /** be at a stop: under the veil, set the hour, stand, look */
   async function placeAt(s, { my, date = null }) {
@@ -79,6 +84,8 @@ export function createTours(app) {
     land(); // (behind the veil: the camera goes on following until it is down)
     if (P.mode === 'fly') P.setMode('walk');
     toDate(date); // (first: the hour is counted from that day's sunrise, and the action is that day's)
+    await scenes();
+    if (my !== token) { lift(my); return null; }
     const now = settle(ctx, s), pose = poseOf(now), m = ctx.time.resolve(now.t);
     settled = now;
     if (Number.isFinite(m)) ctx.time.set(m);
@@ -166,7 +173,7 @@ export function createTours(app) {
   let goal = null;
   /** the whole Mount with the coming stop marked. Returns how long it stays once the stop is reached */
   function showPlace(s, first) {
-    const g = placeOf(poseOf(s)), was = first ? null : goal;
+    const g = placeOf(poseOf(asToday(s))), was = first ? null : goal;
     goal = g;
     if (!g) return 0;
     map.overview(g, { first: !was });
@@ -290,7 +297,7 @@ export function createTours(app) {
     const s = tour.stops[tour.i], n = tour.stops[tour.i + 1];
     tour.way = null;
     if (n) {
-      const a = poseOf(s).target, b = poseOf(n).target;
+      const a = poseOf(settled || s).target, b = poseOf(asToday(n)).target;
       if (a && b && !b.pos) {
         if (ctx.nav && !ctx.nav.isReady) tour.way = undefined; // (asked again from tick)
         else { let w = null; try { w = ctx.player.wayTo?.(b, a); } catch (e) { console.error('[tours] way', e); } if (w && w.distance > WALK_MIN && w.distance < WALK_MAX) tour.way = { distance: w.distance }; }
@@ -304,8 +311,17 @@ export function createTours(app) {
   /** walk to stop s: 'there' | 'stopped' (a hand on the controls, or Stop here) | 'none' (no way) | null (superseded) */
   async function walkTo(s, my) {
     const T = ctx.time, date = tour.days.of.get(kindOf(s));
-    const target = poseOf(s).target, w = target ? ctx.player.wayTo?.(target) : null;
-    if (!w) return 'none';
+    const same = !date || date === T.dateString;
+    if (!same) { // (first the day, behind the veil: where he stands whom the stop follows is known then)
+      veil = my;
+      await app.fade(1, 240);
+      if (my !== token) { lift(my); return null; }
+      toDate(date);
+      await scenes();
+      if (my !== token) { lift(my); return null; }
+    }
+    const now = settle(ctx, s), pose = poseOf(now), target = pose.target, w = target ? ctx.player.wayTo?.(target) : null;
+    if (!w) return 'none';    // (whoever asked goes there behind the veil)
     tour.pace = PACE.find(([m]) => w.distance < m)[1];
     tour.leftM = w.distance;
     tour.state = 'walking';
@@ -315,20 +331,17 @@ export function createTours(app) {
     map.walk(site(w.path), SEE_ALL_SAME + 0.8);
     // the clock sets out so as to be at the stop's hour with the visitor; a change that can be seen is made behind the veil
     const secs = w.distance / (MPS * tour.pace) + 1;
-    const same = !date || date === T.dateString, r = same ? (toHour(T.resolve(settle(ctx, s).t)) * 60) / secs : NaN;
+    const r = same ? (toHour(T.resolve(now.t)) * 60) / secs : NaN;
     if (!(r >= 0.3 && r <= 2.5)) { // (else it is nearly that hour: the clock only goes a little slower or faster)
-      veil = my;
-      await app.fade(1, 240);
+      if (same) { veil = my; await app.fade(1, 240); }
       if (my !== token) { lift(my); return null; }
-      toDate(date);
-      const m = T.resolve(settle(ctx, s).t);
+      const m = T.resolve(now.t);
       if (Number.isFinite(m)) T.set(Math.max(0, m - secs / 60));
       await new Promise((r2) => { setTimeout(r2, 350); });
       if (my !== token) { lift(my); return null; }
       await app.fade(0, 360);
     }
     if (my !== token) return null;
-    const now = settle(ctx, s), pose = poseOf(now);
     settled = now;
     tour.hour = T.resolve(now.t);
     if (tour.halt) return 'stopped';

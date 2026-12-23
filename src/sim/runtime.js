@@ -272,7 +272,15 @@ export async function createRuntime(ctx, schedule) {
   /** fetch a festival's module on the first date that has one of its events */
   let booted = false;
   function fetchModule(e) {
-    e.loading = Promise.resolve().then(() => e.mod.load()).then((m) => {
+    e.loading = Promise.resolve().then(() => e.mod.load()).catch((err) => {
+      // (the network, not the module: again in a while, and on the next date that has one of its events)
+      console.warn(`[sim] choreo "${e.id}" could not be fetched`, err);
+      e.tries = (e.tries || 0) + 1;
+      if (e.tries <= 6) setTimeout(() => { if (e.mod.load && e.events.length && !e.loading && !e.failed) fetchModule(e); }, 1500 * e.tries);
+      return null;
+    }).then((m) => {
+      if (!m) return;
+      e.tries = 0;
       const { load, ...own } = e.mod;
       void load;
       e.mod = { ...own, ...m.default };
@@ -308,7 +316,7 @@ export async function createRuntime(ctx, schedule) {
       const imp = Math.max(0, ...e.events.map((ev) => ev.importance || 1));
       e.importance = e.mod.importance ?? (imp || 1);
       e.jumped = true;
-      if (e.mod.load && e.events.length && !e.loading && !e.failed) fetchModule(e);
+      if (e.mod.load && e.events.length && !e.loading && !e.failed) { e.tries = 0; fetchModule(e); }
     }
     // a new date in play (the clock through midnight, the date picker): the ranked modules plan it in the plan job's
     // slices between frames, as at boot, and show nothing until their plan is in (gate-sim-data — it was one frame of
@@ -382,9 +390,11 @@ export async function createRuntime(ctx, schedule) {
       }
       if (!rel) {
         if (e.relevant) release(e);
+        if (m.lays && e.laid !== runtime.generation && stillBurns(e, t)) layQuietly(e, t);
         e.acc = 0;
         continue;
       }
+      e.laid = runtime.generation;
       const wake = !e.relevant;
       e.relevant = true;
       if (!e.inited && !init(e)) continue;
@@ -441,6 +451,23 @@ export async function createRuntime(ctx, schedule) {
       e.failed = true;
       return false;
     }
+  }
+
+  // a module with `lays: true` lays what it throws on the altar's fire when it plans its day. After a jump of the clock past
+  // its window it is planned once all the same, unseen: its parts burn on for hours
+  const BURNS = 300;                // minutes
+  function stillBurns(e, t) {
+    for (let k = 0; k < e.events.length; k++) { const ev = e.events[k]; if (Number.isFinite(ev.t0) && near(t, ev.t0, ev.t1, 0, BURNS)) return true; }
+    return false;
+  }
+  function layQuietly(e, t) {
+    e.laid = runtime.generation;
+    if (!e.inited && !init(e)) return;
+    e.forced = true;
+    e.handle.crossing.ok = false;
+    try { e.mod.update(ctx, e.state, t, 0, e.sim); } catch (err) { console.error(`[sim] choreo "${e.id}" update failed — disabled`, err); e.failed = true; }
+    e.forced = false;
+    release(e);
   }
 
   function release(e) {

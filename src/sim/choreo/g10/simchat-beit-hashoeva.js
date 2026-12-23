@@ -3,7 +3,7 @@
 // their ladders. By night: the young kohanim on the ladders, the wicks, the dance and the eight torches, the Levites on the
 // fifteen steps, the women on the galleries and the men below, the trumpets at cockcrow (docs/decisions/festivals.md).
 import { CylinderGeometry, SphereGeometry, Matrix4, MathUtils, Vector3, Quaternion, Euler } from 'three';
-import { festivalModule, datedSet, datedFires, CourtCrowd } from '../festival/kit.js';
+import { festivalModule, datedSet, datedFires } from '../festival/kit.js';
 import { Script, runScripts, FreeProps, ahead, clipMin, headingOf } from '../g2/lib.js';
 import { landing } from '../../../people/contents.js';
 import { places } from '../g3/places.js';
@@ -183,32 +183,84 @@ const _qz = new Quaternion(), _vz = new Vector3(0, 0, 1), _v2 = new Vector3();
 
 // ------------------------------------------------------------------------------------------------ the Levites on the fifteen steps
 const C15 = [260, 330.5];
-const BAND = [['kinnor', 13.4, 24], ['kinnor', 13.4, -24], ['nevel', 13.4, 46], ['nevel', 13.4, -46], ['chalil', 13.4, 66], ['chalil', 13.4, -66], ['cymbal', 15.6, 20], ['trumpet', 15.6, -20], ['trumpet', 15.6, 36],
-  ['kinnor', 15.6, -38], ['nevel', 15.6, 54], ['kinnor', 15.6, -56], ['kinnor', 11.4, 30], ['nevel', 11.4, -30], ['kinnor', 11.4, 54], ['nevel', 11.4, -54]].map(([inst, r, a]) => { const q = MathUtils.degToRad(a); return { inst, at: [C15[0] + r * Math.cos(q), C15[1] + r * Math.sin(q)], h: 90 - a * 0.75 }; });
+/** by tier: how close the men stand, how many rows of them, how close the women and the Levites (1: as close as they would) */
+const FILL = (sim) => { const c = sim.crowdScale ?? 1; return c < 0.5 ? { men: 0.68, rows: 3, women: 0.55, behind: 0, levites: 0.72 } : c < 0.9 ? { men: 0.9, rows: 4, women: 0.8, behind: 0.3, levites: 0.86 } : { men: 1, rows: 6, women: 1, behind: 0.7, levites: 1 }; };
+/** a crowd at given places [X, Y, Z, heading], the first ones first when the budget is short */
+const standing = (sim, at, roles, seed, spec = {}) => sim.crowd({ roles, seed, count: at.length / (sim.crowdScale || 1), points: at.map(([X, Y, Z, heading]) => ({ pos: [X, Y, Z], heading })), pose: 'stand', ...spec });
+/** where a tour's visitor stands among them */
+const PLACES = [[315.6, 319.4], [329.6, 320.2], [269.3, 325.2]], room = (X, Y) => PLACES.every(([x, y]) => Math.hypot(X - x, Y - y) > 1.7);
+const ONLOOKER = { coarse: 0.5 };                 // most of them are drawn as cheap figures: who acts is what is looked at
+const dither = (i, k = 0) => frac(Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453) - 0.5;    // -½ … ½, the same on every run
+
+// Sukkah 5:4: "with lyres and harps and cymbals and trumpets and instruments of song without number, on the fifteen steps".
+// Four rows on the half-round flight, an open way down the middle for the two with the trumpets at cockcrow ⚙ the rows.
+const ROWS15 = [[16.3, 'kinnor', 'nevel', 'kinnor'], [14.6, 'nevel', 'kinnor', 'sing'], [12.9, 'sing', 'kinnor', 'nevel'], [11.2, 'sing', 'nevel', 'sing']], AISLE = 3.4;
+// one by one, since they strike and blow with what is heard: row, side of the way, place from it
+const SOLO = [['cymbal', 0, 1, 1], ['trumpet', 1, -1, 1], ['chalil', 0, -1, 2], ['kinnor', 0, 1, 0], ['nevel', 0, -1, 0], ['trumpet', 1, 1, 1], ['cymbal', 0, -1, 3], ['chalil', 1, 1, 3], ['cymbal', 2, -1, 2], ['cymbal', 2, 1, 3]];
+function seats(close) {
+  const by = { kinnor: [], nevel: [], sing: [] }, solo = new Map(SOLO.map(([inst, r, side, i], q) => [`${r},${side},${i}`, { inst, q }])), one = [];
+  ROWS15.forEach(([R, ...kinds], r) => {
+    const a0 = Math.asin(AISLE / R) + ((r & 1) * 0.5) / R, wide = MathUtils.degToRad(83) - a0, n = Math.max(2, Math.round((wide * R * close) / 1.95));
+    for (const side of [1, -1]) for (let i = 0; i < n; i++) {
+      const a = side * (a0 + (wide * i) / (n - 1)), at = [C15[0] + R * Math.cos(a), C15[1] + R * Math.sin(a)], h = 90 - MathUtils.radToDeg(a) * 0.75, x = solo.get(`${r},${side},${i}`);
+      if (!room(...at)) continue;
+      if (x) one[x.q] = { inst: x.inst, at, h }; else by[kinds[(i + (side > 0 ? 0 : 1)) % kinds.length]].push([...at, h + 5 * dither(i, r)]);
+    }
+  });
+  return { by, one: one.filter(Boolean) };
+}
 const TOOT = 0.8, CLASH = 0.2;                    // minutes from one long blast to the next; between two strokes of the cymbal ⚙
 function band(k, S, ev, playing) {
-  const { sim, t, say } = k, P = S.P, n = lean(sim) ? 9 : BAND.length;
-  for (let i = 0; i < n; i++) {
-    const L = BAND[i], s = S.band.slot(i).show().place(L.at[0], L.at[1], P.steps15Z(...L.at)).heading(L.h);
+  const { t, say } = k, L15 = S.seats.one;
+  L15.forEach((L, i) => {
+    const s = S.band.slot(i).show().place(L.at[0], L.at[1], L.at[2]).heading(L.h);
     if (L.inst === 'cymbal') s.pose(playing ? 'play_cymbal' : 'stand', playing ? frac(t / CLASH + 0.5) : undefined).prop('cymbal');
     else if (L.inst === 'trumpet') { const u = frac(t / TOOT + (i % 2) * 0.5) * TOOT * 60; s.pose(playing && u < 3.4 ? 'blow_trumpet' : 'stand').prop('trumpet'); } else s.pose(playing ? `play_${L.inst}` : 'stand').prop(L.inst);
-  }
+  });
+  for (const [inst, c] of S.choir) c.show().pose(!playing ? 'stand' : inst === 'sing' ? 'sing' : `play_${inst}`);
   if (!playing) return;
-  const c = Math.floor(t / 0.115), at = [274, 330.5, 11];
+  const c = Math.floor(t / 0.115), at = [274, 330.5, 11], up = (q) => [q.at[0], q.at[1], q.at[2] + 3];
   // what is heard: phrases of the flute and the lyres one after another, the cymbal and a trumpet with the men who strike and blow them
   say(`sbh-ph-${c}`, (c + 1) * 0.115, at, null, { sound: [['chalil', 'kinnor', 'nevel'][(c + 1) % 3], at] });
-  const y = Math.floor(t / CLASH) + 1; say(`sbh-cy-${y}`, y * CLASH, at, null, { sound: ['cymbal', [BAND[6].at[0], BAND[6].at[1], 12]] });
-  const z = Math.floor(t / (TOOT / 2)) + 1; say(`sbh-tr-${z}`, (z * TOOT) / 2, at, null, { sound: ['trumpet-tekiah', [BAND[8].at[0], BAND[8].at[1], 12]] });
+  const y = Math.floor(t / CLASH) + 1; say(`sbh-cy-${y}`, y * CLASH, at, null, { sound: ['cymbal', up(L15[0])] });
+  const z = Math.floor(t / (TOOT / 2)) + 1; say(`sbh-tr-${z}`, (z * TOOT) / 2, at, null, { sound: ['trumpet-tekiah', up(L15[1])] });
 }
 
 // ------------------------------------------------------------------------------------------------ the people
-const at = (min, max, z = Z0, heading = { at: MID }) => ({ min, max, z, heading });
-const MEN = [at([301, 311.5], [343, 320]), at([301, 341], [343, 349.5]), at([335, 322], [350, 339])];
-const WOMEN = [at([303.5, 394.6], [351.5, 396.6], 16), at([303.5, 264.4], [351.5, 266.4], 16), at([391.8, 306], [394, 321.5], 16), at([391.8, 339.5], [394, 355], 16)];
-function people(S, m = 99) {
-  S.men.forEach((c, i) => { if (m > i * 1.5) c.show('stand'); });
-  S.women.forEach((c, i) => { if (m > i * 0.8) c.show('stand'); });
+// "All the people, men and women, come to see and to hear" (Rambam Lulav 8:14): they stand round an open floor and do not dance.
+// Rows round the dance, the front ones full on every tier; open to the west, toward the Levites, and to the east, the way to the gate ⚙
+const RINGS = [13.4, 15.3, 17.2, 19.3, 21.5, 23.8], OPEN = { east: 7, west: 10 };
+function watchers({ men, rows }, from, to) {
+  const out = [];
+  for (let r = from; r < Math.min(rows, to); r++) for (const side of [1, -1]) {
+    const R = RINGS[r], a0 = Math.asin(OPEN.east / R), a1 = Math.PI - Math.asin(OPEN.west / R), n = Math.round(((a1 - a0) * R * men) / (1.5 + 0.06 * r));
+    for (let i = 0; i < n; i++) {
+      const j = i + r * 40 + (side > 0 ? 400 : 0), q = R + 0.5 * dither(j, 1), a = side * (a0 + ((a1 - a0) * (i + 0.5 + 0.25 * dither(j))) / n), X = MID[0] + q * Math.cos(a), Y = MID[1] + q * Math.sin(a);
+      if (room(X, Y)) out.push([X, Y, Z0, headingOf(X, Y, ...MID) + 26 * dither(j, 2)]);
+    }
+  }
+  return out;
 }
+// the women above (Sukkah 51b–52a; Middot 2:5), a full row close to the parapet, so that they are seen from the waist up, some behind them
+const GALLERY = [[[305.2, 394.95], [351.2, 394.95], [0, 1]], [[305.2, 266.05], [351.2, 266.05], [0, -1]], [[391.95, 308.3], [391.95, 321], [1, 0]], [[391.95, 340], [391.95, 352.8], [1, 0]]];
+// The front row stands on a step of two tefachim along it, so ten tefachim of parapet are left before them ⚙
+const STEP_UP = 1 / 3;
+function steps(b) {
+  for (const [A, B, [ax, ay]] of GALLERY) { const x = [A[0] - 0.7 * ax, B[0] + 0.8 * ax], y = [A[1] - 0.7 * ay, B[1] + 0.8 * ay]; b.box([Math.min(...x), Math.min(...y), 16], [Math.max(...x), Math.max(...y), 16 + STEP_UP], 'cedar'); }
+}
+function above({ women, behind }) {
+  const out = [[], []];
+  GALLERY.forEach(([A, B, away], g) => [women, behind].forEach((close, row) => {
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.round((L * close) / 1.3);
+    for (let i = 0; i < n; i++) {
+      const j = i + g * 60 + row * 300, u = (i + 0.5 + 0.25 * dither(j)) / n, d = row * 1.7 + 0.2 * (dither(j, 1) + 0.5), X = A[0] + (B[0] - A[0]) * u + away[0] * d, Y = A[1] + (B[1] - A[1]) * u + away[1] * d;
+      out[row].push([X, Y, row ? 16 : 16 + STEP_UP, headingOf(X, Y, MID[0] + (X - MID[0]) * 0.4, MID[1]) + 24 * dither(j, 2)]);
+    }
+  }));
+  return out[0].concat(out[1]);
+}
+const EARLY = 4;                                  // rows that leave the ladders' and the jars' way free while the lamps are lit; the rest come after
+function people(S, all = true) { S.men.show().pose('stand'); S.women.show().pose('stand'); if (all) S.late?.show().pose('stand'); }
 
 // ------------------------------------------------------------------------------------------------ cockcrow
 const GATE_E = 392.6;
@@ -266,16 +318,19 @@ export default festivalModule({
   bounds: [[250, 263, 6], [406, 398, 40]],
   init({ ctx, sim }) {
     addSukkotPeople(ctx);
-    const crowd = (list, count, roles, seed) => list.map((A, i) => new CourtCrowd(sim, A, { count: count[i], roles, seed: seed + i, room: false }));
+    const F = FILL(sim), P = places(ctx), row = seats(F.levites), up = (q) => { q.splice(2, 0, P.steps15Z(q[0], q[1])); return q; };
+    for (const q of row.one) q.at[2] = P.steps15Z(...q.at);
     return {
-      ctx, P: places(ctx), eight: [],
+      ctx, P, eight: [], seats: row,
       fires: datedFires(ctx, BOWLS.map((q) => ({ id: q.id, kind: 'brazier', pos: q.pos, size: 1.3 }))),
-      stands: datedSet(ctx, 'sbh.lampstands', (b) => { for (const [X, Y] of LAMPSTANDS) lampstand(b, X, Y); ladders(b); }),
-      men: crowd(MEN, [42, 42, 26], { israelite: 6, elder: 2, levi: 0.6, child: 0.4 }, 70),
-      women: crowd(WOMEN, [30, 30, 10, 10], { woman: 6, child: 1 }, 80),
+      stands: datedSet(ctx, 'sbh.lampstands', (b) => { for (const [X, Y] of LAMPSTANDS) lampstand(b, X, Y); ladders(b); steps(b); }),
+      men: standing(sim, watchers(F, 0, EARLY), { israelite: 6, elder: 2, levi: 0.6, child: 0.4 }, 0x9046, ONLOOKER),
+      late: F.rows > EARLY ? standing(sim, watchers(F, EARLY, 9), { israelite: 6, elder: 2, child: 0.3 }, 0x9047, ONLOOKER) : null,
+      women: standing(sim, above(F), { woman: 1 }, 0x9050, ONLOOKER),
+      choir: Object.entries(row.by).map(([inst, at], i) => [inst, standing(sim, at.map(up), { levi: 1 }, 0x9434 + i, { coarse: 0.55, ...(inst === 'sing' ? {} : { prop: inst }) })]),
       dancers: sim.pool({ name: 'sbh-dancers', role: 'elder', count: lean(sim) ? 7 : 12, seed: 0x9400, importance: 4, scale: 1 }),
       juggler: sim.pool({ name: 'sbh-juggler', role: 'elder', count: 1, seed: 0x9420, importance: 5, scale: 1 }),
-      band: sim.pool({ name: 'sbh-levites', role: 'levi', count: lean(sim) ? 9 : BAND.length, seed: 0x9430, importance: 3 }),
+      band: sim.pool({ name: 'sbh-levites', role: 'levi', count: row.one.length, seed: 0x9430, importance: 3 }),
     };
   },
   update({ ctx, sim }, S) {
@@ -302,7 +357,7 @@ export default festivalModule({
         S.props.update(t);
         WICKS.men.forEach(([x, y, h], i) => S.wicks.slot(i).show().place(x, y, Z0).heading(h).pose('twist_wick').prop('wick_strip'));
         S.wicks.slot(3).show().place(...WICKS.light.slice(0, 2), Z0).heading(WICKS.light[2]).pose('torch').prop('torch');   // they work by his light ⚙
-        people(k.own, m); band(k, k.own, ev, false);
+        people(k.own, false); band(k, k.own, ev, false);
         say('sbh-jars', ev.t0 + 0.2, [318, 330, 8], TEXT.jars, { id: 'sbh-jars', dur: 10, range: 90 });
         say('sbh-wicks', ev.t0 + 3.4, [296, 317, 7], TEXT.wicks, { id: 'sbh-wicks', dur: 9, range: 40 });
         say('sbh-light', ev.t0 + LIT + 1, [330, 330, 10], TEXT.light, { id: 'sbh-light', dur: 10, range: 100 });
@@ -324,7 +379,7 @@ export default festivalModule({
         for (const q of BOWLS) sim.fireWant(q.id, m > -0.01 ? 0.8 : 1);
         if (m < 0) return;                         // (the dance is still on)
         runScripts(ctx, S.priests, T.priests, t, S.out, S.f[0]); runScripts(ctx, S.after, T.people, t, S.out, S.f[1]);
-        if (m < CROW.leave + 1) people(k.own);
+        if (m < CROW.leave + 1) { people(k.own); band(k, k.own, ev, false); }
         T.sets.forEach((x, i) => say(`sbh-crow-${i}`, x, [[262, 330.5, 15], [272, 330.5, 11], [280, 330.5, 8], [316, 330.5, 8], [352, 330.5, 8]][i], [TEXT.crow, TEXT.tenth, TEXT.court][i] || null, { id: 'sbh-crow', dur: 9, range: 110, sound: ['trumpet-set', [[262, 330.5, 16], [272, 330.5, 12], [280, 330.5, 9], [316, 330.5, 9], [352, 330.5, 9]][i]] }));
         say('sbh-west', ev.t0 + CROW.turn + 0.1, [388, 330.5, 8], TEXT.west, { id: 'sbh-west', dur: 13, range: 110 });
       },

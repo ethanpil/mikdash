@@ -4,7 +4,7 @@
 // have no words in the sound: a stop tells what was sung, never that it is heard.
 // (`wide` at the lighting: the priest works fifty cubits up; what is watched is the fire)
 export default [
-  { event: 'sbh-lighting', t: 'tzeit+8.02', at: [326, 304, 6], look: [327, 395, 18],
+  { event: 'sbh-lighting', t: 'tzeit+8.02', at: [324, 327, 6], look: [327, 395, 18.4],
     title: { en: 'A gallery for one week', he: 'תיקון גדול' },
     text: { en: 'It is evening, and all Jerusalem is coming in. A wooden gallery runs round the women’s court. The women stand above and the men below, so that no one becomes light-headed. The Sages called this “the great repair”.', he: 'ערב, וכל ירושלים נכנסת. סביב עזרת הנשים יש גזוזטרה של עץ. הנשים למעלה והאנשים למטה, שלא יבואו לידי קלות ראש. חכמים קראו לזה ״תיקון גדול״.' },
     sources: ['Sukkah 5:2', 'Sukkah 51b', 'Rambam Lulav 8:12'] },
@@ -32,15 +32,15 @@ export default [
     title: { en: 'Eight torches in the air', he: 'שמונה אבוקות של אור' },
     text: { en: 'They told of Rabban Shimon ben Gamliel, the leader of the Sages, that he took eight burning torches, threw one and caught one, and no torch ever touched another. Greatness, says the Rambam, is to be glad before God and not to think of your own honour.', he: 'אמרו עליו על רבן שמעון בן גמליאל, נשיא ישראל: היה נוטל שמונה אבוקות של אור, זורק אחת ונוטל אחת, ואין נוגעות זו בזו. ״אין הגדולה והכבוד אלא לשמוח לפני ה׳,״ כותב הרמב״ם.' },
     sources: ['Sukkah 53a', 'Rambam Lulav 8:15'] },
-  { event: 'sbh-dancing', t: 'tzeit+34', at: [277.6, 321, 6], look: [271, 322.3, 12.4],
+  { event: 'sbh-dancing', t: 'tzeit+34', at: [280.6, 322, 6], look: [269, 326.6, 11],
     title: { en: 'A step for every song', he: 'חמש עשרה מעלות' },
     text: { en: 'The Levites stand on the fifteen steps with harps, lyres, cymbals and trumpets, “instruments without number”. The steps are rounded, like half a threshing floor. There are fifteen Songs of Ascents in the Psalms, one for each step.', he: 'הלויים עומדים על חמש עשרה המעלות, בנבלים, בכינורות, במצלתיים ובחצוצרות, ״ובכלי שיר בלא מספר״. המעלות עגולות כחצי גורן עגולה, וכנגדן יש בספר תהילים חמישה עשר שירי המעלות.' },
     sources: ['Sukkah 5:4', 'Middot 2:5', 'Tehillim 120:1'] },
-  { event: 'sbh-dancing', t: '22:30', at: [331, 318, 6], look: [321, 331, 8.4],
+  { event: 'sbh-dancing', t: '22:30', at: [329.6, 320.2, 6], look: [321, 331, 8.4],
     title: { en: 'Two songs, one ending', he: 'אשרי ילדותנו' },
     text: { en: 'Some sang, “Happy is our youth, for it has not shamed our old age.” Others sang, “Happy is our old age, for it has made up for our youth.” And both together: “Happy is he who has not sinned. And he who has sinned, let him come back and be forgiven.”', he: 'יש מהם אומרים: ״אשרי ילדותנו שלא ביישה את זקנותנו.״ ויש מהם אומרים: ״אשרי זקנותנו שכיפרה את ילדותנו.״ ואלו ואלו אומרים: ״אשרי מי שלא חטא, ומי שחטא, ישוב וימחול לו.״' },
     sources: ['Sukkah 53a'] },
-  { event: 'sbh-dancing-late', t: '01:10', at: [345, 341, 6], look: [320, 331, 9],
+  { event: 'sbh-dancing-late', t: '01:10', at: [343.5, 333, 6], look: [320, 330.5, 10],
     title: { en: 'A week without a bed', he: 'לא ראינו שינה בעינינו' },
     text: { en: 'It is after midnight. Rabbi Yehoshua ben Chananya remembered these days: the morning offering, prayer, the musaf, study, a meal, the afternoon offering, and then here again until dawn. “We did not see sleep in our eyes.” They dozed on one another’s shoulders.', he: 'אחרי חצות. רבי יהושע בן חנניה סיפר: תמיד של שחר, תפילה, מוסף, בית המדרש, אכילה ושתייה, תמיד של בין הערביים, ומשם לשמחת בית השואבה. ״לא ראינו שינה בעינינו.״ היו מנמנמים איש על כתף רעהו.' },
     sources: ['Sukkah 53a'] },
