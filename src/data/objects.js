@@ -745,7 +745,7 @@ export const OBJECTS = {
   },
   'heichal.mizbach-hazahav': {
     title: { en: 'The golden altar', he: 'מזבח הזהב' }, aka: ['golden altar', 'incense altar', 'inner altar', 'mizbach hazahav'], glossary: 'mizbach hazahav', zone: 'heichal',
-    purpose: { en: "The altar of incense, an amah by an amah and two high, plated with gold, set in the middle of the Heichal, drawn toward the entrance; on it the incense was burned morning and evening.", sources: ['Shemot 30:1–8', 'Yoma 33b'] },
+    purpose: { en: "The altar of incense, an amah by an amah and two high, measured by the amah of five handbreadths, plated with gold, set in the middle of the Heichal, drawn toward the entrance; on it the incense was burned morning and evening.", sources: ['Shemot 30:1–8', 'Kelim 17:10', 'Menachot 97a', 'Yoma 33b'] },
     use: { en: "In the morning the one who won its clearing took the ashes into the teni; at the incense the coals are heaped on it and spread, the incense is poured on, and all withdraw: none may be between the Ulam and the altar while it is burned.", sources: ['Tamid 3:9', 'Tamid 6:2–3', 'Yoma 44a'] },
     inAction: [{ event: 'inner-clearing', label: { en: 'The inner altar cleared' } }, { event: 'ketoret-morning', label: { en: 'The morning incense' } }, { event: 'ketoret-afternoon', label: { en: 'The afternoon incense' } }],
   },
