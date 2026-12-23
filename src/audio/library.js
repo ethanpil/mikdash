@@ -21,6 +21,9 @@ export const CUE_LIB = {
   'trumpet-tekiah': C(112, 1, { cat: 'signal', variants: 2, priority: 3, send: 0.7 }),
   'trumpet-teruah': C(112, 1, { cat: 'signal', variants: 2, priority: 3, send: 0.7 }),
   'trumpet-set': C(112, 1, { cat: 'signal', variants: 2, priority: 3, send: 0.7 }),
+  // the shofar with the two trumpets beside it in one buffer, so that they begin together whatever the wait ⚙ (a ram's horn
+  // ≈ 108 dB at 1 m; in this set the trumpets are blown softer than by themselves, for the day is the shofar's)
+  'shofar-set': C(110, 1, { cat: 'signal', variants: 3, priority: 3, send: 0.7 }),
   'gate-boom': C(100, 2, { cat: 'fx', variants: 2, priority: 2, send: 0.75 }),
   'great-gate-open': C(101, 3, { cat: 'fx', priority: 3, send: 0.8 }),
   magrefah: C(116, 1, { cat: 'fx', variants: 2, priority: 3, send: 0.8 }),
@@ -54,6 +57,7 @@ export const CUE_LIB = {
 // aliases accepted by cue(): schedule ids may name blast sets this way
 export const CUE_ALIAS = {
   'trumpet-tekiah-set': 'trumpet-set', 'trumpets-3': 'trumpet-set', 'tekiah-teruah-tekiah': 'trumpet-set', trumpets: 'trumpet-set', 'blasts-3': 'trumpet-set',
+  shofar: 'shofar-set',
   teruah: 'trumpet-teruah', tekiah: 'trumpet-tekiah', trumpet: 'trumpet-tekiah',
   'great-gate': 'great-gate-open', 'gate-open': 'gate-boom', 'gate-close': 'gate-boom', gate: 'gate-boom', shalom: 'shalom-call',
   choir: 'choir-psalm', psalm: 'choir-psalm', song: 'choir-psalm', 'levites-song': 'choir-psalm', prostration: 'crowd-prostrate',

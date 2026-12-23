@@ -51,7 +51,7 @@ export function createWelcome(app) {
     h('div.mk-welcome__card',
       logo('mk-welcome__logo'),
       h('h1.mk-welcome__title', { id: 'mk-welcome-title' }, t('The Second Temple')),
-      h('p.mk-welcome__text', { id: 'mk-welcome-text' }, t('Walk through the Temple in Jerusalem and see a day of its service, as the Mishnah describes it.')),
+      h('p.mk-welcome__text', { id: 'mk-welcome-text' }, t('A full simulation of the Second Temple Era based on traditional Jewish sources.')),
       h('div.mk-welcome__doors', tour, walk, moment),
       h('div.mk-welcome__foot', langs, snd)));
 

@@ -56,8 +56,11 @@ function planTable(e, T) {
 }
 const FLUTES = 40, FLUTE_STEP = 0.22;   // phrases of the flute, minutes apart (one phrase is 6 s) ⚙
 const FULL = 60;                 // minutes the stream goes on until the court is full (FESTIVAL_ACTIONS)
-/** the west or the east half of a strip */
-const half = (id, east) => { const A = AREAS[id], x = (A.min[0] + A.max[0]) / 2; return { ...A, min: [east ? x : A.min[0], A.min[1]], max: [east ? A.max[0] : x, A.max[1]] }; };
+/** a strip's half next to the gate of Nikanor, or the far one: they fill from the gate outward, so it is dense where they come in */
+const half = (id, far) => { const A = AREAS[id], y = id === 'israelSouth' ? 288 : 368, low = (id === 'israelSouth') === far; return { ...A, min: [A.min[0], low ? A.min[1] : y], max: [A.max[0], low ? y : A.max[1]] }; };
+
+/** the Levites of the morning's incense and song (ketoret-morning) are on the platform now */
+const songStands = (ctx) => !!ctx.schedule?.runtime?.choreo?.('ketoret-morning')?.pools?.some((p) => p.name === 'levites' && p.slots.some((q) => q.want));
 
 export default festivalModule({
   importance: 2,
@@ -67,14 +70,14 @@ export default festivalModule({
       lead: 0, lag: 116,        // the people stay on through the morning tamid ⚙
       init: ({ sim }) => ({
         // four bands fill one after another, so the court is seen to fill
-        bands: ['israelSouth', 'israelNorth', 'israelSouth', 'israelNorth'].map((a, i) => new CourtCrowd(sim, half(a, i > 1), { count: 24, seed: 10 + i })),
-        women: ['womenWest'].map((a) => new CourtCrowd(sim, a, { count: 40, roles: { woman: 5, child: 1 }, seed: 20 })),
+        bands: ['israelSouth', 'israelNorth', 'israelSouth', 'israelNorth'].map((a, i) => new CourtCrowd(sim, half(a, i > 1), { count: i > 1 ? 40 : 60, seed: 10 + i })),
+        women: [[336, 366], [296, 325]].map(([y0, y1], i) => new CourtCrowd(sim, { ...AREAS.womenWest, min: [281, y0], max: [297, y1] }, { count: 34, roles: { woman: 5, child: 1 }, seed: 20 + i })),
         stream: new CourtCrowd(sim, 'nikanorIn', { count: 12, seed: 30, room: false }),
       }),
       update({ ctx, say }, m, S, ev) {
         const come = S.bands.filter((b, i) => m > 3 + (i * FULL) / 4);
         if (!withLulav(ctx, come)) for (const b of come) b.show('stand');
-        if (m > 8) S.women[0].show('stand');
+        if (m > 8) for (const w of S.women) w.show('stand');
         if (m > 0.3 && m < FULL) S.stream.show('walk');
         say('fest-fills', ev.t0 + 1, [250, 340, 13.5], TEXT.fills, { id: 'fest-fills', dur: 9, range: 90 });
       },
@@ -87,12 +90,14 @@ export default festivalModule({
           P,
           levites: sim.pool({ name: 'hallel-levites', role: 'levi', count: 12, seed: 0x9100, importance: 2 }),
           flutes: sim.pool({ name: 'hallel-flutes', role: 'levi', count: 2, seed: 0x9120, importance: 3, prop: 'chalil' }),
-          people: ['israelSouth', 'israelNorth'].map((a, i) => new CourtCrowd(sim, a, { count: 40, seed: 40 + i })),
+          people: ['israelSouth', 'israelNorth'].map((a, i) => new CourtCrowd(sim, half(a, false), { count: 50, seed: 40 + i })),
         };
       },
-      update({ ctx, say }, m, S, ev) {
+      update(k, m, S, ev) {
+        const { ctx, say } = k;
         const D = S.P.duchan, on = m > 0.5 && m < 9.8;
-        for (let i = 0; i < 12; i++) {
+        const free = !songStands(k.ctx);     // the Levites of the daily song leave the platform first
+        for (let i = 0; free && i < 12; i++) {
           const y = 330.5 + (i - 5.5) * 2.1 + (i < 6 ? -1.2 : 1.2);
           S.levites.slot(i).show(true).place(D.X, y, S.P.duchanZ(D.X)).heading(270).pose(on ? 'sing' : 'stand');
         }

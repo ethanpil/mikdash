@@ -95,7 +95,8 @@ Files: `src/time/zmanim.js` (`occasionsOf`), `src/time/index.js` (`nextOccasion`
 | Feasts | the golden table carried out and shown (`fest-table-shown` in `choreo/festival/common.js`): built: a second table and a copy of the bread; the Kodesh's own table is part of the building's batches, so it stays in its place meanwhile and must not be in the same view | set, moved | g8 |
 | Rejoicing | clips: dance with torches, juggling torches, the leap of joy | clips | g10 |
 
-Sounds that do not exist yet: a shofar (Rosh Hashana now sounds `trumpet-set` alone), the words of the Hallel (the flute
+The shofar of Rosh Hashana sounds with its two trumpets in one cue, `shofar-set` (docs/decisions/sound-recordings.md "The
+shofar"). Sounds that do not exist yet: the words of the Hallel (the flute
 plays, the choir stands silent), the songs of ascents, a dancing crowd. Whoever stages the scene says in its caption
 nothing that is not heard.
 
@@ -300,7 +301,7 @@ Tags: `rosh-hashana`, `yom-tov`. Checked also on 2027-10-02 (shabbat).
 | 08:17–08:27<br>sunrise+170 … sunrise+180 | `fest-musaf-goat`<br>The festival's goat: its blood on the four horns | `mizbeach` | 3 kohen | **08:20** (+2.8) the kohen on the ledge puts the blood on the four horns, 3 min | reconstruction | Zevachim 5:3; Rambam MK 5:7; Rambam TuM 7:2–3 | `festival-musaf` |
 | 08:17–08:53<br>sunrise+170 … sunrise+206 | `fest-musaf-limbs`<br>The festival's limbs on the ramp and on the fire | `kevesh` | 48 kohen, 11 kohen, 56 kohen | **08:19** (+2.2) the first file lays the limbs of a lamb on the ramp, then takes them up; the others follow, the bulls last, 28 min | reconstruction | Yoma 2:5–7; Shekalim 8:8; Rambam TuM 6:3; Rambam TuM 7:2 | `festival-musaf` |
 | 08:55–09:07<br>sunrise+208 … sunrise+220 | `fest-musaf-song`<br>The song of Rosh Hashana: "Blow the shofar at the new moon" | `ezrat-kohanim` | 12 levi, 4 levi_boy, 3 kohen, 60 israelite | **08:55** (+0.5) the first three blasts, then the song, 11 min | ordering | Rosh Hashana 30b; Sukkah 5:5; Sukkah 55a; Rambam TuM 6:9; Tehillim 81:4 | `libation-song` |
-| 09:09–09:23<br>sunrise+222 … sunrise+236 | `rh-shofar`<br>The shofar, between two silver trumpets | `fifteen-steps` | 1 kohen, 2 kohen, 50 israelite, 20 woman | **09:10** (+0.7) the first blasts of the shofar between the trumpets, 1.5 min<br>**09:13** (+4) the second, 1.5 min<br>**09:16** (+7.5) the third, 1.5 min | reconstruction | Rosh Hashana 3:3–5; Rosh Hashana 4:1; Rosh Hashana 27a; Tehillim 98:6; Rambam Shofar 1:1–2 | `rosh-hashana` |
+| 09:09–09:23<br>sunrise+222 … sunrise+236 | `rh-shofar`<br>The shofar, between two silver trumpets | `fifteen-steps` | 1 kohen, 2 kohen, 50 israelite, 20 woman | **09:10** (+0.7) the first blasts of the shofar between the trumpets, 0.25 min<br>**09:13** (+4) the second, 0.25 min<br>**09:16** (+7.5) the third, 0.25 min | reconstruction | Rosh Hashana 3:3–5; Rosh Hashana 4:1; Rosh Hashana 27a; Tehillim 98:6; Rosh Hashana 4:9; Rambam Shofar 1:1–2 | `rosh-hashana` |
 
 Ordinary events that do not run: `night-turning`, `sanhedrin`, `private-offerings`, `kayitz-hamizbeach`, `wood-chamber`, `nazirites`, `metzora`, `parvah`, `private-flaying`, `altar-blood`, `altar-limbs`, `bird-offerings`, `meal-offerings`, `tenufah`, `nikanor-purifications`, `notar-burning`, `seals-sale`, `seals`.
 
@@ -501,11 +502,36 @@ time such a scene loads (`AnimAtlas.extend`): an ordinary day bakes and builds n
 | `fest-table-shown` | Four kohanim bring the table with its loaves to the opening of the Ulam, on poles on their shoulders, and hold it up. | Chagigah 26b; poles: Shemot 25:27–28 | The hour, the day, the number of men, that poles were used, how far it was brought |
 | `omer-brought`, `omer-prepared` | Three men with three baskets, the ears poured out, three beat them with reeds; the pierced pipe turned over a fire, the grain spread in the wind, the hand mill, the sifting; torches. | Menachot 10:1–4, 66a–b; TuM 7:11–12 | The place, between the altar and the platform; the number of workers; thirteen sieves are thirteen fillings of the mill with ten sieves waiting beside the sifters |
 | `omer-waving`, `omer-handful` | Oil and frankincense on the flour, the waving with both hands under the vessel, near the SW corner, the handful, salt on the altar's top (Menachot 21b), the fire; ten kohanim eat what is left. | Menachot 10:4, 61a–62a; TuM 7:12 | What is left is eaten as small loaves, at once |
-| `shavuot-loaves` | The two loaves, then two living lambs on the waver's forearms with the loaves on them; later the loaves with a breast and a thigh of each. | Menachot 5:6; TuM 8:11 | He stands east of the altar (as other wavings); two men lift the lambs to him; he waves both lambs at once (TuM allows one by one); loaves put on them |
+| `shavuot-loaves` | The two loaves, then two living lambs on the waver's forearms with the loaves on them; later the loaves with a breast and a thigh of each. | Menachot 5:6; TuM 8:11 | He stands east of the altar (as other wavings); the two who led the lambs take them on their forearms and lay them on his, two more lay the loaves on, take them off and hold them between the wavings; he waves both lambs at once (TuM allows one by one); loaves put on them |
 | `shavuot-bread-animals` | A bull, a ram, seven lambs and a goat of the bread, with the musaf's own staging. | TuM 8:1 | A musaf round holds one ram: the second is not shown. The two lambs' own slaughter is not shown |
 | `shavuot-loaves-divided` | The High Priest takes one loaf; pieces of the other are given out one by one, sixteen men for the twenty-four watches. | TuM 8:11; Sukkah 5:7 | The place |
 | `shavuot-bikkurim` | The ox with gilded horns and an olive wreath, a flute, three companies of six, baskets of willow (doves tied to the sides), silver and gold; officers come out; each lifts his basket to his shoulder. | Bikkurim 3:2–8; Rambam Bikkurim 4:16–17 | They come from the southern gates; numbers; the ox stays on the Mount |
 | `shavuot-bikkurim-court` | Levites sing Psalm 30; eight men stand with the basket on the shoulder, take it down, and wave it with the kohen's hands beneath; set beside the altar, bow, go out. | Bikkurim 3:4–6; Rambam Bikkurim 3:10–14 | The declaration is not heard, only told; where in the court they stand |
+
+Built on the way: `pour_high` (a jug or bowl tipped into a vessel another man holds before him; `pour_out` pours at the height of
+a ledge, which here ran under the vessel); the miller's hands follow the peg (`MILL`, the arms' reach decides it); the ox before
+the first fruits is the prepared bull with its horn vertices made gold and the wreath merged in from the procedural build
+(`animals.js` `crown`, `B.wreath`). The two loaves are looked at from the roof itself: from the court of the Mount, 8 m below,
+they are dots. The families of the western rings come in south of the rings and those who carry a lamb away go by the north, so
+that nobody walks through anybody.
+
+After the merge of the corrected actions (`actions-real.md`):
+- The fats of the Pesach belong to the altar's fire from the kohen's hands on: `groupPart` calls `layThrown` when the day is
+  planned, for all three groups, so a jump of the clock finds them burning. He goes back with the empty dish.
+- A knife lies ready at each ring and a flaying knife at each hook and staff; each man takes it up and lays it back. ⚙ where.
+- The smooth staffs lie on the floor (Pesachim 5:9). The lamb is laid by the staff, the two lift both to their shoulders, and
+  lay them down again after the flaying. The lamb is tied in its hide on the floor and then slung (65b). ⚙ the order of hands.
+- The omer's handful: `take_handful` (the hand comes from above the deep vessel's rim) and `lay_handful`, opened over the vessel
+  the second kohen holds (Zevachim 6:1). `PINCHED` in `contents.js` names what the right hand alone lets go of, by clip.
+- The first fruits are waved with `wave_basket`: held by the rims, the kohen's hands beneath (Bikkurim 3:6). With plain `wave`
+  the basket lay on its side, and only a view from the side showed it: look at every held thing from its side.
+- A pose with the grip `palm` draws what is named FIRST in `props`, in the clip's own hand: `[V, null]`, not `[null, V]`, or the
+  vessel is not drawn at all.
+- `HELD_VESSELS` has the trumpet, flute, knives, limbs and the omer's things too: on low, LOD 2 begins about 3 m away, and a
+  trumpeter raised empty hands.
+
+- Tour stops that wait for a moment inside a seasonal event say `find: { event, min, lead: 0 }`: the scenes run in plain minutes
+  from their event's start, and "d8.814" was half a minute off a year later. The stop's `t` stays right for the first date.
 
 Not staged, and told as out of sight or not told: the reaping in the field, the market of new grain, the seder in the city,
 the craftsmen in the streets, the baking of the two loaves on the eve, the shabbat-only waiting of the three companies on
@@ -561,13 +587,13 @@ and `tamid-morning.js` leave out the men whose part he takes.
 | Scene | What is seen | From the sources | Reconstruction |
 |---|---|---|---|
 | `rh-new-moon` | Two witnesses are asked one after the other, the second waiting apart; "Sanctified!" and the people's answer. | Rosh Hashana 2:6–7 | The court (`sanhedrin.js`, seated from the event's start) sits in the Chel, where it sat on festivals (Sanhedrin 88b). Beit Yaazek (2:5) was in the city |
-| `rh-shofar` | One shofar with gold at its mouth between two trumpets, at the head of the fifteen steps; the shofar goes on after the trumpets stop. | Rosh Hashana 3:3, 27a | The place and the hour. The audio has no shofar yet: the trumpets are heard |
+| `rh-shofar` | One shofar with gold at its mouth between two trumpets, at the head of the fifteen steps; they begin together, the trumpets stop first and are let down while the shofar goes on. Three times teki'ah, teru'ah, teki'ah. | Rosh Hashana 3:3, 4:9, 27a | The place and the hour; the lengths in seconds, the pitch, and the teru'ah as nine short blasts |
 | The night | He sits with the sages in Lishkat Parhedrin; young kohanim snap their fingers, he stands on the floor. | Yoma 1:6–7 | — |
 | Five immersions | A sheet is held up on the roof (first by the Water Gate, four times on the Parvah's roof). He goes behind it in one dress and comes out in the other; garments are handed in, water is poured from a golden jug over his hands and feet. **What is behind the sheet is never drawn.** | Yoma 3:2–6, 7:3–4, 31a | How the sheet was held |
 | The two temidim, the musaf | He makes the cut and another completes it; he receives, throws, goes up the middle of the ramp and casts every part; the empty dish goes back to its bearer. | Yoma 3:4, 4:5; Rambam AYK 4:1–2 | The limbs of the bull that two or three carry are lifted by them as he stands with them |
 | The bull, the lots | The bull stands head south, face west; two confessions with the falling on the face; the box, two lots of gold, the wool on the one's head and at the other's neck. The goats are alike in coat and size. | Yoma 3:8–9, 4:1–3, 6:1 | The order in which the men stand |
 | The incense | Coals with the long gold pan, two handfuls into the ladle, the way between the curtains (the outer pinned at the south, the inner at the north), the pan set on the stone, the hands filled again, the smoke staff and the room filling. He goes out backwards. | Yoma 4:3–5:2; 47b, 49b, 52b–53a | How he fills his hands again from the ladle (49b tells of it) |
-| The blood | Stirred on the fourth step; once up and seven down before the stone and toward the curtain, bull and goat; mixed; the four horns from the north-east, walking round; seven on the top; the rest on the western base. | Yoma 5:3–6 | — |
+| The blood | Stirred on the fourth step; once up and seven down before the stone and toward the curtain, bull and goat (the drops fall to the floor short of the curtain: "toward the curtain", not on it, Yoma 57a; R' Elazar b. R' Yose saw drops on it in Rome); mixed; the four horns from the north-east, walking round; seven on the top; the rest on the western base. | Yoma 5:3–6 | — |
 | The goat sent away | The third confession; one man leads it down the steps and along a wooden ramp on posts to the east gate, the great men beside him. | Yoma 6:2–4 | The ramp's place, height and rails. The road and the cliff are told, not shown |
 | Emurim and bodies | The parts taken out into a dish; the bull on two poles with four men, the goat with two, out by the north. | Yoma 6:7; Zevachim 12:5–6, 106a | The gate. The burning is out of sight |
 | The signal | People look east; the wool at the Ulam's door turns white as cloths are waved. | Yoma 6:8, 67a | The Mishnah has it at the Heichal's door and the Gemara also at the Ulam's (67a): the outer place, where it is seen |
@@ -582,7 +608,7 @@ Between the parts he waits: the Mishnah leaves two gaps, for the goat to reach t
 afternoon tamid. He sits in the Gazit in the second ⚙.
 
 Not staged, and told as out of sight or not told: the cliff, the booths, the burning, the feast, the Name (never sounded),
-the shofar's sound, Psalm 29 in the afternoon of Rosh Hashana.
+Psalm 29 in the afternoon of Rosh Hashana.
 
 Checks: `node src/people/dev/actions-check.mjs --date 2027-10-11 --from 270 --to 1080 --step 3 --list --only yk-` runs the day
 without a browser and lists what slides, glides, appears or is poured from an empty vessel.

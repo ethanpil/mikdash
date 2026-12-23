@@ -234,7 +234,7 @@ export const EVENTS = [{
   description,                                      // 1–3 short paragraphs, plain English, Hebrew terms transliterated
   participants: [{ role: 'kohen', count: 9, note }],
   sources: ['Tamid 3:9', …],
-  sounds: ['shofar-...'],                           // cue ids (see §11)
+  sounds: ['shofar-set'],                           // cue ids (see §11)
   choreo: 'tamid-morning',                          // sim module id (several events may share one)
   importance: 1|2|3,                                // 3 = headline
   layer: 'halachic'|'ritual'|'aggadah',             // §36.2
@@ -282,7 +282,7 @@ Levites: no Mishnaic uniform — keep plain and flag).
 
 The background is recordings (`public/assets/audio/`, docs/decisions/sound-recordings.md), the rest procedural Web Audio.
 `ctx.audio = { unlock(), cue(id, worldPos?, opts), loop(id, worldPos?, opts) ->
-{ setGain, stop, setPosition }, setMaster(v) }`. Cue ids: `trumpet-tekiah trumpet-teruah gate-boom
+{ setGain, stop, setPosition }, setMaster(v) }`. Cue ids: `trumpet-tekiah trumpet-teruah shofar-set gate-boom
 great-gate-open magrefah muchni knock barkai gevini shalom-call cymbal choir-psalm kinnor nevel chalil bells
 grinder-chant sheep doves songbird swifts crowd-prostrate footsteps keys`. Loops: `fire torch water-channel
 crowd-murmur wind sparrows night-insects choir`. Spatialized (HRTF on high, equalpower otherwise), distance-attenuated.

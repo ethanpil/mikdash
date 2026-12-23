@@ -7,8 +7,8 @@
 // hook, or hung from a staff on two men's shoulders, and flayed; its fats go to a marble table and from there up the ramp; the
 // lamb is wrapped in its hide and slung behind. Four places of slaughter, one lamb every 12 seconds. The same figures come
 // again as another family once they have gone back among the people.
-import { CylinderGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry } from 'three';
-import { festivalModule, datedSet, CourtCrowd } from '../festival/kit.js';
+import { BufferAttribute, Color, Group, LatheGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, Vector2 } from 'three';
+import { festivalModule, CourtCrowd } from '../festival/kit.js';
 import { m2w, AMAH } from '../../../core/units.js';
 import { compileLater } from '../../../render/warmup.js';
 import { since } from '../../lib/core.js';
@@ -17,8 +17,10 @@ import { places as songPlaces } from '../g3/places.js';
 import { Script, runScripts, evalScript, applyFigure, phaseFn, setLead, FreeProps, ahead, clipMin } from '../g2/lib.js';
 import { landing } from '../../../people/contents.js';
 import { addFestivalPeople } from '../../../people/festival.js';
-import { STAFF_PAIR } from '../../../people/festival-clips.js';
+import { STAFF_PAIR, ARMS_LOAD } from '../../../people/festival-clips.js';
 import { restOf } from '../../lib/hands.js';
+import { emptied, layThrown } from '../../lib/throw.js';
+import { from } from './held.js';
 import { BowlRow, FULL, ROW_HALF, ROW_TAU } from './rows.js';
 
 const Z = 16, EY = 13.5;
@@ -37,12 +39,21 @@ const TEXT = {
   stop: { en: 'The channel is stopped up, and its water covers the floor (Pesachim 64a)', he: 'פּוֹקְקִין אוֹתָהּ' },
   open: { en: 'It is opened, and the floor is left clean as milk (Rambam KP 1:15)', he: 'פּוֹתְחִין אֶת הַמַּיִם וְהֵן יוֹצְאִין' },
 };
-/** a round flat loaf, 0.6 m across: far larger than a loaf is, so that it can be seen from the Mount ⚙ */
+/** a round loaf, 0.6 m across: far larger than a loaf is, so that it can be seen from the Mount ⚙; browner on its crown */
 function loaf(X, Y) {
-  const g = new CylinderGeometry(0.26, 0.3, 0.14, 24, 1);
-  const p = m2w(X, Y, ROOF);
-  return g.translate(p.x, p.y + 0.07, p.z);
+  const q = [[0.27, 0], [0.298, 0.03], [0.3, 0.06], [0.285, 0.095], [0.245, 0.125], [0.17, 0.146], [0.08, 0.155], [0, 0.157]].map(([r, y]) => new Vector2(r, y));
+  const g = new LatheGeometry(q, 40), P = g.attributes.position, col = new Float32Array(P.count * 3), c = new Color(), p = m2w(X, Y, ROOF);
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), r = Math.hypot(x, z) / 0.3, n = Math.sin(a * 5 + r * 7) * 0.5 + Math.sin(a * 11 - r * 13) * 0.3;
+    P.setXYZ(i, x * (1 + 0.012 * Math.sin(3 * a)), y * (1 + 0.03 * n * r), z * (1 + 0.012 * Math.cos(2 * a)));
+    c.set('#c99a5c').lerp(_crust, Math.min(1, Math.max(0, (y / 0.157) * 0.75 + 0.18 * n))).toArray(col, i * 3);
+  }
+  g.setAttribute('color', new BufferAttribute(col, 3)); g.computeVertexNormals();
+  const m = new Mesh(g.translate(p.x, p.y, p.z), new MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }));
+  m.name = 'ep.loaf:bread'; m.castShadow = true; m.receiveShadow = true;
+  return m;
 }
+const _crust = new Color('#8a5426');
 
 // ---------------------------------------------------------------------------------------------- the groups
 /** minutes from the event's start: the first lamb, a place's next one, the last; the gates shut and open ⚙ */
@@ -54,74 +65,120 @@ const GROUPS = {
 const TEAMS = 5, ROW_N = 8;
 /** the places of slaughter: a ring of the northern court [X, Y], the row its blood goes to, its two hooks and its staff ⚙ */
 const STATIONS = [
-  { ring: [213, 363.5], row: 0, hooks: [2, 1], staff: [240.2, 371.5] },
-  { ring: [229, 363.5], row: 1, hooks: [7, 6], staff: [240.2, 377] },
-  { ring: [213, 367.5], row: 0, hooks: [3, 0], staff: [240.2, 382.5] },
-  { ring: [229, 367.5], row: 1, hooks: [5, 4], staff: [240.2, 388] },
+  { ring: [213, 363.5], row: 0, hooks: [2, 1], staff: [240.2, 375.8] },
+  { ring: [229, 363.5], row: 1, hooks: [7, 6], staff: [240.2, 380.2] },
+  { ring: [213, 367.5], row: 0, hooks: [3, 0], staff: [240.2, 384.6] },
+  { ring: [229, 367.5], row: 1, hooks: [5, 4], staff: [240.2, 389] },
 ];
 const LANE = 370.9, HANG = 377.2, EAST = 236.2;    // the ways: south of the marble tables, south of the hooks, east of the rings
 const waitAt = (n) => [246.3 + (n % 2) * 3.4, 352.5 + (n >> 1) * 3.3, EY];
 const S16 = (t0, p, h, name) => Script.from(t0, p, h, name).exact();
+
+/** minutes he takes to bend to a thing on the floor, and to come up with it; his hands are at it at BEND of the gesture */
+const DN = 0.045, UP = 0.035, BEND = 0.55;
+/** takes up or lays down a thing on the floor before him at heading h → the minute it changes places */
+function floor(S, h, before, after, pose = 'reach_down') {
+  S.act(DN, { pose, phase: [0, BEND], heading: h, props: before });
+  const t = S.now();
+  S.act(UP, { pose, phase: [BEND, 1], heading: h, props: after });
+  return t;
+}
+const lie = (name, pos, h, a, b) => { const q = restOf(name, pos, h, Z); return { name, show: [a, b], keys: [{ t: a, X: q.at[0], Y: q.at[1], Z: Z + 0.02, h: q.h }] }; };
 
 /** one family's lamb: scripts for the owner (O), his companion (H), the lamb (L), the receiver's part, and the free props */
 function visit(P, s, k, T, t0, tEnd) {
   const St = STATIONS[s], slot = s * TEAMS + (k % TEAMS), [rx, ry] = St.ring;
   const lamb = [rx + 0.15, ry + 1.05, Z], oAt = [rx + 1.3, ry + 0.6, Z], hAt = [lamb[0] + 1.1, lamb[1] + 1.6, Z];
   const third = k % 3 === 2, W = waitAt(slot), items = [];
-  const tin = [[EAST + 4.5, 361 + (slot % 5) * 0.7, Z], [EAST, LANE - 0.4, Z], ...(rx < 220 ? [[rx + 6, LANE - 0.2, Z]] : [])];
+  // (those for the western rings come in south of the rings, so they do not meet the men who carry theirs away)
+  const west = rx < 220, tin = [[EAST + 4.5, 361 + (slot % 5) * 0.7, Z], ...(west ? [[EAST - 1.6, 360.4, Z], [rx + 7, 360.4, Z], [rx + 6, ry + 1.2, Z]] : [[EAST, LANE - 0.4, Z]])];
   const start = k < TEAMS ? t0 : T - 0.95;
   // ---- the owner leads the lamb in and slaughters: "an Israelite slaughters and a kohen receives" (Pesachim 5:6)
   const O = S16(start, W, 270, 'owner');
   const near = [rx + 2.3, ry + 2.6, Z];
   O.walkAt(T - 0.16, [...tin, near, oAt], { speed: 1.05, pose: 'lead_walk', zExact: false, wait: { pose: 'lead', heading: 270, zExact: false } });
   const tGo = O.steps[O.steps.length - 1].u0 + start;
-  O.until(T - 0.02, { pose: 'hold_legs', heading: 270 });
+  // the knife lies ready by the ring ⚙; he takes it up, and lays it back for the next man
+  O.until(T - 0.1, { pose: 'lead', heading: 250 });
+  const knife = [floor(O, 180, null, ['knife', null])];
   O.act(0.2, { pose: 'slaughter', heading: 270, props: ['knife', null] });
-  O.until(T + 0.42, { pose: 'stand', heading: 270, props: ['knife', null] });
+  O.until(T + 0.24, { pose: 'stand', heading: 270, props: ['knife', null] });
+  knife.push(floor(O, 180, ['knife', null], null));
+  O.until(T + 0.43 - DN, { pose: 'stand', heading: 270 });
+  floor(O, 270, null, ['lamb_slain', null]);
   // ---- his companion holds it
   const H = S16(start, [W[0] + 1.5, W[1] + 0.85, EY], 270, 'companion');
-  H.walkAt(T - 0.12, [[EAST + 5.6, 362 + (slot % 5) * 0.7, Z], [EAST + 1, LANE, Z], ...(rx < 220 ? [[rx + 7, LANE, Z]] : []), [hAt[0] + 1, hAt[1] + 0.6, Z], hAt], { speed: 1.1, zExact: false, wait: { pose: 'stand', heading: 270, sway: 8, seed: slot, zExact: false } });
+  H.walkAt(T - 0.12, [[EAST + 5.6, 362 + (slot % 5) * 0.7, Z], ...(west ? [[EAST - 0.8, 361.8, Z], [rx + 8.2, 361.6, Z], [rx + 7, ry + 1.8, Z]] : [[EAST + 1, LANE, Z]]), [hAt[0] + 1, hAt[1] + 0.6, Z], hAt], { speed: 1.1, zExact: false, wait: { pose: 'stand', heading: 270, sway: 8, seed: slot, zExact: false } });
   H.until(T + 0.42, { pose: 'hold_legs', heading: 200 });
   // ---- the lamb: led behind him, laid down with its head to the south
   const L = S16(start, [W[0] + 0.9, W[1] - 0.95, EY], 270, 'lamb');
   L.until(tGo + 0.03, { pose: 'stand_led', heading: 262, sway: 12, seed: slot, zExact: false });
-  L.walk([[EAST + 6, 361 + (slot % 5) * 0.7, Z], [EAST + 1.4, LANE - 0.4, Z], ...(rx < 220 ? [[rx + 7.4, LANE - 0.2, Z]] : []), [near[0] + 0.6, near[1] + 0.6, Z], [lamb[0] + 0.5, lamb[1] + 1.2, Z]], { until: T - 0.13, pose: 'walk_led', zExact: false });
+  L.walk([[EAST + 6, 361 + (slot % 5) * 0.7, Z], ...(west ? [[EAST - 0.2, 360.3, Z], [rx + 8, 360.3, Z], [rx + 7.2, ry + 1.2, Z]] : [[EAST + 1.4, LANE - 0.4, Z]]), [near[0] + 0.6, near[1] + 0.6, Z], [lamb[0] + 0.5, lamb[1] + 1.2, Z]], { until: T - 0.13, pose: 'walk_led', zExact: false });
   L.walk([lamb], { until: T - 0.09, pose: 'walk_led' });
   L.act(0.04, { pose: 'struggle', heading: 180 });
   L.until(T + 0.43, { pose: 'bound', heading: 180 });
 
   // ---- "they hang it and flay it" (Pesachim 5:9)
+  const round = ry < 365 ? [[rx + 4.1, ry + 3, Z], [rx + 4.3, ry + 5.6, Z]] : [];   // past the next ring, where another is busy
   const props = third ? null : ['knife_flay', null];
-  let tDown, hang;
+  let tDown, hang, flayAt, flay, staff = null, knives;      // flayAt: his place and the way he turns to the flaying knife on the floor
   if (!third) {
     const p = St.hooks[k % 3], hk = P.slaughter.hook(p), at = [hk[0], hk[1] - 1.35, Z], gx = tableGap(P, hk[0], rx);
-    O.walk([[oAt[0] + 0.6, oAt[1] + 1.4, Z], [gx, LANE, Z], [gx, HANG - 1.2, Z], at], { speed: 1.15, pose: 'carry_shoulder_walk', props: ['lamb_slain', null] });
-    O.act(0.05, { pose: 'carry_shoulder', heading: 0, props: ['lamb_slain', null] });
+    O.walk([[oAt[0] + 0.6, oAt[1] + 1.4, Z], ...round, [gx, LANE, Z], [gx, HANG - 1.2, Z], at], { speed: 1.15, pose: 'carry_shoulder_walk', props: ['lamb_slain', null] });
+    O.act(DN, { pose: 'reach_table', phase: [0, BEND], heading: 0, props: ['lamb_slain', null] });
     hang = O.now();
+    O.act(UP, { pose: 'reach_table', phase: [BEND, 1], heading: 0 });
+    flayAt = [at, 90]; flay = `h${p}`;
+    knives = [floor(O, 90, null, props)];
     O.until(T + 1.95, { pose: 'flay', heading: 0, props });
-    H.walk([[hAt[0] + 0.4, LANE + 0.2, Z], [gx + 0.6, LANE + 0.6, Z], [gx + 0.6, HANG - 1.6, Z], [at[0] + 2, at[1] - 0.4, Z]], { speed: 1.05 });
+    knives.push(floor(O, 90, props, null));
+    H.walk([...round.map((q) => [q[0] + 1.2, q[1], Z]), [hAt[0] + (ry < 365 ? 3 : 0.4), LANE + 0.2, Z], [gx + 0.6, LANE + 0.6, Z], [gx + 0.6, HANG - 1.6, Z], [at[0] + 2, at[1] - 0.4, Z]], { speed: 1.05 });
     H.until(T + 1.9, { pose: 'stand', face: [hk[0], hk[1]], sway: 6, seed: slot + 9 });
-    tDown = T + 2.5;
+    // off the hook and into its hide on the floor, and tied (Pesachim 65b) ⚙ how
+    O.until(T + 2.15, { pose: 'stand', heading: 0 });
+    O.act(DN, { pose: 'reach_table', phase: [0, BEND], heading: 0 });
+    tDown = O.now();
+    O.act(DN, { pose: 'reach_down', phase: [0, 0.5], heading: 270 });
+    items.push(lie('pesach_pack', at, 270, tDown + 0.02, T + 2.5));
+    O.until(T + 2.5, { pose: 'reach_down', phase: 0.5, heading: 270 });
     for (const [name, a, b] of [['lamb_hung', hang, T + 1.05], ['carcass_flaying', T + 1.05, T + 1.75], ['carcass_hung', T + 1.75, tDown]]) items.push({ name, show: [a, b], keys: [{ t: a, X: hk[0], Y: hk[1], Z: hk[2], h: 0 }] });
     items.push({ name: 'hide', show: [T + 1.75, tDown], keys: [{ t: T + 1.75, X: at[0] - 1.5, Y: at[1] + 0.3, Z: Z + 0.02, h: 30 }] });
   } else {
     // no hook is free: the staff on his shoulder and on his fellow's
     const [cx, cy] = St.staff, d = STAFF_PAIR.apart / 2 / AMAH, x = cx - STAFF_PAIR.side / AMAH;
     O.walk([[oAt[0] + 0.8, oAt[1] + 1.6, Z], [EAST - 1, LANE, Z], [EAST, cy - d - 1, Z], [x, cy - d, Z]], { speed: 1.15, pose: 'carry_shoulder_walk', props: ['lamb_slain', null] });
-    O.act(0.05, { pose: 'carry_shoulder', heading: 0, props: ['lamb_slain', null] });
-    hang = O.now();
-    H.walk([[hAt[0] + 1, LANE + 0.4, Z], [EAST - 0.6, LANE + 0.6, Z], [EAST + 0.4, cy + d + 0.6, Z], [x, cy + d, Z]], { until: hang - 0.05 });
-    H.until(hang, { pose: 'stand', heading: 180 });
+    // the lamb is laid down by the staff; the two lift the staff to their shoulders with it, and lay it down again after ⚙
+    const laid = floor(O, 0, ['lamb_slain', null], null), O2 = [x, cy - d, Z], H2 = [x, cy + d, Z];
+    H.walk([[hAt[0] + 1, LANE + 0.4, Z], [EAST - 0.6, LANE + 0.6, Z], [EAST + 0.4, cy + d + 0.6, Z], H2], { until: O.now() + 0.01 });
+    const KF = ['knife_flay', null];
+    knives = [floor(H, 270, null, KF)];
+    H.act(0.03, { pose: 'stand', heading: 180, props: KF });
+    O.until(H.now(), { pose: 'stand', heading: 0 });
+    O.act(DN, { pose: 'reach_down', phase: [0, BEND], heading: 0 }); H.act(DN, { pose: 'reach_down', phase: [0, BEND], heading: 180, props: KF });
+    const lift = O.now();
+    hang = lift + 0.03;
     O.until(T + 1.95, { pose: 'staff_bear', heading: 0 });
-    H.until(T + 1.95, { pose: 'staff_flay', heading: 180, props: ['knife_flay', null] });
-    tDown = T + 1.95;
+    H.until(T + 1.95, { pose: 'staff_flay', heading: 180, props: KF });
+    O.act(DN, { pose: 'reach_down', phase: [0, 0.5], heading: 0 }); H.act(DN, { pose: 'reach_down', phase: [0, BEND], heading: 180, props: KF });
+    tDown = T + 1.95 + 0.02;
+    flayAt = [H2, 270]; flay = `s${s}`;
+    items.push({ ...lie('lamb_slain', O2, 0, laid, hang), keys: [lie('lamb_slain', O2, 0, laid, hang).keys[0], { ...lie('lamb_slain', O2, 0, laid, hang).keys[0], t: lift, Z: Z + 1.1, lerp: true, dur: 0.03 }] });
+    items.push(lie('pesach_pack', O2, 0, tDown, T + 2.4));
+    O.until(T + 2.4, { pose: 'reach_down', phase: 0.5, heading: 0 });
+    staff = { lift, down: T + 1.95 };
+    H.act(UP, { pose: 'reach_down', phase: [BEND, 1], heading: 180, props: KF });
+    knives.push(floor(H, 270, KF, null));
+    // the fats taken out of it lie before him
+    const f = lie('eimurim', H2, 180, tDown, 0);
+    f.show[1] = floor(H, 180, null, ['eimurim', null], 'reach_down');
+    items.push(f);
     const zs = Z + STAFF_PAIR.y / AMAH + 0.03;
-    for (const [name, a, b] of [['staff_smooth', hang, tDown], ['lamb_hung', hang, T + 1.05], ['carcass_flaying', T + 1.05, T + 1.75], ['carcass_hung', T + 1.75, tDown]]) items.push({ name, show: [a, b], keys: [{ t: a, X: cx, Y: cy, Z: name === 'staff_smooth' ? zs : zs - 0.03, h: 90 }] });
+    for (const [name, a, b] of [['lamb_hung', hang, T + 1.05], ['carcass_flaying', T + 1.05, T + 1.75], ['carcass_hung', T + 1.75, tDown]]) items.push({ name, show: [a, b], keys: [{ t: a, X: cx, Y: cy, Z: zs - 0.03, h: 90 }] });
   }
   // ---- its fats: to the marble table, where the kohen takes them for the altar (KP 1:14: "takes out its fats")
   const tb = P.slaughter.tables[[2, 6, 3, 5][s]], tx = tb ? (tb.min[0] + tb.max[0]) / 2 : rx, tz = tb?.max[2] ?? 17.5;
   const stand = [tx, (tb?.max[1] ?? 374.25) + 0.75, Z], E = ['eimurim', null];
-  H.act(0.04, { pose: 'carry', heading: H.h, props: E });
+  if (!third) H.act(0.04, { pose: 'carry', heading: H.h, props: E });
   H.walk([[stand[0] + (third ? 3 : 0), HANG - 1.4, Z], stand], { speed: 0.95, pose: 'carry_walk', props: E });
   const ph = 0.4, c = clipMin('reach_table');
   H.act(c * ph, { pose: 'reach_table', phase: [0, ph], heading: 180, props: E });
@@ -129,13 +186,13 @@ function visit(P, s, k, T, t0, tEnd) {
   H.act(c * (1 - ph), { pose: 'reach_table', phase: [0.7, 1], heading: 180 });
   items.push({ name: 'eimurim', show: [tLaid, null], keys: [{ t: tLaid, X: rest.at[0], Y: rest.at[1], Z: tz, h: 90 }] });
   // ---- wrapped in its hide and slung behind him (Pesachim 65b), and back among the people
-  O.until(tDown, { pose: 'stand', heading: 0 });
   const PK = { props: ['pesach_pack', null] };
+  O.act(UP, { pose: 'reach_down', phase: [0.5, 1], heading: O.h, ...PK });
   O.act(0.06, { pose: 'carry_shoulder', heading: O.h, ...PK });
   const home = [[EAST + 0.8, Math.min(O.cur[1], HANG), Z], [EAST + 4.6, 364.5 + (slot % 4) * 0.8, Z], [252.5, 366 + (slot % 8) * 2, EY]];
   O.walk(home, { speed: 1.2, pose: 'carry_shoulder_walk', zExact: false, ...PK });
   H.walk([[EAST + 1.8, HANG - 1, Z], [EAST + 5.4, 365.3 + (slot % 4) * 0.8, Z], [253.6, 367.4 + (slot % 8) * 2, EY]], { speed: 1.25, zExact: false });
-  return { s, k, T, slot, O, H, L, items, tGo, tLaid, table: s, tEnd: Math.min(tEnd, Math.max(O.now(), H.now())), lead: [k < TEAMS ? t0 : start, T - 0.1] };
+  return { s, k, T, slot, O, H, L, items, knife, knives, flay, flayAt, staff, oAt, tGo, tLaid, table: s, tEnd: Math.min(tEnd, Math.max(O.now(), H.now())), lead: [k < TEAMS ? t0 : start, T - 0.1] };
 }
 /** the gap between two of the marble tables, on the way from x0 to the hook at hx */
 function tableGap(P, hx, x0) {
@@ -178,10 +235,10 @@ function altarTrip(P, t, tb, until) {
   S.act(c * 0.3, { pose: 'reach_table', phase: [0.7, 1], heading: 0, props: E });
   S.walk([[EAST - 0.8, LANE - 0.6, Z], [EAST - 0.8, 302, Z], [234, 296, Z], [P.ramp.east + 3, P.ramp.foot - 2, Z], [P.ramp.east, P.ramp.foot - 0.6, Z], ...rampUp(P), [a.wk.E, a.wk.S + 0.3, a.ZT], [a.wk.E, a.greatFace[1], a.ZT]], { speed: 1.05, pose: 'carry_walk', props: E });
   const toss = S.now();
-  S.once('toss', { face: [a.great.min[0] + 2, a.greatFace[1]], props: E, phase: [0, 0.5] });
-  S.once('toss', { face: [a.great.min[0] + 2, a.greatFace[1]], phase: [0.5, 1] });
-  S.walk([[a.wk.E, a.wk.S, a.ZT], [P.ramp.west + 4, P.ramp.head + 0.6, a.ZT], ...rampDown(P)], { speed: 1.1 });
-  S.walk([[P.ramp.east + 3.6, P.ramp.foot - 3.2, Z], [235.4, 296, Z], [EAST + 1, 302, Z], [EAST + 1, 352, Z]], { speed: 1.2 });
+  S.once('toss', { face: [a.great.min[0] + 2, a.greatFace[1]], props: E });      // the fire has the fats from his hands on (lib/throw.js)
+  const D = E.map(emptied);
+  S.walk([[a.wk.E, a.wk.S, a.ZT], [P.ramp.west + 4, P.ramp.head + 0.6, a.ZT], ...rampDown(P)], { speed: 1.1, props: D });
+  S.walk([[P.ramp.east + 3.6, P.ramp.foot - 3.2, Z], [235.4, 296, Z], [EAST + 1, 302, Z], [EAST + 1, 352, Z]], { speed: 1.2, props: D });
   void until;
   return { S, take, toss, x };
 }
@@ -215,12 +272,26 @@ function planGroup(P, id, t0) {
     items.push(it);
   }
   for (const r of rows) items.push(...r.items(t0 + 200));
+  // what lies ready at its place between one family and the next: the knives, and the smooth staffs (Pesachim 5:9)
+  const idle = (name, pos, h, uses) => { let a = at0; for (const [x, y] of uses) { items.push(lie(name, pos, h, a, x)); a = y; } items.push(lie(name, pos, h, a, tEnd)); };
+  STATIONS.forEach((St, s) => {
+    const V = visits.filter((v) => v.s === s);
+    if (!V.length) return;
+    idle('knife', V[0].oAt, 180, V.map((v) => v.knife));
+    for (const f of new Set(V.map((v) => v.flay))) { const W = V.filter((v) => v.flay === f); idle('knife_flay', ...W[0].flayAt, W.map((v) => v.knives)); }
+    const [cx, cy] = St.staff, low = Z + 0.05, high = Z + STAFF_PAIR.y / AMAH + 0.03, key = (t, z) => ({ t, X: cx, Y: cy, Z: z, h: 90, lerp: true, dur: 0.045 });
+    items.push({ name: 'staff_smooth', show: [at0, tEnd], keys: [key(at0, low), ...V.filter((v) => v.staff).flatMap((v) => [key(v.staff.lift, high), key(v.staff.down, low)])] });
+  });
   return { G, t0, rows, visits, recv, trips, items };
 }
 
 const groupPart = (id) => ({
   lead: 2.6, lag: 1,
-  plan: ({ ctx }, ev) => planGroup(places(ctx), id, ev.t0),
+  plan: ({ ctx }, ev) => {
+    const P = planGroup(places(ctx), id, ev.t0);
+    layThrown(ctx, `pesach:${id}`, P.trips.map((q) => q.S), { pace: 0.5 });
+    return P;
+  },
   update(k, m, S, ev) { updateGroup(k, m, S.plan, ev, k.shared()); },
   hide: (k) => k.shared().free.hideAll(),
 });
@@ -321,12 +392,39 @@ export default festivalModule({
   init: (k) => { k.shared = () => (SH ||= shared(k)); SH = null; k.shared(); return {}; },
   parts: {
     'ep-two-loaves': {
-      lead: 230, lag: 0,                          // they lie there from the morning
-      init: ({ ctx }) => ({ sets: LOAVES.map((at, i) => datedSet(ctx, `ep.loaf-${i}`, (b) => b.geo(loaf(...at), 'terrain_soil'))) }),
-      plan: ({ z }) => ({ taken: [4, 5].map((h) => z.sunrise + (h * (z.sunset - z.sunrise)) / 12) }),
-      update({ t, say }, m, S) {
+      lead: 230, lag: 1.5,                        // they lie there from the morning
+      init: ({ ctx, sim }) => {
+        addFestivalPeople(ctx);
+        return {
+          sets: LOAVES.map((at, i) => looseSet(ctx, loaf(...at))),
+          man: sim.pool({ name: 'pesach-loaves', role: 'levi', count: 1, seed: 0x9391, importance: 3, scale: 1 }), fns: [], out: {},
+        };
+      },
+      plan: ({ z }) => {
+        const taken = [4, 5].map((h) => z.sunrise + (h * (z.sunset - z.sunrise)) / 12);
+        // he comes over the roof to the parapet, puts his forearms under the loaf, lifts it, and goes back with it ⚙ who
+        const S = taken.map((tk, i) => {
+          const [X, Y] = LOAVES[i], at = [X, Y + 1.55, 20], q = Script.from(tk - 0.5, [X + 3, 490, 20], 180, 'loaf').exact();
+          q.walkAt(tk - 0.03, [at], { wait: { pose: 'stand', heading: 180 } });
+          q.until(tk + 0.12, { pose: 'carry_arms', heading: 180 });
+          q.walk([[X + 3, 490, 20]], { speed: 0.8, pose: 'carry_arms_walk' });
+          return q;
+        });
+        return { taken, S };
+      },
+      update({ ctx, t, say }, m, S) {
         S.plan.taken.forEach((tk, i) => {
-          S.sets[i].show(since(t, tk) > 720);     // still before the minute it is taken
+          const set = S.sets[i], [X, Y] = LOAVES[i], q = S.plan.S[i], u = since(t, tk) > 720 ? -1 : since(t, tk);
+          if (t > q.t0 && t < q.now()) applyFigure(S.man.slot(0), evalScript(q, t, S.out, S.fns[0] ||= phaseFn(ctx, S.man.slot(0))));
+          // it lies on the parapet until his arms are under it, then on his forearms
+          const held = u > 0.012 && t < q.now(), r = Math.min(1, Math.max(0, (u - 0.012) / 0.03));
+          let dx = 0, dy = 0, dz = 0;
+          if (held) {
+            const c = from([S.out.X, S.out.Y, S.out.Z], S.out.h, ARMS_LOAD.z < 0 ? -ARMS_LOAD.z : ARMS_LOAD.z, 0, ARMS_LOAD.y);
+            dx = (c[0] - X) * AMAH * r; dz = -(c[1] - Y) * AMAH * r; dy = (c[2] - ROOF) * AMAH * r;
+          }
+          if (held || set.off) { set.group.position.set(dx, dy, dz); set.moved(); set.off = held; }
+          set.show(u < 0 || held);
           say(`ep-loaf-${i}`, tk + 0.02, [250, 480, 20], TEXT.loaves[i], { id: 'ep-loaf', dur: 9, range: 140 });
         });
       },
@@ -402,6 +500,13 @@ export default festivalModule({
  * A thin, clear layer of water over FLOOR (nx × ny squares, from the channel outward): the wet stones show through it and it
  * mirrors the sky at a low angle. show(q): q(i) 0..1 how much water lies on square i; null hides it.
  */
+/** a mesh of its own that is shown, hidden and moved as a dated set is (festival/kit.js), with a material of its own */
+function looseSet(ctx, mesh) {
+  const group = new Group(); group.add(mesh); group.name = mesh.name.split(':')[0]; group.visible = false; group.matrixAutoUpdate = false; ctx.scene?.add(group);
+  let ready = false, want = false;
+  Promise.resolve(ctx.renderer ? compileLater(ctx, group) : null).catch(() => {}).then(() => { ready = true; group.visible = want; });
+  return { group, show(b = true) { want = !!b; group.visible = want && ready; return this; }, moved() { group.updateMatrix(); group.updateMatrixWorld(true); return this; } };
+}
 function waterFilm(ctx, nx, ny) {
   const group = new Group(), W = (FLOOR.x[1] - FLOOR.x[0]) / nx, D = (FLOOR.y[1] - FLOOR.y[0]) / ny, geo = new PlaneGeometry(W * AMAH, D * AMAH).rotateX(-Math.PI / 2);
   const parts = Array.from({ length: nx * ny }, (_, i) => {

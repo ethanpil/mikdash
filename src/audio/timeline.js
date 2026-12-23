@@ -28,6 +28,20 @@ export const SET_BLASTS = (() => {
   b.push({ kind: 'tekiah', t0: t2, t1: t2 + TEKIAH });
   return b;
 })();
+// shofar-set buffer (synth/shofar.js): the shofar between two trumpets, one teki'ah-teru'ah-teki'ah. "The shofar long and the
+// trumpets short" (Rosh Hashana 3:3): they begin together and the trumpets stop first. Seconds: reconstruction; the teru'ah
+// is nine short blasts, as the trumpets' of every day.
+/** its blasts: [{ kind, t0, t1 (the shofar's), brass: [t0, t1] (the trumpets') }] */
+export const SHOFAR_SET = (() => {
+  const b = [{ kind: 'tekiah', t0: 0.03, t1: 4.7, brass: [0.05, 1.95] }], r0 = 5.45;
+  for (let k = 0; k < 9; k++) {
+    const t = r0 + k * 0.3 + Math.floor(k / 3) * 0.09, u = r0 + 0.02 + k * 0.17 + Math.floor(k / 3) * 0.04;
+    b.push({ kind: 'teruah', t0: t, t1: t + 0.21, brass: [u, u + 0.1] });
+  }
+  b.push({ kind: 'tekiah', t0: 9.1, t1: 14.7, brass: [9.12, 11.02] });
+  return b;
+})();
+export const D_SHOFAR_SET = 15.2;
 /** crowd-prostrate buffer (synth/foley.js): 5.5 s — cloth from 0.1 s, knees and palms on stone 0.5–3.2 s, the exhale
  *  as they lie flat from 1.3 s */
 export const PROSTRATE = { lead: 2.2, duration: 5.5, kneel: 0.5, flat: 1.3, rise: 4.2 };

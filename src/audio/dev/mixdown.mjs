@@ -22,6 +22,8 @@ const SCENES = {
   noon: { t: 740, at: YISRAEL, look: PYRE, pyre: PYRE },
   evening: { t: 1100, at: YISRAEL, look: PYRE, pyre: PYRE },
   night: { t: 1270, at: YISRAEL, look: PYRE, pyre: PYRE, torches: [[246, 318, 19]] },
+  // before the Nikanor gate, as the tour's stop stands (sim/choreo/g9/rosh-hashana.js)
+  shofar: { t: 564, month: 9, seconds: 24, at: [273.5, 328.7, 13.4], look: [268.6, 330.5, 16.7], pyre: PYRE, cues: [['shofar-set', [268.6, 330.5, 16.7], {}, 3]] },
   song: { t: 560, at: YISRAEL, look: PYRE, pyre: PYRE, cues: [['choir-psalm', [243, 330, 19], { psalm: 24, section: 0, style: 'mishnah' }, 4]] },
 };
 const server = await createServer({ root, logLevel: 'error', configFile: join(root, 'vite.config.js'), server: { port: 0, host: '127.0.0.1', hmr: false, watch: null } });
@@ -36,7 +38,7 @@ try {
   await page.goto(`${base}__mixdown`);
   for (const [name, sc] of Object.entries(SCENES)) {
     if (only.length && !only.includes(name)) continue;
-    const r = await page.evaluate(async ([url, s]) => (await import(url)).mixdown(s), ['/src/audio/dev/mixdown.js', { ...sc, seconds, tier }]);
+    const r = await page.evaluate(async ([url, s]) => (await import(url)).mixdown(s), ['/src/audio/dev/mixdown.js', { seconds, ...sc, tier }]);
     const pcm = Buffer.from(r.pcm, 'base64'), n = pcm.length / 4, w = r.sr / 2, lv = [];
     for (let i = 0; i + w <= n; i += w) { let e = 0; for (let j = i; j < i + w; j++) { const a = pcm.readInt16LE(j * 4) / 32768, b = pcm.readInt16LE(j * 4 + 2) / 32768; e += (a * a + b * b) / 2; } lv.push(10 * Math.log10(e / w + 1e-12)); }
     const sorted = lv.slice(4).sort((a, b) => a - b), q = (p) => sorted[Math.floor(p * (sorted.length - 1))].toFixed(1);

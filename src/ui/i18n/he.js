@@ -19,7 +19,7 @@ export const HE = {
 
   // ---------------- the first screen ----------------
   'The Second Temple': 'בית המקדש השני',
-  'Walk through the Temple in Jerusalem and see a day of its service, as the Mishnah describes it.': 'סיור בבית המקדש בירושלים, ויום אחד של עבודת המקדש כפי שהמשנה מתארת אותו.',
+  'A full simulation of the Second Temple Era based on traditional Jewish sources.': 'הדמיה מלאה של תקופת הבית השני על פי המקורות היהודיים המסורתיים.',
   'Take a tour': 'סיור מודרך',
   'The morning in the Temple, about {n} minutes': 'הבוקר במקדש, כ־{n} דקות',
   'Walk freely': 'הליכה חופשית',

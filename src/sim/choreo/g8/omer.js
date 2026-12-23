@@ -63,8 +63,12 @@ function planPrepared(e, S) {
     const s = w(e - 13 + i * 0.1, [234.6, 336 + i * 1.6, Z]).walkAt(T.beat[0] - 0.2 + i * 0.05, [B.p], { speed: 0.9, wait: { pose: 'stand', heading: 150, sway: 6, seed: i } });
     s.once('kneel', { phase: [0, 0.35], heading: B.h });
     kneel(s, T.beat[1] + i * 0.1, B.h, 'beat', 0.75, T.beat[0] + i * 0.17 / 60 * 3, ['reeds', null]);
+    // the reeds lie by him before and after
+    const rd = ahead(B.p, B.h, -0.5, 0.34, Z);
+    items.push({ name: 'reeds', show: [e - 12, T.beat[0] + i * 0.05], keys: [{ t: e, X: rd[0], Y: rd[1], Z: Z + 0.05, h: B.h }] }, { name: 'reeds', show: [T.beat[1] + i * 0.1, T.fire[0] + 4], keys: [{ t: e, X: rd[0], Y: rd[1], Z: Z + 0.05, h: B.h }] });
     s.until(s.now() + 0.9, { pose: 'stand', heading: B.h });
-    const q = SIFT[i];
+    const q = SIFT[i], sv = ahead(q.p, q.h, 0.42, 0.34, Z);
+    items.push({ name: 'sieve', show: [e - 12, T.mill[0] + 1.02], keys: [{ t: e, X: sv[0], Y: sv[1], Z: Z + 0.01, h: 0 }] });
     if (i < 2) {
       const a = SPREAD[i];
       s.walkAt(T.wind[0], [[a.p[0] + (i ? -0.8 : 1), a.p[1] + (i ? -0.6 : 0.8), Z], a.p], { speed: 0.8, wait: { pose: 'stand', face: PIPE_AT, sway: 8, seed: i } });
@@ -130,7 +134,7 @@ function planWave(e) {
   const helper = (t0, start, h, prop, to, tPour, seed) => {
     const at = ahead(vat, h, -0.6, 0, Z), s = S16(t0, start, h, 'helper').walkAt(tPour - 0.3, [ahead(at, h, -0.9, 0.2, Z), at], { speed: 0.8, pose: 'carry_walk', props: [prop, null], wait: { pose: 'stand', heading: h, props: [prop, null] } });
     s.until(tPour, { pose: 'stand', heading: h, props: [prop, null] });
-    s.once('pour_out', { heading: h, tempo: 0.8, props: [landing(to, vat[0], vat[1], vat[2]), null] });
+    s.once('pour_high', { heading: h, tempo: 0.8, props: [landing(to, vat[0], vat[1], vat[2]), null] });
     const left = to.split('>')[1] === '0' ? `${prop.split(':')[0]}:none` : prop.split('/')[0] + '/' + to.split('>')[1];
     s.until(tPour + 0.9, { pose: 'stand', heading: h, props: [left, null] });
     s.walk([ahead(at, h, -2.2, 0.9, Z)], { speed: 0.7, pose: 'walk', props: [left, null] });
@@ -148,11 +152,14 @@ function planHandful(e, P) {
   K.until(e + 1.9, { pose: 'carry_two', heading: 25, props: [V, null] });
   const back = [CORNER[0] - 0.7, CORNER[1] - 3.4, Z];
   K.walk([back], { speed: 0.6, pose: 'carry_two_walk', props: [V, null] });
-  K.act(clipMin('kemitzah') * 2, { pose: 'kemitzah', phase: { cycle: clipMin('kemitzah') * 60 }, heading: 60, props: [null, V] });
+  K.once('take_handful', { tempo: 0.6, heading: 60, props: [V, null] });
+  const opens = K.now() + clipMin('lay_handful') * 0.6;
+  K.once('lay_handful', { heading: 60, props: [V, null] });         // into the vessel the other holds before him (Zevachim 6:1)
   const t1 = K.now(), tray = [back[0] + 1.9, back[1] - 0.2, Z];
   // his fellow holds the vessel it is put in, and carries it up: salted on the altar's top (Menachot 21b), then on the fire
-  const L = S16(e - 0.6, [206, 279.4, Z], 330, 'second').walkAt(e + 1.9, [[204.6, 292, Z], [back[0] + 1.6, back[1] + 0.9, Z]], { speed: 0.8, props: ['mizrak_gold', null], wait: { pose: 'stand', heading: 330, props: ['mizrak_gold', null] } });
-  L.until(t1 - 0.02, { pose: 'stand', face: back, props: ['mizrak_gold', null] });
+  const L = S16(e - 0.6, [206, 279.4, Z], 330, 'second').walkAt(e + 1.9, [[204.6, 292, Z], [back[0] + 1.6, back[1] + 0.9, Z]], { speed: 0.8, props: ['mizrak_gold:none', null], wait: { pose: 'stand', heading: 330, props: ['mizrak_gold:none', null] } });
+  L.until(opens, { pose: 'stand', face: back, props: ['mizrak_gold:none', null] });
+  L.until(t1 + 0.02, { pose: 'stand', face: back, props: ['mizrak_gold:meal/0.3', null] });
   void tray;
   const H = 'mizrak_gold:meal/0.3', R = P.ramp, top = [P.altar.greatFace[0], 320.6, P.altar.ZT];
   L.walk([[205, 281, Z], [208, 272.8, Z], [R.east, 273, Z], ...rampUp(P), [P.altar.wk.E, P.altar.wk.S + 0.4, P.altar.ZT], top], { speed: 1.25, pose: 'walk', props: [H, null] });
@@ -205,7 +212,7 @@ export default festivalModule({
         men: sim.pool({ name: 'omer-workers', role: 'kohen', count: 5, seed: 0x9611, importance: 3, avnet: false, scale: 1 }),
         torch: sim.pool({ name: 'omer-torches', role: 'kohen', count: 2, seed: 0x9621, importance: 3, avnet: false, prop: 'torch' }),
         free: new FreeProps(ctx), held: new Held(ctx, ['abuv', 'mill_top']), out: {}, f: [], f2: [],
-        fires: datedFires(ctx, [{ id: 'omer.fire', kind: 'fire', pos: [PIPE_AT[0], PIPE_AT[1], Z + 0.1], size: 0.34 }]),
+        fires: datedFires(ctx, [{ id: 'omer.fire', kind: 'hearth', pos: [PIPE_AT[0], PIPE_AT[1], Z + 0.1], size: 0.5 }]),
       }),
       plan: (k, ev, S) => {
         const P = planPrepared(ev.t0, S), B = planBrought(ev.t0 - 15);

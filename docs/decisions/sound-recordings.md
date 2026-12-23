@@ -64,6 +64,25 @@ Judged from spectrograms, not by ear.
 - **Trumpets, lyres, magrefah, gates, cymbal, bells, keys, steps, broken pots:** as before; struck, plucked or noisy sounds that
   the synthesiser does well.
 
+## The shofar
+
+- **Heard as `shofar-set`: the shofar with a silver trumpet on each side**, in one buffer, so that the three always begin
+  together. "The shofar long and the trumpets short" (Rosh Hashana 3:3; Rambam Shofar 1:2): each pair of blasts begins at
+  once; the first teki'ah lasts 4.7 s on the shofar and 1.9 s on the trumpets, the last 5.6 s and 1.9 s. Three such sets
+  are blown, each teki'ah, teru'ah, teki'ah (4:9). `SHOFAR_SET` in timeline.js holds the times; the figures take their
+  poses from it.
+- **No recording was found that may be used.** Looked for on 2026-12-22 on archive.org and Wikimedia Commons. Commons has
+  a good one ("4 sjofar tonen", four blasts, no voices), but its licence is CC BY-SA 3.0, and this project takes public
+  domain or CC0 only. The rest had no licence, a non-commercial one, or was a service with voices.
+- **So it is synthesised** (`synth/shofar.js`), from what a CC0 recording of a cow's horn shows (USC sound effects archive,
+  "Blowing Note on Cow Horn", <https://archive.org/details/Red_Library_Bells_Horns_Whistles>): a low note caught first,
+  a slide and a jump to the held note, uneven partials that come and go, a wandering pitch, breath in the tone. The
+  recording is measured, not played: a cow's horn is not a shofar (Rosh Hashana 3:2).
+- **Reconstruction:** the pitch (about 556 Hz, caught from a fifth below), the lengths in seconds, the level, and the teru'ah
+  as nine short blasts, like the trumpets' of every day. What a teru'ah is was later in doubt (Rosh Hashana 34a).
+- Judged from spectrograms, not by ear. `mixdown.mjs --only shofar` writes it as it is heard at the tour's stop;
+  `node src/audio/dev/shofar-test.mjs` checks it. If the CC BY-SA licence is ever accepted, use that recording.
+
 ## Checks
 
 - `node src/audio/dev/recordings-test.mjs`: files, weight, seams, levels, held tones (below 1 % in every bed), hours.
