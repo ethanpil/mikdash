@@ -136,6 +136,8 @@ export function createShell(app) {
   const barH = () => (app.layout.mode === 'sheet-portrait' ? nav.offsetHeight : 0);
   /** the strip's height, which grows with the letters, for what stands above it (CSS) */
   function measure() { const v = `${nav.offsetHeight}px`; if (nav.offsetHeight && app.root.style.getPropertyValue('--mk-bar-h') !== v) app.root.style.setProperty('--mk-bar-h', v); }
+  // (its letters may come after it: the panel over it is fitted then, not at the next chance)
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => measure()).observe(nav);
   function offsets() {
     const H = el.offsetHeight || innerHeight * 0.9;
     return { full: 0, half: Math.max(0, H - (innerHeight - barH()) * 0.6) };

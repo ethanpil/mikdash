@@ -17,7 +17,7 @@ export async function fly(ctx, { stop, day, from, secs = 22, fps = 12, shots = [
   if (!drone) { drone = createDrone(app); ts = performance.now() + 1e5; }
   drone.stop();
   if (day) { const d = daysFor(from || T.dateString, day, [])?.date; if (d && d !== T.dateString) T.setDate(d); }
-  T.pause(false); T.setSpeed(1);
+  T.pause(false); T.setSpeed(globalThis.__speed || 1);
   const st = settle(ctx, stop), t0 = T.resolve(st.t);
   T.set(t0);
   E.drawing = false;
