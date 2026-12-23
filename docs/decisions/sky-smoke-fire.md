@@ -252,3 +252,9 @@ slower than this.
 - `npm run build` passes. Console: no error in any r2 shot (the SwiftShader warnings as before).
 - Not run: `tools/warmup-check.mjs` (cold production, every tier) and an HD 4600 compile timing of the march (high / ultra
   only now).
+
+## Flames in rooms lit by fire
+
+The simulated flames did not undo the room's white balance (`uWB`), which the tone mapping applies to the whole picture; the
+older flames do (`capEmission`). In every room lit by fire their orange turned a dull green. Any new emitter in `fx/materials.js`
+must divide its colour by it. A torch's flame starts inside its pitch head (`PROPS.torch.tip`), not above it.

@@ -207,6 +207,10 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   (docs/decisions/tours-days.md). `src/data/pictures.js` and `public/assets/ui/` are written by `tools/bake/ui-pictures.mjs`.
 - After any interface change run `node src/ui/dev/consoletest.mjs` (behaviour, then an audit of contrast, sizes, names and
   overflow over six window sizes, both languages and themes, 100 and 150 % text).
+- The drone (`src/tours/drone.js`, `drone/`; the Drone button on a tour's card) plans its flight by running the choreographies for
+  the minutes ahead with nothing to be seen: what a script remembers must be a field of its slot, crowd or state, and an effect is
+  marked as made only when `ctx.fx` made it. What stands on one date only goes through `datedSet`. After a change:
+  `dronecheck.mjs`, `droneui.mjs` (src/tours/dev; docs/decisions/drone.md).
 - On a tour's walk the clock reaches `stop.t` as the visitor ARRIVES; a kind of day the calendar does not know refuses the
   tour, it never shows another day. The card's map, walk and hour line: docs/decisions/tours-2.md.
 - Occasions: `ctx.time.occasions` (Rosh Chodesh = the 1st of a month only, never 1 Tishrei: in the Temple the musaf
