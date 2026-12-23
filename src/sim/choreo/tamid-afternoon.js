@@ -73,7 +73,7 @@ export default {
       crewW: sim.pool({ name: 'crew', role: 'kohen', count: CREW_N, seed: SEEDS.afternoon, importance: 3 }),
       fetchW: sim.pool({ name: 'fetchers', role: 'kohen', count: 2, seed: SEEDS.morning + 50, importance: 2 }),
       crewS: sim.pool({ name: 'crew-incoming', role: 'kohen', count: N_IN, seed: SEEDS.shabbatIn, importance: 3 }),
-      lamb: sim.pool({ name: 'lambs', animal: 'lamb', count: 2, seed: SEEDS.lambs, importance: 1 }),
+      lamb: sim.pool({ name: 'lambs', animal: 'lamb', scale: 1, count: 2, seed: SEEDS.lambs, importance: 1 }),
       props: new FreeProps(ctx),
       plan: null, planGen: -1, out: {}, fns: { crewW: [], fetchW: [], crewS: [], lamb: [] },
       fmt: (m) => ctx.time?.format?.(m) ?? '--',

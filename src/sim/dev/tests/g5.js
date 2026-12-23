@@ -185,7 +185,8 @@ for (const date of [dateNow, '2026-11-06', '2026-06-15']) {
     ashamNotRam: P2.insts.filter((x) => x.type === 'asham' && x.species !== 'ram').length,
     goatMostHoly: P2.insts.filter((x) => x.species === 'goat' && ['olah', 'chatat', 'asham'].includes(x.type)).length,
     // every hung stage drawn as its own kind (people-4: a goat in its hair, a ram with its horns)
-    wrongKind: P2.props.filter((p) => p.kind === 'hung' && p.inst?.species && !Object.values(carcassOf(p.inst.species)).includes(p.name)).map((p) => `${p.inst.species}:${p.name}`).slice(0, 4),
+    wrongKind: P2.props.filter((p) => p.kind === 'hung' && p.inst?.species && !Object.values(carcassOf(p.inst.species)).includes(p.name)
+      && !new RegExp(`^carcass_(headless|bare|cut\\d+f?)${{ ram: '_ram', goat: '_goat', she_goat: '_goat' }[p.inst.species] || ''}$`).test(p.name)).map((p) => `${p.inst.species}:${p.name}`).slice(0, 4),
     chatatSpecies: P2.insts.filter((x) => x.kind === 'animal' && x.type === 'chatat').reduce((m, x) => { m[x.species] = (m[x.species] || 0) + 1; return m; }, {}),
     birdsUnbrought: P2.insts.filter((x) => x.kind === 'bird' && !x.job?.set && x.job?.source === 'bringer' && !x.tracks.some((tr) => tr.role === 'O')).length,
     birdSources: P2.insts.filter((x) => x.kind === 'bird').reduce((m, x) => { m[x.job?.source] = (m[x.job?.source] || 0) + 1; return m; }, {}),
@@ -229,13 +230,13 @@ out.graph = { navReady: !!ctx.nav?.isReady, edgesChecked: checked, suspect: bad 
   time.set(time.parse('sunrise+150')); await frames(2);
   const P3 = e.state.plan;
   const an = P3.insts.filter((x) => x.kind === 'animal');
-  // the carry to the hook: the slain animal in his arms (no ram: too heavy)
+  // the carry to the hook: the slain animal in his arms
   const carryBad = an.filter((x) => {
     const CC = carcassOf(x.species);
     const has = x.tracks.some((tr) => tr.segs.some((sg) => sg.pose === 'carry_lamb_walk' && sg.prop === CC.slain));
-    return CC.slain ? !has : x.tracks.some((tr) => tr.segs.some((sg) => sg.pose === 'carry_lamb_walk'));
+    return !has;
   }).map((x) => `${x.id}:${x.species}`);
-  ok('slain carried in carry_lamb (not a ram)', carryBad.length === 0 && an.some((x) => x.species !== 'ram'), carryBad.slice(0, 3));
+  ok('slain carried in carry_lamb', carryBad.length === 0 && an.length > 0, carryBad.slice(0, 3));
   // hides and fats by kind
   const hideBad = an.filter((x) => x.tracks.some((tr) => tr.segs.some((sg) => /^hide/.test(sg.prop || '') && sg.prop !== carcassOf(x.species).hide))).map((x) => x.id);
   ok('hide by kind', hideBad.length === 0, hideBad.slice(0, 3));

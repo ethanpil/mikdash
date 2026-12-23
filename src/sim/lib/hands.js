@@ -7,9 +7,9 @@ import { SITE } from '../../data/site.js';
 import { clamp } from './core.js';
 import { LET_GO, emptied } from './throw.js';
 
-const LIMB = /^(limb|entrails|eimurim|solet$|chavitin$)/, LONG = /^(log|gizrin|branch|fork|magrefah|torch|shovel)/;
-const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|(flesh_)?fork)$/.test(n || '') ? '_tool' : '');
-const isReach = (st) => /^(reach_(down|table)|give)$/.test(st.pose || '');
+const LIMB = /^(limb|entrails|eimurim|solet(_cakes)?$|chavitin$)/, LONG = /^(log|gizrin|branch|fork|magrefah|torch|shovel)/;
+const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|(flesh_)?fork|trumpet)$/.test(n || '') ? '_tool' : /^bird_cage/.test(n || '') ? '_cage' : (n || '') === 'lamb_carcass' ? '_body' : /^(knife|cup_gold|hide|kuz|salt$)/.test(n || '') ? '_small' : n === 'torch' ? '_brand' : '');
+const isReach = (st) => /^(reach_(down|table|low)|give)$/.test(st.pose || '');
 /** a part of a bow is no bow: it is a man bending to set down or take up (a whole one, [0, 1] or left to itself, is) */
 const PART = (ph) => typeof ph === 'number' || (Array.isArray(ph) && Math.abs(ph[1] - ph[0]) < 0.75);
 /** the pose of a step as staged: tz = the height (amot above his own floor) of what he reaches for, when it is known */
@@ -22,7 +22,7 @@ export const handPose = (pose, phase, tz) => (pose === 'bow' && PART(phase) ? (t
  */
 /** gestures of the hands: played at a man's own pace */
 export const isGesture = (pose) => GESTURE.has(pose);
-const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_high', 'pour_pan', 'strike', 'lay_heavy', 'toss_heavy', 'daub_horn', 'daub_horn_low', 'let_fall_2', 'change_hands', 'give', 'give_on_palm', 'give_on_palm_l', 'give_limb', 'give_limbs', 'give_out', ...['down', 'table'].flatMap((w) => ['', '_pan', '_kaf', '_limb', '_limbs', '_tool', '_tool_by'].map((s) => `reach_${w}${s}`))]);
+const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_high', 'pour_pan', 'strike', 'lift_lamb', 'lay_heavy', 'toss_heavy', 'daub_horn', 'daub_horn_low', 'let_fall_2', 'change_hands', 'give', 'give_on_palm', 'give_on_palm_l', 'give_limb', 'give_limbs', 'give_out', 'reach_hook_limb', 'reach_hook_limbs', ...['down', 'table', 'low'].flatMap((w) => ['', '_small', '_brand', '_pan', '_kaf', '_cage', '_body', '_limb', '_limbs', '_tool', '_tool_by'].map((s) => `reach_${w}${s}`))]);
 export function gesturePhase(pose, a, b, elMin, dMin) {
   const even = a + (b - a) * (dMin > 1e-9 ? clamp(elMin / dMin) : 1);
   if (!GESTURE.has(pose)) return even;
@@ -42,7 +42,8 @@ export function fitReaches(steps) {
     while (j + 1 < steps.length && steps[j + 1].pose === steps[i].pose && start(steps[j + 1]) > 0.05) j++;
     let sfx = '';
     for (let q = i; q <= j && !sfx; q++) { const p = steps[q].props; if (p) sfx = SUFFIX(baseProp(p[0]), baseProp(p[1])); }
-    if (steps[i].pose === 'give' && !/^_limb/.test(sfx)) sfx = '';
+    if (/^_(small|brand)$/.test(sfx) ? !/^reach_(down|table)$/.test(steps[i].pose) : steps[i].pose === 'give' && !/^_limb/.test(sfx)) sfx = '';
+    if (sfx === '_small' && (steps[i].slab === false || (steps[i].pose === 'reach_down' && !steps[i].props?.some((n) => /^(hide|kuz)/.test(n || '')) && !steps[j].props?.some((n) => /^(hide|kuz)/.test(n || ''))))) sfx = '';
     if (sfx === '_tool' && steps[i].props?.some((n) => SUFFIX(baseProp(n)) === '_tool')) sfx = '_tool_by';      // laid by, not taken up
     if (sfx) for (let q = i; q <= j; q++) steps[q].pose += sfx;
     i = j;
@@ -103,7 +104,7 @@ export function fitVessels(views, alt = SITE.elements['altar.yesod'].box) {
     i = j - 1;
   }
   for (const v of views) {
-    if (v.pose === 'throw' && v.r && !/^(mizrak|bowl|bazach|kuz|cup)/.test(v.r)) v.pose = 'toss';     // no vessel: cast off the palms
+    if (v.pose === 'throw' && v.r && !/^(mizrak|bowl|bazach|kuz|cup|dove_head|dove_crop)/.test(v.r)) v.pose = 'toss';     // no vessel: cast off the palms
     if (CAST.test(v.pose) && (v.r || v.l) && !(v.b <= LET_GO + 1e-6) && !(v.a >= LET_GO - 1e-6)) v.drop = { ph: LET_GO, r: dishLeft(v.r), l: null };
   }
   return views;
@@ -127,10 +128,10 @@ export function standFor(prop, at, heading, z = at[2], table = false) {
 }
 
 /** what he may have about him without a thing being taken up or put down where he stands */
-const ABOUT_HIM = /^(handful|kometz|palm_oil|palm_blood|lot|coins|seal|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|matzah_piece|loaf_piece|wipe_cloth|scroll|reed_pen|etrog|etrog_eaten)$/;
+const ABOUT_HIM = /^(handful|kometz|palm_oil|palm_blood|lot|coins|seal|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|matzah_piece|loaf_piece|wipe_cloth|scroll|reed_pen|etrog|etrog_eaten|dove_head|dove_crop)$/;
 const STILL = /^(stand|stand_hold|carry|carry_limbs|carry_limb|carry_shoulder|carry_heavy|sway|torch)$/, LOW = /^(basket|bird_cage|wine_jug|kuz|teni|folded|log|wood|clay_pot|sal_)/;
 const STANDING = /^(stand|stand_hold|carry|hold_\w+)$/, PASS = 0.028;      // … and to pass a thing from hand to hand
-const PRONE = /^(prostrate|kneel)/, BUSY = /^(throw|toss|pour_out|receive|give|sprinkle|daub_horn|palm_out|sprinkle_palm|anoint_\w+|change_hands|reach|lift_mitre|lead|slaughter|lay_heavy|lay_wood|take_load|shoulder_load|scoop_shovel|cast_shovel|bow$)/;
+const PRONE = /^(prostrate|kneel)/, BUSY = /^(throw|toss|pour_out|receive|give|sprinkle|daub_horn|palm_out|sprinkle_palm|anoint_\w+|change_hands|reach|lift_mitre|lead|slaughter|lay_heavy|lift_lamb|lay_wood|take_load|shoulder_load|scoop_shovel|cast_shovel|bow$)/;
 const DOWN = 0.045, UP = 0.035;          // minutes a man takes to bend to a thing, and to come up with it ⚙
 
 /** what he puts on the floor and takes up again from the same place lies there meanwhile (people's setLaid): u.laid */
@@ -181,6 +182,17 @@ export function dressSteps(views) {
         q.d -= PASS;
         if (q === v) out[i] = [...two, v]; else P.push(...two);
       }
+      continue;
+    }
+    // taken up or put down where he bends for it, and carried in his left hand alone: it is his right that reaches, and he
+    // passes it across standing (a jug or a bowl would leap from the floor into the other hand)
+    if (isReach(p) && isReach(v) && !p.r && !v.r && !p.l !== !v.l && p.pose === v.pose && !LIMB.test(what)) {
+      const up = !!v.l, u = up ? v : p, n = u.l, t = Math.min(PASS, 0.45 * u.d) / 2;
+      u.d -= 2 * t;
+      const f = up ? [0, 0.5, 0.5, 1] : [1, 0.5, 0.5, 0], two = up ? [[n, null], [null, n]] : [[null, n], [n, null]];
+      const pass = [0, 1].map((k) => ({ ...reach(u, 'change_hands', f[2 * k], f[2 * k + 1], t, ...two[k]), table: undefined }));
+      u.r = n; u.l = null;
+      if (up) out[i] = [v, ...pass]; else P.splice(P.length - 1, 0, ...pass);
       continue;
     }
     if (!what || [...came, ...went].every((n) => ABOUT_HIM.test(n)) || !(p.whole || !p.phase)) continue;

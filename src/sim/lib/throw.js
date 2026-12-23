@@ -22,7 +22,7 @@ export function thrownItems(throws, o = {}) {
     // the hands at that moment (people/clips.js toss: 1.27 m up, 0.46 m before him; throw: a little lower)
     const two = w.props[0] && w.props[1], up = w.pose === 'throw' ? 2.5 : 2.65, fw = w.pose === 'throw' ? 1.15 : 1.0;
     w.props.forEach((name, q) => {
-      if (!burns(name)) return;
+      if (!burns(name) || /^dove_crop/.test(name)) return;            // (the crop goes to the ash place: Vayikra 1:16)
       const s = two ? (q ? -0.32 : 0.32) : 0;
       // a bird's head, then its body (Vayikra 1:15–17; Zevachim 6:5)
       out.push({ name: bird ? (w.n ? 'bird' : 'bird_head') : name, t: (((w.t % 1440) + 1440) % 1440) + 0.003 * q, h: w.h, from: [w.at[0] + fx * fw + fy * s, w.at[1] + fy * fw - fx * s, w.at[2] + up], ...o });

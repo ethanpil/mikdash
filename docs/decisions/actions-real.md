@@ -176,6 +176,26 @@ ten, 3 m for the farthest: those in the pile's middle are tossed, not laid.
 Check: `actions-check.mjs` has the kind `itself` (a log, board or shovelful with no man letting it go at its minute and
 place, or the other way round); it must be 0.
 
+### Every hand on its thing (the outer altar's rites)
+
+`node src/people/dev/touch-check.mjs --date D [--only owner] [--from m --to m] [--ok]` places every figure of a day with its real
+clip and its prop's geometry in the built world and measures, at the moment each action says it touches, how far the palm, the
+blade, the prongs or the held thing is from what it is meant to touch: `gap`, `deep` (in it), `bare` (an empty hand that
+should hold something), `apart` (two who hand over, not together), `floating`/`sunk`/`hangs` (things set down), `stands` (feet),
+`long`, and what it cannot judge under `not judged`. A gap that remains needs an explanation, not a wider tolerance.
+
+What the rites at the slaughter place and the altar share, so that all of them are the same act:
+
+- `g2/carcass.js`: `slayStand`, `receiveStand`, `holders` round the bound beast; `flayStand`, `takeStand` before the hook;
+  `hungItems` (each part that a man has taken is gone from what hangs). `g5/beast.js` does the same for the Tracks.
+- `g2/blood.js`: `altarCorner`, `southernYesod` (where he stands, where it lands, what stays there), `thrown`.
+- `g2/rinse.js`: the innards on the marble table, water poured, rubbed, laid in the dish again.
+- Reaches: `reach_down` floor, `reach_table`, `reach_low` (1 amah), `reach_hook_limb(s)`; the ending says how the thing is held
+  (`_limb(s)`, `_pan`, `_kaf`, `_tool`, `_cage` by its ring, `_body` a whole carcass). `restOf`/`standFor` give the place.
+- Beasts that are led to the slaughter are all at scale 1: the hands, the knife and the pieces are fitted to it.
+- `kindle_low` puts a brand in among the wood; `stoke_low(_walk)` moves with the fork what lies on the altar's floor.
+  `mindFire` for a man who only watches a fire: some strokes, then he stands; `forkWork` only where each stroke breaks a log.
+
 ## 4b. The festivals and the Mount, looked at again
 
 - A clip is baked for a rig only if the rig is listed: the men's rigs carry the service clips, women and children only
@@ -189,6 +209,23 @@ place, or the other way round); it must be 0.
 - What passes from one man to another is seen on its way: the lamb's fats (`eimurim_held`), the wicks, the meat in the cauldron.
 - A man who waits (`walkAt`'s `wait`) has nothing in his hands unless the wait says so.
 - Before `reach_down` or a kneeling act he turns, in a step of its own; a turn inside the bend swings the hand past the thing.
+
+## 4c. The outer altar and the slaughter place, looked at again
+
+- Two men at one thing stand `GIVE.apart` (1.1 m) from each other at the SAME height, on the ramp too: a bearer a step lower
+  leaves the hands 0.3 m apart. Each kind of man has his own dish and goes away with it empty.
+- The Kohen Gadol leans on the parts (Tamid 7:3) while the first bearer holds them out: `semichah_parts`, both palms on what is held.
+- A part leaves the hook at the minute a hand takes it, so the carcass's states follow the order of the takes, not a clock of their
+  own (g2/carcass.js; `carcass_cut5f`: the neck before the right flank).
+- What lies on a floor or table is taken by the right hand and passed across (`change_hands`), even when it is then carried in the
+  left. In a reach to the floor the left forearm is drawn up, or a bowl in that hand goes into the stones.
+- A thing two men use in turn is laid down by the first standing where the second will stand (`standFor` / `restOf` from one
+  place), or it jumps when it leaves his hand.
+- What several choreographies bring to one place has one keeper: the hides at the Parvah lie in g4/hides.js's heap, whoever brings them.
+- The pestle of the house of Avtinas ⚙ (bronze, 44 cm) leans in the mortar until both hands take it; the event is on no day's clock.
+- `node src/people/dev/touch-check.mjs --date D [--only owner]` measures all of this. What it still prints and is right: the first
+  sample of a pose while he turns, a give a moment after the thing has passed, a two-part take (it measures the right hand while
+  the left takes the second), palms held out while the Kohen Gadol leans.
 
 ## 5. What remains
 

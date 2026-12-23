@@ -608,6 +608,7 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
     wave = wPl.B;
     bookSet(wave, book, P5, wPl.hot, WHO, wPl.H, wPl.own);
     state.cast.assign(wave, new Map());
+    sy.onTable.forEach((p, q) => { p.t1 = wave.s + wave.sync.tTable[q]; });     // (taken from the marble table for the waving)
     const sw = wave.sync, tG = wave.s + sw.tLeg;
     tUp = wave.s + sw.tTake;                       // the kohen has the foreleg and the loaves: they go up
     tW = wave.s + sw.tW;
@@ -627,19 +628,22 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
   if (wave) {
     const sw = wave.sync, up = [waitN, ...[...TO_NAZ].reverse().slice(1), ...graphPts(G, STEP_FOOT, sw.ownerIn, { to: 'E_M' }).slice(1), sw.owner];
     const upIt = new Itin(); upIt.walkTo(up, 1.0);
-    const tH = tW - 0.12;                          // the parts laid on his palms
+    const tH = wave.s + sw.tGive;                  // the foreleg, the loaf and the wafer laid on his palms (g4/sets.js scriptWaving's give, on the same minute)
     // a pace behind the kohen, arriving as the waving begins
-    sh.stand(Math.max(0.05, tH - 0.06 - upIt.T - atS()), 130, { pose: 'stand' });
+    sh.stand(Math.max(0.05, tH - 0.05 - upIt.T - atS()), 130, { pose: 'stand' });
     sh.walkTo(up, 1.0);
     sh.stand(Math.max(0.05, tH - atS()), 270, { pose: 'stand' });
     const both = { prop: 'limb_foreleg', left: 'chavitin' }, give = (a, b, m, w) => sh.stand(m, 270, { pose: 'give_limbs', phase: (q) => a + (b - a) * q, turn: false, ...w });
     give(0, GIVE.at, 0.045, null); give(GIVE.at, 1, 0.035, both);
     sh.stand(Math.max(0.01, tW - atS()), 270, { pose: 'carry_limbs', ...both });
     sh.stand(sw.dur, 270, { pose: 'wave', ...both, phase: (q, u) => { const x = (u * 60) * WAVE_RATE; return x - Math.floor(x); } });
-    give(0, GIVE.at, 0.045, both); give(GIVE.at, 1, 0.035, null);
     P.cues.push({ key: `naz-wave:${Math.round(tW)}`, at: tW + 0.3, pos: sw.owner,
       text: { en: 'The kohen puts the cooked foreleg, a loaf and a wafer on the nazir\'s palms with the breast, the thigh and the eimurim, his own hands beneath, and waves them; now the nazir may drink wine (Nazir 6:9; Rambam MK 9:9)', he: 'וְנוֹתֵן עַל כַּפֵּי הַנָּזִיר וּמְנִיפָן' } });
-    sh.stand(0.4, 270, { pose: 'bow', phase: (q) => q });
+    // given back into the kohen's hands: they are his (Bamidbar 6:20)
+    sh.stand(0.06, 270, { pose: 'carry_limbs', prop: 'limb_foreleg', left: 'chavitin' });
+    sh.stand(0.045, 270, { pose: 'give_limbs', phase: (q) => q * GIVE.at, prop: 'limb_foreleg', left: 'chavitin' });
+    sh.stand(0.035, 270, { pose: 'give_limbs', phase: (q) => GIVE.at + q * (1 - GIVE.at) });
+    sh.stand(0.2, 270, {});
     // back down to his chamber
     sh.walkTo([sw.owner, sw.ownerIn, ...graphPts(G, sw.ownerIn, STEP_FOOT, { from: 'E_M' }).slice(1), ...TO_NAZ.slice(1), waitN], 1.05);
   }
@@ -770,8 +774,8 @@ function parvah(state, P, seed, sim, ctx) {
   const G = geoOf(ctx);
   const inWay = graphPts(G, 'MOK_X', 'S_PAR', {});
   const outWay = graphPts(G, 'S_PAR', 'MOK_X', {});
-  const J = saltHides(P.bench, w0, w1), P5 = g5PlanOf(ctx, sim);
-  hidesBrought(P.bench, [...(P5?.ok ? P5.insts.flatMap((i) => i.tracks) : []), ...P.sets.flatMap((B) => B.tracks)].filter((tr) => tr.slot == null || tr.slot >= 0));
+  const J = saltHides(P.bench, w0, w1), P5 = g5PlanOf(ctx, sim), n4 = sim.planOf?.('nikanor-stations');
+  hidesBrought(P.bench, [...(n4?.M?.hide ? [n4.M.hide] : []), ...(n4?.sets || []).flatMap((B) => B.tracks), ...(P5?.ok ? P5.insts.flatMap((i) => i.tracks) : []), ...P.sets.flatMap((B) => B.tracks)].filter((tr) => tr.slot == null || tr.slot >= 0));
   const eps = [0, 1, 2].map((k) => {
     const make = (tIn) => {
       const it = new Itin(), first = k < 2 ? J.S[k].at : PARVAH.wait.at;
@@ -876,7 +880,7 @@ export function libationDeliveries(P5, sets) {
       if (!picks.length) continue;
       const sp = inst.species === 'goat' ? 'a goat' : inst.species === 'ram' ? 'a ram' : 'a lamb';
       const mother = inst.job?.set === 'yoledet' ? ' — a mother\'s, after childbirth' : '';
-      out.push({ key: inst.id, tPick: Math.min(...picks), jugs: picks.length, seals: [inst.species === 'ram' ? 'zachar' : 'gedi'], what: { en: `${LIB_TYPES[inst.type]}, ${sp}${mother}` } });
+      out.push({ key: inst.id, tPick: Math.min(...picks), picks: picks.sort((x, y) => x - y), jugs: picks.length, seals: [inst.species === 'ram' ? 'zachar' : 'gedi'], what: { en: `${LIB_TYPES[inst.type]}, ${sp}${mother}` } });
     }
   }
   for (const B of sets || []) {
@@ -1035,7 +1039,7 @@ function sealsDay(state, P, seed, sim, book, ctx) {
     let j = -1;
     for (let i = 0; i + d.jugs <= ys.length && j < 0; i++) { let ok = true; for (let q = 0; q < d.jugs; q++) if (busyTo[i + q] > d.tSet) ok = false; if (ok) j = i; }
     if (j < 0) continue;
-    for (let q = 0; q < d.jugs; q++) { busyTo[j + q] = d.tPick + 0.1; P.free.push({ name: 'wine_jug', t0: d.tSet, t1: d.tPick, at: [D.table.x, ys[j + q], D.table.z], h: 90 }); }
+    for (let q = 0; q < d.jugs; q++) { busyTo[j + q] = (d.picks?.[q] ?? d.tPick) + 0.1; P.free.push({ name: 'wine_jug', t0: d.tSet, t1: d.picks?.[q] ?? d.tPick, at: [D.table.x, ys[j + q], D.table.z], h: 90 }); }
   }
   state.troupes.push(new Troupe(state.sealBuyers, { plan: (k) => bEps[k], legs: (e) => e.it }));
   state.troupes.push(new Troupe(state.sealKohanim, { plan: (k) => kEps[k], legs: (e) => e.it }));

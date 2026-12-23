@@ -29,7 +29,7 @@ export default [
     title: { en: 'What comes with the bread', he: 'קרבנות הלחם' },
     text: { en: 'A bull, two rams, seven lambs and a goat now follow, for the loaves. The Torah tells of them in one book, and of the offerings of the day in another. Both are brought.', he: 'עכשיו באים פר, שני אילים, שבעה כבשים ושעיר בגלל הלחם. עליהם נאמר בספר ויקרא, ועל קרבנות היום בספר במדבר. אלה ואלה קרבים.' },
     sources: ['Vayikra 23:18–19', 'Menachot 4:2–3', 'Menachot 45b'] },
-  { event: 'shavuot-loaves-divided', t: 'sunrise+243.06', stay: 24, act: 'pose:give', at: [236.4, 294.4, 16], look: [240.6, 299, 17.6],
+  { event: 'shavuot-loaves-divided', t: 'sunrise+242.86', stay: 24, act: 'pose:give', at: [236.4, 294.4, 16], look: [240.6, 299, 17.6],
     title: { en: 'A crumb for each', he: 'חלק לכל משמר' },
     text: { en: 'The High Priest takes one of the two loaves. The other is shared among all the watches of priests, for on a festival all twenty-four are here. With so many, each man has only a small piece.', he: 'הכהן הגדול נוטל אחת משתי החלות. השנייה מתחלקת לכל המשמרות, כי ברגל נמצאים כאן כל עשרים וארבעה. כשהם רבים כל כך, חלקו של כל אחד קטן.' },
     sources: ['Rambam Temidin uMusafin 8:11', 'Sukkah 5:7'] },

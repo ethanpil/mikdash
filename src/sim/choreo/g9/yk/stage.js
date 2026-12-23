@@ -11,14 +11,14 @@ import { g6places } from '../../g6/common.js';
 import { altarCorner, southernYesod, markItems, thrown } from '../../g2/blood.js';
 import { SEEDS } from '../../g2/tamid.js';
 import { SharedProps } from '../../g7/stage.js';
-import { fitReaches, restOf } from '../../../lib/hands.js';
+import { fitReaches, restOf, standFor } from '../../../lib/hands.js';
 import { within, wrap } from '../../../lib/core.js';
 import { HUMAN_CLIPS, GIVE } from '../../../../people/clips.js';
 import { slaughterStation, receiveStation, holdStation } from '../../../../people/slaughter-clips.js';
 import { RELEASE, landing } from '../../../../people/contents.js';
 import { AMAH } from '../../../../core/units.js';
 
-export { Script, headingOf, landing, restOf, GIVE, ahead };
+export { Script, headingOf, landing, restOf, standFor, GIVE, ahead };
 export const Z = 16, ZH = 22, S1 = 1 / 60;                 // the court's floor, the Heichal's; a second in minutes
 export const WALK = 1.1, STAIR = 0.8, LED = 0.85;
 export const PROST = 13 / 60;                              // one prostration (g3/plan.js PROSTRATE_S)
@@ -102,7 +102,7 @@ export class Cast {
         evalScript(list[j], t, out, fn, beast ? null : floor);
         if (!out.vis) continue;
         s.place(out.X, out.Y, beast ? (out.pose === 'bound' ? out.Z : floor(out.X, out.Y, out.Z)) : out.Z).heading(out.h).pose(out.pose, out.ph);
-        if (!beast) setProps(s, out.pr, out.pl);
+        if (!beast) setProps(s, out.pr, out.pl); else if (s.actor) s.actor.aloft = false;
         s.show(true);
         break;
       }
@@ -139,7 +139,7 @@ Cast.prototype._gang = function gang(g, t) {
   });
   const b = this.beasts[g.beast[0]].slot(g.beast[1]), z = g.z ? g.z(Y, out.Z) : out.Z;
   b.place(X, Y, z + (up * g.lift) / AMAH).heading(g.flip ? h + 180 : h).pose('bound', 0).show(true);
-  if (b.actor) b.actor.aloft = up > 0.1;
+  if (b.actor) b.actor.aloft = up * g.lift > 0.08;
   g.a?.setSite(X, Y, z - (1 - up) * 0.9); g.a?.setHeading(h);
 };
 

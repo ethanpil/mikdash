@@ -21,11 +21,15 @@ import { layThrown } from '../../lib/throw.js';
 import { buildGeo, parvahSpot } from '../g5/geo.js';
 import { Track, dressSegs, one, part, fix, cyc, segAt, sampleSeg, phaseOf, HOLD, WALK, CARRIED, WALKPH, tableOrder, carcassOf, WAVE_P } from '../g5/track.js';
 import { createSource } from '../g5/dynamic.js';
-import { handOver, apart } from '../g5/plan.js';
+import { handOver, HEAD_AT, leanOn, LEAN, FLAYING } from '../g5/plan.js';
+import { go, reach, stations, shechitah, toHook, flaying, rinse, cutUp, saltRow, waitAt, headStand } from '../g5/beast.js';
+import { flayStand, FLAY } from '../g2/carcass.js';
 import { SPURS, SPUR_SUB } from './mount.js';
 import { OFFERING_TYPES, NESACHIM } from '../../../data/offerings.js';
 import { SitePath, angleDiff } from '../../lib/path.js';
-import { restOf } from '../../lib/hands.js';
+import { restOf, standFor } from '../../lib/hands.js';
+import { landing } from '../../../people/contents.js';
+import { clipMin } from '../g2/lib.js';
 import { GIVE } from '../../../people/clips.js';
 import { fetchForeleg } from './nazir-fetch.js';
 import { rng, hashStr, smooth, upperBound } from '../../lib/core.js';
@@ -121,11 +125,10 @@ function sovevBack(G) {
   return { path, near: new Uint8Array(pts.length), length: path.length };
 }
 function wineRoute(G, from, i) {
-  const c = G.S.cups.pos;
   // (round the kevesh's south-west corner from the waiting places west of it, not across it — qa-r2 floors)
   const kb = G.kevesh || { min: [209, 275.5] };
   const pts = [from, [kb.min[0] - 0.7, kb.min[1] - 0.5, 16], [G.N.K_FW.X - 0.5, G.N.K_FW.Y, 16], [211.0 + i * 0.8, 283.5, G.kevZ(283.5)], [211.0 + i * 0.8, 305.5, G.kevZ(305.5)],
-    [210.5, 307.4, 25], [c[0] + 0.4 + i * 0.9, c[1] + 0.2, 25]];
+    [210.5, 307.4, 25], G.S.pour[i].pos];
   const path = new SitePath(pts);
   return { path, near: Uint8Array.from([0, 0, 0, 0, 1, 1, 1]), length: path.length };
 }
@@ -287,7 +290,7 @@ function animal(B, G, t, o) {
   // ---- to the ring, facing west; the leaning (Rambam MK 3:13–14: the animal in the north facing west, the leaner east
   // of it facing west, both hands between the horns)
   const aSemi = [L.ring[0] + 1.15, L.ring[1], 16];
-  const headX = aSemi[0] - (sp === 'ram' ? 0.66 : 0.55) / AM;
+  const headX = aSemi[0] - HEAD_AT[sp] / AM;
   const oSemi = [headX + 0.384 / AM, L.ring[1] + 0.32 / AM, 16];
   A.step(aSemi, { pose: 'walk_led', speed: 0.7, lead: o.lead });
   const slayer = o.O || o.K0;
@@ -296,9 +299,10 @@ function animal(B, G, t, o) {
   t = Math.max(A.t, slayer.t, t);
   const tRing = t;
   if (o.lean !== false && o.O) {
-    const dS = minutes(type, 'semichah', r, [1, 3]);
+    const dS = LEAN(minutes(type, 'semichah', r, [1, 3]));
     A.hold(t + dS, { pose: 'stand_halter', h: 270, lead: o.lead });
-    o.O.hold(t + dS, { pose: 'semichah', h: 230 });
+    if (o.O.t < t) o.O.hold(t, { pose: 'stand', h: 250 });
+    o.O.hold(t + dS, { pose: leanOn(sp), h: 230 });
     B.cues.push({ t: t + 0.35, key: `semichah-${type}`, pos: L.ring, range: 26,
       text: T.semichah?.words === 'viduy'
         ? { en: `Leaning with all his strength on his ${type === 'chatat' ? 'sin-offering' : 'burnt-offering'}, he confesses: "I have sinned… and this is my atonement" (Rambam MK 3:14–15)`, he: 'חָטָאתִי עָוִיתִי פָּשַׁעְתִּי… וְזוֹ כַּפָּרָתִי' }
@@ -313,35 +317,32 @@ function animal(B, G, t, o) {
   const K1 = new Track(null, `${roles}K1`, 'kohen'), K2 = new Track(null, `${roles}K2`, 'kohen');
   B.tracks.push(K1, K2);
   const bound = L.bound;
-  const pRecv = add(bound, 1.7, -2.2), pHold = add(bound, 1.1, 1.6), pSlay = add(bound, 2.1, -0.6);
-  arriveAt(G, K1, 'MOK_X', add(pRecv, 0.6, 0.4), t - 0.6 - r() * 0.5);
-  arriveAt(G, K2, 'MOK_X', add(pHold, 0.8, 0.9), t - 0.5 - r() * 0.6, { prop: 'knife' });
+  const ST = stations(sp, bound), pRecv = ST.recv.p, pHold = ST.hold.p, pSlay = ST.slay.p;
+  arriveAt(G, K1, 'MOK_X', ST.recvIn, t - 0.6 - r() * 0.5, { prop: 'mizrak_silver' });
+  arriveAt(G, K2, 'MOK_X', ST.holdIn, t - 0.5 - r() * 0.6, { prop: 'knife' });
   uses(B, L.id, Math.min(K1.t, K2.t, tRing) - 0.6, NaN);
   const ringUse = B.res[B.res.length - 1];
   K1.hold(t, { pose: 'stand', h: headTo(K1.p, bound), prop: 'mizrak_silver' });
   K2.hold(t, { pose: 'stand', h: headTo(K2.p, bound), prop: 'knife' });
   // ---- shechitah: laid down and held as an akedah, head south and face west, the shochet east of it (Tamid 4:1)
   const tBind = t;
-  A.step(bound, { pose: 'struggle', speed: 0.5, minDur: 0.18, ph: null });
   // the knife from the kohen who brought it, from hand to hand, and back to him after the slaughter (as g5/plan.js) ⚙
-  const pGive = apart(pSlay, pHold);
+  const pGive = ST.give;
   K2.step(pGive, { pose: 'walk', speed: 0.7, prop: 'knife' });
   K1.step(pRecv, { pose: 'walk', speed: 0.7, prop: 'mizrak_silver' });
   slayer.step(pSlay, { pose: 'walk', speed: 0.7 });
   handOver(K2, slayer, 'knife');
   K2.step(pHold, { pose: 'walk', speed: 0.7 });
+  A.hold(Math.max(A.t, K2.t - 0.03), { pose: 'stand_halter', h: 270 });      // (laid down when he is there to hold it)
+  A.step(bound, { pose: 'struggle', speed: 0.5, minDur: 0.18, ph: null });
   t = Math.max(A.t, K2.t, K1.t, slayer.t);
   const dSh = minutes(type, 'shechitah', r, [0.5, 1.5]);
-  const tShEnd = t + dSh;
-  A.hold(tShEnd, { pose: 'bound', h: 180 });
-  K2.hold(tShEnd, { pose: 'hold_legs', h: 200 });
-  K1.hold(tShEnd, { pose: 'receive', h: 300, prop: 'mizrak_silver' });
-  slayer.hold(tShEnd, { pose: 'slaughter', h: 270, prop: 'knife' });
+  const tShEnd = shechitah(ST, { A, K1, K2, slayer, t, min: dSh });
   B.cues.push({ t: tBind + 0.05, kind: 'sound', id: 'sheep', pos: bound, opts: { kind: sp === 'ram' ? 'ram' : 'lamb' } });
   mark(B, 'shechitah', tBind, tShEnd, { type, view: view(L.view), zone: 'slaughter-zone', label: `${o.title}: slaughtered at ${L.label}, the blood received in a silver mizrak` });
   // ---- the blood (K1): straight to the altar, unless a corner it needs is taken — then he waits with the mizrak
   t = tShEnd;
-  K1.step(add(pRecv, 0.4, 0.8), { pose: 'walk', speed: 0.8, prop: 'mizrak_silver' });
+  K1.step(ST.recvIn, { pose: 'walk', speed: 0.8, prop: 'mizrak_silver:blood/0.8' });
   // (a chatat's blood before an olah's: Zevachim 10:2)
   const blood = fitSub(B, o.F, Math.max(K1.t, o.bloodAfter ?? -Infinity), (S, tb) => {
     const Kb = new Track(null, K1.role, 'kohen');
@@ -349,17 +350,17 @@ function animal(B, G, t, o) {
     Kb.at(tb, K1.p, K1.h);
     if (rite === 'four-horns') {
       const t0 = Kb.t;
-      Kb.walk(G, 'KE_RS', { speed: SPEED.kohen, prop: 'mizrak_silver', hand: 'left', to: 'KE_RS' });
-      Kb.walk(G, 'RS_2', { speed: 1.0, prop: 'mizrak_silver', hand: 'left' });
+      Kb.walk(G, 'KE_RS', { speed: SPEED.kohen, prop: 'mizrak_silver:blood/0.8', hand: 'left', to: 'KE_RS' });
+      Kb.walk(G, 'RS_2', { speed: 1.0, prop: 'mizrak_silver:blood/0.8', hand: 'left' });
       for (const [hn, node] of [['hornSE', 'SV_SE'], ['hornNE', 'SV_NE'], ['hornNW', 'SV_NW'], ['hornSW', 'SV_SW']]) {
-        Kb.walk(G, node, { speed: 1.05, prop: 'mizrak_silver', hand: 'left' });
-        Kb.holdFor(0.14, { pose: 'daub_horn', ph: one(), h: S0[hn].heading ?? 0, prop: 'mizrak_silver', hand: 'left' });
+        Kb.walk(G, node, { speed: 1.05, prop: 'mizrak_silver:blood/0.8', hand: 'left' });
+        Kb.holdFor(0.14, { pose: 'daub_horn', ph: one(), h: S0[hn].heading ?? 0, prop: 'mizrak_silver:blood/0.8', hand: 'left' });
       }
-      Kb.walk(G, 'SV_SE', { speed: 1.1, prop: 'mizrak_silver', hand: 'left', route: sovevBack(G) });
-      Kb.walk(G, 'RS_1', { speed: 1.0, prop: 'mizrak_silver', hand: 'left' });
-      Kb.walk(G, 'KE_RS', { speed: 1.0, prop: 'mizrak_silver', hand: 'left' });
-      Kb.walk(G, 'RY_Y', { speed: 1.0, prop: 'mizrak_silver', hand: 'left', route: G.route('KE_RS', 'RY_Y', { from: 'KE_RS', to: 'RY_Y' }) });
-      Kb.holdFor(0.16, { pose: 'pour', ph: one(), h: 0, prop: 'mizrak_silver' });
+      Kb.walk(G, 'SV_SE', { speed: 1.1, prop: 'mizrak_silver:blood/0.8', hand: 'left', route: sovevBack(G) });
+      Kb.walk(G, 'RS_1', { speed: 1.0, prop: 'mizrak_silver:blood/0.8', hand: 'left' });
+      Kb.walk(G, 'KE_RS', { speed: 1.0, prop: 'mizrak_silver:blood/0.8', hand: 'left' });
+      Kb.walk(G, 'RY_Y', { speed: 1.0, prop: 'mizrak_silver:blood/0.8', hand: 'left', route: G.route('KE_RS', 'RY_Y', { from: 'KE_RS', to: 'RY_Y' }) });
+      Kb.holdFor(0.16, { pose: 'pour_out', ph: one(), h: 0, prop: landing('mizrak_silver:blood/0.7>0', Kb.p[0], Kb.p[1] + 1.35, 17) });
       mark(S, 'matanot', t0, Kb.t, { type, zone: 'mizbeach', view: view(G.V.sovev), parent: o.bloodParent || B.parent, label: `${o.title}: its blood with the finger on the four horns from the sovev, the rest on the southern yesod` });
       const tEnd = Kb.t;
       Kb.walk(G, 'MOK_X', { speed: SPEED.kohen, prop: 'mizrak_silver', route: G.route('RY_Y', 'MOK_X', { from: 'RY_Y' }) });
@@ -367,11 +368,12 @@ function animal(B, G, t, o) {
     }
     // two that are four: thrown at the NE corner, then the SW, below the line; the rest on the southern yesod
     const t0 = Kb.t;
-    Kb.walk(G, S0.altarNE.pos, { speed: SPEED.kohen, prop: 'mizrak_silver' });
-    Kb.holdFor(0.12, { pose: 'throw', ph: one(), h: S0.altarNE.heading, prop: 'mizrak_silver' });
-    Kb.walk(G, S0.swPoint.pos, { speed: SPEED.kohen, prop: 'mizrak_silver' });
-    Kb.holdFor(0.12, { pose: 'throw', ph: one(), h: S0.swPoint.heading, prop: 'mizrak_silver' });
-    Kb.holdFor(0.14, { pose: 'pour', ph: one(), h: S0.swPoint.heading, prop: 'mizrak_silver' });
+    Kb.walk(G, S0.altarNE.pos, { speed: SPEED.kohen, prop: 'mizrak_silver:blood/0.8' });
+    Kb.holdFor(0.12, { pose: 'throw', ph: one(), h: S0.altarNE.heading, prop: landing('mizrak_silver:blood/0.8>0.5', ...S0.altarNE.at) });
+    Kb.walk(G, S0.swPoint.pos, { speed: SPEED.kohen, prop: 'mizrak_silver:blood/0.5' });
+    Kb.holdFor(0.12, { pose: 'throw', ph: one(), h: S0.swPoint.heading, prop: landing('mizrak_silver:blood/0.5>0.3', ...S0.swPoint.at) });
+    Kb.step(S0.swBase.stand, { pose: 'walk', speed: 0.8, prop: 'mizrak_silver:blood/0.3' });
+    Kb.holdFor(0.14, { pose: 'pour_out', ph: one(), h: headTo(Kb.p, S0.swBase.at), prop: landing('mizrak_silver:blood/0.3>0', ...S0.swBase.at) });
     mark(S, 'zerikah', t0, Kb.t, { type, zone: 'mizbeach', view: view(G.V.sw), parent: o.bloodParent || B.parent, label: `${o.title}: its blood thrown at the NE and SW corners below the line, the rest on the southern yesod` });
     const tEnd = Kb.t;
     Kb.walk(G, 'MOK_X', { speed: SPEED.kohen, prop: 'mizrak_silver' });
@@ -380,136 +382,124 @@ function animal(B, G, t, o) {
   o.out.blood = blood.end;
   // the slayer gives the knife back, and it is left on the marble table until the flaying
   slayer.holdFor(0.1, { pose: 'stand', h: 270, prop: 'knife' });
-  K2.hold(tShEnd + 0.06, { pose: 'hold_legs', h: 200 });
+  K2.hold(tShEnd + 0.06, { pose: ST.hold.pose, h: ST.hold.h });
   K2.step(pGive, { pose: 'walk', speed: 0.7 });
   handOver(slayer, K2, 'knife');
   slayer.holdFor(0.05, { pose: 'stand', h: 270 });
   // ---- hefshet: after the blood the carcass to its hook, hung by a hind leg pierced at the hock and flayed
-  const onTable = restOf('knife', H.table.stand, 180, H.table.at[2], true);
+  // (g5/beast.js: every place from where the hands reach; what is laid down lies there until it is taken up)
+  const TB = tableOf(H), hook = sp === 'ram' ? H.atRam : H.at, F = flayStand(hook, D16, H.fh), CC = carcassOf(sp);
+  const onTable = lay(B, H), hang = (n, tt) => hung(B, H, hook, n, tt);
+  const kStand = [TB.x + (H.fh ? 0.8 : 1.2), TB.y + 0.55, D16], kLies = restOf('knife', kStand, 180, TB.z, true);
   let knife = null;
-  const layKnife = () => {
-    K2.holdFor(0.045, { pose: 'reach_table', ph: part(0, 0.55), h: 180, prop: 'knife' });
-    knife = { name: 'knife', hook: `knife:${H.id}`, t0: K2.t, t1: NaN, at: onTable.at, h: onTable.h };
-    B.props.push(knife);
-    K2.holdFor(0.035, { pose: 'reach_table', ph: part(0.55, 1), h: 180 });
-  };
-  const takeKnife = () => {
-    K2.holdFor(0.045, { pose: 'reach_table', ph: part(0, 0.55), h: 180 });
-    knife.t1 = K2.t;
-    K2.holdFor(0.035, { pose: 'reach_table', ph: part(0.55, 1), h: 180, prop: 'knife' });
-  };
+  const layKnife = () => { go(K2, [kStand], { prop: 'knife' }); knife = onTable('knife', kLies.at, kLies.h, reach(K2, 180, ['knife'], null)); };
+  const takeKnife = () => { go(K2, [kStand]); knife.t1 = reach(K2, 180, null, ['knife']); };
   o.out.takeKnife = takeKnife;
-  K2.walk(G, H.table.stand, { speed: SPEED.kohen, prop: 'knife' });
+  K2.walk(G, add(kStand, 0, 0.5), { speed: SPEED.kohen, prop: 'knife' });
   layKnife();
-  K2.walk(G, pHold, { speed: SPEED.kohen });
+  K2.walk(G, ST.holdIn, { speed: SPEED.kohen });
   K2.hold(Math.max(K2.t, o.out.blood), { pose: 'stand', h: 200 });
-  K2.step(add(bound, 0.9, 0.2), { pose: 'walk', speed: 0.7 });
-  K2.holdFor(0.12, { pose: 'kneel', ph: part(0, 0.55), h: 270 });
-  const tLift = K2.t;
-  A.hold(tLift, { pose: 'bound', h: 180 });
+  const [tLift, tHang] = toHook(G, K2, A, sp, CC.slain, bound, hook, H.fh, SPEED.carry);
   ringUse.b = tLift + 0.1;
   o.out.lift = tLift;
-  const CC = carcassOf(sp);
-  if (CC.slain) {
-    // the slain animal lifted into his arms, its back against him, the head hanging (people's *_slain in carry_lamb), and
-    // carried to the hook; the live figure is gone from the ring as he lifts it ⚙
-    K2.holdFor(0.05, { pose: 'carry_lamb', h: 270, prop: CC.slain });
-    K2.walk(G, H.flayer, { speed: SPEED.carry, pose: 'carry_lamb_walk', prop: CC.slain });
-  } else {
-    // a ram is too heavy to carry so (people-4): the bound animal itself is borne to the hook ⚙
-    K2.walk(G, H.flayer, { speed: SPEED.carry, pose: 'carry_walk' });
-    A.carried(K2.lastWalk, { up: 0.74, hOff: -90, fwd: 0.36, side: 0 });
-  }
-  const tHang = K2.t;
-  K2.holdFor(0.14, { pose: 'raise_hands', h: H.fh });          // made fast on the hook
-  K2.step(H.table.stand, { pose: 'walk', speed: 0.9 });
+  const hung0 = hang(CC.hung, tHang);
   takeKnife();
-  K2.step(H.flayer, { pose: 'walk', speed: 0.9, prop: 'knife' });
-  const tCut = K2.t - tHang, dF = tCut + minutes(type, 'hefshet', r, [10, 20]);
-  K2.hold(tHang + dF, { pose: 'flay', h: H.fh, prop: 'knife' });
-  const at = sp === 'ram' ? H.atRam : H.at;
-  B.props.push({ name: CC.hung, hook: H.id, t0: tHang, t1: tHang + tCut + 0.14 * (dF - tCut), at, h: H.h });
-  B.props.push({ name: CC.flaying, hook: H.id, t0: tHang + tCut + 0.14 * (dF - tCut), t1: tHang + 0.72 * dF, at, h: H.h });
-  const hungFinal = { name: CC.dressed, hook: H.id, t0: tHang + 0.72 * dF, t1: NaN, at, h: H.h };
-  B.props.push(hungFinal);
-  mark(B, 'hefshet', tLift, tHang + dF, { type, zone: 'slaughter-zone', view: { at: [H.flayer[0] + (H.fh === 0 ? 3 : H.fh === 90 ? -3.5 : 3.5), 371.0, D16], heading: H.fh === 0 ? 345 : H.fh === 90 ? 20 : 340 },
-    label: `${o.title}: hung on ${H.pillar === 0 ? 'the westernmost' : 'the easternmost'} pillar's hooks and flayed${type === 'olah' ? ', cut into its limbs' : ', the fats taken out'}` });
-  // ---- hadachah: the intestines rinsed on the marble table, the stomach in Lishkat HaMedichin (Tamid 4:2)
+  go(K2, [F], { prop: 'knife' });
+  const dF = FLAYING * minutes(type, 'hefshet', r, [10, 20]), hideAt = [TB.x + 1.75, hook[1] - (H.fh ? 1.6 : 0.8), D16];
+  const FL = flaying(K2, { sp, dF, hook, fh: H.fh, first: hung0, hang, on: onTable, hide: { name: CC.hide, at: hideAt, h: 80 }, headTo: type === 'olah' ? { stand: headStand(TB), Z: TB.z } : null, dressed: CC.dressed, olah: type === 'olah' });
+  const hungFinal = FL.hung, tFlayed = K2.t;
+  mark(B, 'hefshet', tLift, tFlayed, { type, zone: 'slaughter-zone', view: { at: [H.flayer[0] + (H.fh === 0 ? 3 : H.fh === 90 ? -3.5 : 3.5), 371.0, D16], heading: H.fh === 0 ? 345 : H.fh === 90 ? 20 : 340 },
+    label: `${o.title}: hung on ${H.pillar === 0 ? 'the westernmost' : 'the easternmost'} pillar's hooks and flayed${type === 'olah' ? '' : ', the fats taken out'}` });
+  // ---- hadachah: the intestines rinsed on the marble table, the stomach in Lishkat HaMedichin (Tamid 4:2); an olah's are
+  // taken by their carrier as it is cut up (limbsUp)
   const tR0 = K2.t;
-  const dR = minutes(type, 'hadachah', r, [5, 12]);
-  K2.step(H.table.stand, { pose: 'walk', speed: 0.9, prop: 'knife' });
-  layKnife();
-  K2.step(H.flayer, { pose: 'walk', speed: 0.9 });
-  K2.holdFor(0.045, { pose: 'reach_table', ph: part(0, 0.55), h: H.fh });
-  K2.holdFor(0.035, { pose: 'reach_table', ph: part(0.55, 1), h: H.fh, prop: 'entrails_bazach' });
-  K2.step(H.table.stand, { pose: 'carry_walk', speed: 0.8, prop: 'entrails_bazach' });
-  K2.holdFor(Math.max(0.6, dR * 0.35), { pose: 'flay', h: 180 });
-  K2.walk(G, G.g4.medSpots[o.medLane ?? 0], { speed: SPEED.kohen, pose: 'carry_walk', prop: 'entrails_bazach' });
-  K2.holdFor(Math.max(0.4, dR * 0.2), { pose: 'carry', h: 180, prop: 'entrails_bazach' });
-  K2.walk(G, H.table.stand, { speed: SPEED.kohen, pose: 'carry_walk', prop: 'entrails_bazach' });
-  if (K2.t < tR0 + dR) K2.hold(tR0 + dR, { pose: 'flay', h: 180 });
-  else K2.holdFor(0.15, { pose: 'carry', h: 180, prop: 'entrails_bazach' });
+  if (type !== 'olah') {
+    const dR = minutes(type, 'hadachah', r, [5, 12]), IN = ['entrails_bazach', null];
+    layKnife();
+    go(K2, [F]);
+    reach(K2, FLAY.h + H.fh, null, IN);
+    rinse(K2, TB, IN, onTable, dR * 0.25);
+    const ms = G.g4.medSpots[o.medLane ?? 0], mt = add(ms, 0, -0.2);
+    K2.walk(G, ms, { speed: SPEED.kohen, pose: 'carry_walk', prop: IN[0] });
+    K2.step(mt, { speed: 0.6, pose: 'carry_walk', prop: IN[0] });
+    const dish = lay(B, { id: `med${o.medLane ?? 0}` })(IN[0], restOf(IN[0], mt, 180, 17.6, true).at, 0, reach(K2, 180, IN, null));
+    K2.holdFor(Math.max(0.4, dR * 0.15), { pose: 'rinse', h: 180 });
+    dish.t1 = K2.t + 6;
+    K2.walk(G, F, { speed: SPEED.kohen });
+    // the fats out of it in their silver basin, laid ready on the table; a shelamim's breast and thigh with them
+    const down = (what, stand) => {
+      reach(K2, FLAY.h + H.fh, null, what);
+      go(K2, [stand], { pose: what[1] ? 'carry_limbs_walk' : 'carry_walk', prop: what[0], prop2: what[1] });
+      const a = reach(K2, 180, what, null);
+      return what.filter(Boolean).map((n, q) => { const at = restOf(n, stand, 180, TB.z, true, what[1] ? (q ? -1 : 1) : 0); return onTable(n, at.at, at.h, a); });
+    };
+    o.out.eim = down([CC.eimurim, null], eimStand(H))[0];
+    if (type === 'shelamim') { go(K2, [F]); o.out.portions = down(['limb_chazeh', 'limb'], [TB.x + 0.4, TB.y + 0.9, D16]); }
+    uses(B, `med:${o.medLane ?? 0}`, tR0, K2.t);
+  }
   uses(B, `${H.table.id}:${H.id}`, tR0, K2.t + 0.2);
-  uses(B, `med:${o.medLane ?? 0}`, tR0, K2.t);
   t = K2.t;
   // ---- or: a most-holy offering's hide to the Parvah (Middot 5:3; Zevachim 12:3)
   if (kk) {
     // (a moment's wait at the table when another of the set's hides is on its way to the Parvah)
-    if (o.orAfter > t) { K2.hold(o.orAfter, { pose: 'stand', h: 180 }); t = o.orAfter; }
+    if (o.orAfter > t) { K2.hold(o.orAfter, { pose: 'stand', h: 180, prop: type === 'olah' ? 'knife' : null }); t = o.orAfter; }
     const tO = t;
-    takeKnife();
-    K2.step(H.flayer, { pose: 'walk', speed: 0.8, prop: 'knife' });
-    K2.holdFor(0.12, { pose: 'flay', h: H.fh, prop: 'knife' });
+    if (type !== 'olah') takeKnife();
+    const hs = standFor(CC.hide, hideAt, 20, D16);
+    go(K2, [[hs[0] - 0.6, hs[1] - 0.6, D16], hs], { prop: 'knife' });
+    FL.hide.t1 = reach(K2, 20, [null, 'knife'], [CC.hide, 'knife'], 'reach_down');
     K2.walk(G, o.hideSpot, { speed: SPEED.carry, pose: 'carry_shoulder_walk', prop: CC.hide, prop2: 'knife' });
     K2.holdFor(0.05, { pose: 'lift_5_2', ph: part(0, 0.55), h: 180, prop: CC.hide, prop2: 'knife' });
     K2.holdFor(0.04, { pose: 'lift_5_2', ph: part(0.55, 1), h: 180, prop2: 'knife' });
-    K2.holdFor(0.2, { pose: 'stand', h: 180, prop2: 'knife' });
+    K2.holdFor(0.06, { pose: 'stand', h: 180, prop: 'knife' });
     mark(B, 'or', tO, K2.t, { type, zone: 'parvah', view: view(G.V.south), label: `${o.title}: its hide to the Parvah, to be salted` });
     o.out.orEnd = K2.t - 0.6;
-    K2.walk(G, 'MOK_X', { speed: SPEED.kohen, prop2: 'knife' });
+    K2.walk(G, 'MOK_X', { speed: SPEED.kohen, prop: 'knife' });
     t = tO + 0.25;
   }
   o.out.dressed = t;
   o.out.K2 = K2;
   o.out.hungFinal = hungFinal;
-  o.out.tFlayed = tHang + dF;
+  o.out.tFlayed = tFlayed;
+  o.out.head = FL.head || null; o.out.hide = FL.hide; o.out.hook = hook; o.out.sp = sp; o.out.knife = () => knife;
+  // (what nothing takes up again goes with the carcass: closeProps)
   return o.out;
 }
+/** the table by a hook: its middle, its north edge, its top */
+const tableOf = (H) => ({ x: H.table.at[0], y: H.table.stand[1] - 0.9, z: H.table.at[2] });
+/** where one stands to the fats in their basin on it */
+const eimStand = (H) => [H.table.at[0] - 0.55, H.table.stand[1], D16];
+/** free props: what lies about hook H, what hangs on it (from t0; t1 set when it is taken up) */
+const lay = (B, H) => (name, at, h, t0) => { const it = { name, hook: `lie:${H.id}`, t0, t1: NaN, at, h }; B.props.push(it); return it; };
+const hung = (B, H, at, name, t0) => { const it = { name, hook: H.id, t0, t1: NaN, at, h: 225 + H.fh }; B.props.push(it); return it; };
+/** what is left lying when a set's hook is done with goes with it */
+const closeProps = (B) => { const end = Math.max(...B.tracks.map((x) => x.t1)); for (const p of B.props) if (!Number.isFinite(p.t1)) p.t1 = Math.max(p.t0, end); };
 
 /** the olah's limbs to the ramp, salted, up the east half and thrown on the great pile (6 carriers and a salter — as
  * g5/plan.js for a lamb) */
-function limbsUp(B, G, t, H, title, r) {
+function limbsUp(B, G, t, H, title, r, O) {
   const S = G.S;
   const pairs = [['limb_head', 'limb'], ['limb_foreleg', 'limb_foreleg'], ['limb_oketz', 'limb'], ['limb_chazeh', 'limb_gerah'], ['limb_dofen', 'limb_dofen_l'], ['entrails_bazach', null]];
   const n = pairs.length;
   const C = pairs.map((_, k) => new Track(null, `${B.role}C${k}`, 'kohen'));
   B.tracks.push(...C);
-  // (the first to go wait in the back row, by the way out, and come last: g5/track.js tableOrder)
-  const spots = pairs.map((_, k) => { const j = tableOrder(n, k).spot; return add(H.table.stand, (j % 4 - 1.5) * 0.98, 0.2 + Math.floor(j / 4) * 1.25); });
-  C.forEach((c, k) => arriveAt(G, c, 'MOK_X', spots[k], t + 0.1 + 0.04 * tableOrder(n, k).arrive));
-  const tPick = t + 0.12 * n * 0.25 + 0.2;
-  let tGo = -Infinity;
-  C.forEach((c, k) => {
-    const [pr, pl] = pairs[k];
-    c.hold(Math.max(c.t, t), { pose: 'stand', h: 180 });
-    c.holdFor(0.18, { pose: pl ? 'carry_limbs' : 'carry', h: 180, prop: pr, prop2: pl });
-    // each goes once he has his limbs and 0.05 after the one before him (the first to go came last: never two at once)
-    tGo = Math.max(c.t, tGo + 0.05, tPick + 0.05 * k);
-    c.hold(tGo, { pose: pl ? 'carry_limbs' : 'carry', h: 180, prop: pr, prop2: pl });
-  });
-  const saltAt = [214.1, 280.8, G.kevZ(280.8)], salter = new Track(null, `${B.role}S`, 'kohen');
+  // they come to the pillar, one with a knife; each takes his part off the hook as it is cut (g5/beast.js cutUp)
+  const TB = tableOf(H), hook = O.hook, W0 = H.fh === 90 ? hook[0] + 0.9 : H.fh === 270 ? hook[0] - 0.9 : hook[0], W = [W0, H.fh ? hook[1] - 0.9 : hook[1]], cutter = new Track(null, `${B.role}CK`, 'kohen');
+  B.tracks.push(cutter);
+  arriveAt(G, cutter, 'MOK_X', flayStand(hook, D16, H.fh), t + 0.1, { prop: 'knife' });
+  C.forEach((c, k) => arriveAt(G, c, 'MOK_X', k ? waitAt(W, k) : headStand(TB), t + 0.1 + 0.05 * k));
+  const first = {};
+  B.tHead = reach(C[0], 180, null, ['limb_head', null]);
+  go(C[0], [waitAt(W, 0)], { pose: 'carry_walk', prop: 'limb_head' });
+  const CU = cutUp(C, cutter, C[0].t - 0.3, { sp: O.sp, hook, fh: H.fh, last: first, hang: (n, tt) => hung(B, H, hook, n, tt), on: lay(B, H), T: TB });
+  B.tFirst = first.t1;
+  cutter.walk(G, 'MOK_X', { speed: SPEED.kohen, prop: 'knife' });
+  const tAll = CU.ready;
+  C.forEach((c, k) => { const [pr, pl] = pairs[k]; c.hold(tAll + 0.1 + 0.06 * (n - 1 - k), { pose: pl ? 'carry_limbs' : 'carry', h: c.h, prop: pr, prop2: pl }); });
+  const salter = new Track(null, `${B.role}S`, 'kohen');
   B.tracks.push(salter);
-  const toSalt = (j) => [saltAt[0] + 1.6 + (j % 3) * 1.0, saltAt[1] - 1.0 + Math.floor(j / 3) * 1.3, G.kevZ(saltAt[1] - 1.0 + Math.floor(j / 3) * 1.3)];
-  let tSalt = 0;
-  C.forEach((c, k) => {
-    const [pr, pl] = pairs[k];
-    c.walk(G, toSalt(n - 1 - k), { speed: SPEED.carry, pose: pl ? 'carry_limbs_walk' : 'carry_walk', prop: pr, prop2: pl, to: 'K_FW' });
-    tSalt = Math.max(tSalt, c.t);
-  });
-  arriveAt(G, salter, 'MOK_X', saltAt, tSalt - 0.6, { prop: 'salt', hand: 'left' });
-  salter.hold(tSalt, { pose: 'stand', h: 90, prop: 'salt', hand: 'left' });
-  salter.holdFor(0.9, { pose: 'salt', h: 90, prop: 'salt', hand: 'left' });
-  salter.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'K_FW' });
+  const tSalt = saltRow(G, C, pairs, salter, (name, at, h, tt, q) => lay(B, { id: `salt${q || 0}` })(name, at, h, tt), (tr, p, tt, o) => arriveAt(G, tr, 'MOK_X', p, tt, o)) - 0.9;
+  salter.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'K_FW', prop: 'salt', hand: 'left' });
   mark(B, 'haalaah', t, tSalt + 0.9, { type: 'olah', zone: 'kevesh', view: { at: G.V.westRamp.at, heading: G.V.westRamp.heading }, label: `${title}: its limbs brought to the ramp and salted` });
   const pile = (k) => [S.pileFaceX, S.pileY[0] + ((S.pileY[1] - S.pileY[0]) * k) / Math.max(1, n - 1), 25];
   let tTop = 0;
@@ -524,8 +514,9 @@ function limbsUp(B, G, t, H, title, r) {
     const [pr, pl] = pairs[k];
     c.hold(tTop + 0.04 + 0.022 * k + 0.012 * r(), { pose: pl ? 'carry_limbs' : 'carry', h: 270, prop: pr, prop2: pl });
     c.holdFor(0.1, { pose: pl ? 'toss' : 'throw', ph: one(), h: 270, prop: pr, prop2: pl });
-    c.hold(tTop + 0.04 + 0.022 * n + 0.13 + 0.04 * k, { pose: 'stand', h: 270 });
-    c.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'TP_NE' });
+    const dish = pr.endsWith('_bazach') ? { prop: `${pr}_empty` } : {};      // (the innards' dish goes back with him)
+    c.hold(tTop + 0.04 + 0.022 * n + 0.13 + 0.04 * k, { pose: dish.prop ? 'carry' : 'stand', h: 270, ...dish });
+    c.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'TP_NE', ...(dish.prop ? { pose: 'carry_walk', ...dish } : {}) });
   });
   const tThrown = tTop + 0.04 + 0.022 * n + 0.13;
   mark(B, 'haalaah', tSalt + 0.9, tThrown, { type: 'olah', zone: 'mizbeach', view: { at: G.V.top.at, heading: G.V.top.heading }, label: `${title}: its limbs thrown on the great pile` });
@@ -541,8 +532,9 @@ function eimurimUp(B, G, t, H, title, o = {}) {
   // the fats taken up in a silver basin (people's eimurim: the alyah, the kidneys in their suet, the lobe of the liver,
   // the caul — Vayikra 3:9–10; eimurim_goat without the alyah)
   const EI = o.eimurim || carcassOf(o.sp).eimurim;
-  arriveAt(G, Ke, 'MOK_X', add(H.table.stand, 0.4, 1.3), t + 0.1);
-  Ke.holdFor(0.2, { pose: 'carry', h: 180, prop: EI });
+  arriveAt(G, Ke, 'MOK_X', add(eimStand(H), 0, 1.3), t + 0.1);
+  go(Ke, [eimStand(H)]);
+  B.tEim = reach(Ke, 180, null, [EI, null]);
   const t0 = Ke.t;
   Ke.walk(G, S.saltE, { speed: SPEED.carry, pose: 'carry_walk', prop: EI, to: 'K_FW' });
   Ke.holdFor(0.06, { pose: 'reach_down', ph: part(0, 0.55), h: 90, prop: EI });
@@ -555,20 +547,23 @@ function eimurimUp(B, G, t, H, title, o = {}) {
   const sy = S.saltE[1];
   Ke.step([220.6, sy + 1.2, G.kevZ(sy + 1.2)], { pose: 'carry_walk', prop: EI, speed: 0.9 });
   Ke.walk(G, [S.pileFaceX, 321.5 + 2.4, 25], { speed: SPEED.carry, pose: 'carry_walk', prop: EI, from: 'KE_MID', to: 'TP_SE' });
-  Ke.holdFor(0.1, { pose: 'throw', ph: one(), h: 270, prop: EI });
+  Ke.holdFor(0.1, { pose: 'toss', ph: one(), h: 270, prop: EI });
+  const dish = { pose: 'carry_walk', prop: `${EI}_empty` };         // (its basin goes back to the table, or in with him)
   mark(B, 'haalaah', t0, Ke.t, { type: o.type || B.type, zone: 'mizbeach', view: { at: G.V.ramp.at, heading: G.V.ramp.heading }, label: `${title}: its eimurim salted and burned on the great pile` });
   if (o.meat) {
     // the most-holy meat to the kohanim's cooking place in the court (Zevachim 5:3, 11:4)
-    Ke.walk(G, H.flayer, { speed: SPEED.kohen, from: 'TP_NE' });
+    Ke.walk(G, eimStand(H), { speed: SPEED.kohen, from: 'TP_NE', ...dish });
+    { const at = restOf(dish.prop, Ke.p, 180, H.table.at[2], true); const it = lay(B, H)(dish.prop, at.at, at.h, reach(Ke, 180, [dish.prop, null], null)); it.t1 = it.t0 + 10; }
+    go(Ke, [flayStand(H.at, D16, H.fh)]);
     const tTake = Ke.t;
-    B.tTake = tTake;
-    Ke.holdFor(0.15, { pose: 'flay', h: H.fh });
+    Ke.holdFor(0.1, { pose: 'flay', h: FLAY.h + H.fh });
+    B.tTake = Ke.t;
     Ke.walk(G, S.drop.pos, { speed: SPEED.carry, pose: 'carry_shoulder_walk', prop: 'lamb_carcass', to: 'E_K' });
-    Ke.holdFor(0.4, { pose: 'carry_shoulder', h: S.drop.heading, prop: 'lamb_carcass' });
+    { const at = restOf('lamb_carcass', Ke.p, S.drop.heading), it = lay(B, { id: 'drop' })('lamb_carcass', at.at, at.h, reach(Ke, S.drop.heading, ['lamb_carcass', null], null, 'reach_down')); it.t1 = it.t0 + 10; }
     mark(B, 'achilah', tTake, Ke.t, { type: o.type || B.type, zone: 'ezrat-kohanim', view: { at: G.V.kitchen.at, heading: G.V.kitchen.heading }, parent: o.mealParent,
       label: `${title}: its meat to the kohanim's cooking place, to be eaten in the court by male kohanim until midnight` });
     Ke.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'E_K' });
-  } else Ke.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'TP_NE' });
+  } else Ke.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'TP_NE', ...dish });
   return Ke.t;
 }
 
@@ -579,21 +574,23 @@ function nesachim(B, G, t, label) {
   const N1 = new Track(null, `${B.role}N1`, 'kohen'), N2 = new Track(null, `${B.role}N2`, 'kohen');
   B.tracks.push(N1, N2);
   const tN0 = t + 0.3;
-  arriveAt(G, N1, 'MOK_X', [207.3, 279.9, 16], tN0, { to: 'K_FW' });
-  arriveAt(G, N2, 'MOK_X', [208.0, 281.2, 16], tN0 + 0.05, { to: 'K_FW' });
+  // the flour is brought in its vessel; the jug is taken up from the silver table (as g5/plan.js)
+  arriveAt(G, N1, 'MOK_X', [208.0, 283.4, 16], tN0, { to: 'K_FW', pose: 'carry_walk', prop: 'solet' });
+  arriveAt(G, N2, 'MOK_X', standFor('wine_jug', [205.5, 280.3, 17.44], 270, D16, true), tN0 + 0.05, { to: 'K_FW' });
+  reach(N2, 270, null, ['wine_jug', null]);
   N1.holdFor(0.2, { pose: 'carry', h: 270, prop: 'solet' });
   N1.walk(G, 'K_FE', { speed: SPEED.carry, pose: 'carry_walk', prop: 'solet' });
   N1.walk(G, [S.pileFaceX, 322.5 + 1.6, 25], { speed: SPEED.carry, pose: 'carry_walk', prop: 'solet', from: 'K_FE', to: 'TP_SE' });
   N1.holdFor(0.1, { pose: 'toss', ph: one(), h: 270, prop: 'solet' });
   const t1 = N1.t;
-  N1.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'TP_NE' });
+  N1.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'TP_NE', pose: 'carry_walk', prop: 'solet_empty' });
   N2.holdFor(0.2, { pose: 'carry', h: 270, prop: 'wine_jug' });
   const up = wineRoute(G, N2.p, 0);
   N2.walkRoute(up, { speed: SPEED.carry, pose: 'carry_walk', prop: 'wine_jug' });
-  N2.holdFor(0.16, { pose: 'pour', ph: one(0.02, 0.15), h: S.cups.heading ?? 180, prop: 'wine_jug' });
+  N2.holdFor(clipMin('pour_low') + 0.02, { pose: 'pour_low', ph: one(), h: S.pour[0].h, prop: landing('wine_jug:wine/0.9>0', ...S.wineCup) });
   const t2 = N2.t;
-  N2.walkRoute(reverseRoute(up), { speed: SPEED.kohen, prop: 'wine_jug' });
-  N2.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'K_FW', prop: 'wine_jug' });
+  N2.walkRoute(reverseRoute(up), { speed: SPEED.kohen, prop: 'wine_jug:none' });
+  N2.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'K_FW', prop: 'wine_jug:none' });
   const tEnd = Math.max(t1, t2);
   B.cues.push({ t: tEnd - 0.12, key: 'nesachim', pos: S.cups.pos, range: 30, text: { en: `${label} — the wine poured into the silver cup at the south-west horn (Menachot 9:6; Zevachim 6:2)`, he: 'נִסּוּךְ הַיַּיִן' } });
   mark(B, 'nesachim', tN0, tEnd, { type: 'nesachim', zone: 'mizbeach', view: { at: G.V.top.at, heading: G.V.top.heading }, label });
@@ -700,11 +697,13 @@ export function scriptNazir(G, k, seed, places, back, F = null) {
   // through Nikanor's gateway (kept clear of the metzora's rites there: nikanor-stations books them first)
   uses(B, 'gate:nikanor', gate0, Math.max(O.t, C2.t));
   // ---- the olah's limbs and the chatat's eimurim and meat, the libations of the olah and the ram
-  const lim = fitSub(B, F, oO.dressed, (S, tt) => limbsUp(S, G, tt, hO, 'The nazir\'s olah', r), { g5: 'limbs' });
-  oO.hungFinal.t1 = oO.dressed + lim.d + 0.3;
+  const lim = fitSub(B, F, oO.dressed, (S, tt) => limbsUp(S, G, tt, hO, 'The nazir\'s olah', r, oO), { g5: 'limbs' });
+  oO.hungFinal.t1 = lim.S.tFirst + lim.d;
+  oO.head.t1 = lim.S.tHead + lim.d;
   const tLimbs = lim.end;
   const ce = fitSub(B, F, oC.dressed, (S, tt) => eimurimUp(S, G, tt, hC, 'The nazir\'s chatat', { meat: true, type: 'chatat', mealParent: 'kodashim-meal' }));
-  oC.hungFinal.t1 = ce.S.tTake + 0.1;
+  oC.hungFinal.t1 = ce.S.tTake + ce.d;
+  oC.eim.t1 = ce.S.tEim + ce.d;
   const tCe = ce.end;
   const tNes = fitSub(B, F, Math.max(tLimbs, oR.blood), (S, tt) => nesachim(S, G, tt, 'The libations of the nazir\'s olah and ram (Bamidbar 6:17; Menachot 9:6)'), { g5: 'nesachim' }).end;
   // ---- the ram: its eimurim, breast and thigh taken off and set aside on the table for the waving (Rambam MK 9:9);
@@ -712,12 +711,9 @@ export function scriptNazir(G, k, seed, places, back, F = null) {
   const K2 = oR.K2;
   const tDress = oR.dressed;
   K2.hold(Math.max(K2.t, tDress), { pose: 'stand', h: 180 });
+  // (they lie on the table since it was opened: animal()); he goes with his knife
   oR.takeKnife();
-  K2.step(hR.flayer, { pose: 'walk', speed: 0.8, prop: 'knife' });
-  K2.holdFor(0.3, { pose: 'flay', h: hR.fh, prop: 'knife' });
-  K2.step(hR.table.stand, { pose: 'carry_walk', speed: 0.8, prop: 'bowl', prop2: 'knife' });
-  K2.holdFor(0.3, { pose: 'carry', h: 180, prop: 'bowl', prop2: 'knife' });
-  K2.walk(G, 'MOK_X', { speed: SPEED.kohen, prop2: 'knife' });
+  K2.walk(G, 'MOK_X', { speed: SPEED.kohen, prop: 'knife' });
   uses(B, `${hR.table.id}:${hR.id}`, tDress, NaN);
   const tableUse = B.res[B.res.length - 1];
   // where he takes it: a step south of the flayer's place, off the corridors that run past the end pillars (X 199–200
@@ -744,6 +740,7 @@ export function scriptNazir(G, k, seed, places, back, F = null) {
   mark(B, 'takeout', tTake, C1.t, { type: 'shelamim', zone: 'ezrat-yisrael', view: { at: G.V.nikanor.at, heading: G.V.nikanor.heading },
     label: 'The ram\'s meat carried down through Nikanor to the nazirites\' chamber, to be cooked; its eimurim, breast and thigh wait for the waving (Rambam MK 9:9)' });
   B.sync = { tNazirOut, pNazirOut: O.p.slice(), tNazirFoot: O.t, tC2Foot: C2.t, pC2Foot: C2.p.slice(),
+    onTable: [oR.eim, ...oR.portions],          // (they lie there until the waving: scriptWaving's sync.tTable, chambers-daily)
     tMeat, tMeatFoot: C1.t, pMeatFoot: C1.p.slice(), tableUse, tableStand: hR.table.stand, hook: hR, tNes, tCe, dtC1: dt.C1, dtC2: dt.C2, lagR, lagL };
   B.title = { en: 'The nazir completes his term — his three offerings', he: 'קָרְבְּנוֹת נָזִיר' };
   return B;
@@ -762,8 +759,8 @@ export function scriptWaving(G, k, seed, sy, place, F = null) {
   const B = Built('nazirites', 'nazir', 'nazir');
   B.role = `w${k}`;
   const W = G.g4.wave;
-  const K1 = new Track(null, 'KW', 'kohen'), K2 = new Track(null, `w${k}K3`, 'kohen');
-  B.tracks.push(K1, K2);
+  const K1 = new Track(null, 'KW', 'kohen'), K2 = new Track(null, `w${k}K3`, 'kohen'), K3 = new Track(null, `w${k}K4`, 'kohen');
+  B.tracks.push(K1, K2, K3);
   const { giveK, atTable } = place;        // before the man at the pot who gives him the foreleg; at the table with the loaves
   const foot = [G.N.STEP_FOOT.X, G.N.STEP_FOOT.Y, G.N.STEP_FOOT.Z];
   const chamberIn = [foot, [300, 324.5, 6], [360, 321, 6], [375, 309, 6], [375, 302, 6]];
@@ -780,53 +777,66 @@ export function scriptWaving(G, k, seed, sy, place, F = null) {
   mark(B, 'nikanor', 0, tTake, { type: 'nazir', zone: 'en-chamber-nazirites', view: { at: [380, 283, 6], heading: 170 }, label: 'A kohen takes the cooked foreleg from the pot, and a loaf and a wafer from the basket (Nazir 6:9)' });
   // up with the nazir behind him to the waving place (his own side: from the west)
   const upPts = [atTable, ...[...chamberIn].reverse().slice(1)];
-  const g2 = G.route(foot, W.kohenIn, { from: 'STEP_FOOT' });
-  const up = pathOf([...upPts, ...g2.path.points.slice(1).map((p) => [p.X, p.Y, p.Z]), W.kohen], [...upPts.map((_, i) => (i === upPts.length - 1 ? 1 : 0)), ...Array.from(g2.near).slice(1), 0]);
+  const g2 = G.route(foot, W.kohenIn, { from: 'STEP_FOOT' }), kFrom = [W.owner[0] - GIVE.apart / AM, W.owner[1], W.owner[2]];
+  const up = pathOf([...upPts, ...g2.path.points.slice(1).map((p) => [p.X, p.Y, p.Z]), kFrom], [...upPts.map((_, i) => (i === upPts.length - 1 ? 1 : 0)), ...Array.from(g2.near).slice(1), 0]);
   K1.walkRoute(up, { speed: 1.0, pose: 'carry_limbs_walk', ...BOTH });
-  const tW = K1.t + 0.25;
-  K1.hold(tW - 0.12, { pose: 'carry_limbs', h: 90, ...BOTH });
-  const give = (had, got) => { K1.holdFor(0.045, { pose: 'give_limbs', ph: part(0, GIVE.at), h: 90, ...had }); K1.holdFor(0.035, { pose: 'give_limbs', ph: part(GIVE.at, 1), h: 90, ...got }); };
-  give(BOTH, {});
+  const tW = K1.t + 0.3, tGive = tW - 0.12;
+  K1.hold(tGive, { pose: 'carry_limbs', h: 90, ...BOTH });
+  // laid on the nazir's palms at an arm's length (chambers-daily plays his side of it from sync.tGive); then in to him
+  K1.holdFor(0.045, { pose: 'give_limbs', ph: part(0, GIVE.at), h: 90, ...BOTH });
+  K1.holdFor(0.035, { pose: 'give_limbs', ph: part(GIVE.at, 1), h: 90 });
+  K1.step(W.kohen, { pose: 'walk', speed: 0.6 });
   K1.hold(tW, { pose: 'stand', h: 90 });
   // KW2 with the bowl from the table
-  arriveAt(G, K2, 'MOK_X', sy.tableStand, tW - 2.6);
-  K2.holdFor(0.25, { pose: 'carry', h: 180, prop: 'eimurim' });
-  K2.walk(G, add(W.kohen, -0.2, 1.4), { speed: SPEED.carry, pose: 'carry_walk', prop: 'eimurim' });
-  K2.hold(tW, { pose: 'carry', h: 120, prop: 'eimurim' });
+  const by = [sy.hook.table.at[0] + 0.4, sy.hook.table.stand[1], D16], EI = sy.onTable[0].name;
+  arriveAt(G, K2, 'MOK_X', eimStand(sy.hook), tW - 2.8);
+  const tEim = reach(K2, 180, null, [EI, null]);
+  arriveAt(G, K3, 'MOK_X', by, tW - 2.75);
+  const tPort = reach(K3, 180, null, ['limb_chazeh', 'limb']), PO = { prop: 'limb_chazeh', prop2: 'limb' };
+  K2.walk(G, add(W.kohen, -0.2, 1.4), { speed: SPEED.carry, pose: 'carry_walk', prop: EI });
+  K3.hold(K3.t + 0.06, { pose: 'carry_limbs', h: 180, ...PO });
+  K3.walk(G, add(W.kohen, -1.6, 1.9), { speed: SPEED.carry, pose: 'carry_limbs_walk', ...PO });
+  K3.hold(tW + 2.4, { pose: 'carry_limbs', h: 110, ...PO });
+  K3.walk(G, 'MOK_X', { speed: SPEED.kohen, pose: 'carry_limbs_walk', ...PO });       // (the kohanim's: Rambam MK 9:9)
+  K2.hold(tW, { pose: 'carry', h: 120, prop: EI });
   // the waving: the things laid on the nazir's palms, the kohen's hands beneath his, moving with them (Menachot 61b;
   // Rambam MK 9:6 — people's wave_under, the nazir in 'wave'); one phase for the pair from tW, both at scale 1
   const dur = 2.2;
   K1.scale = 1;
   K1.hold(tW + dur, { pose: 'wave_under', h: 90, ph: cyc(WAVE_P, 0) });
-  K2.hold(tW + dur, { pose: 'stand', h: 120 });
+  K2.hold(tW + dur, { pose: 'carry', h: 120, prop: EI });
   mark(B, 'tenufah', tW, tW + dur, { type: 'nazir', zone: 'ezrat-kohanim', view: { at: [W.owner[0] + 3.4, W.owner[1] + 4.6, D16], heading: 215 },
     label: 'The cooked foreleg, a loaf and a wafer, with the breast, the thigh and the eimurim, on the nazir\'s palms; the kohen\'s hands beneath — waved (Nazir 6:9; Rambam MK 9:9)' });
-  give({}, BOTH);            // the foreleg and the loaves are the kohen's
-  K1.holdFor(0.25, { pose: 'carry_limbs', h: 90, ...BOTH });
-  K1.walk(G, 'MOK_X', { speed: SPEED.carry, pose: 'carry_limbs_walk', ...BOTH });
+  // he steps back from under his hands and is given them: the cooked foreleg, the loaf and the wafer are the kohen's
+  // (Bamidbar 6:20)
+  K1.step(kFrom, { pose: 'walk', speed: 0.6, back: true });
+  K1.hold(tW + dur + 0.06, { pose: 'stand', h: 90 });
+  K1.holdFor(0.045, { pose: 'give_limbs', ph: part(0, GIVE.at), h: 90 });
+  K1.holdFor(0.035, { pose: 'give_limbs', ph: part(GIVE.at, 1), h: 90, prop: 'limb_foreleg', prop2: 'chavitin' });
+  K1.walk(G, 'MOK_X', { speed: SPEED.kohen, pose: 'carry_limbs_walk', prop: 'limb_foreleg', prop2: 'chavitin' });
   // the eimurim up and onto the pile (when the ramp's salting place and the pile are free); the breast and thigh are
   // the kohanim's
-  K2.holdFor(0.2, { pose: 'carry', h: 120, prop: 'eimurim' });
+  K2.holdFor(0.2, { pose: 'carry', h: 120, prop: EI });
   fitSub(B, F, K2.t, (S, tt) => {
     const Kx = new Track(null, K2.role, 'kohen');
     S.tracks.push(Kx);
     Kx.at(tt, K2.p, K2.h);
     const t0 = Kx.t;
-    Kx.walk(G, G.S.saltE, { speed: SPEED.carry, pose: 'carry_walk', prop: 'eimurim', to: 'K_FW' });
-    Kx.holdFor(0.06, { pose: 'reach_down', ph: part(0, 0.55), h: 90, prop: 'eimurim' });
+    Kx.walk(G, G.S.saltE, { speed: SPEED.carry, pose: 'carry_walk', prop: EI, to: 'K_FW' });
+    Kx.holdFor(0.06, { pose: 'reach_down', ph: part(0, 0.55), h: 90, prop: EI });
     Kx.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: 90, prop: 'salt', hand: 'left' });
     const tDown = Kx.t - 0.05, atDown = Kx.p.slice();
     Kx.holdFor(0.35, { pose: 'salt', h: 90, prop: 'salt', hand: 'left' });
     Kx.holdFor(0.06, { pose: 'reach_down', ph: part(0, 0.55), h: 90, prop: 'salt', hand: 'left' });
-    Kx.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: 90, prop: 'eimurim' });
-    { const at = restOf('eimurim', atDown, 90); B.props.push({ name: 'eimurim', hook: 'salt', t0: tDown, t1: Kx.t - 0.05, at: at.at, h: at.h }); }
+    Kx.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: 90, prop: EI });
+    { const at = restOf(EI, atDown, 90); B.props.push({ name: EI, hook: 'salt', t0: tDown, t1: Kx.t - 0.05, at: at.at, h: at.h }); }
     const syE = G.S.saltE[1];
-    Kx.step([220.6, syE + 1.2, G.kevZ(syE + 1.2)], { pose: 'carry_walk', prop: 'eimurim', speed: 0.9 });
-    Kx.walk(G, [G.S.pileFaceX, 321.5 + 2.4, 25], { speed: SPEED.carry, pose: 'carry_walk', prop: 'eimurim', from: 'KE_MID', to: 'TP_SE' });
-    Kx.holdFor(0.1, { pose: 'throw', ph: one(), h: 270, prop: 'eimurim' });
+    Kx.step([220.6, syE + 1.2, G.kevZ(syE + 1.2)], { pose: 'carry_walk', prop: EI, speed: 0.9 });
+    Kx.walk(G, [G.S.pileFaceX, 321.5 + 2.4, 25], { speed: SPEED.carry, pose: 'carry_walk', prop: EI, from: 'KE_MID', to: 'TP_SE' });
+    Kx.holdFor(0.1, { pose: 'toss', ph: one(), h: 270, prop: EI });
     mark(S, 'haalaah', t0, Kx.t, { type: 'shelamim', zone: 'mizbeach', view: { at: G.V.ramp.at, heading: G.V.ramp.heading }, label: 'The ram\'s eimurim salted and burned; now the nazir may drink wine (Nazir 6:9)' });
     const te = Kx.t;
-    Kx.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'TP_NE' });
+    Kx.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'TP_NE', pose: 'carry_walk', prop: `${EI}_empty` });
     return te;
   }, { graftFirst: K2, max: 20 });
   // the waving place and the table are this set's while it is used
@@ -837,7 +847,7 @@ export function scriptWaving(G, k, seed, sy, place, F = null) {
   uses(B, `${sy.hook.table.id}:${sy.hook.id}`, tW - 2.7, tW - 2.0);
   B.tracks = B.tracks.filter((tr) => tr.segs.length);
   B.title = { en: 'The nazir\'s waving', he: 'תְּנוּפַת הַנָּזִיר' };
-  B.sync = { tLeg, tTake, tW, dur, owner: W.owner, ownerIn: W.ownerIn };
+  B.sync = { tLeg, tTake, tGive, tTable: [tEim, tPort, tPort], tW, dur, owner: W.owner, ownerIn: W.ownerIn };
   return B;
 }
 
@@ -898,10 +908,12 @@ export function scriptMetzora(G, seed, places, gateAt, F = null) {
     if (j === 0) tNext = Math.max(0, o.blood - 4.5);
   });
   const [oC, oO] = outs;
-  const lim = fitSub(B, F, oO.dressed, (S, tt) => limbsUp(S, G, tt, hooks[1], 'The metzora\'s olah', r), { g5: 'limbs' });
-  oO.hungFinal.t1 = oO.dressed + lim.d + 0.3;
+  const lim = fitSub(B, F, oO.dressed, (S, tt) => limbsUp(S, G, tt, hooks[1], 'The metzora\'s olah', r, oO), { g5: 'limbs' });
+  oO.hungFinal.t1 = lim.S.tFirst + lim.d;
+  oO.head.t1 = lim.S.tHead + lim.d;
   const ce = fitSub(B, F, oC.dressed, (S, tt) => eimurimUp(S, G, tt, hooks[0], 'The metzora\'s chatat', { meat: true, type: 'chatat', mealParent: 'kodashim-meal' }));
-  oC.hungFinal.t1 = ce.S.tTake + 0.1;
+  oC.hungFinal.t1 = ce.S.tTake + ce.d;
+  oC.eim.t1 = ce.S.tEim + ce.d;
   fitSub(B, F, lim.end, (S, tt) => nesachim(S, G, tt, 'The libations of the metzora\'s three offerings — three tenths of flour mixed with oil, and wine (Negaim 14:7; Menachot 9:6)'), { g5: 'nesachim' });
   B.sync = { lean, atoned: Math.max(oC.blood, oO.blood) };
   B.tracks = B.tracks.filter((tr) => tr.segs.length);
@@ -995,7 +1007,7 @@ export function hotPlaces(G, P5) {
   return [{ id: 'sw', c: S.swPoint.pos, r: 1.3, z: [15, 17.6] }, { id: 'drop', c: S.drop.pos, r: 1.1, z: [15, 17.6] },
     { id: 'se', c: [S.seBird.pos[0] - 1.2, S.seBird.pos[1] + 0.4], r: 2.2, z: [21, 23.6] }, { id: 'ne', c: S.altarNE.pos, r: 1.2, z: [15, 17.6] },
     { id: 'pile', c: [S.pileFaceX, (S.pileY[0] + S.pileY[1]) / 2], r: 4.6, z: [24, 26.5] }, { id: 'cups', c: S.cups.pos, r: 1.8, z: [24, 26.5] },
-    { id: 'salt', c: S.saltE, r: 1.6, z: [16.5, 21.5] }];
+    { id: 'salt', c: S.saltE, r: 1.6, z: [16.5, 21.5] }, { id: 'hearth', c: S.bake.pos, r: 0.7, z: [15, 17.6] }];
 }
 /**
  * Place a set: build it for clock minute s0 + d (d = 0, step, …, maxShift) with a fit context — so each of its
@@ -1046,6 +1058,7 @@ export class SetCast {
     for (const tr of B.tracks) {
       tr.byRole = byRole;
       const lists = this.slots[tr.pool];
+      if (!ANIMAL_POOLS.has(tr.pool)) tr.scale ??= 1;
       if (!lists) { tr.slot = -1; continue; }
       let k = forced.has(tr) ? forced.get(tr) : -1;
       if (k < 0) for (let i = 0; i < lists.length; i++) if (!lists[i].some((x) => x.t0 < tr.t1 + 0.1 && x.t1 > tr.t0 - 0.1)) { k = i; break; }
@@ -1058,6 +1071,7 @@ export class SetCast {
     }
     this.lines.push(...B.tracks);
     layThrown(this.ctx, this.fire, this.lines, { pace: 0.5 });
+    closeProps(B);
     for (const p of B.props) this.props.push(p);
     this.props.sort((a, b) => a.t0 - b.t0);
   }

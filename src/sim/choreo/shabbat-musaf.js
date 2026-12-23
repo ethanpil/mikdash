@@ -57,7 +57,7 @@ export default {
       // the man who takes the wine up and pours — only when libation-song does not stage the pour
       pourer: sim.pool({ name: 'pourer', role: 'kohen', count: 1, seed: POURER_SEED, importance: 2 }),
       levites: sim.pool({ name: 'levites', role: 'levi', count: 2, seed: SEED_LEV, importance: 2 }),
-      lambs: sim.pool({ name: 'lambs', animal: 'lamb', count: 2, seed: SEED_LAMB, importance: 2 }),
+      lambs: sim.pool({ name: 'lambs', animal: 'lamb', scale: 1, count: 2, seed: SEED_LAMB, importance: 2 }),
       trumpeters: sim.pool({ name: 'trumpeters', role: 'kohen', count: 2, seed: SEED_TR, importance: 2, prop: 'trumpet' }),
       props: new FreeProps(ctx),
       plan: null, planGen: -1, out: {}, fns: { crew: [], up: [], lev: [], lamb: [], tr: [], pr: [] }, pourers: [null],

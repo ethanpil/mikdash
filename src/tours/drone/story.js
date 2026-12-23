@@ -10,6 +10,7 @@
 //     follow: 'pool#3' (this one man on his whole way, while he holds something: wood from the pile below to the fire) }.
 import { m2w } from '../../core/units.js';
 import { PT } from './probe.js';
+import { samePose } from '../find.js';
 
 const WORK = /^(throw|pour|sprinkle|slaughter|receive|semichah|kemitzah|melikah|salt|toss|lay_heavy|lay_wood|take_load|shoulder_load|scoop_shovel|cast_shovel|flay|wave|tend_lamp|sweep|stoke|blow_|play_|strike|knock|call|raise_hands|crank|windlass|lock|circle_lot|lift_mitre|kiddush|rinse|knead|wipe|prostrate|staff$)/;
 const BUSY = /^(carry|lead|torch|point|hold_legs|kneel|bow|sing|eat|warm|drink|stand_hold|walk_hold)/;
@@ -103,7 +104,7 @@ export function* tellStory(ctx, probe, stop, { t0, speed = 1, n = 45, step = 0.5
   if (!tracks.length) { crowdsOf(ctx, entries, story); return story; }
 
   // ---- how much each is worth watching
-  const actPose = /^pose:(.+)$/.exec(stop.act || '')?.[1] || null, doesAct = (p) => p === actPose || p === `${actPose}_x`, want = /^(pose|pool):(.+)$/.exec(hint.subject || '');
+  const actPose = /^pose:(.+)$/.exec(stop.act || '')?.[1] || null, doesAct = (p) => samePose(p, actPose) || p === `${actPose}_x`, want = /^(pose|pool):(.+)$/.exec(hint.subject || '');
   let known = 0; // how many the module puts at this very event
   for (const tr of tracks) {
     // is he at this very event? (the module's own account of its people, as Inspect reads it)

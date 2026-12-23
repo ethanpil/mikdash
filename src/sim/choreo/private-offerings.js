@@ -68,7 +68,7 @@ export default {
     const imp = { kohen: 2, israelite: 2, kohen_offduty: 2, nazir: 2, levi: 1, lamb: 2, ram: 2, goat: 2, ewe: 2, she_goat: 2 };
     for (const [name, n] of Object.entries(POOLS)) {
       const animal = ANIMALS.has(name);
-      pools[name] = sim.pool({ name: `g5-${name}`, ...(animal ? { animal: name } : { role: name }), count: n, seed: poolSeed(name), importance: imp[name] || 1, prop: animal ? undefined : null });
+      pools[name] = sim.pool({ name: `g5-${name}`, ...(animal ? { animal: name, scale: 1 } : { role: name }), count: n, seed: poolSeed(name), importance: imp[name] || 1, prop: animal ? undefined : null });
     }
     const state = {
       G, pools, plan: null, planKey: '', planGen: -1, free: null, propsOn: new Set(), fires: new Map(),
@@ -166,6 +166,7 @@ function* planSteps(ctx, state, sim) {
   // by role, for leads (an animal's rope in its owner's hand)
   for (const inst of P.insts || []) { inst.byRole = {}; for (const tr of inst.tracks) inst.byRole[tr.role] = tr; inst.kayitz = !!inst.job?.kayitz; }
   state.plan = P; state.planKey = key; state.planGen = sim.generation;
+  readyFree(state, P);
   // (what the public brings follows one on another all day: it is let burn twice as fast as the tamid's ⚙, or the pile is lost under it)
   layThrown(ctx, 'private', P.tracks || [], { pace: 0.5 });
 }
@@ -246,18 +247,33 @@ function spawnFree(ctx) {
     a?.setVisible?.(false);
     return a ? { a, on: false, key: '' } : null;
   };
-  const f = { hung: {}, cage: {}, lie: {}, basket: [mk('basket')] };
+  const f = { mk, hung: {}, cage: {}, lie: {}, basket: [mk('basket')] };
   for (const n of ['eimurim', 'eimurim_goat']) f.lie[n] = Array.from({ length: LANES }, () => mk(n));     // set down to be salted
   for (const n of HUNG) f.hung[n] = Array.from({ length: LANES }, () => mk(n));
   for (const n of CAGES) f.cage[n] = Array.from({ length: BIRD_LANES }, () => mk(n));
   f.list = [...Object.values(f.hung).flat(), ...Object.values(f.cage).flat(), ...Object.values(f.lie).flat(), ...f.basket].filter(Boolean);
   return f;
 }
+/** the free props a day's plan asks for, made with it (never while a frame is drawn) */
+function readyFree(state, P) {
+  const F = state.free;
+  if (!F) return;
+  for (const p of P.props || []) {
+    const G = p.kind === 'hung' ? F.hung : p.kind === 'lie' ? F.lie : null;
+    const k = copyAt(p);
+    if (!G || (G[p.name] ||= [])[k] !== undefined) continue;
+    const f = F.mk(p.name);
+    G[p.name][k] = f;
+    if (f) F.list.push(f);
+  }
+}
+/** the k-th of a name in a lane (p.n: two forelegs lie side by side) */
+const copyAt = (p) => p.lane + (p.n ? LANES * p.n : 0);
 function freeOf(state, p) {
   const F = state.free;
-  if (p.kind === 'hung') return F.hung[p.name]?.[p.lane];
+  if (p.kind === 'hung') return F.hung[p.name]?.[copyAt(p)];
   if (p.kind === 'cage') return F.cage[p.name]?.[p.lane];
-  if (p.kind === 'lie') return F.lie[p.name]?.[p.lane];
+  if (p.kind === 'lie') return F.lie[p.name]?.[copyAt(p)];
   if (p.kind === 'basket') return F.basket[0];
   return null;
 }
@@ -270,7 +286,10 @@ function poseFree(state, P, t) {
     const f = freeOf(state, p);
     if (!f) continue;
     on.add(f);
-    if (f.key !== p.key) { f.key = p.key; f.a.setSite(p.at[0], p.at[1], p.at[2]); f.a.setHeading(p.h); }
+    if (p.fly && t < p.t0 + p.fly) {          // thrown: on its way
+      const k = (t - p.t0) / p.fly, A = p.from, D = p.at;
+      f.key = null; f.a.setSite(A[0] + (D[0] - A[0]) * k, A[1] + (D[1] - A[1]) * k, A[2] + (D[2] - A[2]) * k + 7 * k * (1 - k)); f.a.setHeading(p.h + 500 * k);
+    } else if (f.key !== p.key) { f.key = p.key; f.a.setSite(p.at[0], p.at[1], p.at[2]); f.a.setHeading(p.h); }
     if (!f.on) { f.on = true; f.a.setVisible(true); }
   }
   for (const f of allFree(state)) if (f.on && !on.has(f)) { f.on = false; f.a.setVisible(false); }

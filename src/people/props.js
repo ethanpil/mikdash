@@ -1284,18 +1284,22 @@ function carcassHungBody(B, lod, o = {}) {
   // body hanging along −y from the rump at the top; back toward −z. By kind (CARCASS): a ram longer and fuller, a goat
   // longer and slimmer, leaner (redder under a thinner fell) and without the fat tail
   const K = CARCASS[o.kind || 'lamb'] || CARCASS.lamb, sl = K.L, sw = K.W;
-  const L = 0.6 * sl;
+  // what has been cut from it, in the Mishnah's order (Tamid 4:2–3): 1 the fore legs, 2 the right leg, and it is opened,
+  // 3 the breast, 4 the right flank, 5 the neck, 6 the left flank with the spine, 7 the tail part: the left leg alone
+  const n = o.cut || 0, L = 0.6 * sl;
+  if (n > 1) o = { ...o, opened: true };
   const N = sg(lod, 22, 8);
   const rings = [];
   for (let j = 0; j <= N; j++) {
-    const t = j / N; // 0 rump (top) → 1 neck (bottom)
-    const y = -0.16 * sl - t * L;
+    const t = (j / N) * (n > 6 ? 0.1 : n > 5 ? 0.34 : n > 4 ? 0.8 : 1); // 0 rump (top) → 1 neck (bottom)
+    const y = -0.16 * sl - t * L, off = smooth(0.4, 0.5, t), front = n > 2 ? 0.5 * off : 0, right = n > 3 && !o.flank ? 0.45 * off : 0;
     const chest = smooth(0.45, 0.75, t) * (1 - smooth(0.9, 1, t));
     const rz = 0.075 + 0.04 * chest + 0.015 * (1 - smooth(0.05, 0.3, t));
     const rx = 0.07 + 0.03 * chest + 0.02 * (1 - smooth(0.05, 0.3, t));
-    const end = Math.min(t, 1 - t);
-    const tap = 0.55 + 0.45 * smooth(0, 0.12, end);
-    rings.push({ c: V(0, y, 0), rx: rx * tap * sw, rz: rz * tap * sw, ax: V(1, 0, 0), az: V(0, 0, -1), t });
+    const end = Math.min(t, (n > 4 ? 1.2 : 1) - t);
+    const tap = 0.55 + 0.45 * smooth(0, 0.12, end), leg = n > 6 ? 0.6 : 1;
+    // (the fat tail and the back are at +z, the belly at −z; the left side at −x)
+    rings.push({ c: V((-rx * right - (n > 6 ? 0.045 : 0)) * sw, y, rz * front * sw), rx: rx * tap * sw * (1 - right) * leg, rz: rz * tap * sw * (1 - front) * leg, ax: V(1, 0, 0), az: V(0, 0, -1), t });
   }
   S(B, 'fell', K.lean ? { color: '#cf9f8c' } : {});
   B.tube(rings, { seg: sg(lod, 20, 10), bone: 0,
@@ -1309,12 +1313,19 @@ function carcassHungBody(B, lod, o = {}) {
   const P3 = (x, y, z) => V(x * sw, y * sl, z * sw);
   S(B, 'sinew');
   curve(B, [P3(-0.04, -0.17, 0.0), P3(-0.035, -0.08, 0.0), V(-0.025 * sw, 0.0, 0.0), V(-0.02, 0.04, 0)], [0.05 * sw, 0.03 * sw, 0.017 * sw, 0.014], sg(lod, 10, 6));
-  curve(B, [P3(0.045, -0.17, 0.0), P3(0.09, -0.12, -0.04), P3(0.15, -0.1, -0.06)], [0.05 * sw, 0.032 * sw, 0.016 * sw], sg(lod, 10, 6));
-  S(B, 'bone'); B.ellipsoid(P3(0.155, -0.1, -0.06), [0.012, 0.012, 0.012], { nu: 6, nv: 4, bone: 0 });
+  if (n < 2) {
+    curve(B, [P3(0.045, -0.17, 0.0), P3(0.09, -0.12, -0.04), P3(0.15, -0.1, -0.06)], [0.05 * sw, 0.032 * sw, 0.016 * sw], sg(lod, 10, 6));
+    S(B, 'bone'); B.ellipsoid(P3(0.155, -0.1, -0.06), [0.012, 0.012, 0.012], { nu: 6, nv: 4, bone: 0 });
+  } else {
+    // where the right leg was cut from the hip, and the belly open from the hips to the breast
+    S(B, 'meat');
+    if (n < 7) B.ellipsoid(P3(0.068, -0.19, 0), [0.016, 0.045 * sl, 0.05 * sw], { nu: sg(lod, 12, 6), nv: sg(lod, 6, 4), bone: 0 });
+    if (n < 6) B.ellipsoid(V(0, -0.16 * sl - 0.45 * L, (n > 2 ? -0.04 : -0.082) * sw), [0.03 * sw, (n > 2 ? 0.3 : 0.36) * L, 0.022], { nu: sg(lod, 10, 6), nv: sg(lod, 8, 4), bone: 0 });
+  }
   S(B, 'sinew');
   const yF = -0.16 * sl - L * 0.77;
-  for (const s of [-1, 1]) curve(B, [V(s * 0.05 * sw, yF, 0.0), V(s * 0.06 * sw, yF - 0.07 * sl, 0.02), V(s * 0.06 * sw, yF - 0.12 * sl, 0.03)], [0.035 * sw, 0.022 * sw, 0.016 * sw], sg(lod, 8, 5));
-  if (K.alyah > 0) {
+  if (n < 1) for (const s of [-1, 1]) curve(B, [V(s * 0.05 * sw, yF, 0.0), V(s * 0.06 * sw, yF - 0.07 * sl, 0.02), V(s * 0.06 * sw, yF - 0.12 * sl, 0.03)], [0.035 * sw, 0.022 * sw, 0.016 * sw], sg(lod, 8, 5));
+  if (n > 6) { /* taken with the tail part */ } else if (K.alyah > 0) {
     S(B, 'fat');
     B.ellipsoid(V(0, -0.16 * sl, 0.06 * sw), [0.075 * K.alyah, 0.09 * K.alyah, 0.035 * K.alyah], { nu: sg(lod, 12, 6), nv: sg(lod, 6, 4), bone: 0 });
   } else {
@@ -1328,7 +1339,7 @@ function carcassHungBody(B, lod, o = {}) {
 
 /** half-way through the flaying (Tamid 4:2 "he flays downward until he reaches the breast"): the rear flayed, the
  *  fleece turned inside-out and hanging round the fore quarters, the head still on */
-function carcassFlaying(B, lod, kind = 'lamb') {
+function carcassFlaying(B, lod, kind = 'lamb', head = true) {
   const K = CARCASS[kind] || CARCASS.lamb, sl = K.L, sw = K.W;
   const goat = kind === 'goat' || kind === 'she_goat';
   carcassHungBody(B, lod, { kind });
@@ -1360,7 +1371,7 @@ function carcassFlaying(B, lod, kind = 'lamb') {
   }
   curve(B, roll, roll.map((_, i) => rho * (1 + 0.15 * Math.sin(i * 2.3))), sg(lod, 6, 4));
   // the head, still on, hanging below the hide: baked from the live animal (its horns, ears and face)
-  hangingHead(B, lod, kind, V(0, bot - 0.02 * sl, -0.01));
+  if (head) hangingHead(B, lod, kind, V(0, bot - 0.02 * sl, -0.01));
   // qa-r2: and the fore legs, not yet taken off (Tamid 4:2: flayed down to the breast, then the head, then the legs),
   // hanging below the hide's hem either side of the head — the silhouette was a pink sack with one dark end
   hangingForelegs(B, lod, kind, V(0, bot + 0.035 * sl, 0.045 * sw), sw);
@@ -1422,20 +1433,21 @@ function doveHeld(B, lod) {
 /** a wicker cage with a pair of birds (bird offerings come in pairs — Vayikra 5:7, 12:8; Kinnim) */
 function birdCage(B, lod, kind = 'turtledove') {
   S(B, 'reed');
-  const rr = 0.13, h = 0.16;
-  B.tube([{ c: V(0, 0.0, 0), rx: rr, rz: rr * 0.7 }, { c: V(0, 0.012, 0), rx: rr, rz: rr * 0.7 }], { seg: 16, bone: 0, capA: 'flat' });
+  const rr = 0.158, h = 0.165;
+  B.tube([{ c: V(0, 0.0, 0), rx: rr, rz: rr * 0.74 }, { c: V(0, 0.012, 0), rx: rr, rz: rr * 0.74 }], { seg: 16, bone: 0, capA: 'flat' });
   const nb = sg(lod, 16, 8);
   for (let i = 0; i < nb; i++) {
     const a = (i / nb) * Math.PI * 2;
-    curve(B, [V(Math.cos(a) * rr, 0.01, Math.sin(a) * rr * 0.7), V(Math.cos(a) * rr * 0.98, h * 0.7, Math.sin(a) * rr * 0.69), V(Math.cos(a) * rr * 0.4, h, Math.sin(a) * rr * 0.28)], [0.0035, 0.0035, 0.003], 4);
+    curve(B, [V(Math.cos(a) * rr, 0.01, Math.sin(a) * rr * 0.74), V(Math.cos(a) * rr * 0.98, h * 0.7, Math.sin(a) * rr * 0.73), V(Math.cos(a) * rr * 0.4, h, Math.sin(a) * rr * 0.28)], [0.0035, 0.0035, 0.003], 4);
   }
   for (const y of [h * 0.35, h * 0.7]) {
     const pts = [];
-    for (let i = 0; i <= 16; i++) { const a = (i / 16) * Math.PI * 2; pts.push(V(Math.cos(a) * rr * 0.99, y, Math.sin(a) * rr * 0.7)); }
+    for (let i = 0; i <= 16; i++) { const a = (i / 16) * Math.PI * 2; pts.push(V(Math.cos(a) * rr * 0.99, y, Math.sin(a) * rr * 0.74)); }
     curve(B, pts, pts.map(() => 0.004), 4);
   }
-  curve(B, [V(-0.04, h - 0.005, 0), V(0, h + 0.05, 0), V(0.04, h - 0.005, 0)], [0.005, 0.005, 0.005], 5);   // the handle
-  for (const [x, z, ry] of [[-0.05, 0.0, 0.5], [0.05, 0.01, -2.4]]) {
+  curve(B, [V(-0.04, h - 0.005, 0), V(0, h + 0.045, 0), V(0.04, h - 0.005, 0)], [0.005, 0.005, 0.005], 5);   // the handle
+  // the two side by side, head to tail, their tails and heads inside the wicker
+  for (const [x, z, ry] of [[-0.036, 0.052, 1.52], [0.036, -0.05, -1.62]]) {
     bakeAnimal(B, kind, lod, (P) => { P.root(x, 0.008, z, 0, ry * 57.3, 0); P.off('body', 0, -0.02, 0); P.rot('body', 4, 0, 0); P.off('neck', 0, -0.012, 0.008); }, { tint: [0.3, 0.3, 0.4, 0.4] });
   }
 }
@@ -1476,6 +1488,37 @@ function chavitin(B, lod) {
     const a = (i / 6) * Math.PI * 2, r = i ? 0.09 : 0;
     B.ellipsoid(V(Math.cos(a) * r, 0.016 + (i % 2) * 0.004, Math.sin(a) * r), [0.055, 0.01, 0.055], { nu: sg(lod, 12, 6), nv: 4, bone: 0 });
   }
+}
+
+/** a meal-offering's cakes as they bake on the hearth's griddle (Menachot 5:8–9) … */
+function griddleCakes(B, lod, r0 = 0.085, up = 0.012) {
+  S(B, 'bread');
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 6) * Math.PI * 2, r = i < 6 ? r0 : 0;
+    B.ellipsoid(V(Math.cos(a) * r, up + (i % 2) * 0.003, Math.sin(a) * r), [0.04, 0.01, 0.04], { nu: sg(lod, 12, 6), nv: 4, bone: 0 });
+  }
+}
+/** … and broken in pieces, back in the vessel of service (Vayikra 2:6; Menachot 75a–b) */
+function cakesInVessel(B, lod) {
+  S(B, 'silver');
+  vessel(B, [[0.001, 0], [0.06, 0], [0.09, 0.03], [0.1, 0.06], [0.104, 0.065]], sg(lod, 20, 10));
+  S(B, 'bread');
+  for (let i = 0; i < 16; i++) {
+    const a = i * 2.4, r = 0.075 * Math.sqrt((i + 0.5) / 16);
+    B.ellipsoid(V(Math.cos(a) * r, 0.064 + 0.012 * (1 - r / 0.075) + (i % 3) * 0.004, Math.sin(a) * r), [0.021, 0.008, 0.016], { nu: sg(lod, 8, 5), nv: 3, bone: 0 });
+  }
+}
+/** the bird's head, nipped off for the fire, and its crop with the feathers on it (Vayikra 1:15–16; Zevachim 6:5) */
+function doveHead(B, lod) {
+  S(B, 'bread', { color: '#5d6270', rough: 0.85 });
+  B.ellipsoid(V(0, 0.012, 0), [0.012, 0.012, 0.016], { nu: sg(lod, 12, 6), nv: sg(lod, 8, 5), bone: 0 });
+  B.ellipsoid(V(0, 0.01, -0.021), [0.003, 0.003, 0.009], { nu: 6, nv: 4, bone: 0 });
+}
+function doveCrop(B, lod) {
+  S(B, 'meat');
+  B.ellipsoid(V(0, 0.012, 0), [0.017, 0.012, 0.021], { nu: sg(lod, 12, 6), nv: sg(lod, 8, 5), bone: 0 });
+  S(B, 'bread', { color: '#8b909c', rough: 0.9 });
+  for (let i = 0; i < 7; i++) { const a = i * 0.9; B.ellipsoid(V(Math.cos(a) * 0.017, 0.015 + (i % 3) * 0.004, Math.sin(a) * 0.02), [0.006, 0.002, 0.016], { nu: 6, nv: 3, bone: 0 }); }
 }
 
 /** loaves of the todah, one of each of its four kinds as they are set apart for the kohen (Vayikra 7:12–14), at their own
@@ -1564,6 +1607,10 @@ export const OFFERING_PROPS = {
   marcheshet: { build(B, lod) { marcheshet(B, lod); }, grips: { tray: { grip: [0, 0, 0], rot: ID() } } },
   solet: { build(B, lod) { solet(B, lod); }, grips: { palm: { grip: [0, 0, 0], rot: PALM }, tray: { grip: [0, 0, 0], rot: ID() } } },
   chavitin: { build(B, lod) { chavitin(B, lod); }, grips: { palm: { grip: [0, 0, 0], rot: PALM }, tray: { grip: [0, 0, 0], rot: ID() } } },
+  griddle_cakes: { build(B, lod) { griddleCakes(B, lod); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
+  solet_cakes: { build(B, lod) { cakesInVessel(B, lod); }, grips: { palm: { grip: [0, 0, 0], rot: PALM }, tray: { grip: [0, 0, 0], rot: ID() } } },
+  dove_head: { flesh: true, build(B, lod) { doveHead(B, lod); }, grips: { palm: { grip: [0, 0, 0.03], rot: PALM }, fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  dove_crop: { flesh: true, build(B, lod) { doveCrop(B, lod); }, grips: { palm: { grip: [0, 0, 0.03], rot: PALM }, fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
   loaves_todah: { big: true, build(B, lod) { loavesTodah(B, lod); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, shoulder: { grip: [0, 0, 0], rot: ID() } } },
   oil_flask: { build(B, lod) { flaskOil(B, lod); }, grips: { fist: { grip: [0, 0.11, 0], rot: ID() }, palm: { grip: [0, 0, 0], rot: PALM } } },
   wine_jug: { build(B, lod) { jugWine(B, lod); }, grips: { fist: { grip: [0, 0.14, 0.08], rot: ID() }, palm: { grip: [0, 0, 0], rot: PALM }, tray: { grip: [0, 0, 0], rot: ID() } } },
@@ -2544,6 +2591,7 @@ export const PEOPLE4_PROPS = {
   bread_piece: { build(B, lod) { breadPiece(B, lod); }, grips: { palm: { grip: [0, 0, 0], rot: PALM }, fist: { grip: [0.004 * PIECE, (0.006 + 0.625 * ETZ) * PIECE, 0.014 * PIECE], rot: eul(90, 0, 0) }, tray: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, -0.006, 0] } } },
   lamb_slain: { flesh: true, big: true, poses: { carry_shoulder: 'carry_slain', carry_shoulder_walk: 'carry_slain_walk' }, build(B, lod, cls) { slainCarcass(B, lod, cls, 'lamb'); }, grips: SLAIN_GRIPS },
   ewe_slain: { flesh: true, big: true, poses: { carry_shoulder: 'carry_slain', carry_shoulder_walk: 'carry_slain_walk' }, build(B, lod, cls) { slainCarcass(B, lod, cls, 'ewe'); }, grips: SLAIN_GRIPS },
+  ram_slain: { flesh: true, big: true, poses: { carry_shoulder: 'carry_slain', carry_shoulder_walk: 'carry_slain_walk' }, build(B, lod, cls) { slainCarcass(B, lod, cls, 'ram'); }, grips: { ...SLAIN_GRIPS, tray: { grip: [0, -0.02, -0.14], rot: ID() } } },
   goat_slain: { flesh: true, big: true, poses: { carry_shoulder: 'carry_slain', carry_shoulder_walk: 'carry_slain_walk' }, build(B, lod, cls) { slainCarcass(B, lod, cls, 'goat'); }, grips: SLAIN_GRIPS },
   she_goat_slain: { flesh: true, big: true, poses: { carry_shoulder: 'carry_slain', carry_shoulder_walk: 'carry_slain_walk' }, build(B, lod, cls) { slainCarcass(B, lod, cls, 'she_goat'); }, grips: SLAIN_GRIPS },
   hide_goat: { flesh: true, big: true, build(B, lod, cls) { if (cls === 'shoulder') hideOver(B, lod, true); else hideKind(B, lod, 'goat'); }, grips: { shoulder: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
@@ -3024,6 +3072,13 @@ for (const kind of ['ram', 'goat', 'ewe', 'she_goat']) {
   PEOPLE4_PROPS[`carcass_flaying_${kind}`] = { flesh: true, big: true, build(B, lod) { carcassFlaying(B, lod, kind); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } };
   if (kind === 'ram' || kind === 'goat') PEOPLE4_PROPS[`carcass_hung_${kind}`] = { flesh: true, big: true, build(B, lod) { carcassHungBody(B, lod, { opened: true, kind }); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } };
 }
+// what is left on the hook as the head, the hide and one part after another are taken (cut 1–7: carcassHungBody)
+export const CARCASS_CUTS = ['headless', 'bare', 'cut1', 'cut2', 'cut3', 'cut4', 'cut5', 'cut6', 'cut7'];
+for (const kind of ['lamb', 'ram', 'goat']) CARCASS_CUTS.forEach((c, i) => {
+  PEOPLE4_PROPS[`carcass_${c}${kind === 'lamb' ? '' : `_${kind}`}`] = { flesh: true, big: true, build(B, lod) { if (!i) carcassFlaying(B, lod, kind, false); else carcassHungBody(B, lod, { kind, cut: i - 1 }); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } };
+  // (the neck taken before the right flank)
+  if (c === 'cut5') PEOPLE4_PROPS[`carcass_cut5f${kind === 'lamb' ? '' : `_${kind}`}`] = { flesh: true, big: true, build(B, lod) { carcassHungBody(B, lod, { kind, cut: 5, flank: true }); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } };
+});
 // the bikkurim basket held by its rims and waved (clips.js wave_basket — Bikkurim 3:6): the right fist on the right rim,
 // its orientation RIMS_HAND; the basket upright when the fist is (rot = (hand rotation · fist→hand)⁻¹)
 {
@@ -3048,13 +3103,22 @@ for (const [k, g] of Object.entries(POUR)) {
 // ritual vessels kept in the hands of actors down to LOD 2 (system.js): they must not vanish at medium distance; the
 // sudar too — the segan's waved cloth is a signal seen across the court (Tamid 7:3: Ben Arza and the Levites act on it)
 export const HELD_VESSELS = new Set(['mizrak_gold', 'mizrak_silver', 'machtah_silver', 'machtah_gold', 'machtah_gold_yk', 'kaf', 'kaf_covered',
-  'bazach', 'kuz', 'teni', 'flask', 'bowl', 'cup_gold', 'wine_jug', 'oil_flask', 'solet', 'chavitin', 'entrails_bazach', 'machavat', 'marcheshet',
+  'bazach', 'kuz', 'teni', 'flask', 'bowl', 'cup_gold', 'wine_jug', 'oil_flask', 'solet', 'solet_cakes', 'chavitin', 'entrails_bazach', 'machavat', 'marcheshet',
   'sudar', 'eimurim', 'eimurim_goat', 'measure', 'clay_pot', 'copper_pot', 'copper_pot_sooty',
   // what the pose is about: without it a trumpeter raises empty hands and a flayer strokes the air (LOD 2 begins ≈ 3 m away on low)
   'kinnor', 'trumpet', 'chalil', 'shofar', 'cymbal', 'knife', 'knife_flay']);   // (and the limbs, below)
 
 // props that can stand on the palms in a two-handed carry
-for (const k of ['solet', 'chavitin', 'salt', 'wine_jug', 'marcheshet', 'machavat', 'entrails_bazach', 'cup_gold', 'kaf_covered']) VESSELS.add(k);
+for (const k of ['solet', 'solet_cakes', 'chavitin', 'salt', 'wine_jug', 'marcheshet', 'machavat', 'entrails_bazach', 'cup_gold', 'kaf_covered']) VESSELS.add(k);
+
+// what lies free rests on its own lowest point (touch-check.mjs `floating` / `sunk`), not on a palm's height above it
+for (const [k, y] of [['limb', 0.068], ['limb_head', 0.008], ['limb_foreleg', -0.003], ['limb_oketz', 0.11], ['limb_chazeh', -0.004], ['limb_gerah', 0.18], ['limb_dofen', 0.048], ['limb_dofen_l', 0.048], ['mizrak_gold', 0.069], ['mizrak_silver', 0.069], ['magrefah', 0.11], ['magrefah_ash', 0.11], ['fork', 0.036]]) {
+  const p = PROPS[k] || OFFERING_PROPS[k] || SERVICE_PROPS[k], r = BULL_PROPS[`${k}_ram`], lie = (f, d) => ({ ...f, pos: [f.pos[0], d, f.pos[2]] });
+  if (p) p.grips = { ...p.grips, free: lie(p.grips.free, y) };
+  // (the neck on its side, the windpipe, heart and lungs along the stone beside it)
+  if (k === 'limb_gerah') for (const q of [p, r]) q.grips.free = { rot: eul(0, 0, 90), pos: [q === r ? -0.05 : -0.04, 0.09 * (q === r ? RAM : 1), 0] };
+  if (r && k !== 'limb_gerah') r.grips = { ...r.grips, free: lie(r.grips.free, k === 'limb_head' ? 0.024 : y * RAM) };
+}
 
 // what the fingertips hold: nothing but its contents (contents.js; system.js draws the salt so)
 PROPS._pinch = { grips: palmGrip([0, 0, 0.075]), build(B) { S(B, 'salt'); B.ellipsoid(V(0, 0, 0), [0.004, 0.003, 0.004], { nu: 4, nv: 3, bone: 0 }); } };
@@ -3078,7 +3142,7 @@ for (const [poses, names] of [
 // a part on open palms: alone on both hands, or one on each (Tamid 4:3), standing, walking, thrown
 const ON_PALMS = { stand: 'carry_limb', walk: 'carry_limb_walk', carry: 'carry_limb', carry_walk: 'carry_limb_walk', carry_limbs: 'carry_limb', carry_limbs_walk: 'carry_limb_walk', toss: 'toss_limb' };
 // … and a dish on them, its contents cast from it
-for (const k of ['entrails_bazach', 'solet', 'chavitin', 'eimurim', 'eimurim_goat', 'entrails']) PROPS[k].poses = { ...ON_PALMS, toss: 'toss_dish', ...PROPS[k].poses };
+for (const k of ['entrails_bazach', 'solet', 'solet_cakes', 'chavitin', 'eimurim', 'eimurim_goat', 'entrails']) PROPS[k].poses = { ...ON_PALMS, toss: 'toss_dish', ...PROPS[k].poses };
 for (const k of Object.keys(PROPS)) if (/^limb(_|$)/.test(k)) {
   HELD_VESSELS.add(k);
   PROPS[k].poses = ON_PALMS;
@@ -3302,6 +3366,12 @@ export function inHands(clip, a, b, out) {
     if (a) { out[n++] = a; out[n++] = pg === 'palm' ? a.side : 'r'; out[n++] = pg; }
     // (one part on open palms is one part, not two; only a pair of cymbals is named once)
     if (b || a && pg !== 'palm') { out[n++] = b || a; out[n++] = 'l'; out[n++] = pg; }
+    return n;
+  }
+  // a pose of the left hand while each hand has something: each keeps its own (the bird's head in the right, its body on the left palm)
+  if (a && b && clip.hand === 'l' && a.side !== 'l') {
+    out[n++] = a; out[n++] = 'r'; out[n++] = 'fist';
+    out[n++] = b; out[n++] = 'l'; out[n++] = grip;
     return n;
   }
   if (a) { out[n++] = a; out[n++] = clip.hand || a.side; out[n++] = grip; }

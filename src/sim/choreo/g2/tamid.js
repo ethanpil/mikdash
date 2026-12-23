@@ -18,12 +18,14 @@
 // Every Script here stands at its authored Z (Script.exact): the pavement, the ramp's slope and the altar top are
 // exact; legs over stairs (the Ulam's steps, the duchan) query the floor.
 import { Script, jit, SPEED, wrap, since, walkMin, seedFrom, landMin, ahead, clipMin } from './lib.js';
-import { restOf } from '../../lib/hands.js';
+import { restOf, standFor, dishLeft } from '../../lib/hands.js';
 import { emptied, LET_GO } from '../../lib/throw.js';
 import { GIVE } from '../../../people/clips.js';
 import { altarCorner, southernYesod, markItems, thrown } from './blood.js';
 import { landing } from '../../../people/contents.js';
 import { rampUp, rampDown, circuit } from './places.js';
+import { hungItems, flayStand, FLAY, takeStand, TAKE, slayStand, receiveStand, holders } from './carcass.js';
+import { rinseInnards } from './rinse.js';
 import { AMAH } from '../../../core/units.js';
 
 /** crew slots: slaughterer (also flays ⚙), receiver/thrower, the six limb-winners, flour, chavitin, wine, two log bearers */
@@ -67,7 +69,7 @@ export function vesselTable(P) {
   const cx = (tb.min[0] + tb.max[0]) / 2, cy = (tb.min[1] + tb.max[1]) / 2, z = tb.max[2];
   return {
     stand: [cx, tb.max[1] + 0.9, 16],
-    cup_gold: [cx - 0.85, cy, z], mizrak_silver: [cx - 0.25, cy + 0.1, z], knife: [cx + 0.35, cy - 0.15, z + 0.02], knife_flay: [cx + 0.85, cy + 0.15, z + 0.02],
+    cup_gold: [cx - 0.92, cy, z], mizrak_silver: [cx - 0.21, cy, z], knife: [cx + 0.35, cy - 0.15, z + 0.02], knife_flay: [cx + 0.85, cy + 0.15, z + 0.02],
     bowl: [cx + 0.35, cy + 0.45, z],
   };
 }
@@ -141,14 +143,21 @@ export function chalifotTrip(s, P, before, after) {
   s.walk([w[0], w[1]], { speed: SPEED.walk, props: before });
   s.walk([w[2]], { speed: 0.8, props: before, zExact: false });
   s.walk(w.slice(3), { speed: SPEED.walk, props: before });
-  s.act(0.1, { pose: 'bow', phase: [0, 0.22], heading: 0, props: before });
-  s.act(0.25, { pose: 'bow', phase: 0.22, heading: 0, props: before });
-  s.act(0.1, { pose: 'bow', phase: [0.78, 1], heading: 0, props: after });
+  // the knives lie in the niche of his mishmar before him ⚙: a hand to each
+  s.act(0.08, { pose: 'stand', heading: 0, props: before });
+  s.once('reach_table', { phase: [0, 0.55], heading: 0, props: before, slab: false });       // (the niche's floor is higher than a marble table)
+  const at = s.now();
+  s.once('reach_table', { phase: [0.55, 1], heading: 0, props: after });
   s.walk([w[4], w[3]], { speed: SPEED.walk, props: after });
   s.walk([w[1]], { speed: 0.85, props: after, zExact: false });
   s.walk([w[0]], { speed: SPEED.walk, props: after });
   void ch;
-  return s;
+  return at;
+}
+/** the two knives in their niche, from when they are put back until they are taken out (minutes [out, in] of each tamid) */
+export function nicheKnives(P, away) {
+  const [X, Y, Z] = P.chalifot.niche;
+  return ['knife', 'knife_flay'].map((name, j) => ({ name, show: null, unless: (m) => away.some((w) => since(m, w[0]) < since(w[1], w[0])), keys: [{ t: 0, X: X + (j ? -0.33 : 0.33), Y, Z, h: 270 }] }));
 }
 
 /**
@@ -161,9 +170,7 @@ export function buildTamid(ctx, P, cfg) {
   const W = cfg.W;
   const ring = cfg.ring;
   const hook = P.slaughter.hook(cfg.pillar);
-  // the flayer at the carcass's south-west, facing north-east: the carcass stays in view from the south ⚙
-  const hookStand = [hook[0] - 0.85, hook[1] - 1.15, Z];
-  const FLAYH = 36;
+  const hookStand = flayStand(hook, Z), FLAYH = FLAY.h;
   const tbl = P.slaughter.tables[cfg.rinseTable];
   const tblC = tbl ? [(tbl.min[0] + tbl.max[0]) / 2, (tbl.min[1] + tbl.max[1]) / 2, tbl.max[2]] : [hook[0], 373.5, 17.5];
   // before the table, its edge 0.25 m ahead (people's 'rinse': hands on a table 1½ amot high)
@@ -203,8 +210,9 @@ export function buildTamid(ctx, P, cfg) {
     if (k === 0) {
       s.walk([M.lambDoor, [lambIn[0] + 0.9, lambIn[1] + 0.6, Z]], { speed: SPEED.slow });
       // choosing an inspected lamb from the chamber's (Arachin 2:5) ⚙
+      s.act(0.7, { pose: 'stand', face: lambIn });
       s.act(0.12, { pose: 'bow', phase: [0, 0.4], face: lambIn });
-      s.act(0.9, { pose: 'bow', phase: 0.45, face: lambIn });
+      s.act(0.2, { pose: 'bow', phase: 0.45, face: lambIn });
       s.act(0.12, { pose: 'bow', phase: [0.7, 1], face: lambIn });
       t.leadOut = s.now() + 0.15;
       s.act(0.25, { pose: 'lead', face: M.lambDoor });
@@ -216,7 +224,7 @@ export function buildTamid(ctx, P, cfg) {
       s.act(0.1, { pose: 'stand', face: lambWater });
       s.walk([[M.wicketOut[0] - 1.2, 387.2, Z], ...toGazit], { speed: SPEED.walk });
     } else {
-      s.walk([M.lambDoor], { speed: SPEED.slow });
+      // (he waits before the door: two men and the lamb do not pass each other in it)
       s.until(t.ledFrom, { pose: 'stand', face: lambIn, sway: 12, seed: SEED + 6 });
       s.walk([[208.6, 396.2, Z], M.wicketIn, M.wicket, M.wicketOut, [waterAt[0] + 1.2, waterAt[1] - 1.8, Z]], { speed: SPEED.lamb });
       s.act(0.6, { pose: 'stand', face: lambWater });
@@ -233,17 +241,17 @@ export function buildTamid(ctx, P, cfg) {
   const [s0, s1] = W.slaughter;
   const [b0, b1] = W.blood;
   const [fl0, fl1] = W.flay;
-  const tBind = s0 - 4.0;
   // the cut inside the slaughter window but late enough that the blood is not held for long before its window ⚙
   // (16 s to receive and a short walk to the corner; the slaughter's own window ends before then)
   const tCut = Math.max(s0 + 0.6, Math.min(b0 - 0.35, s1 - 0.4));
+  const tBind = Math.max(s0 - 4.0, tCut - 1.7);           // they hold it down no longer than it takes ⚙
   const tStruggle = tCut - 0.25;
   t.water = [w0, w1]; t.bind = tBind; t.tCut = tCut;
   const S = S0(w0 - 5.2, 'slaughterer');
   S.walk([gz.door, ...P.way.gazitToNW], { speed: SPEED.walk });
   // the knives from Beit HaChalifot, "where they store the knives" (Middot 4:7)
   const KK = ['knife', 'knife_flay'];
-  chalifotTrip(S, P, null, KK);
+  t.knives = [chalifotTrip(S, P, null, KK)];
   // the flaying knife laid ready on the marble table where the vessels are set out ⚙
   S.walk([[205, 345.5, Z], [gapX, 371, Z], [gapX, 376.2, Z], [VT.stand[0] + 0.5, VT.stand[1] + 0.3, Z]], { speed: SPEED.walk, props: KK });
   S.act(0.08, { pose: 'bow', phase: [0, 0.35], face: VT.knife_flay, props: KK });
@@ -256,14 +264,14 @@ export function buildTamid(ctx, P, cfg) {
   // he draws it to the slaughterhouse, and those who won the limbs follow (Tamid 3:5)
   t.draw = S.now();
   S.walk(toRing, { speed: SPEED.lamb, pose: 'lead_walk', props: KN });
-  const sStand = [ring[0] + 1.3, ring[1] + 0.6, Z];
+  const SL = slayStand('lamb', lambSpot, Z), sStand = SL.p;
   S.walk([sStand], { speed: SPEED.slow, pose: 'lead_walk', props: KN });
   S.until(tBind, { pose: 'lead', face: lambSpot, sway: 8, seed: SEED + 8, props: KN });
   leads.push([t.handOver, tBind + 0.2, 'S']);
   // bound, not tied: head to the south, face to the west; he stands on the east, facing west (Tamid 4:1)
-  S.act(0.5, { pose: 'hold_legs', heading: 270 });
+  // (the two who hold it lay it down; the knife stays in his hand)
   S.until(tCut - 0.18, { pose: 'stand', heading: 270, props: ['knife', null] });
-  S.act(0.68, { pose: 'slaughter', heading: 270, props: ['knife', null] });
+  S.act(0.68, { pose: SL.pose, heading: SL.h, props: ['knife', null] });
   S.act(0.28, { pose: 'stand', heading: 270, props: ['knife', null] });
   // the knife from hand to hand to the man who takes it away ⚙ (people's `give`: face to face, GIVE.apart between them)
   const gh = 29, gd = GIVE.apart / 0.48, knifeMan = [sStand[0] + Math.sin(gh / 57.2958) * gd, sStand[1] + Math.cos(gh / 57.2958) * gd, Z];
@@ -280,12 +288,13 @@ export function buildTamid(ctx, P, cfg) {
   lamb.walk(behind(lambIn, [...outOfChamber, lambWater], 0.2), { speed: SPEED.lamb * 0.97, pose: 'walk_led' });
   lamb.until(w0 + 0.55, { pose: 'stand_led', heading: 265, sway: 14, seed: SEED + 9 });
   // the gold cup (Tamid 3:4) held to its muzzle
-  t.drink = [w0 + 0.55, w0 + 2.45];
-  lamb.act(1.9, { pose: 'drink', heading: 265 });
+  t.drink = [w0 + 0.55, w0 + 1.05];
+  const muzzle = lamb.cur.slice();
+  lamb.act(0.5, { pose: 'drink', heading: 265 });
   lamb.until(t.draw + 0.05, { pose: 'stand_led', heading: 265, sway: 8, seed: SEED + 10 });
   lamb.walk(behind(lambWater, [...toRing, sStand], 1.4), { speed: SPEED.lamb * 0.99, pose: 'walk_led' });
   lamb.walk([lambSpot], { speed: 0.4, pose: 'walk_led' });
-  lamb.until(tBind + 0.25, { pose: 'stand_led', heading: 200 });
+  lamb.until(tBind + 0.06, { pose: 'stand_led', heading: 200 });
   lamb.act(0.1, { pose: 'struggle', heading: 180 });
   lamb.until(tStruggle, { pose: 'bound', heading: 180 });
   lamb.until(tCut + 0.35, { pose: 'struggle', heading: 180 });
@@ -298,10 +307,8 @@ export function buildTamid(ctx, P, cfg) {
   use.mizrak_silver.push([Rr.now(), null]);
   const MZ = ['mizrak_silver', null];
   Rr.act(0.08, { pose: 'bow', phase: [0.7, 1], face: VT.mizrak_silver, props: MZ });
-  // at its throat: it lies with its face and legs to the west, so on that side, south of the legs; the animal's rig
-  // has the throat at lambSpot + (−0.9, −0.9), a cubit's half over the floor ⚙
-  const neck = [lambSpot[0] - 0.86, lambSpot[1] - 0.92, Z + 0.5], recvH = 62;
-  const rStand = ahead([neck[0] - 0.36, neck[1] - 0.2, Z], recvH + 180, 0.44, 0, Z);
+  // on his knees before its throat, the basin under the cut (people/slaughter-clips.js) ⚙
+  const neck = SL.throat, RS = receiveStand('lamb', lambSpot, Z), recvH = RS.h, rStand = RS.p;
   Rr.walk([[VT.stand[0] - 1.5, VT.stand[1] + 0.4, Z], [gapX, 376.2, Z], [gapX, 371, Z], [ring[0] + 2.8, ring[1] - 0.6, Z], [ring[0] - 0.2, ring[1] - 2.3, Z], rStand], { speed: SPEED.walk, props: MZ });
   Rr.until(tCut - 0.12, { pose: 'stand', face: lambSpot, props: MZ, sway: 6, seed: SEED + 11 });
   // "the slaughterer slaughtered and the receiver received" (Tamid 4:1): the basin in his right hand under the neck ⚙
@@ -353,18 +360,26 @@ export function buildTamid(ctx, P, cfg) {
   // the row: beside the flayer to the west, clear of the view of the hook from the south ⚙
   const rowAt = (i) => [hook[0] - 2.6 - 1.45 * i, hook[1] - 1.75 - 0.25 * (i % 2), Z];
   const ROWH = 75;
-  const take = (i) => [hook[0] - 2.15, hook[1] - 1.35 - 0.35 * (i % 2), Z];    // beside the flayer, to the west ⚙
-  // round the bound lamb (Tamid 4:1 "those who won the limbs hold it"): two kneel holding it from the north — one at
-  // the bound hind legs, one over its hindquarters — the others stand by, 2½–3 amot back; its head (south), its face
+  /** he comes to the hook and takes the part off it at the very minute it is cut: both hands under it */
+  const takePart = (s, i, tm, had, has) => {
+    const REACH = tm >= cut.lflank ? `reach_hook_limb${has[1] ? 's' : ''}` : 'reach_table';       // what is left hangs higher
+    // to and fro behind those who stand in the row, not through them
+    const aisle = i > 0 ? [[rowAt(i)[0], hook[1] - 0.5, Z]] : [], inRow = Math.hypot(s.cur[0] - rowAt(i)[0], s.cur[1] - rowAt(i)[1]) < 0.3;
+    s.walkBy(tm - 0.55 * clipMin('reach_table'), [...(inRow ? aisle : []), [hook[0] - 2.6, hook[1] - 1.1, Z], takeStand(hook, Z, had && has[1] && had[0] === has[0] ? -1 : 0)], { pose: walkPose(had), props: had });
+    s.once(REACH, { phase: [0, 0.55], heading: TAKE.h, props: had });
+    s.once(REACH, { phase: [0.55, 1], heading: TAKE.h, props: has });
+    s.walk([[hook[0] - 2.6, hook[1] - 1.1, Z], ...aisle, rowAt(i)], { speed: SPEED.slow, pose: walkPose(has), props: has });
+  };
+  // round the bound lamb (Tamid 4:1 "those who won the limbs hold it"): two kneel holding it (carcass.js) — the others stand by, 2½–3 amot back; its head (south), its face
   // (west) and the slaughterer on its east stay open to the south-west ⚙
   const hold = [
-    [ring[0] + 1.05, ring[1] + 2.5, 215, 'hold_legs'], [ring[0] - 2.7, ring[1] + 2.9, 130, 'stand'],
-    [ring[0] + 2.9, ring[1] + 3.5, 220, 'stand'], [ring[0] - 0.75, ring[1] + 2.25, 140, 'hold_legs'],
-    [ring[0] - 0.6, ring[1] + 4.3, 170, 'stand'], [ring[0] - 2.7, ring[1] + 1.8, 95, 'stand'],
+    holders('lamb', lambSpot)[0], [ring[0] - 2.7, ring[1] + 3.7, 140, 'stand'],
+    [ring[0] + 2.9, ring[1] + 3.5, 220, 'stand'], holders('lamb', lambSpot)[1],
+    [ring[0] - 0.6, ring[1] + 4.6, 170, 'stand'], [ring[0] - 3.1, ring[1] + 1.2, 80, 'stand'],
   ];
   // at the watering (Tamid 3:4): one holds the gold cup, one examines it, two hold torches (morning) ⚙
   const atW = [
-    [lambWater[0] + 0.1, lambWater[1] - 1.35, 5, 'stand'], [lambWater[0] - 1.25, lambWater[1] - 0.55, 70, 'receive'],
+    [lambWater[0] + 0.1, lambWater[1] - 1.35, 5, 'stand'], [...ahead(muzzle, 265, 1.1, -0.07).slice(0, 2), 85, 'water_beast'],
     [lambWater[0] - 2.3, lambWater[1] - 1.6, 40, 'stand'], [lambWater[0] + 2.0, lambWater[1] - 1.1, 290, 'stand'],
     [lambWater[0] + 1.6, lambWater[1] - 2.0, 330, cfg.torches ? 'torch' : 'stand'], [lambWater[0] + 2.3, lambWater[1] + 0.6, 245, cfg.torches ? 'torch' : 'stand'],
   ];
@@ -380,7 +395,8 @@ export function buildTamid(ctx, P, cfg) {
   ];
   const holdPose = (pr) => (!pr ? 'stand' : /^limb/.test(pr[0] || '') || /^limb/.test(pr[1] || '') ? 'carry_limbs' : 'carry');
   const walkPose = (pr) => (!pr ? 'walk' : holdPose(pr) === 'carry_limbs' ? 'carry_limbs_walk' : 'carry_walk');
-  let tKnifeDown = NaN;
+  let tKnifeDown = NaN, tTakeKF = NaN;
+  const GIVE_KF = 110;                 // the way the flayer turns for his knife ⚙
   for (let i = 0; i < 6; i++) {
     const aw = atW[i];
     const TORCH = cfg.torches && (i === 4 || i === 5) ? ['torch', null] : null;
@@ -397,8 +413,10 @@ export function buildTamid(ctx, P, cfg) {
       s.act(0.08, { pose: 'bow', phase: [0.7, 1], face: VT.cup_gold, props: ['cup_gold', null] });
       s.walkAt(w0 + 0.5, cupB, { props: ['cup_gold', null], wait: { pose: 'stand', heading: 0, sway: 8, seed: SEED + 13, props: ['cup_gold', null] } });
       s.until(w0 + 0.55, { pose: 'stand', heading: aw[2], props: ['cup_gold', null] });
-      s.until(t.drink[1], { pose: 'receive', heading: aw[2], props: ['cup_gold', null] });
-      s.until(w1 - 0.75, { pose: 'stand', heading: aw[2], props: ['cup_gold', null] });
+      s.until(t.drink[1], { pose: 'water_beast', phase: [0, 1], heading: aw[2], props: ['cup_gold:water/0.85>0.12', null] });
+      s.act(0.2, { pose: 'stand', heading: aw[2], props: ['cup_gold:water/0.12', null] });
+      s.walk([[aw[0] - 0.4, aw[1] + 1.5, Z]], { speed: SPEED.slow, props: ['cup_gold:water/0.12', null] });
+      s.until(w1 - 0.75, { pose: 'stand', face: lambWater, props: ['cup_gold:water/0.12', null] });
     } else {
       s.walkAt(w0 + 0.45 + 0.1 * i, toW, { props: TORCH, wait: { pose: 'stand', heading: 90, sway: 10, seed: SEED + 14 + i, props: TORCH } });
       if (i === 0) {
@@ -414,29 +432,30 @@ export function buildTamid(ctx, P, cfg) {
         s.act(0.12 * k, { pose: 'kneel', phase: [0.7, 1], heading: 125 });
         s.until(w1 - 0.75, { pose: 'stand', face: lambWater, sway: 8, seed: SEED + 20 });
       } else {
-        s.until(w1 - 0.75, { pose: aw[3], heading: aw[2], props: TORCH, sway: aw[3] === 'stand' ? 10 : 4, seed: SEED + 21 + i });
+        s.until(w1 - 0.75 + 0.03 * (i - 1), { pose: aw[3], heading: aw[2], props: TORCH, sway: aw[3] === 'stand' ? 10 : 4, seed: SEED + 21 + i });
       }
     }
     // after him to the slaughterhouse (Tamid 3:5); the torches put out ⚙; the cup back on the table
     const h = hold[i];
     if (i === 1) {
-      s.walk([...lane(), [VT.stand[0], VT.stand[1] + 0.3, Z]], { speed: SPEED.walk, props: ['cup_gold', null] });
-      s.act(0.08, { pose: 'bow', phase: [0, 0.35], face: VT.cup_gold, props: ['cup_gold', null] });
+      s.walk([...lane(), [VT.stand[0], VT.stand[1] + 0.3, Z]], { speed: SPEED.walk, props: ['cup_gold:water/0.12', null] });
+      s.act(0.08, { pose: 'bow', phase: [0, 0.35], face: VT.cup_gold, props: ['cup_gold:water/0.12', null] });
       use.cup_gold[use.cup_gold.length - 1][1] = s.now();
       s.act(0.08, { pose: 'bow', phase: [0.7, 1], face: VT.cup_gold });
       s.walk([[gapX + 0.4, 376.2, Z], [gapX + 0.4, 371, Z], [h[0], h[1], Z]], { speed: SPEED.walk });
     } else {
       if (TORCH) {
-        // beaten out on the pavement and left there
-        s.once('bow', { phase: [0, 0.45], heading: aw[2], props: TORCH });
-        const r = restOf('torch', s.cur, aw[2]), u = s.now();
-        items.push({ name: 'torch_out', show: [u, u + 90], keys: [{ t: u, X: r.at[0], Y: r.at[1], Z, h: aw[2] + 15 }] });
-        s.once('bow', { phase: [0.6, 1], heading: aw[2] });
+        // turned away from the lamb, beaten out on the pavement and left there
+        const out = (aw[2] + 160) % 360;
+        s.act(0.03, { pose: 'torch', heading: out, props: TORCH });
+        s.once('bow', { phase: [0, 0.45], heading: out, props: TORCH });
+        const r = restOf('torch', s.cur, out), u = s.now();
+        items.push({ name: 'torch_out', show: [u, u + 90], keys: [{ t: u, X: r.at[0], Y: r.at[1], Z, h: out + 96 }] });
+        s.once('bow', { phase: [0.6, 1], heading: out });
       }
       s.walk([[waterAt[0] + 0.4 - 0.7 * (i % 3), waterAt[1] - 1.0, Z], ...toRing.slice(0, 4), [h[0], h[1], Z]], { speed: SPEED.lamb * 0.95 });
     }
-    s.until(tBind, { pose: 'stand', face: lambSpot, sway: 8, seed: SEED + 30 + i });
-    s.act(0.4, { pose: h[3], heading: h[2] });
+    s.until(tBind + 0.04, { pose: 'stand', face: lambSpot, sway: 8, seed: SEED + 30 + i });
     s.until(tCut + 0.6, { pose: h[3], heading: h[2], ...(h[3] === 'stand' ? { face: lambSpot, sway: 4, seed: SEED + 35 + i } : {}) });
     s.act(0.15, { pose: 'stand', heading: h[2] });
     if (i === 2) {
@@ -449,32 +468,39 @@ export function buildTamid(ctx, P, cfg) {
       s.act(0.08, { pose: 'bow', phase: [0, 0.35], face: VT.knife, props: ['knife', null] });
       tKnifeDown = s.now();
       s.act(0.08, { pose: 'bow', phase: [0.7, 1], face: VT.knife });
-      s.walk([[gapX - 0.4, 376.2, Z], [gapX - 0.4, 371, Z], [h[0], h[1] + 1, Z]], { speed: SPEED.walk });
+      // … and the flaying knife from there to the hook, for the man who hangs the lamb ⚙
+      const KF = ['knife_flay', null], at = ahead(hookStand, GIVE_KF, GIVE.apart, 0, Z);
+      s.act(0.05, { pose: 'stand', heading: 180 });
+      s.once('bow', { phase: [0, 0.35], face: VT.knife_flay });
+      tTakeKF = s.now();
+      s.once('bow', { phase: [0.7, 1], face: VT.knife_flay, props: KF });
+      s.walk([[VT.stand[0] - 1.0, VT.stand[1] + 1.2, Z], at], { speed: SPEED.walk, props: KF });
+      s.until(cut.hang + 0.08, { pose: 'stand', face: hook, props: KF });
+      s.act(0.03, { pose: 'stand', heading: GIVE_KF + 180, props: KF });
+      s.once('give', { phase: [0, GIVE.at], heading: GIVE_KF + 180, props: KF });
+      s.once('give', { phase: [GIVE.at, 1], heading: GIVE_KF + 180 });
+      s.walk([[hook[0] + 1.5, hook[1] - 3.6, Z], [hook[0] - 2.2, hook[1] - 3.6, Z], rowAt(i)], { speed: SPEED.slow });
     }
     // waiting through the blood; then after the slaughterer to the hook and into the row
     const ra = rowAt(i);
-    s.until(cut.carry + 0.12 + 0.06 * i, { pose: 'stand', face: lambSpot, sway: 10, seed: SEED + 40 + i });
-    s.walk([[ring[0] - 0.8 + 0.5 * i, ring[1] + 4.5, Z], [gapX + 0.35 * (i % 2), 371, Z], [gapX + 0.35 * (i % 2), 376.2, Z], ra], { speed: SPEED.slow });
+    if (i !== 2) s.until(cut.carry + 0.12 + 0.06 * i, { pose: 'stand', face: lambSpot, sway: 10, seed: SEED + 40 + i });
+    if (i !== 2) s.walk([[ring[0] - 0.8 + 0.5 * i, ring[1] + 4.5, Z], [gapX + 0.35 * (i % 2), 371, Z], [gapX + 0.35 * (i % 2), 376.2, Z], ra], { speed: SPEED.slow });
     let props = null;
     for (const [ev, r, l] of parts[i]) {
-      s.until(cut[ev] - 0.3, { pose: holdPose(props), heading: ROWH, props, sway: props ? 3 : 8, seed: SEED + 50 + i });
-      s.walk([take(i)], { speed: SPEED.slow, pose: walkPose(props), props });
-      s.act(0.3, { pose: holdPose(props), face: [hook[0], hook[1]], props });
-      props = r || l ? [r, l] : null;
-      s.walk([ra], { speed: SPEED.slow, pose: walkPose(props), props });
+      s.until(cut[ev] - 0.13, { pose: holdPose(props), heading: ROWH, props, sway: props ? 3 : 8, seed: SEED + 50 + i });
+      takePart(s, i, cut[ev], props, [r, l]);
+      props = [r, l];
     }
     if (i === 5) {
       // the innards into his bazach, on the shanks, then rinsed three times on the marble tables (Tamid 4:2) ⚙ (the
       // stomach in the rinsers' chamber not shown)
-      s.until(cut.innards - 0.25, { pose: 'carry', heading: ROWH, props, sway: 6, seed: SEED + 60 });
-      s.walk([take(5)], { speed: SPEED.slow, pose: 'carry_walk', props });
-      s.act(0.3, { pose: 'carry', face: [hook[0], hook[1]], props: ['entrails_bazach', null] });
-      s.walk([[gapX + 2.2, 377.6, Z], tblStand], { speed: SPEED.slow, pose: 'carry_walk', props: ['entrails_bazach', null] });
-      t.rinse = [s.now(), cut.row - 0.5];
-      // the innards worked on the table with both hands (people's 'rinse'; Tamid 4:2 "rinsed them")
-      s.until(cut.row - 0.5, { pose: 'rinse', phase: { cycle: 2 }, heading: 180 });
-      s.act(0.15, { pose: 'carry', heading: 180, props: ['entrails_bazach', null] });
-      s.walk([[gapX + 2.2, 377.6, Z], ra], { speed: SPEED.slow, pose: 'carry_walk', props: ['entrails_bazach', null] });
+      const IN = ['entrails_bazach', null];
+      s.until(cut.innards - 0.13, { pose: 'carry', heading: ROWH, props, sway: 6, seed: SEED + 60 });
+      s.walkBy(cut.innards - 0.55 * clipMin('reach_table'), [[hook[0] - 2.6, hook[1] - 1.1, Z], takeStand(hook, Z)], { pose: 'carry_walk', props });
+      s.once('reach_table', { phase: [0, 0.55], heading: TAKE.h, props });
+      s.once('reach_table', { phase: [0.55, 1], heading: TAKE.h, props: IN });
+      t.rinse = rinseInnards(s, { C: tblC, stand: tblStand, way: [[hook[0] - 2.6, hook[1] - 1.1, Z], [gapX + 2.2, 377.6, Z]], items, until: cut.row - 0.62, jug: [cut.carry, cut.row + 6] });
+      s.walk([[gapX + 2.2, 377.6, Z], ra], { speed: SPEED.slow, pose: 'carry_walk', props: IN });
       props = ['entrails_bazach', null];
     }
     s.until(cut.row, { pose: carriers[i].pose, heading: ROWH, props, sway: 3, seed: SEED + 70 + i });
@@ -483,28 +509,24 @@ export function buildTamid(ctx, P, cfg) {
 
   // ------------------------------------------------------------------------------------------------ the flayer
   S.until(cut.carry - 0.15, { pose: 'stand', face: lambSpot, sway: 6, seed: SEED + 80 });
-  S.act(0.15, { pose: 'bow', phase: [0, 0.45], face: lambSpot });
   // the slain lamb lifted from the ring into his arms, its back against him, the head hanging (people's lamb_slain in
   // carry_lamb — the cut across the throat, the fleece dark with blood about it) and carried to the hook ⚙
-  const carryPath = [[ring[0] + 0.6, ring[1] + 3.0, Z], [gapX, 371, Z], [gapX, 376.0, Z], [hookStand[0] - 0.4, hookStand[1] - 0.4, Z], hookStand];
   const SLAIN = ['lamb_slain', null];
+  S.walk([[lambSpot[0] + 0.95, lambSpot[1] - 0.1, Z]], { speed: SPEED.slow });
+  S.once('lift_lamb', { phase: [1, 0], heading: 270 });
   t.lift = S.now();
-  S.act(0.06, { pose: 'carry_lamb', face: lambSpot, props: SLAIN });
-  S.walk(carryPath, { speed: 0.75, pose: 'carry_lamb_walk', props: SLAIN });
+  S.once('lift_lamb', { phase: [0, 1], heading: 270, props: SLAIN });
+  S.walk([[ring[0] + 1.6, ring[1] + 3.0, Z], [gapX, 371, Z], [gapX, 376.0, Z], [hook[0] - 0.4, hook[1] - 2.6, Z], hookStand], { speed: 0.75, pose: 'carry_lamb_walk', props: SLAIN });
   // in his arms until the moment it hangs (lamb_hung shows from cut.hang: never a moment with no lamb)
   S.until(cut.hang, { pose: 'carry_lamb', heading: FLAYH, props: SLAIN });
-  // "he pierced it at the hock and hung it by it" (Tamid 4:2)
-  S.until(cut.hang + 0.15, { pose: 'flay', heading: FLAYH });
-  // the flaying knife from the marble table, where he laid it ready ⚙
-  S.walk([[VT.stand[0] - 1.0, VT.stand[1] + 1.2, Z], VT.stand], { speed: SPEED.walk });
-  S.act(0.08, { pose: 'bow', phase: [0, 0.35], face: VT.knife_flay });
-  const tTakeKF = S.now();
+  // "he pierced it at the hock and hung it by it" (Tamid 4:2); the flaying knife is brought to him from the table ⚙
+  S.act(0.07, { pose: 'flay', heading: FLAYH });
+  S.until(cut.hang + 0.11, { pose: 'stand', heading: GIVE_KF });
   const KF = ['knife_flay', null];
-  S.act(0.08, { pose: 'bow', phase: [0.7, 1], face: VT.knife_flay, props: KF });
-  S.walk([[VT.stand[0] - 1.0, VT.stand[1] + 1.2, Z], hookStand], { speed: SPEED.walk, props: KF });
+  S.once('give', { phase: [0, GIVE.at], heading: GIVE_KF });
+  S.once('give', { phase: [GIVE.at, 1], heading: GIVE_KF, props: KF });
   for (const ev of ['head', 'shanks', 'hide', 'forelegs', 'rleg', 'open', 'innards', 'breast', 'rflank', 'neck', 'lflank', 'tail', 'lleg']) {
-    S.until(cut[ev] - 0.12, { pose: 'flay', heading: FLAYH, props: KF });
-    S.act(0.24, { pose: 'flay', heading: FLAYH + (ev.length % 2 ? -12 : 10), props: KF });
+    S.until(cut[ev] + 0.05, { pose: 'flay', heading: FLAYH + (ev.length % 2 ? -4 : 3), props: KF });
   }
   S.until(cut.row + 0.2, { pose: 'stand', heading: FLAYH, props: KF });
   // both knives back to Beit HaChalifot ⚙ (when they were put back is not stated)
@@ -513,27 +535,21 @@ export function buildTamid(ctx, P, cfg) {
   const tKnifePick = S.now();
   S.act(0.08, { pose: 'bow', phase: [0.7, 1], face: VT.knife, props: KK });
   S.walk(tableToApron, { speed: SPEED.walk, props: KK });
-  chalifotTrip(S, P, KK, null);
+  t.knives[1] = chalifotTrip(S, P, KK, null);
   // the knives' places on the marble table between their uses
   const atTable = (name, a, b) => { if (Number.isFinite(a) && Number.isFinite(b) && b > a) items.push({ name, show: [a, b], keys: [{ t: a, X: VT[name][0], Y: VT[name][1], Z: VT[name][2], h: 90 }] }); };
   atTable('knife_flay', tLayKF, tTakeKF);
   atTable('knife', tKnifeDown, tKnifePick);
   // the lamb at the ring until he lifts it (then the carried prop, then the hook's states)
   {
-    lamb.until(cut.carry, { pose: 'bound', phase: 0, heading: 180 });
     lamb.until(t.lift, { pose: 'bound', phase: 0, heading: 180 });
   }
   // the hook's states (free props, origin at the hook)
-  const atHook = (tk) => [{ t: tk, X: hook[0], Y: hook[1], Z: hook[2], h: 0 }];
-  items.push({ name: 'lamb_hung', show: [cut.hang, cut.head], keys: atHook(cut.hang) });
-  items.push({ name: 'carcass_flaying', show: [cut.head, cut.open], keys: atHook(cut.head) });
-  items.push({ name: 'carcass_hung', show: [cut.open, cut.lleg], keys: atHook(cut.open) });
+  items.push(...hungItems('lamb', hook, cut));
   // the hide laid on the pavement by the pillar, then taken to Lishkat HaParvah where hides are salted (Middot 5:3) ⚙
-  const hideAt = [hook[0] + 1.7, hook[1] - 0.95, Z + 0.02];
+  const hideAt = [hook[0] + 2.3, hook[1] - 0.8, Z];
   t.hidePick = cut.row + 0.5;
   items.push({ name: 'hide', show: [cut.hide, t.hidePick], keys: [{ t: cut.hide, X: hideAt[0], Y: hideAt[1], Z: hideAt[2], h: 80 }] });
-  // the innards spread on the marble table while they are rinsed (people's 'entrails') ⚙
-  if (t.rinse) items.push({ name: 'entrails', show: [t.rinse[0], t.rinse[1]], keys: [{ t: t.rinse[0], X: tblC[0], Y: tblC[1] + 0.25, Z: tblC[2], h: 0 }] });
 
   // the receiver takes the hide to the Parvah ⚙ — round the south of the Ulam (its block reaches Y 280.5)
   Rr.until(t.hidePick - 0.35, { pose: 'stand', face: [hook[0], hook[1]], sway: 8, seed: SEED + 90 });
@@ -549,10 +565,10 @@ export function buildTamid(ctx, P, cfg) {
   // wine ⚙ (where the flour and wine were made ready is not shown); the duchan's steps up from Ezrat Yisrael are stairs
   const chav = [251, 319.5, 13.5];
   for (const [k, slotI, name] of [[6, CREW.F, 'solet'], [7, CREW.C, 'chavitin'], [8, CREW.WN, 'wine_jug']]) {
-    const s = Script.from(cut.row - 3.4 + 0.15 * (k - 6), [chav[0], chav[1] - 0.6 + 0.6 * (k - 6), chav[2]], 270, `bearer${k + 1}`).exact();
+    const s = Script.from(cut.row - 3.4 + 0.15 * (k - 6), [chav[0], chav[1] - 1.3 + 1.3 * (k - 6), chav[2]], 270, `bearer${k + 1}`).exact();
     const PR = { pose: 'carry_walk', props: [name, null] };
-    s.walk([[246, 319.5 + 0.4 * (k - 6), 13.5]], PR);
-    s.walk([[240.5, 320 + 0.4 * (k - 6), Z]], { ...PR, speed: 0.8, zExact: false });
+    s.walk([[246, 318.7 + 1.3 * (k - 6), 13.5]], PR);
+    s.walk([[240.5, 318.7 + 1.3 * (k - 6), Z]], { ...PR, speed: 0.8, zExact: false });
     s.walkAt(cut.row - 0.3, [[P.way.eastLine, 330 + (k - 6), Z], [P.way.eastLine, 360, Z], [P.way.eastLine - 2, 376.6, Z], [rowAt(k)[0] + 0.5, 376.6, Z], rowAt(k)], { ...PR, wait: { pose: 'carry', heading: 0, props: [name, null] } });
     s.until(cut.row, { pose: 'carry', heading: ROWH, props: [name, null] });
     crew[slotI] = s;
@@ -598,22 +614,23 @@ export function buildTamid(ctx, P, cfg) {
     const ys = saltAt[1] + (k === 6 ? 1.2 : -0.1);
     s.walk([[spot(k)[0], ys, R.kevZ(ys)], [saltAt[0] + 1.0, ys, R.kevZ(ys)]], { speed: SPEED.slow });
     // (two bowls of it, one to each man)
-    const bowl = [saltAt[0], saltAt[1] + (k === 6 ? 1.2 : 0), saltAt[2]], out = [];
-    s.act(0.1, { pose: 'bow', phase: [0, 0.4], face: bowl });
+    const bowl = saltBowl(P, saltAt, k === 6), out = [];
+    s.act(0.1, { pose: 'bow', phase: [0, 0.4], at: bowl, heading: 270 });
     out.push(s.now());
-    s.act(0.08, { pose: 'bow', phase: [0.7, 1], face: bowl, props: [null, 'salt'] });
+    s.act(0.08, { pose: 'bow', phase: [0.7, 1], at: bowl, heading: 270, props: [null, 'salt'] });
     const qs = k === 6 ? [3, 2, 1, 0] : [7, 6, 5, 4];
     for (const q of qs) {
       const sp = spot(q);
       s.walk([[sp[0], sp[1], R.kevZ(sp[1])]], { speed: SPEED.slow, props: [null, 'salt'] });
-      s.act(0.1, { pose: 'salt', heading: 270, turn: 0.02, props: [null, 'salt'] });
+      s.act(0.02, { pose: 'hold_palm_l', heading: 270, props: [null, 'salt'] });
+      s.act(0.1, { pose: 'salt', heading: 270, props: [null, 'salt'] });
     }
     // the salt put back in its place
     s.walk([[saltAt[0] + 1.0, ys, R.kevZ(ys)]], { speed: SPEED.walk, props: [null, 'salt'] });
-    s.act(0.07, { pose: 'bow', phase: [0, 0.4], face: bowl, props: [null, 'salt'] });
+    s.act(0.07, { pose: 'bow', phase: [0, 0.4], at: bowl, heading: 270, props: [null, 'salt'] });
     out.push(s.now());
     (t.saltOut ||= []).push(out);
-    s.act(0.06, { pose: 'bow', phase: [0.7, 1], face: bowl });
+    s.act(0.06, { pose: 'bow', phase: [0.7, 1], at: bowl, heading: 270 });
     tSalted = Math.max(tSalted, s.now());
   }
   t.salted = tSalted;
@@ -621,7 +638,8 @@ export function buildTamid(ctx, P, cfg) {
   // foot, a loose knot of men, clear of the amah's open channel ⚙
   const waitC = [R.box.max[0] + 5.2, R.foot - 5.6, Z];
   const waitSpot = (k) => {
-    const a = (k * 37 + jit(SEED, 12, 'wa', k)) / 57.2958, r = 1.7 + 0.55 * (k % 3) + jit(SEED, 0.2, 'wr', k);
+    // (37° a man comes round to the first again with the tenth: from him on, a ring farther out)
+    const a = (k * 37 + (k > 8 ? 18 : 0) + jit(SEED, 12, 'wa', k)) / 57.2958, r = 1.7 + 0.55 * (k % 3) + (k > 8 ? 1.5 : 0) + jit(SEED, 0.2, 'wr', k);
     return [waitC[0] + Math.sin(a) * r, waitC[1] + Math.cos(a) * r, Z];
   };
   for (let k = 0; k < 9; k++) {
@@ -693,13 +711,16 @@ export function limbsUp(P, plan, scripts, order, times, from, into) {
   return { picks, tossAt };
 }
 
+/** the two bowls of the ramp's salt, the second a pace higher up */
+export const saltBowl = (P, salt, upper) => { const y = salt[1] + (upper ? 1.2 : 0); return [salt[0], y, P.ramp.kevZ(y) + 0.02]; };
+
 /** the configuration of the morning or afternoon tamid for the current date (both modules build from this) */
 export function cfgFor(kind, ctx, P, Wall) {
   const ls = lambSpots(P);
   const R = P.ramp;
   const carriers = ctx.people?.tamid?.carriers;
   // salt kept on the ramp (Menachot 21b: salt in three places — the salt chamber, on the ramp, on the altar top) ⚙ spot
-  const salt = [R.box.min[0] + 0.85, R.foot + 1.7, R.kevZ(R.foot + 1.7) + 0.06];
+  const salt = [R.box.min[0] + 0.85, R.foot + 1.7, R.kevZ(R.foot + 1.7)];
   if (kind === 'morning') {
     // the inspection "by the light of torches" (Tamid 3:4) — but no light in hand on Shabbat night, as the night's
     // inspection (Rambam BhB 8:12; torch-inspection, night-watch) ⚙ analogy
@@ -776,15 +797,28 @@ export function stackPoint(j) {
  *  bearer, per trip, two in his hands; to the silver table west of the ramp (Shekalim 6:4) or the marble table ⚙ */
 export const VESSEL_LOADS = [
   [{ to: 'silver', props: ['mizrak_gold', 'mizrak_gold'], q: [0, 1] }, { to: 'silver', props: ['mizrak_silver', 'mizrak_silver'], q: [2, 3] }],
-  [{ to: 'silver', props: ['bowl', 'bowl'], q: [4, 5] }, { to: 'marble', props: ['bowl', null], q: ['bowl'] }],
+  [{ to: 'silver', props: ['bowl', null], q: [4] }, { to: 'marble', props: ['bowl', null], q: ['bowl'] }],
   [{ to: 'marble', props: ['cup_gold', 'mizrak_silver'], q: ['cup_gold', 'mizrak_silver'] }],
 ];
 /** … and taken back after the afternoon service, a pair a trip ⚙: per table, the slots of each trip */
-export const RETURN_TRIPS = { marble: [['cup_gold', 'mizrak_silver'], ['bowl']], silver: [[0, 1], [2, 3], [4, 5]] };
-/** a slot on the silver table (two rows of three) */
+export const RETURN_TRIPS = { marble: [['cup_gold', 'mizrak_silver'], ['bowl']], silver: [[0, 1], [2, 3], [4]] };
+/** the place of a load (a trip's first slot) along the shelf of Lishkat HaKelim, and where he stands to it ⚙ */
+export const SHELF = { 0: 0, 2: 1, 4: 2, bowl: 3, cup_gold: 4 };
+export function shelfAt(P, slot) {
+  const S = P.kelim.shelf, y = S.Y + S.dY * SHELF[slot];
+  return { stand: [S.X - 1.17, y, P.kelim.ZY], at: (side) => [S.X, y - (side * 0.17) / 0.48, S.Z] };
+}
+/** … and to the marble table's: the cup and the basin together, or the bowl, facing south */
+export const marbleStand = (VT, q, Z) => (q === 'cup_gold' ? [(VT.cup_gold[0] + VT.mizrak_silver[0]) / 2, VT.cup_gold[1] + 1.17, Z] : standFor('bowl', VT.bowl, 180, Z, true));
+/** a slot on the silver table: a pair lies as his two hands leave it, the gold behind the silver, the bowl beside them */
 export function silverSlot(P, q) {
   const ts = P.tables.silver;
-  return [ts.min[0] + (q % 2 ? 0.72 : 0.28), ts.min[1] + 0.35 + 0.65 * Math.floor(q / 2), ts.max[2]];
+  return q === 4 ? [ts.max[0] - 0.62, ts.min[1] + 0.3, ts.max[2]] : [ts.max[0] - (q < 2 ? 0.7 : 0.22), ts.max[1] - (q % 2 ? 0.98 : 0.27), ts.max[2]];
+}
+/** where he stands to that pair (or the bowl), facing west */
+export function silverStand(P, q) {
+  const a = silverSlot(P, q), b = q === 4 ? a : silverSlot(P, q + 1);
+  return [a[0] + 1.17, (a[1] + b[1]) / 2, P.Z];
 }
 
 /**
@@ -802,44 +836,45 @@ export function buildReturn(P, up1, extend) {
   const t0 = up1 + 1.5;
   // continue the given scripts (out of sight in the Gazit until then) or start new ones
   const start = (i, tt) => (extend?.[i] ? extend[i].hide(tt, gz.inside, 90) : Script.from(tt, gz.inside, 90, `return${i}`).exact());
-  const trips = (s, list, toTable, fromTable, stand, heading, propsOf) => {
+  const shelved = {};
+  const trips = (s, list, toTable, fromTable, standOf, heading, propsOf) => {
     const picks = [];
     list.forEach((load, j) => {
-      s.walk(j === 0 ? toTable.first : toTable.again, { speed: SPEED.walk });
-      s.act(0.1, { pose: 'bow', phase: [0, 0.4], heading });
+      s.walk([...(j === 0 ? toTable.first : toTable.again), standOf(load[0])], { speed: SPEED.walk });
+      s.once('reach_table', { phase: [0, 0.55], heading });
       picks.push(s.now());
       const pr = propsOf(load);
-      s.act(0.1, { pose: 'bow', phase: [0.7, 1], heading, props: pr });
+      s.once('reach_table', { phase: [0.55, 1], heading, props: pr });
       s.walk(fromTable, { speed: SPEED.walk, props: pr });
-      s.walk(up, { speed: 0.9, props: pr, zExact: false });
-      // set back on the shelves inside ⚙
-      s.act(0.12, { pose: 'bow', phase: [0, 0.4], heading: 0, props: pr });
-      s.act(0.12, { pose: 'bow', phase: [0.7, 1], heading: 0 });
-      if (j < list.length - 1) s.walk(down, { speed: 0.9, zExact: false });
+      s.walk([...up, shelfAt(P, load[0]).stand], { speed: 0.9, props: pr, zExact: false });
+      // set back on the shelf inside ⚙
+      s.once('reach_table', { phase: [0, 0.55], heading: 90, props: pr });
+      shelved[load[0]] = s.now();
+      s.once('reach_table', { phase: [0.55, 1], heading: 90 });
+      if (j < list.length - 1) s.walk([K.in, ...down], { speed: 0.9, zExact: false });
     });
-    void stand;
     return picks;
   };
   // the marble table's vessels
   const a = start(0, t0);
-  const mStand = [VT.stand[0], VT.stand[1] + 0.3, Z];
+  const mStand = [VT.stand[0], VT.stand[1] + 1.1, Z], marble = (q) => marbleStand(VT, q, Z);
   const pickM = trips(a, RETURN_TRIPS.marble,
     { first: [...north, [VT.stand[0] - 6, 386.4, Z], [VT.stand[0] - 6, 382.2, Z], [VT.stand[0] - 6, 376.4, Z], mStand], again: [[234.5, 378.8, Z], [VT.stand[0] + 3, 376.6, Z], mStand] },
-    [[VT.stand[0] + 3, 376.6, Z], [234.5, 378.8, Z], [241.4, 380.2, Z]], mStand, 180, (load) => [load[0] || null, load[1] || null]);
+    [[VT.stand[0] + 3, 376.6, Z], [234.5, 378.8, Z], [241.4, 380.2, Z]], marble, 180, (load) => [load[0] || null, load[1] || null]);
   // the silver table's, round the south of the ramp and up the east of the court
   const b = start(1, t0 + 0.1);
   const sStand = tb.silverStand;
   const sBack = [[sStand[0] + 0.5, tb.silver.min[1] - 1.6, Z], [208.0, 273.4, Z], [231.2, 273.2, Z], ...[...P.way.eastBend].reverse(), [P.way.eastLine, 372, Z], [241.4, 380.2, Z]];
   const pickS = trips(b, RETURN_TRIPS.silver,
-    { first: [gz.door, ...P.way.gazitToNW, [P.apronX, 321, Z], ...P.way.westDown.slice(0, -1), [sStand[0], tb.silver.min[1] - 1.6, Z], sStand], again: [...[...sBack].reverse().slice(1), sStand] },
-    sBack, sStand, 270, (load) => (load[0] === 0 ? ['mizrak_gold', 'mizrak_gold'] : load[0] === 2 ? ['mizrak_silver', 'mizrak_silver'] : ['bowl', 'bowl']));
-  return { scripts: [a, b], pick: { marble: pickM, silver: pickS }, pickM: pickM[0], pickS: pickS[0] };
+    { first: [gz.door, ...P.way.gazitToNW, [P.apronX, 321, Z], ...P.way.westDown.slice(0, -1), [sStand[0] + 0.5, tb.silver.min[1] - 1.6, Z]], again: [...sBack].reverse().slice(1) },
+    sBack, (q) => silverStand(P, q), 270, (load) => (load[0] === 0 ? ['mizrak_gold', 'mizrak_gold'] : load[0] === 2 ? ['mizrak_silver', 'mizrak_silver'] : ['bowl', null]));
+  return { shelved, scripts: [a, b], pick: { marble: pickM, silver: pickS }, pickM: pickM[0], pickS: pickS[0] };
 }
 
 /**
  * Shabbat: the Kohen Gadol offers the limbs (Tamid 7:3; Rambam KhM 5:12 — he offers on Shabbatot). He goes up the ramp
  * with the segan at his right; at its middle the segan takes him by the right hand and brings him up. The first bearer
- * hands him the head and the hind leg; he leans his hands on them and throws them on the fire. The second hands the
+ * holds out the head and the hind leg to him; he leans his hands on them, takes them and throws them on the fire. The second hands the
  * forelegs to the first, who gives them to him, and slips away — and so with all the limbs. Then he goes round the
  * altar from the SE corner to the NE, the NW and the SW, where the wine is given him to pour (libation-song's scene).
  * scripts[0..5]: the six bearers (positioned where they appear); upWin: limbs-up [t0, t1] (unwrapped).
@@ -851,9 +886,11 @@ export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
   const at = (x, y) => [x, y, R.kevZ(y)];
   const N = o.n || 6, GAP = o.gap || 0.95, RE = o.mid ? R.mid : R.east;   // Yom Kippur: all eight parts, and the middle of the ramp (Yoma 4:5)
   const kgAt = at(RE - 0.3, head);                         // near the head of the ramp, its east half ⚙
-  const sgAt = at(RE + 1.1, head - 0.7);                   // the segan at his right
-  const firstAt = at(RE - 2.2, head - 1.25);               // the first bearer at his left, handing up, GIVE.apart from him ⚙
-  const nextAt = at(RE - 2.9, head - 3.4);                 // each next one behind the first
+  const sgAt = at(RE + 1.1, head - 1.9);                   // the segan at his right
+  const firstAt = at(RE - 2.6, head);                      // the first bearer at his left, on his level, GIVE.apart from him ⚙
+  const nextAt = at(RE - 4.75, head - 0.5);                // each next one behind the first
+  const dishAt = at(RE - 0.3 + GIVE.apart / AMAH, head), away = [at(R.west, nextAt[1] - 1.5), ...rampDown(P).slice(2)];
+  const dishOf = (c) => (c.left ? null : dishLeft(c.right));
   const toFire = 18;                                       // heading of the throw: the great pile is north-north-east ⚙
   // G3 (g3/morning.js) brings them from the Ulam's steps to the apron's north end, its scripts ending at limbs-up t0;
   // at t1 its libation takes them over at the SW corner (g3/song.js). Ours start just after t0 and end just before t1,
@@ -876,14 +913,14 @@ export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
   sg.walkBy(u0 + 2.75, [sgAt], { pose: 'lead_walk' });
   // the handing: the head and leg first, then each part through the first's hands (⚙ minutes)
   const tH = Array.from({ length: N }, (_, k) => u0 + 3.4 + GAP * k);
-  const picks = [], tossAt = [];
+  const picks = [], tossAt = [], LK = 0.22;               // he leans while they are still held out to him: his own hands are free for it ⚙
   for (let k = 0; k < N; k++) {
     const s = scripts[k];
     const c = plan.carriers[k], sp = plan.spot(k);
     const props = [c.right, c.left];
     const walkPose = c.pose === 'carry_limbs' ? 'carry_limbs_walk' : 'carry_walk';
     const pts = [...(from ? from(k) : []), [sp[0] + 0.3, R.foot - 1.2, Z], [sp[0] + 0.3, R.foot, Z], at(sp[0] + 0.3, R.foot + 0.5), at(sp[0], sp[1] - 0.6), at(sp[0], sp[1])];
-    const tAt = tH[k] - (k === 0 ? 1.15 : 1.5);
+    const tAt = tH[k] - (k === 0 ? 1.15 + LK : 1.5);
     const go = tAt - 0.25 - walkMin(s.cur, pts, SPEED.walk);
     if (go > s.now() + 0.02) s.until(go, { pose: 'stand', face: [R.mid, R.halfY], sway: 12, seed: 0x75 + 7 * k });
     s.walkBy(tAt - 0.25, pts);
@@ -891,17 +928,20 @@ export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
     picks[k] = s.now();
     s.act(0.045, { pose: 'reach_down', phase: [0.5, 1], heading: 270, props });
     const dest = k === 0 ? firstAt : nextAt;
-    s.walkBy(tH[k] - (k === 0 ? 0.15 : 0.55), [at(RE - 1.0, sp[1] + 1.2), at(dest[0], dest[1] - 1.2), dest], { pose: walkPose, props });
+    s.walkBy(tH[k] - (k === 0 ? 0.12 + LK : 0.55), [at(RE - 1.0, sp[1] + 1.2), at(dest[0], dest[1] - 1.2), dest], { pose: walkPose, props });
     if (k === 0) {
-      s.until(tH[0] - giveMin(0, GIVE.at), { pose: c.pose, face: kgAt, props });
+      s.until(tH[0] - LK - giveMin(0, GIVE.at), { pose: c.pose, face: kgAt, props });
       s.once('give', { phase: [0, GIVE.at], face: kgAt, props });
+      s.act(LK, { pose: 'give', phase: GIVE.at, face: kgAt, props });       // held out to him while he leans
       s.once('give', { phase: [GIVE.at, 1], face: kgAt });
     } else {
       // to the first, who passes them on (Tamid 7:3); then he slips away
       s.until(tH[k] - 0.42 - giveMin(0, GIVE.at), { pose: c.pose, face: firstAt, props });
       s.once('give', { phase: [0, GIVE.at], face: firstAt, props });
       s.once('give', { phase: [GIVE.at, 1], face: firstAt });
-      s.walk([at(R.west, nextAt[1] - 1.5), ...rampDown(P).slice(2)], { speed: 1.0 });
+      // … or, if his part lay in a dish, on the Kohen Gadol's other side, till he has it back empty ⚙
+      if (dishOf(c)) s.walk([at(RE - 2.6, head - 3.4), at(RE + 1.2, head - 3.8), at(RE + 2.6, head - 2), dishAt], { speed: 0.9 });
+      else s.walk(away, { speed: 1.0 });
     }
   }
   // the first: passing each part on to him
@@ -913,8 +953,10 @@ export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
       s.until(tH[k] - 0.42 - giveMin(0, GIVE.at), { pose: 'stand', face: nextAt, sway: 5, seed: 0x76 + k });
       s.once('give', { phase: [0, GIVE.at], face: nextAt });
       s.once('give', { phase: [GIVE.at, 1], face: nextAt, props: got });
-      s.until(tH[k] - giveMin(0, GIVE.at), { pose: c.pose, face: kgAt, props: got });
+      const lean = k < 6 ? LK : 0;
+      s.until(tH[k] - lean - giveMin(0, GIVE.at), { pose: c.pose, face: kgAt, props: got });
       s.once('give', { phase: [0, GIVE.at], face: kgAt, props: got });
+      if (lean) s.act(lean, { pose: 'give', phase: GIVE.at, face: kgAt, props: got });
       s.once('give', { phase: [GIVE.at, 1], face: kgAt });
     }
     s.until(tH[N - 1] + 0.6, { pose: 'stand', face: kgAt });
@@ -924,13 +966,27 @@ export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
   for (let k = 0; k < N; k++) {
     const c = plan.carriers[k];
     const props = [c.right, c.left];
-    kg.until(tH[k] - giveMin(0, GIVE.at), { pose: 'stand', heading: toFire - 25, sway: 6, seed: 0x77 + k });
+    if (k < 6) {
+      kg.until(tH[k] - LK - 0.07, { pose: 'stand', heading: toFire - 25, sway: 6, seed: 0x77 + k });
+      kg.until(tH[k] - LK, { pose: 'stand', face: firstAt });
+      kg.until(tH[k] - giveMin(0, GIVE.at), { pose: 'semichah_parts', face: firstAt });
+    } else kg.until(tH[k] - giveMin(0, GIVE.at), { pose: 'stand', heading: toFire - 25, sway: 6, seed: 0x77 + k });
     kg.once('give', { phase: [0, GIVE.at], face: firstAt });
     kg.once('give', { phase: [GIVE.at, 1], face: firstAt, props });
     kg.act(0.07, { pose: k > 5 ? 'carry' : 'carry_limbs', heading: toFire, props });
-    if (k < 6) kg.act(0.28, { pose: 'semichah', heading: toFire, props });
     kg.once('toss', { heading: toFire, props });
     tossAt[k] = kg.thrown[kg.thrown.length - 1].t;
+    // the empty dish goes back to him who brought it
+    const dish = dishOf(c);
+    if (!dish) continue;
+    const s = scripts[k], t = Math.max(kg.now() + 0.03, s.now()), side = { zExact: true };
+    kg.until(t, { pose: 'carry', face: dishAt, props: [dish, null] });
+    s.until(t, { pose: 'stand', face: kgAt, ...side });
+    kg.once('give', { phase: [0, GIVE.at], face: dishAt, props: [dish, null] });
+    s.once('give', { phase: [0, GIVE.at], face: kgAt, ...side });
+    kg.once('give', { phase: [GIVE.at, 1], face: dishAt });
+    s.once('give', { phase: [GIVE.at, 1], face: kgAt, props: [dish, null], ...side });
+    s.walk([at(RE + 2.6, head - 2), at(RE + 1.2, head - 3.8), ...away], { speed: 1.0, props: [dish, null] });
   }
   sg.until(tH[N - 1] + 0.75, { pose: 'stand', face: kgAt, sway: 6, seed: 0x78 });
   if (o.down) {                                            // the wine waits (the afternoon of Yom Kippur): down again by the way he came

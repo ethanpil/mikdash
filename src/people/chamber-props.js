@@ -6,7 +6,7 @@ import { PAT, CLS } from './builder.js';
 import { CONTENTS, INSIDE, contentProps } from './contents.js';
 import { smooth } from './util.js';
 import { KNEAD } from './clips.js';
-import { LIFT } from './chamber-clips.js';
+import { LIFT, PESTLE } from './chamber-clips.js';
 import { AMAH } from '../core/units.js';
 
 const V = (x, y, z) => new Vector3(x, y, z);
@@ -128,6 +128,11 @@ export function chamberProps({ BOWL_POSES, S, vessel, lathe, rod, curve, sg, eul
       grips: { fist: { grip: [0.05, 0.045, 0], rot: eul(0, -90, 0) }, tray: { grip: [0, 0, 0], rot: ID() }, pour: { grip: [0, 0.05, 0.05], rot: PAN_FIST }, free: FREE } },
     bowl_clay: { build(B, lod) { S(B, 'clay'); vessel(B, [[0.001, 0], [0.06, 0], [0.09, 0.03], [0.1, 0.06], [0.104, 0.065]], sg(lod, 22, 11)); },
       grips: { fist: { grip: [0.1, 0.05, 0], rot: eul(0, -90, 0) }, tray: { grip: [0, 0, 0], rot: ID() }, pour: { grip: [0, 0.05, 0.1], rot: PAN_FIST }, free: FREE } },
+    // the pestle of the house of Avtinas ⚙: bronze, a heavy round foot, a shaft long enough for both hands
+    pestle: { build(B, lod) {
+      const L = PESTLE.len, r = PESTLE.r; S(B, 'bronze');
+      lathe(B, [[0.001, 0], [r * 0.6, 0.003], [r * 0.93, 0.014], [r, 0.032], [r * 0.9, 0.06], [0.0185, 0.1], [0.0155, 0.17], [0.0155, L - 0.05], [0.019, L - 0.03], [0.021, L - 0.015], [0.014, L - 0.002], [0.001, L]], sg(lod, 18, 9));
+    }, grips: { fist: { grip: [0, PESTLE.held[1], 0], rot: ID() }, free: { rot: eul(PESTLE.lean, 0, 0), pos: [0, 0, 0] } } },
     // a piece of the cooked meat
     meat_cut: { build(B, lod) { S(B, 'flour', { color: '#8a5a40', rough: 0.6, pat: PAT.NONE }); B.ellipsoid(V(0, 0.03, 0), [0.085, 0.032, 0.055], { nu: sg(lod, 16, 8), nv: sg(lod, 10, 5), bone: 0, deform: (l) => { l.multiply(V(1 + 0.12 * Math.sin(l.z * 60), 1 + 0.2 * Math.sin(l.x * 40 + 1), 1 + 0.1 * Math.sin(l.x * 55))); return l; } }); }, grips: palm },
     dish: { build(B, lod) { dish(B, lod); }, grips: both },

@@ -6,6 +6,7 @@
 import { ANIMALS, CREWS, buildMusaf } from '../../g7/plan.js';
 import { createMusafStage } from '../../g7/stage.js';
 import { Z, S1, WALK, M, headingOf, once, give, across, facing, loopOf, slaughter, bloodOlah, pourBase, southernYesod, landing, AMAH } from './stage.js';
+import { GIVE } from '../../../../people/clips.js';
 import { markItems, thrown } from '../../g2/blood.js';
 import { landMin } from '../../g2/lib.js';
 import { dishLeft } from '../../../lib/hands.js';
@@ -84,16 +85,18 @@ function soloOf(C, K, F, B) {
     near(t) { K.walk([[pileX - 0.2, 326.6, ZT]], { speed: 0.9 }); K.until(Math.max(K.now(), t), { pose: 'stand', heading: 80 }); },
     wait(t) { K.until(Math.max(K.now(), t), { pose: 'stand', heading: 60, sway: 24, seed: 6 }); },
     take(s, props, pose, t0) {
-      const at = [pileX, s.cur[1] - 0.1, ZT];
+      // GIVE.apart from him, aslant between the pile and the walk: hand to hand, as at the tamid (Tamid 7:3)
+      const off = Math.sqrt(Math.max(0, (GIVE.apart / AMAH) ** 2 - (s.cur[0] - pileX) ** 2)), yS = s.cur[1] - off;
+      const at = [pileX, yS > A.great.min[1] - 0.6 ? yS : s.cur[1] + off, ZT];
       K.walk([[pileX, K.cur[1], ZT], at], { speed: 0.8 });
-      const t = Math.max(t0, K.now(), s.now());
+      const t = Math.max(t0, K.now() + 0.03, s.now());
       s.until(t, { pose, face: at, props, zExact: true });
       K.until(t, { pose: 'stand', face: s.cur });
       const limb = pose === 'carry_limbs';
-      K.act(0.05, { pose: 'stand', face: s.cur });
-      s.act(0.07, { pose, face: at, props, zExact: true });
-      K.act(0.05, { pose, face: s.cur, props });
-      s.act(0.05, { pose: 'stand', face: at, zExact: true });
+      once(s, 'give', { face: at, from: 0, to: GIVE.at, props, zExact: true });
+      once(K, 'give', { face: s.cur, from: 0, to: GIVE.at });
+      once(s, 'give', { face: at, from: GIVE.at, to: 1, zExact: true });
+      once(K, 'give', { face: s.cur, from: GIVE.at, to: 1, props });
       const h = headingOf(at[0], at[1], 224, Math.min(325, Math.max(318.4, at[1])));
       K.act(0.05, { pose, heading: h });
       const a = K.now();
@@ -104,6 +107,7 @@ function soloOf(C, K, F, B) {
       const dish = limb ? null : dishLeft(props[0]);
       s.left = dish ? [dish, null] : null;
       if (dish) {
+        K.act(0.025, { pose: 'carry', face: s.cur, props: s.left });
         s.until(K.now(), { pose: 'stand', face: at, zExact: true });
         K.act(0.02, { pose: 'give', phase: [0.2, 0.6], face: s.cur, props: s.left });
         s.act(0.02, { pose: 'give', phase: [0.2, 0.6], face: at, zExact: true });
@@ -130,6 +134,7 @@ function soloOf(C, K, F, B) {
       K.act(sec(1.8), { pose: 'pour_low', phase: [0.62, 1], heading: 180 });
       K.act(0.01, { pose: 'stand', heading: 180, props: ['wine_jug', null] });
       K.walk([G3.pourAt], { speed: 0.6 });
+      K.act(0.02, { pose: 'stand', face: s.cur, props: ['wine_jug', null] });
       s.until(K.now(), { pose: 'stand', face: G3.pourAt, zExact: true });
       K.act(0.6 / 15, { pose: 'give', phase: [0, 0.6], face: s.cur });
       s.act(0.6 / 15, { pose: 'give', phase: [0, 0.6], face: G3.pourAt, zExact: true });

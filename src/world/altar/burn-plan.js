@@ -169,7 +169,8 @@ export class BurnPlan {
       for (let m = 0; m < 3; m++) for (const roll of S.lie) {
         const yaw = base + (m - 1) * 0.7 + (rnd() - 0.5) * 0.3, q = restPose(F, underside(turn(S.p, yaw, roll), 0.2), X, Y, max, 0, 0.08);
         const pts = underside(turn(S.p, yaw, roll), 0.2), hang = held(F, tilted(pts, q, X, Y, q.z), X, Y);   // on both its sides, not by one end
-        const e = c * 0.35 + 4 * Math.max(0, hang - 0.12) + q.g * 1.6 + 0.5 * Math.hypot(q.sx, q.sy) + 0.4 * (q.z - F.at(X, Y)) + (roll === S.lie[0] ? 0 : 0.03);
+        const high = q.z - F0.at(X, Y);              // (not on the top of a heap, nor on edge, while there is room beside it)
+        const e = c * 0.35 + 1.6 * Math.max(0, high - 1) + 1.8 * Math.hypot(q.sx, q.sy) + 4 * Math.max(0, hang - 0.12) + q.g * 1.6 + 0.4 * (q.z - F.at(X, Y)) + (roll === S.lie[0] ? 0 : 0.03);
         if (!best || e < best.e) best = { e, X, Y, yaw, roll, F, hang };
       }
     }

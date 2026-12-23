@@ -8,7 +8,10 @@
 // ramps (kevesh: up on the east half, down on the west — Zevachim 6:3), the sovev and the altar top. Every node is in
 // site amot [X, Y, Z]; `near: true` marks stairs and surfaces whose floor is resolved by the physics (stand floor
 // nearest Z), the others are exact datums or the ramps' own linear surfaces.
+import { altarCorner, southernYesod } from '../g2/blood.js';
 import { SitePath } from '../../lib/path.js';
+import { places as g3places } from '../g3/places.js';
+import { WINE_CUP } from '../g3/song.js';
 
 const D16 = 16, EY = 13.5, EN = 6, SOV = 22, TOP = 25;
 
@@ -34,6 +37,12 @@ const anchorSite = (ctx, name) => {
 const LANE_RINGS = [[1, 1], [1, 3], [2, 0], [2, 2], [3, 1], [3, 3]];   // [row, col] ⚙
 const LANE_PILLARS = [3, 6, 1, 4, 2, 5];                              // nanasin index (0..7 from the west) ⚙
 
+/** the wine's cup (the eastern: Sukkah 4:9), and where a man bends to pour into it (people's pour_low: the jug's lip 0.6 m
+ *  ahead and 0.13 to his right): one from the north of it, a second from the east ⚙ */
+function pourers(ctx) {
+  const { cupsC: c, pourStand } = g3places(ctx).altar, at = [c[0] + WINE_CUP, c[1], c[2]];
+  return { wineCup: at, pour: [{ pos: pourStand.slice(), h: 180 }, { pos: [at[0] + 0.6 / 0.48, at[1] - 0.13 / 0.48, TOP], h: 270 }] };
+}
 /** where a man stands who brings a hide to the Parvah, facing south, the heap before him (l: 0–5) ⚙ */
 export const parvahSpot = (l) => [128 + 0.9 * l, 271.75];
 export function buildGeo(ctx) {
@@ -91,6 +100,7 @@ export function buildGeo(ctx) {
     meal: st('meal', [238.5, 300, D16], 270),
     maarachah: st('maarachah', [229.5, 321.5, TOP], 270),
     cups: st('cups', [204.5, 309.1, TOP], 180),
+    ...pourers(ctx),
     tableSilver: st('table-silver', [206.9, 281, D16], 270),
     tableMarble: st('table-marble', [206.9, 286, D16], 270),
     deshen: st('beit-hadeshen', [228.4, 285.5, D16], 270),
@@ -113,10 +123,16 @@ export function buildGeo(ctx) {
   const yb = el('altar.yesod')?.box;
   const swC = yb ? [yb.min[0], yb.min[1]] : [201, 305.5];
   S.swCorner = [swC[0], swC[1], D16];
-  S.swPoint = { pos: [swC[0] - 0.45, swC[1] - 0.45, D16], heading: 45 };
+  // the throw from the corner itself, so that it lies on both faces (g2/blood.js, as the tamid's), and the rest on the base beside it
+  const ybx = { yesod: yb || { min: [201, 305.5], max: [233, 337.5] } }, cNE = altarCorner(ybx, 'ne', D16), cSW = altarCorner(ybx, 'sw', D16);
+  S.altarNE = { pos: cNE.stand, heading: cNE.h, at: cNE.at };
+  S.swPoint = { pos: cSW.stand, heading: cSW.h, at: cSW.at };
+  S.swBase = southernYesod(ybx, D16);
+  // one pouring against the base (Zevachim 5:8): its north-east end, from the pavement
+  S.neBase = { stand: [ybx.yesod.max[0] + 0.62, ybx.yesod.max[1] + 0.15, D16], at: [ybx.yesod.max[0] - 0.95, ybx.yesod.max[1] - 0.45, D16 + 1] };
   S.swBird = [0, 1, 2].map((l) => {
     const y = swC[1] + 1.4 + 1.5 * l;
-    return { pos: [swC[0] - 0.65, y, D16], heading: 75, approach: [swC[0] - 2.7, y, D16], cage: [swC[0] - 1.4, y + 0.3, D16] };
+    return { pos: [swC[0] - 0.65, y, D16], heading: 75, marks: [[swC[0] + 0.988, y + 0.1, D16 + 2.3], [swC[0] + 0.45, y + 0.05, D16 + 1.012]], approach: [swC[0] - 2.7, y, D16], cage: [swC[0] - 1.4, y + 0.3, D16] };
   });
   // inside the chambers on the south side (Middot 5:3), one place per lane so kohanim of different offerings never
   // stand in one spot: Lishkat HaMedichin (the stomach rinsed), the Parvah (hides salted), Lishkat HaMelach (salt) ⚙
@@ -149,6 +165,8 @@ export function buildGeo(ctx) {
   // at a time); the pick-up place for yesterday's notar south-east of the hearth ⚙
   const kc = S.kitchen.pos;
   S.fry = [0, 1, 2].map((l) => ({ pos: [kc[0] + 0.1, kc[1] - 1.1 + 1.3 * l, D16], heading: 270, approach: [kc[0] + 1.9, kc[1] - 1.1 + 1.3 * l, D16] }));
+  // the baking is on the hearth's own griddle (world/altar/kitchen.js), one man at a time (P.hot 'hearth')
+  S.bake = { cakes: [kc[0] - 1.65, kc[1] - 0.64, D16 + 0.585], pan: [kc[0] - 1.65, kc[1] - 0.64, D16 + 0.62], pos: [kc[0] - 1.65 + 1.17, kc[1] - 0.64, D16], approach: [kc[0] + 1.6, kc[1] - 0.64, D16], heading: 270 };
   S.drop = { pos: [kc[0] + 2.1, kc[1] + 2.6, D16], heading: 250 };
   S.pick = [kc[0] + 2.5, kc[1] - 2.4, D16];
   // the waving east of the altar (Rambam MK 9:6): one place per animal lane, the owner east facing west and the kohen

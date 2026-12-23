@@ -12,6 +12,8 @@ export const TABLES = [[123.6, 271.75], [136.9, 271.75]];
 const N = 14;                                // hides a man salts in the day ⚙
 
 const RECEIVE = [128.89, 131.61].map((x) => [x, 270.7]);
+/** where a hide lies that is laid down from x on k others, its bearer facing south (lift_5) */
+const onHeap = (x, k) => ({ at: [x, 271.75 - LIFT.z / A, TOP - 0.042 + (k * HIDE) / A], h: 180 + 6 * Math.sin(k * 2.3 + x) });
 /**
  * The hides as they are brought from the flaying (private-offerings, the nazirites' sets), each laid on those that came before it on
  * the two tables in the middle; they wait there their turn. tracks: the bearers' (g5/track.js)
@@ -21,7 +23,7 @@ export function hidesBrought(bench, tracks) {
   for (const c of RECEIVE) B.lie('work_table', c[0], c[1], Z, 0, 0, 1439.99);          // (a window is shorter than a day: core.js within)
   for (const tr of tracks) for (const s of tr.segs) if (s.pose === 'lift_5_2' && /^hide/.test(s.prop || '')) come.push([s.t1, s.X, s.prop]);
   come.sort((a, b) => a[0] - b[0]);
-  for (const [t, x, name] of come) { const k = n.get(x) || 0; n.set(x, k + 1); B.lie(name, x, 271.75 - LIFT.z / A, TOP - 0.042 + k * HIDE / A, 180 + 6 * Math.sin(k * 2.3 + x), t, 25 * 60); }
+  for (const [t, x, name] of come) { const k = n.get(x) || 0; n.set(x, k + 1); const o = onHeap(x, k); B.lie(name, ...o.at, o.h, t, 25 * 60); }
 }
 
 /** m = 1: the west table, -1: the east one, its mirror */

@@ -136,7 +136,9 @@ export function places(ctx) {
   const klb = kl?.box || { min: [244, 391, 13.5], max: [255, 403, 33.5] };
   const kdx = kl?.params?.door?.x ? (kl.params.door.x[0] + kl.params.door.x[1]) / 2 : 249.5;
   const ZY = kl?.params?.floorZ ?? 13.5;
-  const kelim = { door: [kdx, klb.min[1] + 0.3, ZY], out: [kdx, klb.min[1] - 2.2, ZY], in: [kdx, klb.min[1] + 3.5, ZY], ZY };
+  const kelim = { door: [kdx, klb.min[1] + 0.3, ZY], out: [kdx, klb.min[1] - 2.2, ZY], in: [kdx, klb.min[1] + 3.5, ZY], ZY,
+    // the lower board of the shelves along its east wall (courts/azarah.js): the vessels the day takes out lie there ⚙
+    shelf: { X: klb.max[0] - 1.95, Y: klb.min[1] + 4.1, dY: 1.3, Z: ZY + 1.65 } };
 
   // ---- the Water Gate's house, its stair and roof walk (azarah.gate.mayim.house; Yoma 28b)
   const hse = el('azarah.gate.mayim.house');
@@ -160,7 +162,7 @@ export function places(ctx) {
   const chw = box('heichal.chalifot.n', { min: [163, 365.5, 22], max: [174, 375.5, 62] });
   const ZH = chw.min[2];
   const nicheX = chw.min[0] + (chw.max[0] - chw.min[0] - 6) / 7 * 5 + 4.5;   // the fifth niche of the lower row (heichal/index.js) ⚙
-  const chalifot = { stand: [nicheX, chw.max[1] - 1.2, ZH], niche: [nicheX, chw.max[1], ZH + 2.25], ZH, wing: chw };
+  const chalifot = { stand: [nicheX, chw.max[1] - 0.82, ZH], niche: [nicheX, chw.max[1] + 0.33, ZH + 1.77], ZH, wing: chw };
 
   // ---- the ways between them (authored waypoints along open pavement) ⚙
   const apronX = (el('altar.ulam-steps')?.params?.apron ? (el('altar.ulam-steps').params.apron.min[0] + el('altar.ulam-steps').params.apron.max[0]) / 2 : 200.5) - 0.15;

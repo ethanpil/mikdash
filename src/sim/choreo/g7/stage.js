@@ -20,8 +20,8 @@ export function createMusafStage(ctx, sim, opts) {
     S.props.setPlan(P ? P.items : []);
     layThrown(ctx, `musaf:${opts.prefix}`, P ? P.throwers : []);      // what they throw is the fire's from their hands on
     if (!P) return;
-    // (bull-props: the bulls at scale 1 — their flayed carcass, a free prop, takes the figure's place exactly)
-    for (const [k, list] of Object.entries(P.animals)) grow(S.animals, k, list.length, () => ({ name: `${opts.prefix}-${k}`, animal: KIND[k], seed: opts.seed + 0x10 + SEED_A[k], importance: 3, ...(KIND[k] === 'bull' ? { scale: 1 } : {}) }));
+    // (at scale 1: the hands, the knife and what is made of the slain beast are fitted to it)
+    for (const [k, list] of Object.entries(P.animals)) grow(S.animals, k, list.length, () => ({ name: `${opts.prefix}-${k}`, animal: KIND[k], seed: opts.seed + 0x10 + SEED_A[k], importance: 3, scale: 1 }));
     // (bull-props: a bull's crews at scale 1 — two or three carry one part between them, its geometry made for HEAVY.pair)
     for (const [k, list] of Object.entries(P.scripts)) grow(S.crews, k, list.length, () => ({ name: opts.names[k].startsWith(opts.prefix) ? opts.names[k] : `${opts.prefix}-${opts.names[k]}`, role: 'kohen', seed: crewSeed(keys.indexOf(k)), importance: k === 'teams' ? 3 : 2, ...(k.startsWith('bull') ? { scale: 1 } : {}) }));
   }

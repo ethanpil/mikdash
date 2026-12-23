@@ -25,7 +25,7 @@ import { layThrown } from '../lib/throw.js';
 import { Script, runScripts, FreeProps, setLead, playerNear, phaseFn, evalScript, jit, SPEED, within, wrap, since } from './g2/lib.js';
 import { places } from './g2/places.js';
 import { buildTamid, planAfternoon, limbsUp, kohenGadol, leftIn, tamidWindows, cfgFor, lambSpots, vesselTable, buildReturn,
-  silverSlot, VESSEL_LOADS, RETURN_TRIPS, CREW, CREW_N, SEEDS } from './g2/tamid.js';
+  silverSlot, silverStand, marbleStand, shelfAt, saltBowl, nicheKnives, VESSEL_LOADS, RETURN_TRIPS, CREW, CREW_N, SEEDS } from './g2/tamid.js';
 import { cueAt, crossed } from '../lib/cue.js';
 import { window4, rand } from '../lib/core.js';
 import { followView, lastNear, stagedRetime, siteOf } from '../lib/watch.js';
@@ -87,7 +87,7 @@ export default {
       fetch: sim.pool({ name: 'fetchers', role: 'kohen', count: 2, seed: SEEDS.morning + 50, importance: 2 }),
       bearers: sim.pool({ name: 'vessel-bearers', role: 'kohen', count: 4, seed: SEEDS.morning + 60, importance: 2 }),
       up: sim.pool({ name: 'limbs-up', role: 'kohen', count: N_UP, seed: SEEDS.up, importance: 2 }),
-      lambs: sim.pool({ name: 'lambs', animal: 'lamb', count: 8, seed: SEEDS.lambs, importance: 1 }),
+      lambs: sim.pool({ name: 'lambs', animal: 'lamb', scale: 1, count: 8, seed: SEEDS.lambs, importance: 1 }),
       // Shabbat: the Kohen Gadol and the segan at the limbs (Tamid 7:3; Rambam KhM 5:12)
       kg: sim.pool({ name: 'kohen-gadol', role: 'kohen_gadol', count: 1, seed: 0x6b67, importance: 3 }),
       segan: sim.pool({ name: 'segan', role: 'segan', count: 1, seed: 0x7367, importance: 3 }),
@@ -163,6 +163,7 @@ function plan(ctx, sim, state) {
   // vessels to a marble table in the slaughterhouse ⚙; a fourth lights the dark chamber with a torch (before dawn ⚙)
   // and hands them out from the shelves by the door.
   const V = [];
+  const onShelf = [];      // … and on the shelf in Lishkat HaKelim before they are taken
   const placed = [];       // { name, table, slot, t, at, h }
   const firstOut = [];     // when each bearer first comes out of Lishkat HaKelim with vessels
   {
@@ -175,38 +176,39 @@ function plan(ctx, sim, state) {
     const outKelim = [K.door, K.out, [245.2, 386, K.ZY], [243.0, 385.2, 15], [241.4, 384.4, Z]];
     const intoKelim = [[243.0, 385.2, 15], [245.2, 386, K.ZY], K.out, K.door, K.in];
     const ts = P.tables.silver, sStand = P.tables.silverStand;
-    const toSilver = [[P.way.eastLine, 372, Z], ...P.way.eastBend, [231.2, 273.2, Z], [208.0, 273.4, Z], [sStand[0] + 0.5, ts.min[1] - 1.6, Z], sStand];
+    const toSilver = [[P.way.eastLine, 372, Z], ...P.way.eastBend, [231.2, 273.2, Z], [208.0, 273.4, Z], [sStand[0] + 0.5, ts.min[1] - 1.6, Z]];
     const fromSilver = [[sStand[0] + 0.5, ts.min[1] - 1.6, Z], [208.0, 273.4, Z], [231.2, 273.2, Z], ...[...P.way.eastBend].reverse(), [P.way.eastLine, 372, Z], [241.4, 384.4, Z]];
-    const mStand = [VT.stand[0] - 0.4, VT.stand[1] + 0.3, Z];
-    const shelf = (k, j) => [K.in[0] + [-2.4, 2.4, -1.2][k] + (j % 2 ? 0.6 : 0), K.in[1] + [4.0, 4.0, 2.6][k] + (j % 2 ? 0.8 : 0), K.ZY];
-    const takeIn = (s, k, j, props) => {
-      s.walk([shelf(k, j)], { speed: SPEED.slow });
-      s.act(0.12, { pose: 'bow', phase: [0, 0.4], heading: 0 });
-      s.act(0.3 + 0.08 * k, { pose: 'bow', phase: 0.45, heading: 0 });
-      s.act(0.1, { pose: 'bow', phase: [0.7, 1], heading: 0, props });
-      s.walk([K.in], { speed: SPEED.slow, props });
+    // off the shelf along the east wall, where they have lain since they were put back (shelfAt)
+    const takeIn = (s, ld) => {
+      const q = shelfAt(P, ld.q[0]);
+      s.walk([q.stand], { speed: SPEED.slow });
+      s.act(0.12, { pose: 'stand', heading: 90 });
+      s.once('reach_table', { phase: [0, 0.55], heading: 90 });
+      ld.props.forEach((name, n) => { if (name) onShelf.push({ name, slot: ld.q[0], t: s.now(), at: q.at(ld.props[1] ? (n ? -1 : 1) : 0) }); });
+      s.once('reach_table', { phase: [0.55, 1], heading: 90, props: ld.props });
+      s.walk([K.in], { speed: SPEED.slow, props: ld.props });
     };
     const backGazit = [...[...north].reverse(), gz.inside];
     VESSEL_LOADS.forEach((loads, k) => {
-      const s = Script.from(v0 + 0.12 * k, gz.inside, 90, `vessels${k}`).exact();
+      const s = Script.from(v0 + 0.12 * (k + 1), gz.inside, 90, `vessels${k}`).exact();      // after the two who go for the lamb
       s.walk(toKelim, { speed: SPEED.walk });
       s.walk(downIn, { speed: SPEED.slow, zExact: false });
       loads.forEach((ld, j) => {
         if (j > 0) s.walk(intoKelim, { speed: SPEED.slow, zExact: false });
-        takeIn(s, k, j, ld.props);
+        takeIn(s, ld);
         if (j === 0) firstOut.push(s.now());
         s.walk(outKelim, { speed: SPEED.slow, props: ld.props, zExact: false });
         if (ld.to === 'silver') {
-          s.walk(toSilver, { speed: SPEED.carry, props: ld.props });
-          s.act(0.1, { pose: 'bow', phase: [0, 0.4], heading: 270, props: ld.props });
+          s.walk([...toSilver, silverStand(P, ld.q[0])], { speed: SPEED.carry, props: ld.props });
+          s.once('reach_table', { phase: [0, 0.55], heading: 270, props: ld.props });
           ld.q.forEach((q, n) => placed.push({ name: ld.props[n], table: 'silver', slot: q, t: s.now(), at: silverSlot(P, q), h: 90 }));
-          s.act(0.1, { pose: 'bow', phase: [0.7, 1], heading: 270 });
+          s.once('reach_table', { phase: [0.55, 1], heading: 270 });
           if (j < loads.length - 1) s.walk(fromSilver, { speed: SPEED.walk });
         } else {
-          s.walk([[234.5, 378.8, Z], [VT.stand[0] + 3, 376.6, Z], mStand], { speed: SPEED.carry, props: ld.props });
-          s.act(0.1, { pose: 'bow', phase: [0, 0.4], heading: 180, props: ld.props });
+          s.walk([[234.5, 378.8, Z], [VT.stand[0] + 3, 376.6, Z], [VT.stand[0], VT.stand[1] + 1.1, Z], marbleStand(VT, ld.q[0], Z)], { speed: SPEED.carry, props: ld.props });
+          s.once('reach_table', { phase: [0, 0.55], heading: 180, props: ld.props });
           for (const n of ld.q) placed.push({ name: n, table: 'marble', slot: n, t: s.now(), at: VT[n], h: 90 });
-          s.act(0.1, { pose: 'bow', phase: [0.7, 1], heading: 180 });
+          s.once('reach_table', { phase: [0.55, 1], heading: 180 });
           if (j < loads.length - 1) s.walk([[VT.stand[0] + 3, 376.6, Z], [234.5, 378.8, Z], [241.4, 384.4, Z]], { speed: SPEED.walk });
         }
       });
@@ -219,7 +221,7 @@ function plan(ctx, sim, state) {
     {
       const lamp = ctx.time?.dayType === 'shabbat' ? [null, null] : ['torch', null];
       const lp = lamp[0] ? 'torch_walk' : 'walk';
-      const s = Script.from(v0 + 0.05, gz.inside, 90, 'vessels3').exact();
+      const s = Script.from(v0 + 0.48, gz.inside, 90, 'vessels3').exact();
       s.walk(toKelim, { speed: SPEED.walk, pose: lp, props: lamp });
       s.walk(downIn, { speed: SPEED.slow, pose: lp, props: lamp, zExact: false });
       const tOut = Math.max(...V.map((x) => x.tEnd)) - 3.2;
@@ -227,7 +229,7 @@ function plan(ctx, sim, state) {
       while (s.now() < tOut - 0.8) {
         const sp = [K.in[0] + (j % 3 - 1) * 0.9, K.in[1] + 1.2 + (j % 2) * 0.7, K.ZY];
         s.walk([sp], { speed: SPEED.slow, pose: lp, props: lamp });
-        s.until(Math.min(tOut, s.now() + 0.9), { pose: lamp[0] ? 'torch' : 'bow', phase: lamp[0] ? null : 0.45, heading: j % 2 ? 330 : 30, props: lamp });
+        s.until(Math.min(tOut, s.now() + 0.9), { pose: lamp[0] ? 'torch' : 'stand', phase: null, heading: j % 2 ? 330 : 30, props: lamp });
         j++;
       }
       s.walk([K.in], { speed: SPEED.slow, pose: lp, props: lamp });
@@ -236,6 +238,7 @@ function plan(ctx, sim, state) {
       V.push(s);
     }
   }
+  for (const o of onShelf) items.push({ name: o.name, show: [wrap(ret.shelved[o.slot]), wrap(o.t)], keys: [{ t: wrap(ret.shelved[o.slot]), X: o.at[0], Y: o.at[1], Z: o.at[2], h: 0 }] });
   // each vessel on its table from when it is set down until it goes back, except while in use (morning and afternoon)
   const useOf = (n) => [...(M.use[n] || []), ...(A.use[n] || [])].filter((u) => Number.isFinite(u[0]) && Number.isFinite(u[1])).sort((a, b) => a[0] - b[0]);
   const backAt = (pl) => {
@@ -298,8 +301,9 @@ function plan(ctx, sim, state) {
   const salt = cfgFor('morning', ctx, P, Wall).salt;
   for (const q of [0, 1]) {
     const away = [M, A].map((c) => c?.t?.saltOut?.[q]).filter(Boolean);
-    items.push({ name: 'salt', show: null, unless: (m) => away.some((w) => m >= w[0] && m < w[1]), keys: [{ t: 0, X: salt[0], Y: salt[1] + (q ? 0 : 1.2), Z: salt[2], h: 20 }] });
+    items.push({ name: 'salt', show: null, unless: (m) => away.some((w) => m >= w[0] && m < w[1]), keys: [{ t: 0, X: salt[0], Y: salt[1] + (q ? 0 : 1.2), Z: saltBowl(P, salt, !q)[2], h: 20 }] });
   }
+  items.push(...nicheKnives(P, [M, A].map((c) => c?.t?.knives).filter((w) => w && Number.isFinite(w[1]))));
   state.props.setPlan(items);
 
   // ---------------------------------------------------------------------------------------------- the lamb chamber

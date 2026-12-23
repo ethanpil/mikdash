@@ -118,7 +118,7 @@ export function places(ctx) {
     // the segan "on the corner" with the sudarin (Tamid 7:3), beside the pourer, toward the court ⚙
     seganAt: [wk.W + 3.2, wk.S + 0.5, ZT],          // east of the pourer, clear of the incense pile ⚙
     // the wine handed to the Kohen Gadol by the man who brought it up (Shabbat) ⚙
-    wineAt: [wk.W + 1.85, wk.S + 0.35, ZT],
+    wineAt: [wk.W + 2.67, wk.S + 0.3, ZT],
     // scooping at the incense pile from the west walkway (Tamid 2:5, 5:5) ⚙
     scoopAt: [wk.W + 0.05, (incPile.min[1] + incPile.max[1]) / 2 + 0.1, ZT],
     // the silver pan's niche, reached stooping from the ledge of the yesod ramp (as terumat-hadeshen does) ⚙

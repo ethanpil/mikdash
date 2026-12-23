@@ -14,6 +14,7 @@
 //   stands    a man whose feet are more than 6 cm off every floor (above, or below it)
 //   long      an act of over 20 s in one place at 1x in which nothing changes: not what he holds, not what lies or moves round
 //             him, not the beast or the man before him (of a wheel: nothing but the wheel moves). Crafts that take their time (LASTS) are left out
+//   missing   a thing or a pose that the people system does not know, or not for that figure: he stands empty-handed, or idle
 //   not judged  poses that work on something this check cannot measure, with the reason: look at them
 // Each line: what, by scene | pool | pose | thing: how often, the worst figure, then its minute, man and place (site amot).
 // A clean list is no proof: a hand may touch the wrong thing. Look at the pictures too.
@@ -35,16 +36,22 @@ const TOL = 0.03, REACH = 1.2;
 //   man, own (what he himself holds in the other hand); no: a pose this check cannot judge, and why
 const WORK = [
   { re: /^slaughter/, at: [0, 0.25, 0.5, 0.75], by: 'tool', on: 'beast prop', tool: /knife/ },
+  { re: /^water_beast/, at: [0.3, 0.6], by: 'tool', on: 'beast', tool: /./ },
   { re: /^receive/, at: [0.3], by: 'lands', on: 'beast prop', d: 0.05 },
   { re: /^hold_legs/, at: [0], by: 'palms', on: 'beast prop' },
-  { re: /^semichah/, at: [0.25], by: 'palms', on: 'beast' },
+  { re: /^semichah_parts/, at: [0.25], by: 'palms', on: 'held' },
+  { re: /^semichah(?!_parts)/, at: [0.25], by: 'palms', on: 'beast' },
   { re: /^flay/, at: [0, 0.25, 0.5, 0.75], by: 'tool', on: 'prop beast', tool: /knife/ },
   { re: /^flay/, at: [0, 0.25, 0.5, 0.75], by: 'palm_l', on: 'prop beast' },
   { re: /^rinse/, at: [0, 0.5], by: 'palms', on: 'prop world' },
   { re: /^wipe/, at: [0, 0.25, 0.5, 0.75], by: 'tool|palm_r', on: 'prop world move own' },
   { re: /^salt/, at: [0.52], by: 'below', on: 'prop held', d: 0.12 },
   { re: /^sweep_pan|^spread_coals/, at: [0, 0.25, 0.5, 0.75], by: 'tool', on: 'prop world' },
+  { re: /^pound$/, at: [0, 0.85], by: 'tool', on: 'world', tool: /pestle/ },
+  { re: /^grind$/, at: [0, 0.5], by: 'tool', on: 'world', tool: /pestle/ },
   { re: /^sweep$/, at: [0, 0.25, 0.5, 0.75], by: 'tool', on: 'prop world', tool: /./ },
+  { re: /^kindle_low/, at: [0.3, 0.5, 0.7], by: 'tool', on: 'prop world move fire', tool: /torch/ },
+  { re: /^stoke_low/, at: [0, 0.5], by: 'tool', on: 'prop world move fire', tool: /./ },
   { re: /^stoke/, at: [0, 0.25, 0.5, 0.75], by: 'tool', on: 'prop world move fire', tool: /./ },
   { re: /^tend_lamp/, at: [0, 0.25, 0.5, 0.75], by: 'tool|palm_r', tip: true, on: 'world move prop' },
   { re: /^kindle/, at: [0.4, 0.5, 0.6], by: 'tool', tip: true, on: 'world move prop fire', tool: /./ },
@@ -92,6 +99,7 @@ const { ANIMALS, ARCHETYPES } = await S.load('/src/people/roles.js');
 const { buildHumanGeometry } = await S.load('/src/people/human.js');
 const { clothCage, clothSkin } = await S.load('/src/people/cloth.js');
 const { MAX_BONES } = await S.load('/src/people/rig.js');
+const { SERVICE_CLIPS, SERVICE_RIGS, SERVICE_ANY, SERVICE_ALSO } = await S.load('/src/people/clips.js');
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), A = S.AMAH, C = S.ctx;
 
 // ---- the built world: one tree of all that stands still, one for each mesh that moves
@@ -264,7 +272,7 @@ function judge(now, f, w) {
       } else if (by === 'seat') { const P = poseOf(f, ph), p = P.worldPos('pelvis'); p.y -= 0.1; p.applyMatrix4(frameM(f)); r = nearest([p, p.clone().add(V(0, -0.04, 0)), p.clone().add(V(0, 0.04, 0))], around(now, f, w.on)); r.deep = 0; } else if (by === 'mate') {
         const M = mate(now, f); let d = REACH;
         const mine = [...handPts(f, ph, 'r'), ...handPts(f, ph, 'l'), ...holds(f, ph).flatMap((h) => verts(h, () => true))];
-        for (const o of M) if (/give|wave|palm|hold_legs|stand|reach/.test(o.clip)) { const q = o.C.loop ? phaseOf(o) : /^give_on/.test(o.clip) ? 0.5 : 0.6, his = [...handPts(o, /^wave/.test(o.clip) ? ph : q, 'r'), ...handPts(o, /^wave/.test(o.clip) ? ph : q, 'l'), ...holds(o, q).flatMap((h) => verts(h, () => true))]; for (const a of mine) for (const b of his) d = Math.min(d, a.distanceTo(b)); }
+        for (const o of M) if (/give|wave|palm|hold_legs|stand|reach|semichah_parts/.test(o.clip)) { const q = o.C.loop ? phaseOf(o) : /^give_on/.test(o.clip) ? 0.5 : 0.6, his = [...handPts(o, /^wave/.test(o.clip) ? ph : q, 'r'), ...handPts(o, /^wave/.test(o.clip) ? ph : q, 'l'), ...holds(o, q).flatMap((h) => verts(h, () => true))]; for (const a of mine) for (const b of his) d = Math.min(d, a.distanceTo(b)); }
         return d > (w.d || 0.12) ? [{ kind: 'apart', v: d, extra: M.length ? '' : 'nobody stands before him' }] : [{ kind: 'ok' }];
       }
       if (!r) {
@@ -347,7 +355,14 @@ for (let t = T0; t < T1; t += STEP) {
   const now = { t, figs: S.figures(), props: S.props(), moved: [], fire: null };
   for (const f of now.figs) f.laid = f.a.laid;
   for (const m of moving) { m.o.updateWorldMatrix(true, false); const e = m.o.matrixWorld.elements, s = `${e[0].toFixed(2)}${e[5].toFixed(2)}${e[10].toFixed(2)}${e[12].toFixed(2)}${e[13].toFixed(2)}${e[14].toFixed(2)}${m.o.visible}`; if (m.s0 && m.s0 !== s || m.live) { m.live = true; if (m.g) { box.copy(m.g.boundingBox).applyMatrix4(m.o.matrixWorld); box.getCenter(P1); now.moved.push({ x: P1.x, z: P1.z, s, name: m.name }); } } m.s0 = s; }
+  for (const p of now.props) if (!PROPS[p.name] && !done.has(`no ${p.name}`)) { done.add(`no ${p.name}`); flag('missing', p.name, now, null, 0, 'no such thing'); }
   for (const f of now.figs) {
+    for (const p of [f.prop, f.prop2]) if (p && !PROPS[p.name] && !done.has(`no ${p.name}`)) { done.add(`no ${p.name}`); flag('missing', p.name, now, f, 0, `no such thing (in the hand of ${f.owner})`); }
+    if (!f.animal && !done.has(`no ${f.arch} ${f.a.pose}`)) {
+      done.add(`no ${f.arch} ${f.a.pose}`); const rig = ARCHETYPES[f.arch].rig;
+      if (f.clip === 'stand' && !/^stand/.test(f.a.pose || 'stand')) flag('missing', `${f.a.pose} (${f.owner})`, now, f, 0, 'no such pose');
+      else if (!SERVICE_RIGS.has(rig) && SERVICE_CLIPS[f.clip] && !SERVICE_ANY.has(f.clip) && !SERVICE_ALSO[rig]?.has(f.clip)) flag('missing', `${f.a.pose} (${f.owner})`, now, f, 0, `not baked for a ${rig}`);
+    }
     samples++;
     if (f.animal || (only && !`${f.owner}|${f.pool}`.includes(only)) || (clipRe && !clipRe.test(f.clip))) continue;
     const W = WORK.filter((w) => w.re.test(f.clip)), k = keyFig(f);
@@ -375,7 +390,7 @@ for (let t = T0; t < T1; t += STEP) {
 for (const r of runs.values()) endRun(r, last);
 
 console.log(`${DATE} ${C.time.dayType} ${C.time.occasions}: ${samples} figure samples, ${acts} acts measured, ${((Date.now() - t00) / 1000).toFixed(0)} s`);
-for (const k of ['gap', 'deep', 'bare', 'apart', 'floating', 'sunk', 'hangs', 'stands', 'long', 'not judged']) {
+for (const k of ['gap', 'deep', 'bare', 'apart', 'floating', 'sunk', 'hangs', 'stands', 'long', 'missing', 'not judged']) {
   const L = Object.entries(F[k] || {}).sort((a, b) => b[1].max - a[1].max);
   console.log(`${k.padEnd(10)} ${L.length} kinds, ${L.reduce((s, x) => s + x[1].n, 0)} times`);
   for (const [n, o] of L.slice(0, +arg('max', 60))) console.log(`   ${n}  x${o.n}${k === 'not judged' ? '' : `  ${o.max}`}  t ${o.t} #${o.i} @${o.at}  ${o.extra || ''}`);

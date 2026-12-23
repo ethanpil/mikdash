@@ -2,7 +2,7 @@
 // the stop sees him. No browser (people/dev/node-sim.mjs). Used by tourcheck.mjs, daylog.mjs and viewfind.mjs.
 import { Vector3 } from 'three';
 import { openSim } from '../../people/dev/node-sim.mjs';
-import { settle } from '../find.js';
+import { settle, samePose } from '../find.js';
 
 export const A = 0.48, EYE = 1.62, FOV = 62, RATIO = 16 / 9;
 const TAN = Math.tan((FOV * Math.PI) / 360), RAD = Math.PI / 180;
@@ -109,7 +109,7 @@ export function sight(X, E, f, others = X.figures(), wall = null) {
 }
 
 // ---------------------------------------------------------------- the action
-const isPose = (f, what) => f.pose === what || f.slot?._pose === what;
+const isPose = (f, what) => samePose(f.pose, what) || samePose(f.slot?._pose, what);
 /** who near the eye is in the action at this instant (25 m, before the eye, as the live check counts) */
 export function doing(X, E, what, all = false) {
   return X.figures().filter((f) => { if (!isPose(f, what)) return false; const dx = f.x - E.eye.x, dz = f.z - E.eye.z, d = Math.hypot(dx, dz); return all || (d < 25 && (d < 2 || (dx * Math.sin(E.h) - dz * Math.cos(E.h)) / d > 0.55)); });
