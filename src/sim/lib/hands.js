@@ -8,7 +8,7 @@ import { clamp } from './core.js';
 import { LET_GO, emptied } from './throw.js';
 
 const LIMB = /^(limb|entrails|eimurim|solet$|chavitin$)/, LONG = /^(log|gizrin|branch|fork|magrefah|torch|shovel)/;
-const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|fork)$/.test(n || '') ? '_tool' : '');
+const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|(flesh_)?fork)$/.test(n || '') ? '_tool' : '');
 const isReach = (st) => /^(reach_(down|table)|give)$/.test(st.pose || '');
 /** a part of a bow is no bow: it is a man bending to set down or take up (a whole one, [0, 1] or left to itself, is) */
 const PART = (ph) => typeof ph === 'number' || (Array.isArray(ph) && Math.abs(ph[1] - ph[0]) < 0.75);
@@ -127,7 +127,7 @@ export function standFor(prop, at, heading, z = at[2], table = false) {
 }
 
 /** what he may have about him without a thing being taken up or put down where he stands */
-const ABOUT_HIM = /^(handful|kometz|palm_oil|palm_blood|lot|coins|seal|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|wipe_cloth|scroll|reed_pen)$/;
+const ABOUT_HIM = /^(handful|kometz|palm_oil|palm_blood|lot|coins|seal|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|matzah_piece|loaf_piece|wipe_cloth|scroll|reed_pen|etrog|etrog_eaten)$/;
 const STILL = /^(stand|stand_hold|carry|carry_limbs|carry_limb|carry_shoulder|carry_heavy|sway|torch)$/, LOW = /^(basket|bird_cage|wine_jug|kuz|teni|folded|log|wood|clay_pot|sal_)/;
 const STANDING = /^(stand|stand_hold|carry|hold_\w+)$/, PASS = 0.028;      // … and to pass a thing from hand to hand
 const PRONE = /^(prostrate|kneel)/, BUSY = /^(throw|toss|pour_out|receive|give|sprinkle|daub_horn|palm_out|sprinkle_palm|anoint_\w+|change_hands|reach|lift_mitre|lead|slaughter|lay_heavy|lay_wood|take_load|shoulder_load|scoop_shovel|cast_shovel|bow$)/;
@@ -174,7 +174,7 @@ export function dressSteps(views) {
     const P = out[i - 1], p = P[P.length - 1], v = out[i][0], had = base(p), has = base(v);
     const came = less(has, had), went = less(had, has), what = came[0] || went[0];
     // the same thing in his other hand: passed across before him
-    if (!came.length && !went.length && p.r !== v.r && (!v.r || !v.l) && (!p.r || !p.l) && !LIMB.test(baseProp(v.r || v.l))) {
+    if (!came.length && !went.length && baseProp(p.r) !== baseProp(v.r) && (!v.r || !v.l) && (!p.r || !p.l) && !LIMB.test(baseProp(v.r || v.l))) {
       const q = v.still && STANDING.test(v.pose) && v.d > 1.6 * PASS ? v : p.still && STANDING.test(p.pose) && p.d > 1.6 * PASS ? p : null, f = v.r ? [1, 0.5, 0.5, 0] : [0, 0.5, 0.5, 1];
       if (q) {
         const two = [reach(q, 'change_hands', f[0], f[1], PASS / 2, p.r, p.l), reach(q, 'change_hands', f[2], f[3], PASS / 2, v.r, v.l)];

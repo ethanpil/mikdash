@@ -122,12 +122,14 @@ function idleClip(v, halter) {
   };
 }
 
+/** m: how much lower a beast without a fleece lies (its flank on the floor, not in the air) */
+const NO_FLEECE = { goat: 0.041, bull: 0.12 };
 /** on the right side, the left (upper) fore and hind legs drawn together, the neck stretched back */
 function boundPose(P, r, ph, kick = 0) {
   const d = r.dims;
   const k1 = kick * sin(ph * TAU * 3), k2 = kick * sin(ph * TAU * 2 + 1.3);
   // the body's half-width (with fleece) above the floor; the barrel centred on the actor's position
-  P.root(-d.H * 0.47, d.W * 1.18 + 0.03 * d.H / 0.66, 0, 0, 0, -88);
+  P.root(-d.H * 0.47, d.W * 1.18 + 0.03 * d.H / 0.66 - (NO_FLEECE[r.key] || 0), 0, 0, 0, -88);
   P.rot('spine', 0, 0, -2); P.rot('chest', 0, 0, -2);
   // neck and head drawn back (dorsal): the throat bared toward the slaughterer, the face turned up-and-back
   P.rot('neck', 24 + 3 * k2, 0, 4); P.rot('neck2', 16, 0, 0); P.rot('head', 14 + 4 * k1, 0, 0);

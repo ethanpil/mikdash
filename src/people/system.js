@@ -1612,7 +1612,8 @@ export class PeopleSystem {
       else this.atlas.sample(clip, phase, _fa);
       fade = 0;
       // the contact shadow under it (not under birds), fading out with distance and with the figure
-      if (ct && arch.H > 0.3 && dist < cfg.f1) {
+      // (owner.aloft: a beast that is carried casts none: it would hang under it in the air)
+      if (ct && !owner.aloft && arch.H > 0.3 && dist < cfg.f1) {
         const fd = alpha * (1 - smooth(cfg.f0, cfg.f1, dist));
         const fp = cfg.k > 0 ? this._footprint(arch, _fa) : null;
         if (fp) ct.push(e16, fp, fd * cfg.k);

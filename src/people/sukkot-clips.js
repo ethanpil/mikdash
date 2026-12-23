@@ -31,6 +31,8 @@ export const BRANCH = { grip: 0.95, low: 0.77, ahead: 0.37, up: 0.48, carry: 0.2
 export const LADDER = { slope: 0.13, rung: 0.3, wide: 0.42, z: -0.3, sec: 2.1 };
 /** a climber's rise for one turn of the clip */
 export const CLIMB = LADDER.rung * 2;
+/** the moments of lay_wick: the wick lies, the strip is in his hand */
+export const WICK = { lay: 0.3, take: 0.66 };
 
 /** four burning torches in one fist, fanned: torch k's place in it, sideways (m), and its tilt (degrees) */
 export const FAN = (k) => ({ x: (k - 1.5) * 0.017, z: k % 2 ? 0.012 : -0.012, tilt: -(k - 1.5) * 9 });
@@ -255,7 +257,7 @@ export function sukkotClips({ stance, armHang, fist, openHand, walkBody, breathe
     },
     light_high: {
       frames: 40, loop: true, rate: 0.3, grip: 'fist', hand: 'r',
-      fn(P, r, ph) { const w = sin(ph * TAU), k = K(r); climbing(P, r, 0, { still: true }); fist(P, r, 'r', V((0.13 + 0.02 * w) * k, r.dims.H * 0.88, -0.44 * k), V(0.05, -0.28 + 0.06 * w, -1), V(-1, 0.1, 0), { elbow: [0.8, -0.9, 0.3] }); },
+      fn(P, r, ph) { const w = sin(ph * TAU), k = K(r); climbing(P, r, 0, { still: true }); fist(P, r, 'r', V(0.12 * k, (1.1 + 0.008 * w) * k, -0.27 * k), V(-0.03 + 0.05 * w, -0.34, -1), V(-1, 0.1, 0), { elbow: [0.8, -0.9, 0.3] }); },   // (its head goes in between two rungs, over the rim, to the oil)
     },
     twist_wick: { // sitting back on his heels, the strip rolled between his palms
       frames: 48, loop: true, rate: 0.35, grip: 'fist', hand: 'l',
@@ -266,6 +268,17 @@ export function sukkotClips({ stance, armHang, fist, openHand, walkBody, breathe
         fist(P, r, 'l', V(-0.075 * k, y, z), V(-1, 0.1, 0), V(0, -0.3, -1), { curl: 66, icurl: 60, thumb: 44, elbow: [0.6, -1, 0.35] });
         openHand(P, 'r', V(0.1 * k, y + 0.012, z + (0.065 + 0.03 * w) * k), V(-0.5, 0.75, 0.2), V(-0.45, -0.1, -1), { curl: 30 + 9 * w, icurl: 34 + 12 * w, thumb: 30 + 6 * w, elbow: [0.6, -1, 0.35] });
         breathe(P, ph);
+      },
+    },
+    lay_wick: { // sitting: the finished wick laid at his left (at WICK.lay), the next strip taken from the heap before him (at WICK.take)
+      frames: 48, loop: false, rate: 1 / 5, grip: 'fist', hand: 'l',
+      fn(P, r, ph) {
+        const k = K(r); keySitFloor(P, r);
+        const a = smooth(0, WICK.lay, ph) * (1 - smooth(WICK.lay + 0.06, WICK.take - 0.08, ph)), b = smooth(WICK.lay + 0.06, WICK.take, ph) * (1 - smooth(WICK.take + 0.05, 1, ph));
+        P.add('spine', -5 - 12 * a - 24 * b, 0, 0); P.add('chest', -4 * a - 14 * b, 8 * a, 0); P.add('head', -14 + 6 * b, 26 * a, 0);
+        const p = V(-0.075 * k, 0.44 * k, -0.3 * k).lerp(V(-0.34 * k, 0.05 * k, -0.34 * k), a).lerp(V(-0.03 * k, 0.12 * k, -0.68 * k), b), open = smooth(WICK.lay, WICK.lay + 0.06, ph) * (1 - smooth(WICK.take - 0.06, WICK.take, ph));
+        fist(P, r, 'l', p, V(-1, 0.1 * (1 - a), 0.35 * a), V(0, -0.3 - a - b, -1 + 0.8 * a), { curl: 66 - 40 * open, icurl: 60 - 36 * open, thumb: 44 - 24 * open, elbow: [0.6, -1, 0.35] });
+        openHand(P, 'r', V(0.12 * k, 0.4 * k, (-0.24 - 0.02 * b) * k), V(-0.5, 0.75, 0.2), V(-0.45, -0.6, -1), { curl: 30, icurl: 34, thumb: 30, elbow: [0.6, -1, 0.35] });
       },
     },
   };

@@ -112,6 +112,7 @@ export function sukkotProps({ S, vessel, rod, rodY, curve, sg, eul, ID, PROPS })
     etrog_eaten: { build: (B, lod) => etrog(B, lod, true), grips: { fist: { grip: [0, -0.004, 0.006], rot: ID() }, free: { rot: eul(0, 0, 80), pos: [0, 0.033, 0] } } },
     willow_tall: willow(1), willow_tall_b: willow(2),
     torch_unlit: { big: true, build: PROPS.torch.build, grips: { free: { rot: eul(90, 0, 0), pos: [0, 0.03, 0] } } },   // until it is lit
+    torch_upright: { big: true, build: PROPS.torch.build, grips: { free: { rot: ID(), pos: [0, 0.3, 0] } } },   // … standing in its pot
     torch_thrown: { ...PROPS.torch, flame: { ...PROPS.torch.flame, size: 0.62, intensity: 1.35 } },   // fanned by its own flight
     torches_4: { // four in one fist
       big: true, tip: [0, 0.49, 0], flame: { size: 0.42, intensity: 1.2, kind: 'torch' }, cache: true,
@@ -137,6 +138,13 @@ export function sukkotProps({ S, vessel, rod, rodY, curve, sg, eul, ID, PROPS })
       S(B, 'linen', { color: '#d9d0bb', pat: PAT.CORD }); rod(B, V(0, -0.16, 0), V(0, 0.05, 0), 0.0065, 7);
       const p = V(0, 0.05, 0); S(B, 'linen', { color: '#cfc5ad' }); curve(B, [p, p.clone().add(V(0.02, 0.05, 0.01)), p.clone().add(V(0.09, 0.07, 0.02))], [[0.007, 0.004], [0.013, 0.003], [0.017, 0.0025]], 6);
     }, grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.007, 0] } } },
+    // finished wicks, one to six of them, in a row beside the man who rolls them
+    ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`wicks_${n}`, { build(B, lod) {
+      for (let i = 0; i < n; i++) {
+        const x = (i % 3) * 0.024 - 0.024 + (i > 2 ? 0.012 : 0), y = i > 2 ? 0.024 : 0.009, q = 0.012 * Math.sin(i * 2.3);
+        S(B, 'linen', { color: ['#d9d0bb', '#cfc5ad', '#ded5c0'][i % 3], pat: PAT.CORD }); rod(B, V(x + q, y, -0.13), V(x - q, y, 0.13), 0.009, lod ? 4 : 7);
+      }
+    }, grips: { free: FREE } }])),
     worn_linen: { big: true, build(B, lod) { // the worn trousers and belts, waiting to be torn (Sukkah 5:3)
       for (let i = 0; i < 6; i++) { S(B, 'linen', { color: ['#d9d0bb', '#e2dac6', '#cbbfa4', '#d3c8ae', '#b7a07a', '#ded5c0'][i] }); B.ellipsoid(V(0.11 * Math.cos(i * 2.4) * (i ? 1 : 0), 0.035 + 0.018 * (i % 3), 0.1 * Math.sin(i * 2.4) * (i ? 1 : 0)), [0.13 - 0.008 * i, 0.035, 0.1], { nu: sg(lod, 18, 9), nv: sg(lod, 8, 5), bone: 0, deform: (l) => { const a = Math.atan2(l.z, l.x); const w = 1 + 0.12 * Math.sin(3 * a + i) + 0.07 * Math.sin(7 * a - i); l.x *= w; l.z *= w; l.y *= 1 + 0.35 * Math.sin(5 * a + 2 * i); return l; } }); }
       for (let i = 0; i < 4; i++) { const a = i * 1.7 + 0.3; S(B, 'linen', { color: i % 2 ? '#8f4038' : '#e0d8c4', pat: PAT.CORD }); curve(B, [V(0.05 * Math.cos(a), 0.09, 0.05 * Math.sin(a)), V(0.15 * Math.cos(a), 0.075, 0.13 * Math.sin(a)), V(0.21 * Math.cos(a + 0.2), 0.012, 0.19 * Math.sin(a + 0.2)), V(0.3 * Math.cos(a + 0.5), 0.008, 0.25 * Math.sin(a + 0.5))], [[0.016, 0.003], [0.016, 0.003], [0.016, 0.003], [0.015, 0.003]], 6); }

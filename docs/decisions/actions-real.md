@@ -78,6 +78,11 @@ bar. `play_kinnor`, `play_nevel` (and the seated ones).
   head of the file says what each means). Look at the number of samples too: a choreography that fails to load is silent
   otherwise. `node-sim.mjs` runs the simulation without a browser and must send `firstFrame`: seven choreographies plan
   only after it.
+- `node src/people/dev/touch-check.mjs --date <d> [--only scene] [--clip regex] [--ok] [--json file]`: does the hand, the tool, the
+  vessel MEET what it works on? The day runs on the built world (`world-node.mjs`: the app's own builders in Node, about 2 s, moving
+  parts included), and each act is measured at its moment of contact against the building, the props, the beasts and the other
+  men: gap, deep, bare, apart; things that float, sink or hang; men off the floor; acts of over 20 s in which nothing changes. A
+  new clip that works on something needs a line in its `WORK` table. What it cannot judge it lists as such. About 2 minutes.
 - `node src/people/dev/feet-check.mjs [--raw]`: the drift of the bearing foot, frame by frame, with and without footwork.
 - `node src/people/dev/props-build.mjs`: every prop at every level and grip is built (a builder that throws stops all the
   figures at the moment the prop is first shown).
@@ -152,6 +157,20 @@ ten, 3 m for the farthest: those in the pile's middle are tossed, not laid.
 
 Check: `actions-check.mjs` has the kind `itself` (a log, board or shovelful with no man letting it go at its minute and
 place, or the other way round); it must be 0.
+
+## 4b. The festivals and the Mount, looked at again
+
+- A clip is baked for a rig only if the rig is listed: the men's rigs carry the service clips, women and children only
+  `SERVICE_ANY`, and `SERVICE_ALSO[rig]` besides. A pose a rig lacks falls back to `stand` without a word, and the checks in
+  node do not see it (they read the clip's function, not the rig's own set): women put coins into the chests with their arms
+  at their sides. After giving a woman or a child a new act, look at it in the browser.
+- What hangs below the hand (a cage, a pot, a carcass) is set down with `reach_down_6`, `_10`, `_20`: the hand stops that many
+  centimetres higher. `PROPS[k].poses.reach_down` names it, so scripts still say `reach_down`.
+- `PROPS[k].poses2` names the clip for a prop that goes with another in the left hand (matzah and bowl).
+- `actor.aloft = true` puts out the shadow under a figure that is carried or stands on a ladder.
+- What passes from one man to another is seen on its way: the lamb's fats (`eimurim_held`), the wicks, the meat in the cauldron.
+- A man who waits (`walkAt`'s `wait`) has nothing in his hands unless the wait says so.
+- Before `reach_down` or a kneeling act he turns, in a step of its own; a turn inside the bend swings the hand past the thing.
 
 ## 5. What remains
 
