@@ -22,7 +22,7 @@ export const handPose = (pose, phase, tz) => (pose === 'bow' && PART(phase) ? (t
  */
 /** gestures of the hands: played at a man's own pace */
 export const isGesture = (pose) => GESTURE.has(pose);
-const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_high', 'pour_pan', 'strike', 'lift_lamb', 'lay_heavy', 'toss_heavy', 'daub_horn', 'daub_horn_low', 'let_fall_2', 'change_hands', 'give', 'give_on_palm', 'give_on_palm_l', 'give_limb', 'give_limbs', 'give_out', ...['down', 'table'].flatMap((w) => ['', '_pan', '_kaf', '_limb', '_limbs', '_tool', '_tool_by'].map((s) => `reach_${w}${s}`))]);
+const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_high', 'pour_pan', 'strike', 'lift_lamb', 'lay_heavy', 'toss_heavy', 'daub_horn', 'daub_horn_low', 'let_fall_2', 'change_hands', 'give', 'give_on_palm', 'give_on_palm_l', 'give_limb', 'give_limbs', 'give_out', 'reach_hook_limb', 'reach_hook_limbs', ...['down', 'table'].flatMap((w) => ['', '_pan', '_kaf', '_limb', '_limbs', '_tool', '_tool_by'].map((s) => `reach_${w}${s}`))]);
 export function gesturePhase(pose, a, b, elMin, dMin) {
   const even = a + (b - a) * (dMin > 1e-9 ? clamp(elMin / dMin) : 1);
   if (!GESTURE.has(pose)) return even;

@@ -68,7 +68,7 @@ export function vesselTable(P) {
   const cx = (tb.min[0] + tb.max[0]) / 2, cy = (tb.min[1] + tb.max[1]) / 2, z = tb.max[2];
   return {
     stand: [cx, tb.max[1] + 0.9, 16],
-    cup_gold: [cx - 0.85, cy, z], mizrak_silver: [cx - 0.25, cy + 0.1, z], knife: [cx + 0.35, cy - 0.15, z + 0.02], knife_flay: [cx + 0.85, cy + 0.15, z + 0.02],
+    cup_gold: [cx - 0.92, cy, z], mizrak_silver: [cx - 0.21, cy, z], knife: [cx + 0.35, cy - 0.15, z + 0.02], knife_flay: [cx + 0.85, cy + 0.15, z + 0.02],
     bowl: [cx + 0.35, cy + 0.45, z],
   };
 }
@@ -142,14 +142,21 @@ export function chalifotTrip(s, P, before, after) {
   s.walk([w[0], w[1]], { speed: SPEED.walk, props: before });
   s.walk([w[2]], { speed: 0.8, props: before, zExact: false });
   s.walk(w.slice(3), { speed: SPEED.walk, props: before });
-  s.act(0.1, { pose: 'bow', phase: [0, 0.22], heading: 0, props: before });
-  s.act(0.25, { pose: 'bow', phase: 0.22, heading: 0, props: before });
-  s.act(0.1, { pose: 'bow', phase: [0.78, 1], heading: 0, props: after });
+  // the knives lie in the niche of his mishmar before him ⚙: a hand to each
+  s.act(0.08, { pose: 'stand', heading: 0, props: before });
+  s.once('reach_table', { phase: [0, 0.55], heading: 0, props: before });
+  const at = s.now();
+  s.once('reach_table', { phase: [0.55, 1], heading: 0, props: after });
   s.walk([w[4], w[3]], { speed: SPEED.walk, props: after });
   s.walk([w[1]], { speed: 0.85, props: after, zExact: false });
   s.walk([w[0]], { speed: SPEED.walk, props: after });
   void ch;
-  return s;
+  return at;
+}
+/** the two knives in their niche, from when they are put back until they are taken out (minutes [out, in] of each tamid) */
+export function nicheKnives(P, away) {
+  const [X, Y, Z] = P.chalifot.niche;
+  return ['knife', 'knife_flay'].map((name, j) => ({ name, show: null, unless: (m) => away.some((w) => since(m, w[0]) < since(w[1], w[0])), keys: [{ t: 0, X: X + (j ? -0.33 : 0.33), Y, Z, h: 270 }] }));
 }
 
 /**
@@ -202,8 +209,9 @@ export function buildTamid(ctx, P, cfg) {
     if (k === 0) {
       s.walk([M.lambDoor, [lambIn[0] + 0.9, lambIn[1] + 0.6, Z]], { speed: SPEED.slow });
       // choosing an inspected lamb from the chamber's (Arachin 2:5) ⚙
+      s.act(0.7, { pose: 'stand', face: lambIn });
       s.act(0.12, { pose: 'bow', phase: [0, 0.4], face: lambIn });
-      s.act(0.9, { pose: 'bow', phase: 0.45, face: lambIn });
+      s.act(0.2, { pose: 'bow', phase: 0.45, face: lambIn });
       s.act(0.12, { pose: 'bow', phase: [0.7, 1], face: lambIn });
       t.leadOut = s.now() + 0.15;
       s.act(0.25, { pose: 'lead', face: M.lambDoor });
@@ -242,7 +250,7 @@ export function buildTamid(ctx, P, cfg) {
   S.walk([gz.door, ...P.way.gazitToNW], { speed: SPEED.walk });
   // the knives from Beit HaChalifot, "where they store the knives" (Middot 4:7)
   const KK = ['knife', 'knife_flay'];
-  chalifotTrip(S, P, null, KK);
+  t.knives = [chalifotTrip(S, P, null, KK)];
   // the flaying knife laid ready on the marble table where the vessels are set out ⚙
   S.walk([[205, 345.5, Z], [gapX, 371, Z], [gapX, 376.2, Z], [VT.stand[0] + 0.5, VT.stand[1] + 0.3, Z]], { speed: SPEED.walk, props: KK });
   S.act(0.08, { pose: 'bow', phase: [0, 0.35], face: VT.knife_flay, props: KK });
@@ -353,9 +361,10 @@ export function buildTamid(ctx, P, cfg) {
   const ROWH = 75;
   /** he comes to the hook and takes the part off it at the very minute it is cut: both hands under it */
   const takePart = (s, i, tm, had, has) => {
+    const REACH = tm >= cut.lflank ? `reach_hook_limb${has[1] ? 's' : ''}` : 'reach_table';       // what is left hangs higher
     s.walkBy(tm - 0.55 * clipMin('reach_table'), [[hook[0] - 2.6, hook[1] - 1.1, Z], takeStand(hook, Z, had && has[1] && had[0] === has[0] ? -1 : 0)], { pose: walkPose(had), props: had });
-    s.once('reach_table', { phase: [0, 0.55], heading: TAKE.h, props: had });
-    s.once('reach_table', { phase: [0.55, 1], heading: TAKE.h, props: has });
+    s.once(REACH, { phase: [0, 0.55], heading: TAKE.h, props: had });
+    s.once(REACH, { phase: [0.55, 1], heading: TAKE.h, props: has });
     s.walk([[hook[0] - 2.6, hook[1] - 1.1, Z], rowAt(i)], { speed: SPEED.slow, pose: walkPose(has), props: has });
   };
   // round the bound lamb (Tamid 4:1 "those who won the limbs hold it"): two kneel holding it (carcass.js) — the others stand by, 2½–3 amot back; its head (south), its face
@@ -553,7 +562,7 @@ export function buildTamid(ctx, P, cfg) {
   const tKnifePick = S.now();
   S.act(0.08, { pose: 'bow', phase: [0.7, 1], face: VT.knife, props: KK });
   S.walk(tableToApron, { speed: SPEED.walk, props: KK });
-  chalifotTrip(S, P, KK, null);
+  t.knives[1] = chalifotTrip(S, P, KK, null);
   // the knives' places on the marble table between their uses
   const atTable = (name, a, b) => { if (Number.isFinite(a) && Number.isFinite(b) && b > a) items.push({ name, show: [a, b], keys: [{ t: a, X: VT[name][0], Y: VT[name][1], Z: VT[name][2], h: 90 }] }); };
   atTable('knife_flay', tLayKF, tTakeKF);
@@ -815,15 +824,28 @@ export function stackPoint(j) {
  *  bearer, per trip, two in his hands; to the silver table west of the ramp (Shekalim 6:4) or the marble table ⚙ */
 export const VESSEL_LOADS = [
   [{ to: 'silver', props: ['mizrak_gold', 'mizrak_gold'], q: [0, 1] }, { to: 'silver', props: ['mizrak_silver', 'mizrak_silver'], q: [2, 3] }],
-  [{ to: 'silver', props: ['bowl', 'bowl'], q: [4, 5] }, { to: 'marble', props: ['bowl', null], q: ['bowl'] }],
+  [{ to: 'silver', props: ['bowl', null], q: [4] }, { to: 'marble', props: ['bowl', null], q: ['bowl'] }],
   [{ to: 'marble', props: ['cup_gold', 'mizrak_silver'], q: ['cup_gold', 'mizrak_silver'] }],
 ];
 /** … and taken back after the afternoon service, a pair a trip ⚙: per table, the slots of each trip */
-export const RETURN_TRIPS = { marble: [['cup_gold', 'mizrak_silver'], ['bowl']], silver: [[0, 1], [2, 3], [4, 5]] };
-/** a slot on the silver table (two rows of three) */
+export const RETURN_TRIPS = { marble: [['cup_gold', 'mizrak_silver'], ['bowl']], silver: [[0, 1], [2, 3], [4]] };
+/** the place of a load (a trip's first slot) along the shelf of Lishkat HaKelim, and where he stands to it ⚙ */
+export const SHELF = { 0: 0, 2: 1, 4: 2, bowl: 3, cup_gold: 4 };
+export function shelfAt(P, slot) {
+  const S = P.kelim.shelf, y = S.Y + S.dY * SHELF[slot];
+  return { stand: [S.X - 1.17, y, P.kelim.ZY], at: (side) => [S.X, y - (side * 0.17) / 0.48, S.Z] };
+}
+/** … and to the marble table's: the cup and the basin together, or the bowl, facing south */
+export const marbleStand = (VT, q, Z) => (q === 'cup_gold' ? [(VT.cup_gold[0] + VT.mizrak_silver[0]) / 2, VT.cup_gold[1] + 1.17, Z] : standFor('bowl', VT.bowl, 180, Z, true));
+/** a slot on the silver table: a pair lies as his two hands leave it, the gold behind the silver, the bowl beside them */
 export function silverSlot(P, q) {
   const ts = P.tables.silver;
-  return [ts.min[0] + (q % 2 ? 0.72 : 0.28), ts.min[1] + 0.35 + 0.65 * Math.floor(q / 2), ts.max[2]];
+  return q === 4 ? [ts.max[0] - 0.62, ts.min[1] + 0.3, ts.max[2]] : [ts.max[0] - (q < 2 ? 0.7 : 0.22), ts.max[1] - (q % 2 ? 0.98 : 0.27), ts.max[2]];
+}
+/** where he stands to that pair (or the bowl), facing west */
+export function silverStand(P, q) {
+  const a = silverSlot(P, q), b = q === 4 ? a : silverSlot(P, q + 1);
+  return [a[0] + 1.17, (a[1] + b[1]) / 2, P.Z];
 }
 
 /**
@@ -841,38 +863,39 @@ export function buildReturn(P, up1, extend) {
   const t0 = up1 + 1.5;
   // continue the given scripts (out of sight in the Gazit until then) or start new ones
   const start = (i, tt) => (extend?.[i] ? extend[i].hide(tt, gz.inside, 90) : Script.from(tt, gz.inside, 90, `return${i}`).exact());
-  const trips = (s, list, toTable, fromTable, stand, heading, propsOf) => {
+  const shelved = {};
+  const trips = (s, list, toTable, fromTable, standOf, heading, propsOf) => {
     const picks = [];
     list.forEach((load, j) => {
-      s.walk(j === 0 ? toTable.first : toTable.again, { speed: SPEED.walk });
-      s.act(0.1, { pose: 'bow', phase: [0, 0.4], heading });
+      s.walk([...(j === 0 ? toTable.first : toTable.again), standOf(load[0])], { speed: SPEED.walk });
+      s.once('reach_table', { phase: [0, 0.55], heading });
       picks.push(s.now());
       const pr = propsOf(load);
-      s.act(0.1, { pose: 'bow', phase: [0.7, 1], heading, props: pr });
+      s.once('reach_table', { phase: [0.55, 1], heading, props: pr });
       s.walk(fromTable, { speed: SPEED.walk, props: pr });
-      s.walk(up, { speed: 0.9, props: pr, zExact: false });
-      // set back on the shelves inside ⚙
-      s.act(0.12, { pose: 'bow', phase: [0, 0.4], heading: 0, props: pr });
-      s.act(0.12, { pose: 'bow', phase: [0.7, 1], heading: 0 });
-      if (j < list.length - 1) s.walk(down, { speed: 0.9, zExact: false });
+      s.walk([...up, shelfAt(P, load[0]).stand], { speed: 0.9, props: pr, zExact: false });
+      // set back on the shelf inside ⚙
+      s.once('reach_table', { phase: [0, 0.55], heading: 90, props: pr });
+      shelved[load[0]] = s.now();
+      s.once('reach_table', { phase: [0.55, 1], heading: 90 });
+      if (j < list.length - 1) s.walk([K.in, ...down], { speed: 0.9, zExact: false });
     });
-    void stand;
     return picks;
   };
   // the marble table's vessels
   const a = start(0, t0);
-  const mStand = [VT.stand[0], VT.stand[1] + 0.3, Z];
+  const mStand = [VT.stand[0], VT.stand[1] + 1.1, Z], marble = (q) => marbleStand(VT, q, Z);
   const pickM = trips(a, RETURN_TRIPS.marble,
     { first: [...north, [VT.stand[0] - 6, 386.4, Z], [VT.stand[0] - 6, 382.2, Z], [VT.stand[0] - 6, 376.4, Z], mStand], again: [[234.5, 378.8, Z], [VT.stand[0] + 3, 376.6, Z], mStand] },
-    [[VT.stand[0] + 3, 376.6, Z], [234.5, 378.8, Z], [241.4, 380.2, Z]], mStand, 180, (load) => [load[0] || null, load[1] || null]);
+    [[VT.stand[0] + 3, 376.6, Z], [234.5, 378.8, Z], [241.4, 380.2, Z]], marble, 180, (load) => [load[0] || null, load[1] || null]);
   // the silver table's, round the south of the ramp and up the east of the court
   const b = start(1, t0 + 0.1);
   const sStand = tb.silverStand;
   const sBack = [[sStand[0] + 0.5, tb.silver.min[1] - 1.6, Z], [208.0, 273.4, Z], [231.2, 273.2, Z], ...[...P.way.eastBend].reverse(), [P.way.eastLine, 372, Z], [241.4, 380.2, Z]];
   const pickS = trips(b, RETURN_TRIPS.silver,
-    { first: [gz.door, ...P.way.gazitToNW, [P.apronX, 321, Z], ...P.way.westDown.slice(0, -1), [sStand[0], tb.silver.min[1] - 1.6, Z], sStand], again: [...[...sBack].reverse().slice(1), sStand] },
-    sBack, sStand, 270, (load) => (load[0] === 0 ? ['mizrak_gold', 'mizrak_gold'] : load[0] === 2 ? ['mizrak_silver', 'mizrak_silver'] : ['bowl', 'bowl']));
-  return { scripts: [a, b], pick: { marble: pickM, silver: pickS }, pickM: pickM[0], pickS: pickS[0] };
+    { first: [gz.door, ...P.way.gazitToNW, [P.apronX, 321, Z], ...P.way.westDown.slice(0, -1), [sStand[0] + 0.5, tb.silver.min[1] - 1.6, Z]], again: [...sBack].reverse().slice(1) },
+    sBack, (q) => silverStand(P, q), 270, (load) => (load[0] === 0 ? ['mizrak_gold', 'mizrak_gold'] : load[0] === 2 ? ['mizrak_silver', 'mizrak_silver'] : ['bowl', null]));
+  return { shelved, scripts: [a, b], pick: { marble: pickM, silver: pickS }, pickM: pickM[0], pickS: pickS[0] };
 }
 
 /**

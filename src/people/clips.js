@@ -1610,8 +1610,9 @@ for (const by of [false, true]) for (const [name, y, dy, pp, ln, ch, pz, z] of [
     },
   };
 }
-// '_limbs': one on each palm, the hands worked under them; '_limb': one on both (the carrier's grips, Tamid 4:3)
-for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.055, -0.55, -38, -34, -22, 0.2, -0.36], ['reach_table', 0.82, -0.04, -12, -16, -8, 0.05, -0.5]]) {
+// '_limbs': one on each palm, the hands worked under them; '_limb': one on both (the carrier's grips, Tamid 4:3);
+// reach_hook: to what hangs before his breast on the hook
+for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.075, -0.55, -38, -34, -22, 0.2, -0.36], ['reach_table', 0.82, -0.04, -12, -16, -8, 0.05, -0.5], ['reach_hook', 1.05, 0, -3, -7, -4, 0, -0.5]]) {
   for (const one of [false, true]) SERVICE_CLIPS[name + (one ? '_limb' : '_limbs')] = {
     frames: 32, loop: false, rate: 1 / 4, grip: one ? 'palm' : 'pair', ...(one ? { hand: 'r' } : { pairGrip: 'palm' }),
     fn(P, r, ph) {
