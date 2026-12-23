@@ -144,13 +144,14 @@ function splash(B, wall, lod) {
 // inside: the inner profile [radius, height] bottom → rim in the prop's own frame (m); at: the axis' offset; sx, sz: a
 // rectangular pan's half widths over its profile (its front wall is lower: spill). props.js adds the pans and the measure,
 // whose sizes follow the amah.
+export const FLASK_NECK = 0.159;   // the golden flask (3 log): where the fist holds its neck, m over its base (props.js, sukkot-clips.js)
 export const INSIDE = {
   mizrak_gold: { inside: [[0.004, 0.005], [0.028, 0.016], [0.064, 0.044], [0.094, 0.085], [0.107, 0.112], [0.112, 0.119]] },
   bowl: { inside: [[0.05, 0.004], [0.086, 0.031], [0.096, 0.06], [0.099, 0.064]] },
   cup_gold: { inside: [[0.02, 0.041], [0.045, 0.07], [0.05, 0.1], [0.051, 0.103]] },
   wine_jug: { inside: [[0.046, 0.004], [0.071, 0.05], [0.066, 0.12], [0.036, 0.17], [0.03, 0.2], [0.037, 0.214]] },
   kuz: { inside: [[0.046, 0.004], [0.066, 0.04], [0.068, 0.1], [0.046, 0.16], [0.021, 0.19], [0.028, 0.231]] },
-  teni: { inside: [[0.066, 0.004], [0.096, 0.03], [0.112, 0.1], [0.121, 0.134]] },
+  teni: { inside: [[0.061, 0.004], [0.0886, 0.0278], [0.1034, 0.0926], [0.1081, 0.1204], [0.1127, 0.125]] },
   oil_flask: { inside: [[0.03, 0.004], [0.04, 0.03], [0.036, 0.07], [0.012, 0.1], [0.012, 0.126]] },
   bazach_open: { inside: [[0.034, 0.005], [0.052, 0.02], [0.058, 0.03]] },
   handful: { inside: [[0.03, 0], [0.047, 0.012]] },   // both palms cupped (clips.js cupArms)
