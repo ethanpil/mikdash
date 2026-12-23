@@ -212,7 +212,7 @@ export const morningPour = (a, b) => a + Math.min(POUR_IN_LIBATION, 0.65 * (b - 
 function concertKohanim(ctx, P, W, D, c) {
   const A = P.altar, R = P.ramp, AZ = P.AZ, d = P.duchan, ax = P.heichal.axisY;
   const T = c.T, cym0 = T.cym[0], tEnd = T.end;
-  const pourAt = A.pourStand;
+  const pourAt = A.pourStand, seganAt = c.kg ? [A.seganAt[0] + 1, A.seganAt[1], A.ZT] : A.seganAt;      // (the man with the wine is between them)
   // after the pour the pourer and the segan go down; the trumpeters stay by Ben Arza for the later sets ⚙
   const pourDone = cym0 + 0.75;
   // "he bent to pour" (Tamid 7:3 שחה לנסך): people's pour_low — down over the cups, the jug tipped over its lip as the
@@ -299,12 +299,12 @@ function concertKohanim(ctx, P, W, D, c) {
     let S;
     if (sg.handover) {
       S = Script.from(sg.handover.t, sg.handover.at, sg.handover.h, 'segan-lib', ['sudar', 'sudar']);
-      S.walk([A.seganAt], { speed: 0.5 });
+      S.walk([seganAt], { speed: 0.5 });
     } else {
       S = Script.from(sg.t0, P.doors.gazit, 90, 'segan-lib', ['sudar', 'sudar']);
       S.walk([...P.way.gazitToApron, P.way.apronS, P.way.sw, [200.4, 302.0, AZ], [203.4, 296.0, AZ], [203.4, 279.5, AZ], [207.5, 275.6, AZ], [R.west + 1.0, R.foot - 1.5, AZ]], { speed: 1.15 });
       S.until(c.pickJug + 0.08, { pose: 'stand', heading: 0, sway: 6, seed: SEED + 240 });
-      S.walk([[R.west + 1.0, R.foot + 0.6, AZ], [R.west + 1.0, R.head - 0.8, A.ZT], [R.west + 1.0, R.head + 0.8, A.ZT], [A.wk.W + 2.6, A.wk.S + 0.9, A.ZT], A.seganAt], { speed: 0.88, props: ['sudar', 'sudar'] });
+      S.walk([[R.west + 1.0, R.foot + 0.6, AZ], [R.west + 1.0, R.head - 0.8, A.ZT], [R.west + 1.0, R.head + 0.8, A.ZT], [A.wk.W + 2.6, A.wk.S + 0.9, A.ZT], seganAt], { speed: 0.88, props: ['sudar', 'sudar'] });
     }
     S.until(cym0 - sec(3.2), { pose: 'stand', heading: 70, sway: 3, seed: SEED + 241, props: ['sudar', 'sudar'] });
     // "the segan waved the sudarin" (Tamid 7:3): one swung high from over his right shoulder, out to the side and back,
@@ -319,8 +319,10 @@ function concertKohanim(ctx, P, W, D, c) {
   // ---- Shabbat: the Kohen Gadol pours the tamid's wine (Tamid 7:3 "they gave him wine to pour")
   if (c.kg) {
     const S = Script.from(c.kg.t, A.pourAt, 225, 'kg-lib');
-    S.until(T.L0 - 0.25, { pose: 'stand', heading: 225, sway: 3, seed: SEED + 250 });
-    S.act(0.05, { pose: 'stand', heading: 200, props: ['wine_jug:wine/0.9', null] });
+    S.until(T.L0 - 0.33, { pose: 'stand', heading: 225, sway: 3, seed: SEED + 250 });
+    S.until(T.L0 - 0.3, { pose: 'stand', face: A.wineAt });
+    S.act(0.6 / 15, { pose: 'give', phase: [0, 0.6], face: A.wineAt });
+    S.act(0.4 / 15, { pose: 'give', phase: [0.6, 1], face: A.wineAt, props: ['wine_jug:wine/0.9', null] });
     S.walk([pourAt], { speed: 0.5 });
     S.until(cym0 - sec(4), { pose: 'stand', heading: 180, sway: 2, seed: SEED + 251 });
     bendAndPour(S);

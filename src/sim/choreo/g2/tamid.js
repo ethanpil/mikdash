@@ -18,7 +18,7 @@
 // Every Script here stands at its authored Z (Script.exact): the pavement, the ramp's slope and the altar top are
 // exact; legs over stairs (the Ulam's steps, the duchan) query the floor.
 import { Script, jit, SPEED, wrap, since, walkMin, seedFrom, landMin, ahead, clipMin } from './lib.js';
-import { restOf, standFor } from '../../lib/hands.js';
+import { restOf, standFor, dishLeft } from '../../lib/hands.js';
 import { emptied, LET_GO } from '../../lib/throw.js';
 import { GIVE } from '../../../people/clips.js';
 import { altarCorner, southernYesod, markItems, thrown } from './blood.js';
@@ -883,9 +883,11 @@ export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
   const at = (x, y) => [x, y, R.kevZ(y)];
   const N = o.n || 6, GAP = o.gap || 0.95, RE = o.mid ? R.mid : R.east;   // Yom Kippur: all eight parts, and the middle of the ramp (Yoma 4:5)
   const kgAt = at(RE - 0.3, head);                         // near the head of the ramp, its east half ⚙
-  const sgAt = at(RE + 1.1, head - 0.7);                   // the segan at his right
+  const sgAt = at(RE + 1.1, head - 1.9);                   // the segan at his right
   const firstAt = at(RE - 2.6, head);                      // the first bearer at his left, on his level, GIVE.apart from him ⚙
   const nextAt = at(RE - 4.75, head - 0.5);                // each next one behind the first
+  const dishAt = at(RE - 0.3 + GIVE.apart / AMAH, head), away = [at(R.west, nextAt[1] - 1.5), ...rampDown(P).slice(2)];
+  const dishOf = (c) => (c.left ? null : dishLeft(c.right));
   const toFire = 18;                                       // heading of the throw: the great pile is north-north-east ⚙
   // G3 (g3/morning.js) brings them from the Ulam's steps to the apron's north end, its scripts ending at limbs-up t0;
   // at t1 its libation takes them over at the SW corner (g3/song.js). Ours start just after t0 and end just before t1,
@@ -934,7 +936,9 @@ export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
       s.until(tH[k] - 0.42 - giveMin(0, GIVE.at), { pose: c.pose, face: firstAt, props });
       s.once('give', { phase: [0, GIVE.at], face: firstAt, props });
       s.once('give', { phase: [GIVE.at, 1], face: firstAt });
-      s.walk([at(R.west, nextAt[1] - 1.5), ...rampDown(P).slice(2)], { speed: 1.0 });
+      // … or, if his part lay in a dish, on the Kohen Gadol's other side, till he has it back empty ⚙
+      if (dishOf(c)) s.walk([at(RE - 2.6, head - 3.4), at(RE + 1.2, head - 3.8), at(RE + 2.6, head - 2), dishAt], { speed: 0.9 });
+      else s.walk(away, { speed: 1.0 });
     }
   }
   // the first: passing each part on to him
@@ -969,6 +973,17 @@ export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
     kg.act(0.07, { pose: k > 5 ? 'carry' : 'carry_limbs', heading: toFire, props });
     kg.once('toss', { heading: toFire, props });
     tossAt[k] = kg.thrown[kg.thrown.length - 1].t;
+    // the empty dish goes back to him who brought it
+    const dish = dishOf(c);
+    if (!dish) continue;
+    const s = scripts[k], t = Math.max(kg.now() + 0.03, s.now()), side = { zExact: true };
+    kg.until(t, { pose: 'carry', face: dishAt, props: [dish, null] });
+    s.until(t, { pose: 'stand', face: kgAt, ...side });
+    kg.once('give', { phase: [0, GIVE.at], face: dishAt, props: [dish, null] });
+    s.once('give', { phase: [0, GIVE.at], face: kgAt, ...side });
+    kg.once('give', { phase: [GIVE.at, 1], face: dishAt });
+    s.once('give', { phase: [GIVE.at, 1], face: kgAt, props: [dish, null], ...side });
+    s.walk([at(RE + 2.6, head - 2), at(RE + 1.2, head - 3.8), ...away], { speed: 1.0, props: [dish, null] });
   }
   sg.until(tH[N - 1] + 0.75, { pose: 'stand', face: kgAt, sway: 6, seed: 0x78 });
   if (o.down) {                                            // the wine waits (the afternoon of Yom Kippur): down again by the way he came

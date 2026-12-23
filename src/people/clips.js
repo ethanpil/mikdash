@@ -1625,7 +1625,9 @@ for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36
         const at = V(0.1 * k, (y + (sfx === '_kaf' ? -0.044 : sfx === '_cage' ? 0.1 : sfx === '_body' ? 0.19 : sfx === '_small' ? -0.085 : sfx === '_brand' ? -0.05 : sfx ? -0.045 : 0)) * k, (z + (by ? 0.06 : 0)) * k);
         if (sfx === '_brand') fist(P, r, 'r', from.lerp(at, e), V(0, 1, -0.04).lerp(V(0, -0.05, -1), smooth(0, 0.8, e)), V(-0.25, 0, -1).lerp(V(0, -1, 0.05), smooth(0, 0.8, e)), { elbow: [0.6, -0.6, 0.5] });
         else fist(P, r, 'r', from.lerp(at, e), by ? V(0, -sin(a), -cos(a)) : V(0, 1, -0.04), by ? V(0, -cos(a), sin(a)) : V(-0.25, 0, -1), { ...(by ? {} : HOLD_GRIP), elbow: [0.6, -0.6, 0.5] });
-        armHang(P, 'l', { flex: 6 + 34 * e, elbow: 16 + 26 * e });
+        // (bent to the floor: his left forearm drawn up, or a bowl or ladle he has in it goes into the floor)
+        const low = dy < -0.4 ? 1 : 0;
+        armHang(P, 'l', { flex: 6 + (34 - 10 * low) * e, elbow: 16 + (26 + 44 * low) * e });
       },
     };
   }

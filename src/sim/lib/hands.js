@@ -8,7 +8,7 @@ import { clamp } from './core.js';
 import { LET_GO, emptied } from './throw.js';
 
 const LIMB = /^(limb|entrails|eimurim|solet(_cakes)?$|chavitin$)/, LONG = /^(log|gizrin|branch|fork|magrefah|torch|shovel)/;
-const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|(flesh_)?fork|trumpet)$/.test(n || '') ? '_tool' : /^bird_cage/.test(n || '') ? '_cage' : (n || '') === 'lamb_carcass' ? '_body' : /^(knife|cup_gold|hide|kuz)/.test(n || '') ? '_small' : n === 'torch' ? '_brand' : '');
+const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|(flesh_)?fork|trumpet)$/.test(n || '') ? '_tool' : /^bird_cage/.test(n || '') ? '_cage' : (n || '') === 'lamb_carcass' ? '_body' : /^(knife|cup_gold|hide|kuz|salt$)/.test(n || '') ? '_small' : n === 'torch' ? '_brand' : '');
 const isReach = (st) => /^(reach_(down|table|low)|give)$/.test(st.pose || '');
 /** a part of a bow is no bow: it is a man bending to set down or take up (a whole one, [0, 1] or left to itself, is) */
 const PART = (ph) => typeof ph === 'number' || (Array.isArray(ph) && Math.abs(ph[1] - ph[0]) < 0.75);
@@ -182,6 +182,17 @@ export function dressSteps(views) {
         q.d -= PASS;
         if (q === v) out[i] = [...two, v]; else P.push(...two);
       }
+      continue;
+    }
+    // taken up or put down where he bends for it, and carried in his left hand alone: it is his right that reaches, and he
+    // passes it across standing (a jug or a bowl would leap from the floor into the other hand)
+    if (isReach(p) && isReach(v) && !p.r && !v.r && !p.l !== !v.l && p.pose === v.pose && !LIMB.test(what)) {
+      const up = !!v.l, u = up ? v : p, n = u.l, t = Math.min(PASS, 0.45 * u.d) / 2;
+      u.d -= 2 * t;
+      const f = up ? [0, 0.5, 0.5, 1] : [1, 0.5, 0.5, 0], two = up ? [[n, null], [null, n]] : [[null, n], [n, null]];
+      const pass = [0, 1].map((k) => ({ ...reach(u, 'change_hands', f[2 * k], f[2 * k + 1], t, ...two[k]), table: undefined }));
+      u.r = n; u.l = null;
+      if (up) out[i] = [v, ...pass]; else P.splice(P.length - 1, 0, ...pass);
       continue;
     }
     if (!what || [...came, ...went].every((n) => ABOUT_HIM.test(n)) || !(p.whole || !p.phase)) continue;

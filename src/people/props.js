@@ -1292,7 +1292,7 @@ function carcassHungBody(B, lod, o = {}) {
   const rings = [];
   for (let j = 0; j <= N; j++) {
     const t = (j / N) * (n > 6 ? 0.1 : n > 5 ? 0.34 : n > 4 ? 0.8 : 1); // 0 rump (top) → 1 neck (bottom)
-    const y = -0.16 * sl - t * L, off = smooth(0.4, 0.5, t), front = n > 2 ? 0.5 * off : 0, right = n > 3 ? 0.45 * off : 0;
+    const y = -0.16 * sl - t * L, off = smooth(0.4, 0.5, t), front = n > 2 ? 0.5 * off : 0, right = n > 3 && !o.flank ? 0.45 * off : 0;
     const chest = smooth(0.45, 0.75, t) * (1 - smooth(0.9, 1, t));
     const rz = 0.075 + 0.04 * chest + 0.015 * (1 - smooth(0.05, 0.3, t));
     const rx = 0.07 + 0.03 * chest + 0.02 * (1 - smooth(0.05, 0.3, t));
@@ -3058,6 +3058,8 @@ for (const kind of ['ram', 'goat', 'ewe', 'she_goat']) {
 export const CARCASS_CUTS = ['headless', 'bare', 'cut1', 'cut2', 'cut3', 'cut4', 'cut5', 'cut6', 'cut7'];
 for (const kind of ['lamb', 'ram', 'goat']) CARCASS_CUTS.forEach((c, i) => {
   PEOPLE4_PROPS[`carcass_${c}${kind === 'lamb' ? '' : `_${kind}`}`] = { flesh: true, big: true, build(B, lod) { if (!i) carcassFlaying(B, lod, kind, false); else carcassHungBody(B, lod, { kind, cut: i - 1 }); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } };
+  // (the neck taken before the right flank)
+  if (c === 'cut5') PEOPLE4_PROPS[`carcass_cut5f${kind === 'lamb' ? '' : `_${kind}`}`] = { flesh: true, big: true, build(B, lod) { carcassHungBody(B, lod, { kind, cut: 5, flank: true }); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } };
 });
 // the bikkurim basket held by its rims and waved (clips.js wave_basket — Bikkurim 3:6): the right fist on the right rim,
 // its orientation RIMS_HAND; the basket upright when the fist is (rot = (hand rotation · fist→hand)⁻¹)

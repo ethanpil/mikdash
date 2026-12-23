@@ -17,7 +17,7 @@ export const HUNG_H = 225;
 export function hungItems(kind, at, c) {
   const k = /goat/.test(kind) ? '_goat' : kind === 'ram' ? '_ram' : '', [hung, flaying] = FIRST[kind] || FIRST.lamb;
   const L = [[hung, c.hang], [flaying, c.hang + 0.4 * (c.head - c.hang)], [`carcass_headless${k}`, c.head], [`carcass_bare${k}`, c.hide], [`carcass_cut1${k}`, c.forelegs], [`carcass_cut2${k}`, c.rleg],
-    [`carcass_cut3${k}`, c.breast], [`carcass_cut4${k}`, c.rflank], [`carcass_cut5${k}`, c.neck], [`carcass_cut6${k}`, c.lflank], [`carcass_cut7${k}`, c.tail]].filter((x) => Number.isFinite(x[1]));
+    [`carcass_cut3${k}`, c.breast], ...(c.neck < c.rflank ? [[`carcass_cut5f${k}`, c.neck], [`carcass_cut5${k}`, c.rflank]] : [[`carcass_cut4${k}`, c.rflank], [`carcass_cut5${k}`, c.neck]]), [`carcass_cut6${k}`, c.lflank], [`carcass_cut7${k}`, c.tail]].filter((x) => Number.isFinite(x[1]));
   return L.map(([name, t], i) => ({ name, show: [t, L[i + 1]?.[1] ?? c.lleg], keys: [{ t, X: at[0], Y: at[1], Z: at[2], h: HUNG_H }] }));
 }
 

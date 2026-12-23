@@ -635,12 +635,8 @@ export function buildMusaf(ctx, sim, spec) {
       // the flayer until then; the carcass loses each part as it is taken
       const F = FLAY[a.kind];
       flayed(a.flayer0, a, F, tw(0) - 0.42);
-      const PS = PAIR + walkMin(takeStand(a.hook, Z), [takeStand(a.hook, Z, -1)], SPEED.slow);
-      const cuts = { hang: a.flay0, head: a.tHead, hide: a.flay0 + 0.72 * F, forelegs: tw(1), rleg: tw(0), breast: tw(3) - PS, rflank: tw(4) - PS, neck: tw(4) - PS + 0.004, lflank: tw(4), tail: tw(2) - PS, lleg: tw(2) };
-      for (const k of Object.keys(cuts)) if (k !== 'hang') cuts[k] += 0.003;      // (gone as the hand has it)
-      items.push(...hungItems(a.kind, a.hook, cuts));
       // the carriers: each takes his part in turn and goes to the row; then all go together
-      const takes = [];
+      const takes = [], first = [], second = [];
       flesh.forEach(([c, ci], i) => {
         let s = crewOf(a, ci);
         const tp = takeStand(a.hook, Z), props = [c.right, c.left], PZ = c.pose === 'carry' ? 'carry_walk' : 'carry_limbs_walk';
@@ -671,15 +667,20 @@ export function buildMusaf(ctx, sim, spec) {
         if (two) {
           // the one part with the right hand, then the other with the left
           s.once(REACH.slice(0, -1), { phase: [0, 0.55], heading: TAKE.h });
+          first[i] = s.now();
           s.once(REACH.slice(0, -1), { phase: [0.55, 1], heading: TAKE.h, props: [c.right, null] });
           s.walk([tp2], { speed: SPEED.slow, pose: 'carry_walk', props: [c.right, null] });
         }
         s.once(REACH, { phase: [0, 0.55], heading: TAKE.h, props: two ? [c.right, null] : had });
+        second[i] = s.now();
         s.once(REACH, { phase: [0.55, 1], heading: TAKE.h, props });
         // off south to the row, behind those who stand in it
         s.walk([beside, [a.hook[0] - 2.4, rowY - 1.3, Z], [rowAt(i)[0], rowY - 1.3, Z], rowAt(i)], { speed: SPEED.slow, pose: PZ, props });
         takes.push(s);
       });
+      // … and the hook without it from the moment a hand has it
+      const cuts = { hang: a.flay0, head: a.tHead, hide: a.flay0 + 0.72 * F, forelegs: second[1], rleg: second[0], breast: first[3], rflank: first[4], neck: second[3], lflank: second[4], tail: first[2], lleg: second[2] };
+      items.push(...hungItems(a.kind, a.hook, cuts));
       const rowEnd = row0 + GAP * (nf - 1) + 0.35;
       t.rowEnd[key] = rowEnd;
       // the file: head first, 0.02 min apart (≈ 1.3 m) to the ramp, up its east half, along the south and east walk
@@ -827,7 +828,7 @@ export function buildMusaf(ctx, sim, spec) {
       }
       const start = Math.max(tUp, swFree);
       s.until(start, { pose: 'carry', heading: 0, props: ['wine_jug', null] });
-      const upW = [...upWest(R.west - 1.7), [wk.W + (solo ? 2.6 : 1.6), wk.S + 0.5, ZT], solo ? [wk.W + 1.85, wk.S + 0.35, ZT] : swAt];
+      const upW = [...upWest(R.west - 1.7), [wk.W + (solo ? 3.4 : 1.6), wk.S + 0.5, ZT], solo ? [wk.W + 2.67, wk.S + 0.3, ZT] : swAt];
       s.walk(upW, { speed: SPEED.ramp, pose: 'carry_walk', props: ['wine_jug', null] });
       if (solo) t.pour.push(solo.wine(s, tFlourEnd));
       else {
