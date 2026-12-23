@@ -166,6 +166,7 @@ function* planSteps(ctx, state, sim) {
   // by role, for leads (an animal's rope in its owner's hand)
   for (const inst of P.insts || []) { inst.byRole = {}; for (const tr of inst.tracks) inst.byRole[tr.role] = tr; inst.kayitz = !!inst.job?.kayitz; }
   state.plan = P; state.planKey = key; state.planGen = sim.generation;
+  readyFree(state, P);
   // (what the public brings follows one on another all day: it is let burn twice as fast as the tamid's ⚙, or the pile is lost under it)
   layThrown(ctx, 'private', P.tracks || [], { pace: 0.5 });
 }
@@ -246,18 +247,33 @@ function spawnFree(ctx) {
     a?.setVisible?.(false);
     return a ? { a, on: false, key: '' } : null;
   };
-  const f = { hung: {}, cage: {}, lie: {}, basket: [mk('basket')] };
+  const f = { mk, hung: {}, cage: {}, lie: {}, basket: [mk('basket')] };
   for (const n of ['eimurim', 'eimurim_goat']) f.lie[n] = Array.from({ length: LANES }, () => mk(n));     // set down to be salted
   for (const n of HUNG) f.hung[n] = Array.from({ length: LANES }, () => mk(n));
   for (const n of CAGES) f.cage[n] = Array.from({ length: BIRD_LANES }, () => mk(n));
   f.list = [...Object.values(f.hung).flat(), ...Object.values(f.cage).flat(), ...Object.values(f.lie).flat(), ...f.basket].filter(Boolean);
   return f;
 }
+/** the free props a day's plan asks for, made with it (never while a frame is drawn) */
+function readyFree(state, P) {
+  const F = state.free;
+  if (!F) return;
+  for (const p of P.props || []) {
+    const G = p.kind === 'hung' ? F.hung : p.kind === 'lie' ? F.lie : null;
+    const k = copyAt(p);
+    if (!G || (G[p.name] ||= [])[k] !== undefined) continue;
+    const f = F.mk(p.name);
+    G[p.name][k] = f;
+    if (f) F.list.push(f);
+  }
+}
+/** the k-th of a name in a lane (p.n: two forelegs lie side by side) */
+const copyAt = (p) => p.lane + (p.n ? LANES * p.n : 0);
 function freeOf(state, p) {
   const F = state.free;
-  if (p.kind === 'hung') return F.hung[p.name]?.[p.lane];
+  if (p.kind === 'hung') return F.hung[p.name]?.[copyAt(p)];
   if (p.kind === 'cage') return F.cage[p.name]?.[p.lane];
-  if (p.kind === 'lie') return F.lie[p.name]?.[p.lane];
+  if (p.kind === 'lie') return F.lie[p.name]?.[copyAt(p)];
   if (p.kind === 'basket') return F.basket[0];
   return null;
 }

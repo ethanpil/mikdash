@@ -926,7 +926,7 @@ export function libationDeliveries(P5, sets) {
       if (!picks.length) continue;
       const sp = inst.species === 'goat' ? 'a goat' : inst.species === 'ram' ? 'a ram' : 'a lamb';
       const mother = inst.job?.set === 'yoledet' ? ' — a mother\'s, after childbirth' : '';
-      out.push({ key: inst.id, tPick: Math.min(...picks), jugs: picks.length, seals: [inst.species === 'ram' ? 'zachar' : 'gedi'], what: { en: `${LIB_TYPES[inst.type]}, ${sp}${mother}` } });
+      out.push({ key: inst.id, tPick: Math.min(...picks), picks: picks.sort((x, y) => x - y), jugs: picks.length, seals: [inst.species === 'ram' ? 'zachar' : 'gedi'], what: { en: `${LIB_TYPES[inst.type]}, ${sp}${mother}` } });
     }
   }
   for (const B of sets || []) {
@@ -1084,7 +1084,7 @@ function sealsDay(state, P, seed, sim, book, ctx) {
     let j = -1;
     for (let i = 0; i + d.jugs <= ys.length && j < 0; i++) { let ok = true; for (let q = 0; q < d.jugs; q++) if (busyTo[i + q] > d.tSet) ok = false; if (ok) j = i; }
     if (j < 0) continue;
-    for (let q = 0; q < d.jugs; q++) { busyTo[j + q] = d.tPick + 0.1; P.free.push({ name: 'wine_jug', t0: d.tSet, t1: d.tPick, at: [D.table.x, ys[j + q], D.table.z], h: 90 }); }
+    for (let q = 0; q < d.jugs; q++) { busyTo[j + q] = (d.picks?.[q] ?? d.tPick) + 0.1; P.free.push({ name: 'wine_jug', t0: d.tSet, t1: d.picks?.[q] ?? d.tPick, at: [D.table.x, ys[j + q], D.table.z], h: 90 }); }
   }
   state.troupes.push(new Troupe(state.sealBuyers, { plan: (k) => bEps[k], legs: (e) => e.it }));
   state.troupes.push(new Troupe(state.sealKohanim, { plan: (k) => kEps[k], legs: (e) => e.it }));

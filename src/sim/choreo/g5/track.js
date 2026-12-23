@@ -56,10 +56,10 @@ export class Track {
     const p = o.p || this.p;
     // thrown on the fire: his hands are empty from the moment it leaves them (lib/throw.js)
     if ((o.pose === 'toss' || o.pose === 'throw') && o.ph?.k === 'one' && !o.done && (burns(o.prop) || burns(o.prop2))) {
-      const d = t1 - this.t, props = [o.prop ?? null, o.prop2 ?? null];
+      const d = t1 - this.t, props = [o.prop ?? null, o.keep ? null : o.prop2 ?? null];       // (keep: what is in his left hand he does not throw)
       this.hold(this.t + d * LET_GO, { ...o, ph: one(0, d), done: true });
       (this.thrown ||= []).push({ t: this.t, at: p.slice(), h, pose: o.pose, props, n: this.thrown?.length || 0 });
-      return this.hold(t1, { ...o, ph: one(-d * LET_GO, d * (1 - LET_GO)), prop: emptied(props[0]), prop2: emptied(props[1]), done: true });
+      return this.hold(t1, { ...o, ph: one(-d * LET_GO, d * (1 - LET_GO)), prop: emptied(props[0]), prop2: o.keep ? o.prop2 : emptied(props[1]), done: true });
     }
     this.segs.push({ kind: HOLD, t0: this.t, t1, X: p[0], Y: p[1], Z: p[2], near: o.near ?? isNear(p[2]), h, pose: o.pose || 'stand', ph: o.ph,
       prop: o.prop ?? null, hand: o.hand || 'right', prop2: o.prop2 ?? null, lead: o.lead ?? null });
@@ -192,20 +192,22 @@ export function sampleSeg(s, t, out, tmp) {
  * A figure's whole track dressed for what the hands do when its times are final (lib/hands.js dressSteps); returns the
  * segments (some are more than one now). Not for animals.
  */
+/** the part of its gesture a segment holds when the gesture began before it or goes on after it (a throw, split where it leaves the hand) */
+const within = (s, ph) => { const d = s.t1 - s.t0, a = ph?.a || 0, b = ph?.b; return ph?.k === 'one' && ph.p0 == null && b != null && a <= 1e-9 && b >= d - 1e-9 && b - a > d + 1e-6 ? [-a / (b - a), (d - a) / (b - a)] : null; };
 export function dressSegs(segs) {
   if (!segs.some((s) => s.prop || s.prop2)) return segs;
   const out = [];
   dressSteps(segs.map((s) => {
     const left = s.hand === 'left', ph = s.kind === HOLD && s.ph?.k === 'one' ? s.ph : null;
     return { d: s.t1 - s.t0, still: s.kind === HOLD, pose: s.pose, r: left ? s.prop2 : s.prop, l: left ? s.prop : s.prop2, h: s.kind === HOLD ? s.h : null, pos: s.kind === HOLD ? [s.X, s.Y, s.Z] : null,
-      phase: ph ? [ph.p0 ?? 0, ph.p1 ?? 1] : null, table: s.table };
+      phase: ph ? within(s, ph) || [ph.p0 ?? 0, ph.p1 ?? 1] : null, table: s.table };
   })).forEach((parts, i) => {
     const s = segs[i];
     let t = s.t0;
     parts.forEach((u, q) => {
       const n = parts.length === 1 ? s : { ...s, t0: t, t1: q === parts.length - 1 ? s.t1 : t + u.d };
       t += u.d;
-      if (partPhase(u, 0) !== null) n.ph = { k: 'play', u: s.ph?.b != null && u.whole && !u.of ? { ...u, d: s.ph.b - (s.ph.a || 0) } : u, t: n.t0 + (u.whole && !u.of ? s.ph?.a || 0 : 0) };
+      if (partPhase(u, 0) !== null) n.ph = { k: 'play', u: s.ph?.b != null && !within(s, s.ph) && u.whole && !u.of ? { ...u, d: s.ph.b - (s.ph.a || 0) } : u, t: n.t0 + (u.whole && !u.of && !within(s, s.ph) ? s.ph?.a || 0 : 0) };
       n.pose = u.pose;
       n.laid = u.laid || null;
       if (u.turn != null) n.h = u.turn;

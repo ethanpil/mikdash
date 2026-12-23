@@ -1433,6 +1433,37 @@ function chavitin(B, lod) {
   }
 }
 
+/** a meal-offering's cakes as they bake on the hearth's griddle (Menachot 5:8–9) … */
+function griddleCakes(B, lod, r0 = 0.085, up = 0.012) {
+  S(B, 'bread');
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 6) * Math.PI * 2, r = i < 6 ? r0 : 0;
+    B.ellipsoid(V(Math.cos(a) * r, up + (i % 2) * 0.003, Math.sin(a) * r), [0.04, 0.01, 0.04], { nu: sg(lod, 12, 6), nv: 4, bone: 0 });
+  }
+}
+/** … and broken in pieces, back in the vessel of service (Vayikra 2:6; Menachot 75a–b) */
+function cakesInVessel(B, lod) {
+  S(B, 'silver');
+  vessel(B, [[0.001, 0], [0.06, 0], [0.09, 0.03], [0.1, 0.06], [0.104, 0.065]], sg(lod, 20, 10));
+  S(B, 'bread');
+  for (let i = 0; i < 16; i++) {
+    const a = i * 2.4, r = 0.075 * Math.sqrt((i + 0.5) / 16);
+    B.ellipsoid(V(Math.cos(a) * r, 0.064 + 0.012 * (1 - r / 0.075) + (i % 3) * 0.004, Math.sin(a) * r), [0.021, 0.008, 0.016], { nu: sg(lod, 8, 5), nv: 3, bone: 0 });
+  }
+}
+/** the bird's head, nipped off for the fire, and its crop with the feathers on it (Vayikra 1:15–16; Zevachim 6:5) */
+function doveHead(B, lod) {
+  S(B, 'bread', { color: '#5d6270', rough: 0.85 });
+  B.ellipsoid(V(0, 0.012, 0), [0.012, 0.012, 0.016], { nu: sg(lod, 12, 6), nv: sg(lod, 8, 5), bone: 0 });
+  B.ellipsoid(V(0, 0.01, -0.021), [0.003, 0.003, 0.009], { nu: 6, nv: 4, bone: 0 });
+}
+function doveCrop(B, lod) {
+  S(B, 'meat');
+  B.ellipsoid(V(0, 0.012, 0), [0.017, 0.012, 0.021], { nu: sg(lod, 12, 6), nv: sg(lod, 8, 5), bone: 0 });
+  S(B, 'bread', { color: '#8b909c', rough: 0.9 });
+  for (let i = 0; i < 7; i++) { const a = i * 0.9; B.ellipsoid(V(Math.cos(a) * 0.017, 0.015 + (i % 3) * 0.004, Math.sin(a) * 0.02), [0.006, 0.002, 0.016], { nu: 6, nv: 3, bone: 0 }); }
+}
+
 /** the loaves of a todah (Menachot 7:1): forty — ten each of chametz, challot, rekikin and revuchah — on a tray */
 function loavesTodah(B, lod) {
   S(B, 'reed');
@@ -1517,6 +1548,10 @@ export const OFFERING_PROPS = {
   marcheshet: { build(B, lod) { marcheshet(B, lod); }, grips: { tray: { grip: [0, 0, 0], rot: ID() } } },
   solet: { build(B, lod) { solet(B, lod); }, grips: { palm: { grip: [0, 0, 0], rot: PALM }, tray: { grip: [0, 0, 0], rot: ID() } } },
   chavitin: { build(B, lod) { chavitin(B, lod); }, grips: { palm: { grip: [0, 0, 0], rot: PALM }, tray: { grip: [0, 0, 0], rot: ID() } } },
+  griddle_cakes: { build(B, lod) { griddleCakes(B, lod); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
+  solet_cakes: { build(B, lod) { cakesInVessel(B, lod); }, grips: { palm: { grip: [0, 0, 0], rot: PALM }, tray: { grip: [0, 0, 0], rot: ID() } } },
+  dove_head: { flesh: true, build(B, lod) { doveHead(B, lod); }, grips: { palm: { grip: [0, 0, 0.03], rot: PALM }, fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  dove_crop: { flesh: true, build(B, lod) { doveCrop(B, lod); }, grips: { palm: { grip: [0, 0, 0.03], rot: PALM }, fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
   loaves_todah: { big: true, build(B, lod) { loavesTodah(B, lod); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, shoulder: { grip: [0, 0, 0], rot: ID() } } },
   oil_flask: { build(B, lod) { flaskOil(B, lod); }, grips: { fist: { grip: [0, 0.11, 0], rot: ID() }, palm: { grip: [0, 0, 0], rot: PALM } } },
   wine_jug: { build(B, lod) { jugWine(B, lod); }, grips: { fist: { grip: [0, 0.14, 0.08], rot: ID() }, palm: { grip: [0, 0, 0], rot: PALM }, tray: { grip: [0, 0, 0], rot: ID() } } },
@@ -2938,13 +2973,13 @@ for (const [k, g] of Object.entries(POUR)) {
 // ritual vessels kept in the hands of actors down to LOD 2 (system.js): they must not vanish at medium distance; the
 // sudar too — the segan's waved cloth is a signal seen across the court (Tamid 7:3: Ben Arza and the Levites act on it)
 export const HELD_VESSELS = new Set(['mizrak_gold', 'mizrak_silver', 'machtah_silver', 'machtah_gold', 'machtah_gold_yk', 'kaf', 'kaf_covered',
-  'bazach', 'kuz', 'teni', 'flask', 'bowl', 'cup_gold', 'wine_jug', 'oil_flask', 'solet', 'chavitin', 'entrails_bazach', 'machavat', 'marcheshet',
+  'bazach', 'kuz', 'teni', 'flask', 'bowl', 'cup_gold', 'wine_jug', 'oil_flask', 'solet', 'solet_cakes', 'chavitin', 'entrails_bazach', 'machavat', 'marcheshet',
   'sudar', 'eimurim', 'eimurim_goat', 'measure', 'clay_pot',
   // what the pose is about: without it a trumpeter raises empty hands and a flayer strokes the air (LOD 2 begins ≈ 3 m away on low)
   'kinnor', 'trumpet', 'chalil', 'shofar', 'cymbal', 'knife', 'knife_flay']);   // (and the limbs, below)
 
 // props that can stand on the palms in a two-handed carry
-for (const k of ['solet', 'chavitin', 'salt', 'wine_jug', 'marcheshet', 'machavat', 'entrails_bazach', 'cup_gold', 'kaf_covered']) VESSELS.add(k);
+for (const k of ['solet', 'solet_cakes', 'chavitin', 'salt', 'wine_jug', 'marcheshet', 'machavat', 'entrails_bazach', 'cup_gold', 'kaf_covered']) VESSELS.add(k);
 
 // what lies free rests on its own lowest point (touch-check.mjs `floating` / `sunk`), not on a palm's height above it
 for (const [k, y] of [['limb', 0.068], ['limb_head', 0.008], ['limb_foreleg', -0.003], ['limb_oketz', 0.11], ['limb_chazeh', -0.004], ['limb_gerah', 0.18], ['limb_dofen', 0.048], ['limb_dofen_l', 0.048], ['mizrak_gold', 0.069], ['mizrak_silver', 0.069], ['magrefah', 0.11], ['magrefah_ash', 0.11], ['fork', 0.036]]) {
@@ -2975,7 +3010,7 @@ for (const [poses, names] of [
 // a part on open palms: alone on both hands, or one on each (Tamid 4:3), standing, walking, thrown
 const ON_PALMS = { stand: 'carry_limb', walk: 'carry_limb_walk', carry: 'carry_limb', carry_walk: 'carry_limb_walk', carry_limbs: 'carry_limb', carry_limbs_walk: 'carry_limb_walk', toss: 'toss_limb' };
 // … and a dish on them, its contents cast from it
-for (const k of ['entrails_bazach', 'solet', 'chavitin', 'eimurim', 'eimurim_goat', 'entrails']) PROPS[k].poses = { ...ON_PALMS, toss: 'toss_dish', ...PROPS[k].poses };
+for (const k of ['entrails_bazach', 'solet', 'solet_cakes', 'chavitin', 'eimurim', 'eimurim_goat', 'entrails']) PROPS[k].poses = { ...ON_PALMS, toss: 'toss_dish', ...PROPS[k].poses };
 for (const k of Object.keys(PROPS)) if (/^limb(_|$)/.test(k)) {
   HELD_VESSELS.add(k);
   PROPS[k].poses = ON_PALMS;

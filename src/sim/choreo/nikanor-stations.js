@@ -519,7 +519,7 @@ function purificationsG5(state, P, seed, sim, g5) {
     // while the metzora's rites hold the middle of the gateway, a middle-lane hand-over is made from beside him ⚙
     const metzBusy = P.M && j.tHand > P.M.t0 + 13 && j.tHand < (P.M.inside ?? P.M.t0 + 45) + 1;
     const gateY = 330.5 + (j.lane - 1) * 1.6 - (metzBusy && j.lane === 1 ? 1.9 : 0);
-    const hand = [Math.min(255.7, 252.8 + 2.6), gateY, 13.5];
+    const hand = [252.8 + 1.1 / 0.48, gateY, 13.5];
     let si = -1;
     for (let k = 0; k < GATE_SPOTS.length; k++) if (spotFree[k] < j.tHand) { si = k; break; }
     const sp = si >= 0 ? GATE_SPOTS[si] : null;
@@ -534,10 +534,12 @@ function purificationsG5(state, P, seed, sim, g5) {
         build: (it) => {
           it.walkTo([...UP(lane), [262.0, lane, 13.5], hand], v * 0.9, { prop: birds, hand: 'left' });
           it.mark = it.T;
-          it.stand(0.3, 270, { pose: 'carry', prop: birds });                 // handed to the kohen (Sotah 1:5)
+          it.stand(0.255, 270, { pose: 'carry', prop: birds });
+          it.stand(0.045, 270, { pose: 'give', phase: (q) => 0.6 * q, prop: birds });                 // handed to the kohen (Sotah 1:5), at arm's length
+          it.stand(0.035, 270, { pose: 'give', phase: (q) => 0.6 + 0.4 * q });
           const at = sp || hand;
           if (sp) it.walkTo([hand, sp], 0.6);
-          it.stand(Math.max(1, j.tDone - j.tHand - 0.3 - (sp ? 0.1 : 0)), 270, { at });
+          it.stand(Math.max(1, j.tDone - j.tHand - 0.335 - (sp ? 0.1 : 0)), 270, { at });
           it.walkTo([at, [263, lane, 13.5], ...DOWN(lane)], v);
         },
       }).done();

@@ -1551,9 +1551,9 @@ Object.assign(SERVICE_CLIPS, {
 });
 // ---- a thing set down or taken up. The phases are the bow's (down by 0.4, there until 0.7, up again), so a script changes
 // hands at 0.4–0.7: reach_down to the floor (or a low step), reach_table to a table or ledge about 1.5–2 amot high
-// '_pan': a pan by its handle, the hand over it; '_kaf': the ladle, whose handle rises 19° from the level
-for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36, -32, -20, 0.2, -0.4], ['reach_table', 0.86, -0.04, -12, -16, -8, 0.05, -0.55]]) {
-  for (const sfx of ['', '_pan', '_kaf']) {
+// '_body': a whole carcass, 0.19 m thick under the hands; '_cage': by the ring on its top, 0.2 m over its floor; '_pan': a pan by its handle, the hand over it; '_kaf': the ladle, whose handle rises 19° from the level
+for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36, -32, -20, 0.2, -0.4], ['reach_table', 0.86, -0.04, -12, -16, -8, 0.05, -0.55], ['reach_low', 0.395, -0.32, -26, -26, -14, 0.12, -0.55]]) {
+  for (const sfx of ['', '_pan', '_kaf', '_cage', '_body']) {
     SERVICE_CLIPS[name + sfx] = {
       frames: 32, loop: false, rate: 1 / 4, grip: 'fist', hand: 'r',
       fn(P, r, ph) {
@@ -1561,9 +1561,9 @@ for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36
         stance(P, r, { noLegs: true, dy: dy * k * e, pz: pz * k * e, pp: pp * e, lean: ln * e, chest: ch * e, cy: 6 * e, neck: 8 * e, head: -6 * e });
         for (const [s, sg] of [['r', 1], ['l', -1]]) { const w = r.dims.hipX * 1.02 + 0.012; P.leg(s, V(sg * (w + 0.05 * e * (dy < -0.2) * k), r.dims.ankleY, -0.03 * e * k), { yaw: 7, knee: [sg * 0.35 * e, 0.3 * e, -1] }); }
         const a = sfx === '_kaf' ? 19 * D2R : 0;
-        const from = !sfx ? holdAt(P, r).lerp(V(0.2 * k, 0.8 * k, -0.12 * k), 0.35) : V(0.21 * k, (sfx === '_kaf' ? 0.47 : 0.52) * r.dims.H, -0.14 * k);
-        const at = V(0.1 * k, (y + (sfx === '_kaf' ? -0.03 : sfx ? -0.045 : 0)) * k, (z + (sfx ? 0.06 : 0)) * k);
-        fist(P, r, 'r', from.lerp(at, e), sfx ? V(0, -sin(a), -cos(a)) : V(0, 1, -0.04), sfx ? V(0, -cos(a), sin(a)) : V(-0.25, 0, -1), { ...(sfx ? {} : HOLD_GRIP), elbow: [0.6, -0.6, 0.5] });
+        const by = sfx && sfx !== '_cage' && sfx !== '_body', from = !by ? holdAt(P, r).lerp(V(0.2 * k, 0.8 * k, -0.12 * k), 0.35) : V(0.21 * k, (sfx === '_kaf' ? 0.47 : 0.52) * r.dims.H, -0.14 * k);
+        const at = V(0.1 * k, (y + (sfx === '_kaf' ? -0.03 : sfx === '_cage' ? 0.1 : sfx === '_body' ? 0.19 : sfx ? -0.045 : 0)) * k, (z + (by ? 0.06 : 0)) * k);
+        fist(P, r, 'r', from.lerp(at, e), by ? V(0, -sin(a), -cos(a)) : V(0, 1, -0.04), by ? V(0, -cos(a), sin(a)) : V(-0.25, 0, -1), { ...(by ? {} : HOLD_GRIP), elbow: [0.6, -0.6, 0.5] });
         armHang(P, 'l', { flex: 6 + 34 * e, elbow: 16 + 26 * e });
       },
     };
@@ -1611,8 +1611,8 @@ for (const by of [false, true]) for (const [name, y, dy, pp, ln, ch, pz, z] of [
   };
 }
 // '_limbs': one on each palm, the hands worked under them; '_limb': one on both (the carrier's grips, Tamid 4:3);
-// reach_hook: to what hangs before his breast on the hook
-for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.075, -0.55, -38, -34, -22, 0.2, -0.36], ['reach_table', 0.82, -0.04, -12, -16, -8, 0.05, -0.5], ['reach_hook', 1.05, 0, -3, -7, -4, 0, -0.5]]) {
+// reach_low: to a hearth's stones (≈ 0.28 m); reach_hook: to what hangs before his breast on the hook
+for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.075, -0.55, -38, -34, -22, 0.2, -0.36], ['reach_table', 0.765, -0.06, -15, -19, -10, 0.05, -0.5], ['reach_low', 0.355, -0.34, -27, -27, -15, 0.12, -0.5], ['reach_hook', 1.05, 0, -3, -7, -4, 0, -0.5]]) {
   for (const one of [false, true]) SERVICE_CLIPS[name + (one ? '_limb' : '_limbs')] = {
     frames: 32, loop: false, rate: 1 / 4, grip: one ? 'palm' : 'pair', ...(one ? { hand: 'r' } : { pairGrip: 'palm' }),
     fn(P, r, ph) {

@@ -9,9 +9,9 @@ import { AMAH } from '../../../core/units.js';
 import { ahead } from './lib.js';
 import { slaughterStation, holdStation, receiveStation } from '../../../people/slaughter-clips.js';
 
-const FIRST = { ewe: ['ewe_hung', 'carcass_flaying_ewe'], she_goat: ['she_goat_hung', 'carcass_flaying_she_goat'], lamb: ['lamb_hung', 'carcass_flaying'], ram: ['ram_hung', 'carcass_flaying_ram'], goat: ['goat_hung', 'carcass_flaying_goat'] };
+export const FIRST = { ewe: ['ewe_hung', 'carcass_flaying_ewe'], she_goat: ['she_goat_hung', 'carcass_flaying_she_goat'], lamb: ['lamb_hung', 'carcass_flaying'], ram: ['ram_hung', 'carcass_flaying_ram'], goat: ['goat_hung', 'carcass_flaying_goat'] };
 /** the legs of the hung beast to the south-west: the flayer at its south, the takers at its west have them out of their way ⚙ */
-const HUNG_H = 225;
+export const HUNG_H = 225;
 
 /** free props (FreeProps items) on the hook at `at` over the minutes `c` of one cutting-up (a stage left out is skipped) */
 export function hungItems(kind, at, c) {
@@ -23,10 +23,11 @@ export function hungItems(kind, at, c) {
 
 /** the flayer: his knife and his left hand on it, at its south-south-east; the pillar is behind it, the takers at its west ⚙ */
 export const FLAY = { h: 340, d: 0.53 };
-export const flayStand = (hook, Z) => ahead([hook[0], hook[1], Z], FLAY.h, -FLAY.d, 0);
+// (fh: the way one faces who stands before the hook — 0 for one on a pillar's south face; all turn with it)
+export const flayStand = (hook, Z, fh = 0) => ahead([hook[0], hook[1], Z], FLAY.h + fh, -FLAY.d, 0);
 /** the man who takes a part as it is cut: his palm(s) under it (reach_table_limb(s)); side −1: into his left hand, he holds one already */
 export const TAKE = { h: 78, d: 0.66 };
-export const takeStand = (hook, Z, side = 0) => ahead([hook[0], hook[1], Z], TAKE.h, -TAKE.d, side ? -0.17 * side : 0.04);
+export const takeStand = (hook, Z, side = 0, fh = 0) => ahead([hook[0], hook[1], Z], TAKE.h + fh, -TAKE.d, side ? -0.17 * side : 0.04);
 
 /** round the bound beast (as it lies with its head to the south), at its throat and its legs (people/slaughter-clips.js): */
 export const slayStand = (kind, spot, Z = spot[2]) => { const s = slaughterStation(kind, spot[0], spot[1], 180); return { ...s, p: [s.p[0], s.p[1], Z], throat: [s.throat[0], s.throat[1], Z + s.throat[2]] }; };

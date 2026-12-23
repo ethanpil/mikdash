@@ -7,9 +7,9 @@ import { SITE } from '../../data/site.js';
 import { clamp } from './core.js';
 import { LET_GO, emptied } from './throw.js';
 
-const LIMB = /^(limb|entrails|eimurim|solet$|chavitin$)/, LONG = /^(log|gizrin|branch|fork|magrefah|torch|shovel)/;
-const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|fork)$/.test(n || '') ? '_tool' : '');
-const isReach = (st) => /^(reach_(down|table)|give)$/.test(st.pose || '');
+const LIMB = /^(limb|entrails|eimurim|solet(_cakes)?$|chavitin$)/, LONG = /^(log|gizrin|branch|fork|magrefah|torch|shovel)/;
+const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|fork)$/.test(n || '') ? '_tool' : /^bird_cage/.test(n || '') ? '_cage' : (n || '') === 'lamb_carcass' ? '_body' : '');
+const isReach = (st) => /^(reach_(down|table|low)|give)$/.test(st.pose || '');
 /** a part of a bow is no bow: it is a man bending to set down or take up (a whole one, [0, 1] or left to itself, is) */
 const PART = (ph) => typeof ph === 'number' || (Array.isArray(ph) && Math.abs(ph[1] - ph[0]) < 0.75);
 /** the pose of a step as staged: tz = the height (amot above his own floor) of what he reaches for, when it is known */
@@ -22,7 +22,7 @@ export const handPose = (pose, phase, tz) => (pose === 'bow' && PART(phase) ? (t
  */
 /** gestures of the hands: played at a man's own pace */
 export const isGesture = (pose) => GESTURE.has(pose);
-const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_high', 'pour_pan', 'strike', 'lift_lamb', 'lay_heavy', 'toss_heavy', 'daub_horn', 'daub_horn_low', 'let_fall_2', 'change_hands', 'give', 'give_on_palm', 'give_on_palm_l', 'give_limb', 'give_limbs', 'give_out', 'reach_hook_limb', 'reach_hook_limbs', ...['down', 'table'].flatMap((w) => ['', '_pan', '_kaf', '_limb', '_limbs', '_tool', '_tool_by'].map((s) => `reach_${w}${s}`))]);
+const GESTURE = new Set(['throw', 'toss', 'toss_limb', 'toss_dish', 'pour', 'pour_low', 'pour_out', 'pour_high', 'pour_pan', 'strike', 'lift_lamb', 'lay_heavy', 'toss_heavy', 'daub_horn', 'daub_horn_low', 'let_fall_2', 'change_hands', 'give', 'give_on_palm', 'give_on_palm_l', 'give_limb', 'give_limbs', 'give_out', 'reach_hook_limb', 'reach_hook_limbs', ...['down', 'table', 'low'].flatMap((w) => ['', '_pan', '_kaf', '_cage', '_body', '_limb', '_limbs', '_tool', '_tool_by'].map((s) => `reach_${w}${s}`))]);
 export function gesturePhase(pose, a, b, elMin, dMin) {
   const even = a + (b - a) * (dMin > 1e-9 ? clamp(elMin / dMin) : 1);
   if (!GESTURE.has(pose)) return even;
@@ -103,7 +103,7 @@ export function fitVessels(views, alt = SITE.elements['altar.yesod'].box) {
     i = j - 1;
   }
   for (const v of views) {
-    if (v.pose === 'throw' && v.r && !/^(mizrak|bowl|bazach|kuz|cup)/.test(v.r)) v.pose = 'toss';     // no vessel: cast off the palms
+    if (v.pose === 'throw' && v.r && !/^(mizrak|bowl|bazach|kuz|cup|dove_head|dove_crop)/.test(v.r)) v.pose = 'toss';     // no vessel: cast off the palms
     if (CAST.test(v.pose) && (v.r || v.l) && !(v.b <= LET_GO + 1e-6) && !(v.a >= LET_GO - 1e-6)) v.drop = { ph: LET_GO, r: dishLeft(v.r), l: null };
   }
   return views;
@@ -127,7 +127,7 @@ export function standFor(prop, at, heading, z = at[2], table = false) {
 }
 
 /** what he may have about him without a thing being taken up or put down where he stands */
-const ABOUT_HIM = /^(handful|kometz|palm_oil|palm_blood|lot|coins|seal|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|wipe_cloth|scroll|reed_pen)$/;
+const ABOUT_HIM = /^(handful|kometz|palm_oil|palm_blood|lot|coins|seal|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|wipe_cloth|scroll|reed_pen|dove_head|dove_crop)$/;
 const STILL = /^(stand|stand_hold|carry|carry_limbs|carry_limb|carry_shoulder|carry_heavy|sway|torch)$/, LOW = /^(basket|bird_cage|wine_jug|kuz|teni|folded|log|wood|clay_pot|sal_)/;
 const STANDING = /^(stand|stand_hold|carry|hold_\w+)$/, PASS = 0.028;      // … and to pass a thing from hand to hand
 const PRONE = /^(prostrate|kneel)/, BUSY = /^(throw|toss|pour_out|receive|give|sprinkle|daub_horn|palm_out|sprinkle_palm|anoint_\w+|change_hands|reach|lift_mitre|lead|slaughter|lay_heavy|lift_lamb|lay_wood|take_load|shoulder_load|scoop_shovel|cast_shovel|bow$)/;
