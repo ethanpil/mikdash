@@ -48,8 +48,8 @@ varying vec3 vMkWorld;
 varying vec2 vMkUv;
 uniform float mkUvSwap; // 1: the grain-along-v views (uvSwap) read every map at uv.yx (perf-1: a uniform, not a variant)
 #ifdef MK_BURN
-attribute vec3 mkBurn;  // x char, y ash crust, z ember glow (0 where the geometry has no such attribute)
-varying vec3 vMkBurn;
+attribute vec4 mkBurn;  // x char, y ash crust, z ember glow, w how open it lies (a geometry without it, or with three: 0, 0, 0, 1)
+varying vec4 vMkBurn;
 #endif
 `;
 
@@ -114,7 +114,7 @@ uniform sampler2D mkBurnNor; // its normal (packed xy)
 uniform vec4 mkBurnK;      // xy 1 / its tile (1/m), z glow mask source (0 the char's cracks: wood, 1 the albedo alpha: ash),
                            // w wood: the ash crust's tone (linear); ash: the soot's darkening at x = 1
 uniform vec3 mkBurnE;      // ember emission: colour x luminance x the fire emission scale (set every frame)
-varying vec3 vMkBurn;
+varying vec4 vMkBurn;
 float mkBurnC = 0.0;       // char share here, after the noise breakup
 float mkBurnA = 0.0;       // ash crust share
 float mkBurnRo = 1.0;      // the burn set's roughness here
@@ -330,13 +330,15 @@ float mkRiser = 1.0;     // (materials-realism) 0 on the horizontal faces of a r
       diffuseColor.rgb *= 1.0 - mkBurnK.w * mkBurnC;
       mkBurnC *= smoothstep( 0.45, 0.95, mkBx );
     }
+    // (scorched brown before it is black)
+    if ( mkBurnK.z < 0.5 ) diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.42, 0.33, 0.27 ), smoothstep( 0.08, 0.5, mkBx + 0.25 * mkBn.r ) );
     diffuseColor.rgb = mix( diffuseColor.rgb, mkBa.rgb, mkBurnC );
     mkBurnA = clamp( ( vMkBurn.y - 0.35 ) * 2.0 + 0.5 + 0.6 * mkBn.g, 0.0, 1.0 ) * smoothstep( 0.0, 0.1, vMkBurn.y ) * ( 1.0 - 0.35 * mkCrack );
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( mkBurnK.w ) * vec3( 1.0, 0.975, 0.93 ) * ( 0.85 + 0.3 * mkBn.b ), mkBurnA );
     mkBurnRo = max( mkBo.g, 0.92 );  // charcoal is matte: its satin crests drew an orange net in the fire's light, and a pale sheen of the dawn sky on low
     float mkMask = mkBurnK.z > 0.5 ? mkBa.a : mkCrack * ( 0.55 + 0.45 * mkBurnC );
     mkGlow = clamp( vMkBurn.z * ( 1.0 + 0.6 * mkBn.a ), 0.0, 1.0 ) * mkMask * ( 1.0 - 0.85 * mkBurnA );
-    diffuseColor.rgb *= 1.0 - 0.5 * mkGlow;
+    diffuseColor.rgb *= ( 1.0 - 0.5 * mkGlow ) * vMkBurn.w;
   }
   #endif
 }

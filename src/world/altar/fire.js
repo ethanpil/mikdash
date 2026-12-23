@@ -12,7 +12,7 @@
 // heightAt(X, Y)), 'altar.two-logs' (lay(l)), 'altar.ash-cast' (cast(l)) — below.
 import { Group, Mesh, OctahedronGeometry, Matrix4, Quaternion, Euler, Vector3, BufferGeometry, Float32BufferAttribute } from 'three';
 import { heightField, polarField, logGeometry, logBetween, rng, noise2, Mesher } from './lib.js';
-import { laidLog } from './woodpile.js';
+import { laidLog, Field } from './woodpile.js';
 import * as LAID from './woodpile-laid.js';
 import { LiveWood, LiveBoards, AshCast } from './wood-live.js';
 import { fromParams, greatBed, bedHeight } from './pile-shape.js';
@@ -111,7 +111,19 @@ export function buildFire(A) {
   };
   // (gate-world-materials: its own mesh in ash_burn — soot and charcoal painted round each arrangement, below; low keeps
   // the flat floor but on a 12 × 12 grid so the soot has vertices to live on)
-  const floorGeo = heightField(mx0, my0, mx1, my1, d === 0 ? 12 : n, d === 0 ? 12 : n, d === 0 ? () => Z : ashH);
+  const floorGeo = heightField(mx0, my0, mx1, my1, d === 0 ? 24 : n, d === 0 ? 24 : n, d === 0 ? () => Z : ashH);
+  // its border is no line: the ash ran out over the stone in a ragged edge
+  {
+    const p = floorGeo.attributes.position, A0 = A.AMAH;
+    for (let i = 0; i < p.count; i++) {
+      const X = p.getX(i) / A0, Y = -p.getZ(i) / A0, ex = X < mx0 + 1e-3 ? -1 : X > mx1 - 1e-3 ? 1 : 0, ey = Y < my0 + 1e-3 ? -1 : Y > my1 - 1e-3 ? 1 : 0;
+      if (!ex && !ey) continue;
+      const o = 0.5 + 0.42 * nz(X * 0.8 + 3, Y * 0.8 - 5, 2) + 0.2 * nz(X * 2.6, Y * 2.6 + 8, 1);
+      p.setX(i, (X + ex * o) * A0); p.setZ(i, -(Y + ey * o) * A0);
+      p.setY(i, p.getY(i) + 0.002);
+    }
+    p.needsUpdate = true;
+  }
   const ashParts = [];                                    // [geometry, x(X, Y, r01), z(X, Y, r01)] for the ash_burn mesh
 
   // ---------------------------------------------------------------- wood (altar-fire)
@@ -124,7 +136,7 @@ export function buildFire(A) {
   // their cracks glow; the outer ends stay wood, only smoked ⚙
   const area = fromParams(maar.params), GB = greatBed(area);
   if (LAID.LAID_FOR !== area.key) console.warn('[altar] the laid firewood is not for this ma\'arachah: run tools/bake/woodpile.mjs');
-  const seg = [7, 10, 13, 16][d], rows = [3, 4, 6, 8][d];
+  const seg = [9, 12, 16, 20][d], rows = [5, 7, 10, 14][d];
   const RB = rng(A.seed ^ 0xb0b5);
   const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const cenOf = (b) => [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2];
@@ -139,9 +151,23 @@ export function buildFire(A) {
     for (const s of heats) { const q = Math.hypot((X - s.c[0]) / s.rx, (Y - s.c[1]) / s.ry); if (q < 1) h = Math.max(h, 1 - q); }
     return h;
   };
+  // how open each place lies: the gaps of a pile are dark. The height of what lies round it, read a little way out along its
+  // own normal (the piles whole: a height field of the plain logs)
+  const TOP = [LAID.GREAT, LAID.INCENSE, LAID.KIYUM].map((recs) => {
+    const xs = recs.map((q) => q[0]), ys = recs.map((q) => q[1]);
+    const F = new Field(Math.min(...xs) - 1.6, Math.min(...ys) - 1.6, Math.max(...xs) + 1.6, Math.max(...ys) + 1.6, 0.1, () => Z);
+    for (const q of recs) { const g = laidLog(q, 7, 3); F.mesh(g.p, g.idx); }
+    return F;
+  });
+  const openAt = (F, X, Y, z, nx, ny, nz) => {
+    let o = 0;
+    for (const s of [0.12, 0.35, 0.75]) o += 1 / (1 + 7 * Math.max(0, F.at(X + nx * s, Y + ny * s) - z - nz * s - 0.03) ** 1.3);
+    return Math.max(0.16, (o / 3) * (0.72 + 0.28 * Math.min(1, 1.3 + nz)));
+  };
   const logGeo = (rec) => {
-    const L = laidLog(rec, seg, rows), n = L.p.length / 3;
-    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), burn = new Float32Array(n * 3);
+    const T = TOP[LAID.INCENSE.includes(rec) ? 1 : LAID.KIYUM.includes(rec) ? 2 : 0];
+    const L = laidLog(rec, seg, rows, true), n = L.p.length / 3;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), burn = new Float32Array(n * 4);
     const own = RB() * 0.34 - 0.12;                       // the log's own state: laid on lately … long alight
     for (let i = 0; i < n; i++) {
       const X = L.p[i * 3], Y = L.p[i * 3 + 1], Zs = L.p[i * 3 + 2], nx = L.n[i * 3], ny = L.n[i * 3 + 1], nz = L.n[i * 3 + 2];
@@ -150,17 +176,19 @@ export function buildFire(A) {
       const H = heatAt(X, Y), low = sm(1.5, 0.2, Zs - Z), down = 0.5 - 0.5 * nz;
       // toward the fire: the side turned to the heart
       const to = heats[0], dx = to.c[0] - X, dy = to.c[1] - Y, dl = Math.hypot(dx, dy) || 1, facing = Math.max(0, (nx * dx + ny * dy) / dl);
-      const h = H * 1.25 + own * (0.3 + H) + 0.22 * H * facing;
+      // (hours in the fire: it has crept far out along the logs, black before it is ash)
+      const S = Math.sqrt(H), h = S * 1.12 + own * (0.3 + S) + 0.2 * H * facing;
       const c = L.cap[i];
-      burn[i * 3] = Math.min(1, Math.max(0, h * (0.75 + 0.5 * down) + (c ? 0.06 + 0.12 * H : 0.04 * down)));
-      burn[i * 3 + 1] = Math.min(1, Math.max(0, (h - 0.55) * 1.5 * (0.35 + 0.65 * Math.max(0, nz))));
-      burn[i * 3 + 2] = Math.min(1, Math.max(0, (H - 0.18) * 1.5 * (0.25 + 0.75 * low) * (0.35 + 0.65 * Math.max(down, facing))));
+      burn[i * 4 + 3] = openAt(T, X, Y, Zs, nx, ny, nz);
+      burn[i * 4] = Math.min(1, Math.max(0, h * (0.82 + 0.36 * down) + (c ? 0.06 + 0.12 * H : 0.04 * down)));
+      burn[i * 4 + 1] = Math.min(1, Math.max(0, (h - 0.78) * 1.6 * (0.3 + 0.65 * Math.max(0, nz))));
+      burn[i * 4 + 2] = Math.min(1, Math.max(0, (H - 0.18) * 1.5 * (0.25 + 0.75 * low) * (0.35 + 0.65 * Math.max(down, facing))));
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(pos, 3));
     g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
     g.setAttribute('uv', new Float32BufferAttribute(L.uv, 2));
-    g.setAttribute('mkBurn', new Float32BufferAttribute(burn, 3));
+    g.setAttribute('mkBurn', new Float32BufferAttribute(burn, 4));
     g.setIndex(L.idx);
     return g;
   };
@@ -283,7 +311,9 @@ export function buildFire(A) {
       for (let i = 0; i < p.count; i++) {
         const X = p.getX(i) / A.AMAH, Y = -p.getZ(i) / A.AMAH;
         const r01 = g === floorGeo ? 1 : Math.hypot(p.getX(i) - c0[0], p.getZ(i) - c0[1]) / (rmax || 1);
-        out[i * 3] = Math.max(fx(X, Y, r01), g === floorGeo ? 0 : sootAt(X, Y) * 0.6);
+        // (a bed's rim takes the floor's own soot, the floor's soot fades out to its ragged edge: no outline shows)
+        const s = sootAt(X, Y), e = Math.min(X - mx0, mx1 - X, Y - my0, my1 - Y);
+        out[i * 3] = g === floorGeo ? s * sm(-0.4, 0.9, e) : s + (fx(X, Y, r01) - s) * sm(1, 0.6, r01);
         out[i * 3 + 2] = fz(X, Y, r01);
       }
       gi.setAttribute('mkBurn', new Float32BufferAttribute(out, 3));

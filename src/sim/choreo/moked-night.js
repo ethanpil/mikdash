@@ -56,6 +56,9 @@ export default {
     };
   },
 
+  /** the night's plan (runtime's planOf: the tours wait for its cues, tours/find.js) */
+  plan(ctx, state, sim) { return nightPlan(ctx, sim); },
+
   update(ctx, state, t, dt, sim) {
     const P = nightPlan(ctx, sim);
     if (state.plan !== P) {

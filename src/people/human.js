@@ -753,9 +753,9 @@ export function shavenScalp(B, rig, lod, H, o = {}) {
   if (B.noHead || lod >= 3) return;
   const from = B.count;
   if (H.prep && usePart(B, `scalp_bald_${H.prep}`, { grp: o.grp ?? GRP.SHAVEN })) {
-    // 4 mm out: the coarser levels' skulls, with the roots painted on them, came through it in patches
-    const n = B.nset[B.nset.length - 1][1];
-    for (let i = 0; i < (B.count - from) * 3; i++) B.pos[from * 3 + i] += n[i] * 0.004;
+    // 4 mm out, 10 and 13 on the coarser levels: their skulls, with the roots painted on them, came through it in patches
+    const n = B.nset[B.nset.length - 1][1], out = [0.004, 0.01, 0.013][lod];
+    for (let i = 0; i < (B.count - from) * 3; i++) B.pos[from * 3 + i] += n[i] * out;
     return;
   }
   const shape = headShape(H);

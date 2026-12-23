@@ -56,8 +56,10 @@ export function nextPose(ctx, f, t) {
   let P = null;
   try { P = ctx.schedule?.runtime?.planOf?.(f.in); } catch { P = null; }
   if (f.cue) {
-    const q = (P?.cues || []).filter((c) => String(c.key).startsWith(f.cue) && c.at >= t).sort((a, b) => a.at - b.at)[0];
-    return q ? { t0: q.at, t1: q.at, at: q.pos || null } : null;
+    // (g4 writes a cue as { at: minute, pos }, the night's plan (g1) as { t: minute, at: place })
+    const min = (c) => (Number.isFinite(c.t) ? c.t : c.at);
+    const q = (P?.cues || []).filter((c) => String(c.key).startsWith(f.cue) && min(c) >= t).sort((a, b) => min(a) - min(b))[0];
+    return q ? { t0: min(q), t1: min(q), at: q.pos || (Array.isArray(q.at) ? q.at : null) } : null;
   }
   if (f.moment) {
     const keys = f.moment.split('.'), k = keys.pop();
