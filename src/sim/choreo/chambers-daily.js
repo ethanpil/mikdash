@@ -35,6 +35,7 @@
 // city", Yechezkel 44:19). Fires and the wheel are pure functions of t; the module is `always` so that they are
 // right after any jump (the nazirites' hearth burns only while a nazir's pot is on).
 import { smooth, rand, within, since, wrap } from '../lib/core.js';
+import { GIVE } from '../../people/clips.js';
 import { landing } from '../../people/contents.js';
 import { crossed } from '../lib/cue.js';
 import { Itin, Troupe, Follower, daySeed, dayQuantile, tierCount, win, hm, observerNear, norm } from './g4/lib.js';
@@ -56,7 +57,7 @@ const LAMPS = { chav: 'courts.chavitin.lamp', golah: 'courts.golah.lamp', parvah
 const WHEEL = 'wheel:azarah.chamber.golah';
 // people's stations (src/people/clips.js, figure frame at scale 1): the Golah wheel's operator (CRANK) and a kneading
 // surface (KNEAD); fallbacks repeat people's numbers when the people module is absent
-const CRANK_FALLBACK = { stand: { eastOfWheel: 0.84, fromAxle: -1.85, heading: 270 }, phaseAt(a) { const s0 = (36 * Math.PI) / 180, p = (a - s0) / (Math.PI / 2); return p - Math.floor(p); } };
+const CRANK_FALLBACK = { stand: { eastOfWheel: 0.79, fromAxle: -1.6, heading: 270 }, phaseAt(a) { const s0 = (44 * Math.PI) / 180, p = (a - s0) / (Math.PI / 2); return p - Math.floor(p); } };
 const KNEAD_FALLBACK = { surface: 0.78, reach: 0.42 };
 const DOOR_CHEL = 'azarah.moked.door-chel';
 // Pinchas' chamber door to Ezrat Yisrael (kohanim dressed by Pinchas haMalbish come out of it — Shekalim 5:1) ⚙
@@ -133,8 +134,9 @@ const SEALS = { door: [217.0, 405.2, 16], achiyah: { at: [213.7, 403.2, 16], fac
 // vessels", Shekalim 6:4 — the libations set there to wait is reconstruction), where the libation-bearers of
 // private-offerings (g5/plan.js: N2, N2b) and of the G4 sets (g4/sets.js nesachim) take it up.
 const SEAL_DAY = {
+  // (the men who hand things to each other stand GIVE.apart, face to face: people's give, give_palm, give_on_palm)
   yochanan: { at: [205.2, 405.4, 16], face: 90 }, achiyah: { at: [205.2, 403.8, 16], face: 90 }, stock: { at: [204.3, 403.95, 16], face: 270 },
-  buyY: [206.5, 405.4, 16], buyA: [206.5, 403.8, 16], hand: [207.4, 402.65, 16], kohen: [207.4, 401.35, 16],
+  buyY: [205.2 + GIVE.apart / AMAH, 405.4, 16], buyA: [205.2 + GIVE.apart / AMAH, 403.8, 16], hand: [207.4, 401.9 + GIVE.apart / 2 / AMAH, 16], kohen: [207.4, 401.9 - GIVE.apart / 2 / AMAH, 16],
   in: [[214.5, 409, 16], [213.2, 409.9, 16], [208.4, 409.9, 16], [207.0, 407.0, 16]], out: [[207.7, 405.6, 16], [207.5, 409, 16]],
   shelf: [['wine_jug', [203.25, 403.35, 16.5]], ['wine_jug', [203.25, 403.95, 16.5]], ['oil_flask', [203.25, 404.55, 16.5]], ['solet', [203.25, 405.2, 16.5]]],
   table: { stand: [206.9, 281.0, 16], face: 270, x: 205.5, z: 17.44, ys: [280.3, 280.85, 281.4, 281.95] },
@@ -702,20 +704,21 @@ function golah(state, P, seed, sim, book) {
   const wn = P.ctx.movables?.get?.(WHEEL);
   const hub = wn ? w2m(wn.position) : { X: 93.0, Y: 386.0 };
   const crankAt = [hub.X + 2.1 + CR.stand.eastOfWheel, hub.Y + CR.stand.fromAxle, 16];
-  // one draw every CYCLE minutes: the bucket raised (the drum winds its rope — ≈ 3.8 turns for the 13 amot from the
+  // one draw every CYCLE minutes: the bucket raised (the drum winds its rope — ≈ 3.75 turns for the 13 amot from the
   // water to the curb), emptied, lowered again ⚙
   const CYCLE = 6, RAISE = [0.3, 2.6], LOWER = [3.7, 4.8];
-  const TURNS = 3.8 * 2 * Math.PI;
+  // (a whole number of his pulls, and at rest a spoke in his two hands: he begins and ends with both on it)
+  const TURNS = 15 * (Math.PI / 2), REST = (CR.spin0 ?? 0.768) + 0.2 * (Math.PI / 2);
   const t0 = w0 + 3, t1 = w1 - 3;
   const nCyc = Math.max(0, Math.floor((t1 - t0) / CYCLE));
   P.wheelAngle = (t) => {
-    if (!within(t, t0, t0 + nCyc * CYCLE)) return 0;
+    if (!within(t, t0, t0 + nCyc * CYCLE)) return REST;
     const u = since(t, t0) % CYCLE;
-    if (u < RAISE[0]) return 0;
-    if (u < RAISE[1]) return TURNS * smooth(RAISE[0], RAISE[1], u);
-    if (u < LOWER[0]) return TURNS;
-    if (u < LOWER[1]) return TURNS * (1 - smooth(LOWER[0], LOWER[1], u));
-    return 0;
+    if (u < RAISE[0]) return REST;
+    if (u < RAISE[1]) return REST + TURNS * smooth(RAISE[0], RAISE[1], u);
+    if (u < LOWER[0]) return REST + TURNS;
+    if (u < LOWER[1]) return REST + TURNS * (1 - smooth(LOWER[0], LOWER[1], u));
+    return REST;
   };
   for (let c = 0; c < nCyc; c++) P.cues.push({ key: `golah:${Math.round((t0 + c * CYCLE) * 10)}`, at: t0 + c * CYCLE + RAISE[0] + 0.05, pos: [93, 386, 18], sound: 'muchni', range: 22 });
   // the two Levites: in by Sha'ar HaNitzotz from the north side of the Mount (report §61 ⚙ who turned it)
@@ -956,6 +959,35 @@ function sealsDay(state, P, seed, sim, book, ctx) {
   if (!dels.length) return null;
   const jugProps = (d) => ({ prop: 'wine_jug', left: d.jugs > 1 ? 'wine_jug' : null });
 
+  // ---- hand to hand (people's give, give_palm, give_on_palm: face to face, GIVE.apart between them). Both men's steps have
+  // the same minutes, so that a thing leaves the one's hand as the other's closes on it
+  const LIFT = 0.04, COME = 0.03, PASS = 0.027, BACK = 0.03, GO = GIVE.at / (0.25 * 60), OFF_HAND = (1 - GIVE.at) / (0.25 * 60), CHANGE = 0.06;
+  /** the open palm held out for `gap` minutes: `a` lies on it until the other's hand has been there, then `b` */
+  const palm = (it, h, a, b, first = true, last = true) => {
+    if (first) it.stand(LIFT, h, { pose: 'give_palm', phase: (q) => 0.15 * q, prop: a });
+    it.stand(COME + PASS, h, { pose: 'give_palm', phase: (q) => 0.15 + 0.25 * q, prop: a });
+    it.stand(PASS, h, { pose: 'give_palm', phase: (q) => 0.4 + 0.1 * q, prop: b });
+    if (last) it.stand(BACK, h, { pose: 'give_palm', phase: (q) => 0.85 + 0.15 * q, prop: b });
+  };
+  /** the other man's hand over that palm: `mine` before it is there (the coin, the seal), `got` after; hand 'l' | 'r' */
+  const onPalm = (it, h, mine, got, hand = 'r', first = true, last = true, other = null) => {
+    const o = (n) => (hand === 'r' ? { pose: 'give_on_palm', prop: n, left: other } : { pose: 'give_on_palm_l', prop: other, left: n });
+    it.stand((first ? LIFT : 0) + COME, h, hand === 'r' ? { pose: 'stand', prop: mine, left: other } : { pose: 'stand', prop: other, left: mine });
+    it.stand(PASS, h, { ...o(mine), phase: (q) => 0.5 * q });
+    it.stand(PASS, h, { ...o(got), phase: (q) => 0.5 + 0.5 * q });
+    if (last) it.stand(BACK, h, { ...(hand === 'r' ? { prop: got, left: other } : { prop: other, left: got }), pose: 'stand' });
+  };
+  /** the jugs, one after the other, from right hand to right hand */
+  const passJugs = (it, h, n, giving) => {
+    for (let j = 0; j < n; j++) {
+      const left = n - j, J = 'wine_jug', had = giving ? { prop: J, left: left > 1 ? J : null } : { prop: null, left: j ? J : null }, has = giving ? { prop: null, left: left > 1 ? J : null } : { prop: J, left: j ? J : null };
+      if (j) it.stand(CHANGE, h, { pose: 'stand', ...had });      // (his other one, or the first, passed across: lib/hands.js)
+      it.stand(GO, h, { pose: 'give', phase: (q) => GIVE.at * q, ...had });
+      it.stand(OFF_HAND, h, { pose: 'give', phase: (q) => GIVE.at + (1 - GIVE.at) * q, ...has });
+    }
+  };
+  const passT = (n) => n * (GO + OFF_HAND) + (n - 1) * CHANGE, TURN_TO = 0.05, FETCH = 0.27;
+
   // ---- the buyer inside the hall, from the spur's end to the kodesh line and out to the spur's way out (minute 0 at
   // the spur's end); `marks` collects the moments of his exchanges, relative to it.mark (his arrival at the kodesh line)
   const inside = (it, d, marks) => {
@@ -964,25 +996,26 @@ function sealsDay(state, P, seed, sim, book, ctx) {
     it.walkTo([...D.in, D.buyY], 1.1);
     it.stand(0.1, 270);
     const pay = it.T;
-    it.stand(0.3, 270, { pose: 'carry_limbs', prop: 'coins' });             // the money held out on his palm
-    it.stand(0.12, 270);                                                      // the seal put into his hand
-    it.stand(0.15, 270, { pose: 'kemitzah' });                                // his hand closed on it
-    it.walkTo([D.buyY, D.buyA], 0.8);
-    it.stand(0.06, 270);
+    palm(it, 270, 'coins', null, true, false);                                // the money held out on his palm, and taken
+    palm(it, 270, null, 'seal', false, true);                                 // the seal put into his hand
+    it.stand(0.06, 270, { prop: 'seal' });                                    // his hand closed on it
+    it.walkTo([D.buyY, D.buyA], 0.8, { prop: 'seal' });
+    it.stand(0.06, 270, { prop: 'seal' });
     const give = it.T;
-    it.stand(0.25, 270, { pose: 'point' });                                   // the seal held out to Achiyah
+    palm(it, 270, 'seal', null);                                              // the seal held out to Achiyah, and taken
+    it.stand(FETCH, 270);                                                     // he waits for what he bought
     const take = it.T;
-    it.stand(0.18, 270, { pose: 'carry', ...jp });                            // the wine received
+    passJugs(it, 270, d.jugs, false);                                         // the wine received
     it.walkTo([D.buyA, D.hand], 0.8, { pose: 'carry_walk', ...jp });
     it.mark = it.T;
-    it.stand(0.15, 180, { pose: 'carry', ...jp });                            // to the kohen across the line
-    it.stand(0.1, 180);
+    it.stand(TURN_TO, 180, { pose: 'carry', ...jp });                         // to the kohen across the line
+    passJugs(it, 180, d.jugs, true);
+    it.stand(0.06, 180);
     it.walkTo([D.hand, ...D.out], 1.05);
     if (marks) Object.assign(marks, { in: t0 - it.mark, pay: pay - it.mark, give: give - it.mark, take: take - it.mark, out: it.T - it.mark });
     return it;
   };
-  const OFF = {};
-  inside(new Itin(), { jugs: 1 }, OFF);
+  const OFFS = [1, 2].map((jugs) => { const o = {}; inside(new Itin(), { jugs }, o); return o; }), offOf = (d) => OFFS[d.jugs > 1 ? 1 : 0];
   // the kohen's walk to the silver table and back (the G5 graph, as its libation-bearers walk it)
   const toTable = [D.kohen, ...graphPts(G, 'MOK_X', D.table.stand, { to: 'K_FW' }).slice(1)];
   const back = graphPts(G, D.table.stand, 'MOK_X', { from: 'K_FW' });
@@ -996,11 +1029,12 @@ function sealsDay(state, P, seed, sim, book, ctx) {
   let nextIn = Infinity;
   for (const d of order) {
     const lead = 1.5 + 6.5 * rand(seed, 'seal-lead', d.key);
-    let mark = d.tPick - lead - (0.25 + tTable + 0.12);
+    const OFF = offOf(d), has = TURN_TO + passT(d.jugs);
+    let mark = d.tPick - lead - (has + tTable + 0.12);
     mark = Math.min(mark, nextIn - 0.12 - OFF.out);
     if (mark + OFF.in < w0 - 20) { d.skip = true; P.sealsDay.dropped++; continue; }
     d.mark = mark;
-    d.tSet = mark + 0.25 + tTable + 0.12;
+    d.tSet = mark + has + tTable + 0.12;
     nextIn = mark + OFF.in;
   }
   const live = dels.filter((d) => !d.skip).sort((a, b) => a.mark - b.mark);
@@ -1023,8 +1057,8 @@ function sealsDay(state, P, seed, sim, book, ctx) {
     const jp = jugProps(d);
     const it = new Itin();
     it.walkTo([MX, D.kohen], 1.0);
-    it.stand(d.mark + 0.15 - (kT0 + it.T), 0);
-    it.stand(0.1, 0, { pose: 'carry', ...jp });
+    it.stand(d.mark + TURN_TO - (kT0 + it.T), 0);
+    passJugs(it, 0, d.jugs, false);
     it.walkTo(toTable, 1.05, { pose: 'carry_walk', ...jp });
     it.stand(0.12, D.table.face, { pose: 'carry', ...jp });
     const tDown = kT0 + it.T;
@@ -1040,7 +1074,7 @@ function sealsDay(state, P, seed, sim, book, ctx) {
     kEps[kb].push({ t0: kT0, T: it.T, it, d });
     d.tSet = tDown;
     P.sealsDay.n++;
-    P.sealsDay.buyers.push({ key: d.key, mark: d.mark, tSet: d.tSet, tPick: d.tPick, seals: d.seals });
+    P.sealsDay.buyers.push({ key: d.key, mark: d.mark, pay: d.mark + offOf(d).pay, give: d.mark + offOf(d).give, take: d.mark + offOf(d).take, tSet: d.tSet, tPick: d.tPick, seals: d.seals });
   }
   const sold = live.filter((d) => !d.skip);
   if (!sold.length) return null;
@@ -1056,7 +1090,7 @@ function sealsDay(state, P, seed, sim, book, ctx) {
   state.troupes.push(new Troupe(state.sealKohanim, { plan: (k) => kEps[k], legs: (e) => e.it }));
 
   // ---- the two officers: at the desk from before the first buyer to after the last, answering each one ⚙
-  const first = sold[0].mark + OFF.in - 3, last = sold[sold.length - 1].mark + OFF.out + 1.5;
+  const first = sold[0].mark + offOf(sold[0]).in - 3, last = sold[sold.length - 1].mark + offOf(sold[sold.length - 1]).out + 1.5;
   for (const [name, at] of D.shelf) P.free.push({ name, t0: first, t1: last, at, h: 90 });
   const officer = (k) => {
     const S = k === 0 ? D.achiyah : D.yochanan;
@@ -1069,26 +1103,25 @@ function sealsDay(state, P, seed, sim, book, ctx) {
         it.mark = it.T;
         const abs0 = first + 0.3 * k - it.mark;              // clock minute of it.T = 0
         const until = (t, h, o) => { const dt = t - (abs0 + it.T); if (dt > 0.005) it.stand(dt, h, o); };
-        let prevTake = -Infinity;
         for (const d of sold) {
-          const pay = d.mark + OFF.pay, take = d.mark + OFF.take;
+          const OFF = offOf(d), jp = jugProps(d);
           if (k === 1) {
-            // Yochanan: reaches for the money, takes it, puts the seal into the buyer's hand (Shekalim 5:4)
-            until(pay - 0.08, S.face);
-            until(pay + 0.16, S.face, { pose: 'point' });
-            until(pay + 0.3, S.face, { pose: 'carry_limbs', prop: 'coins' });
-            until(pay + 0.42, S.face, { pose: 'point' });
+            // Yochanan: the seal ready in his left hand, he takes the money off the buyer's palm and puts the seal onto it
+            // (Shekalim 5:4); the money put away before the next one ⚙
+            until(d.mark + OFF.pay - 0.3, S.face);
+            until(d.mark + OFF.pay, S.face, { left: 'seal' });
+            onPalm(it, S.face, null, 'coins', 'r', true, false, 'seal');
+            onPalm(it, S.face, 'seal', null, 'l', false, true, 'coins');
+            it.stand(0.15, S.face, { prop: 'coins' });
           } else {
-            // Achiyah: one of the libations from the ledge, held ready, given for the seal (Shekalim 5:4) ⚙
-            const jp = jugProps(d);
-            const tFetch = Math.max(prevTake + 0.3, pay - 0.5);
-            until(tFetch, S.face);
+            // Achiyah: the seal taken, he turns to the ledge, takes one of the libations and gives it for the seal (5:4) ⚙
+            until(d.mark + OFF.give, S.face);
+            onPalm(it, S.face, null, 'seal');
             it.walkTo([S.at, D.stock.at], 0.7);
-            it.stand(0.3, D.stock.face);      // (time to take it off the ledge)
+            it.stand(0.2, D.stock.face);                                // (time to take it off the ledge)
             it.walkTo([D.stock.at, S.at], 0.7, { pose: 'carry_walk', ...jp });
-            until(take, S.face, { pose: 'carry', ...jp });
-            until(take + 0.22, S.face, { pose: 'kemitzah' });          // the seal in his hand
-            prevTake = take;
+            until(d.mark + OFF.take, S.face, { pose: 'carry', ...jp });
+            passJugs(it, S.face, d.jugs, true);
           }
         }
         until(last, S.face);

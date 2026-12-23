@@ -147,5 +147,14 @@ A mantle is a four-cornered cloth (Devarim 22:12): the two corners of each front
 Figures are built in the worker (`build.worker.js`), about as fast as before for a mantled man. Under a head cloth the mantle takes that
 cloth's bones, and where it cannot give way the head cloth lies a little farther out (`underCloth`). A head cloth never went with the arms: where a face
 seemed covered, it was the raised sleeve before it. The second dark shaft in the dance is the juggler's bundle of torches behind.
-Left: on the coarse second level a long stride still shows a little of the tunic at the hem, and small patches of the mantle can show at the
+
+Joints under a reduced garment. The prepared garments are reduced by shape, standing: between the hip and the hem, and between the
+shoulder and the wrist, next to no points were left. Seated, the cloth ran straight from the lap to the shins, and the knees and the hands
+in the lap came through (the judges in the Gazit); a folded elbow broke into slats. `bendRows` cuts the long edges where the body bends
+(hip and knee: `SIT_ROWS`, elbow: `ELBOW_ROWS`), at build time, and gives the new points the joint's weights. An edge is cut by its own
+length, so its two triangles never differ. The cost for a mantled elder, in triangles: low 8495 → 10319 near and 3655 → 4901 on the second
+level, medium 15104 → 16926 and 8303 → 9889, high 24267 → 25573; the third level + 326, the far one nothing. The hand and the bare forearm now
+begin three fingers above the sleeve's hem (`sleeveEnd`): what the cloth covers cannot come through it.
+
+Left: men who sit on the floor show a small gap at the hem on the third level. On the coarse second level a long stride still shows a little of the tunic at the hem, and small patches of the mantle can show at the
 edge of a head cloth.

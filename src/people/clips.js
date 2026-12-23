@@ -1112,18 +1112,14 @@ export const SERVICE_CLIPS = {
       const shout = smooth(0.06, 0.18, ph) * (1 - smooth(0.72, 0.92, ph));
       stance(P, r, { lean: 2 + 2 * shout, chest: 2 + 3 * shout, neck: -3, head: 6 + 4 * shout });
       breathe(P, ph, 1 + 1.5 * shout);
-      // the hands on either side of the mouth, a funnel opening forward: the heels of the hands at the mouth's
-      // corners, the palms facing each other (turned only a little forward), fingers forward and level, the
-      // little-finger edges down by the chin, the thumb sides up toward the cheekbones (handQ's 'thumb' is the flat
-      // hand's thumb side) — seen from the front only the hands' edges frame the mouth. The rig has no jaw bone
-      // (36 bones = MAX_BONES): the hands hide the mouth.
+      // the hands on either side of the mouth, a funnel opening forward: the heels of the hands beside the chin, the
+      // fingers up along the cheeks and a little forward, the thumb sides at the face, the palms toward each other. The
+      // forearms stand and the elbows are down before the ribs, so the wide sleeves hang from them (with level hands the
+      // elbows had to go up beside the shoulders and the sleeves lay before the face like a tray). The rig has no jaw bone
+      // (36 bones = MAX_BONES): the hands hide the corners of the mouth.
       for (const [s, sg] of [['r', 1], ['l', -1]]) {
-        const w = headPt(P, sg * 0.06 * hs, -0.01 * hs, -0.115 * hs);
-        const f = V(sg * 0.14, -0.24, -1).normalize();         // level in the world: the head is tilted up
-        const t = V(0, 1, 0).addScaledVector(f, -f.y).normalize();
-        // the elbows forward and a little out, just above the shoulders (the wrists are only ≈ 9 cm ahead of the shoulder
-        // joints, so the elbows cannot drop to the sides)
-        openHand(P, s, w, headDir(P, t.x, t.y, t.z), headDir(P, f.x, f.y, f.z), { curl: 28, icurl: 20, thumb: 10, elbow: [1, -0.7, -0.6] });
+        const w = headPt(P, sg * 0.09 * hs, -0.12 * hs, -0.125 * hs);
+        openHand(P, s, w, V(-sg * 0.45, 0.2, 1), V(-sg * 0.22, 1, -0.12), { curl: 24, icurl: 16, thumb: 12, elbow: [0.8, -1, -0.1] });
       }
     },
   },
@@ -1692,8 +1688,11 @@ for (const [name, L] of Object.entries(LYRES)) {
 // ---- one man hands a thing to another. They stand GIVE.apart (m) face to face; the giver's hand opens and the other's
 // closes at GIVE.at of the clip, over the middle between them
 //   give      from the right hand (or the taker's half: his right hand comes out empty and closes on it)
+//   give_palm     a small thing held out on the open right palm, GIVE.palm before him: up by 0.15 of the clip, down from 0.85
+//   give_on_palm  the other man's right hand (_l: his left) comes over that palm, is on it at 0.5 — takes what lies there or
+//                 lays something on it — and goes back to his side. The two meet at GIVE.apart too
 //   give_out  with the left hand, out of the ladle he holds by its handle in the right (GIVE.out: the dish is taken up)
-export const GIVE = { apart: 1.1, at: 0.6, out: 0.27 };
+export const GIVE = { apart: 1.1, at: 0.6, out: 0.27, palm: [0, 1.0, -0.55] };
 Object.assign(SERVICE_CLIPS, {
   // a thing from his right hand into his left before him, at the middle of the clip; played back, from the left to the right
   change_hands: {
@@ -1717,6 +1716,27 @@ Object.assign(SERVICE_CLIPS, {
       armHang(P, 'l', { flex: 6 + 6 * e, elbow: 16 });
     },
   },
+  give_palm: {
+    frames: 40, loop: false, rate: 1 / 6, grip: 'palm', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, e = smooth(0, 0.15, ph) * (1 - smooth(0.85, 1, ph)), f = V(-0.45, 0.06, -1).normalize(), [x, y, z] = GIVE.palm;
+      stance(P, r, { lean: -5 * e, chest: -2 * e, cy: 5 * e, neck: -3, head: -10 * e, lz: -0.03 * k * e, rz: 0.03 * k * e });
+      openHand(P, 'r', V(0.23 * k, 0.88 * k, -0.12 * k).lerp(V(x * k, y * k, z * k).addScaledVector(f, -0.085 * k), e), V(1, 0.3 * e, -0.45), f.clone().lerp(V(-0.1, -0.7, -0.7), 1 - e), { curl: 26, icurl: 18, thumb: 14, elbow: [0.5, -1, 0.5] });
+      armHang(P, 'l', { flex: 4 * e, elbow: 14 });
+      breathe(P, ph);
+    },
+  },
+  ...Object.fromEntries(['r', 'l'].map((s) => [s === 'r' ? 'give_on_palm' : 'give_on_palm_l', {
+    frames: 40, loop: false, rate: 1 / 3.2, grip: 'fist', hand: s,
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, sg = s === 'r' ? 1 : -1, e = smooth(0, 0.42, ph) * (1 - smooth(0.6, 1, ph)), on = smooth(0.34, 0.5, ph) * (1 - smooth(0.53, 0.66, ph)), [x, y] = GIVE.palm, z = GIVE.palm[2] * k;
+      stance(P, r, { lean: -6 * e, chest: -3 * e, cy: 7 * sg * e, neck: -3, head: -11 * e, lz: -0.03 * k * e, rz: 0.03 * k * e });
+      // the hand comes from above, the back up, the fingers down onto the palm; what it holds lies between thumb and fingers
+      const c = V(0.25 * sg * k, 0.8 * k, -0.06 * k).lerp(V(x * k, (y + 0.12 - 0.057 * on) * k, z), e), d = V(0, -1, -0.12).lerp(V(-0.3 * sg, -0.55, -0.8), e);
+      fist(P, r, s, c, V(0, 0, -1).lerp(V(-1 * sg, 0.1, 0.25), e), d, { curl: 80 - 34 * on, icurl: 76 - 40 * on, thumb: 44 - 14 * on, elbow: [0.5, -1, 0.35] });
+      armHang(P, s === 'r' ? 'l' : 'r', { flex: 5 * e, elbow: 15 });
+    },
+  }])),
   give_out: {
     frames: 48, loop: false, rate: 1 / 4, grip: 'fist',
     fn(P, r, ph) {
@@ -1865,18 +1885,19 @@ function openFist(P, r, c, thumb, fingers) { fist(P, r, 'r', c, thumb, fingers, 
  * The operator stands east of the wheel, facing it (heading 270), stand.eastOfWheel amot from its plane and
  * stand.fromAxle amot from the axle line (− = south: the hub up to his right). A spoke at wheel angle φ (rotation.x of
  * 'wheel:azarah.chamber.golah' + i·π/4; φ = 0 straight up, growing toward the south = his left) is at
- * hub + radius·(−sin φ, cos φ, 0) in his frame. Each hand pulls a spoke from stroke[0] to stroke[1] (degrees of φ, the
- * spokes on his side going down: the angle grows — the direction chambers-daily turns it to raise the bucket) over half
- * a cycle while the other returns; phase = phaseAt(rotation) = ((rotation − spin0) / perCycle) mod 1.
+ * hub + r·(−sin φ, cos φ, 0) in his frame; his left hand holds it at r = grips[0] (outer), his right at grips[1], one
+ * beside the other. A spoke is pulled from stroke[0] to stroke[1] (degrees of φ, the spokes on his side going down: the
+ * angle grows — the direction chambers-daily turns it to raise the bucket) in half a cycle, the hands taking turns to
+ * take the next at the top, a change of spoke lasting `move` of the cycle; phase = phaseAt(rotation) = ((rotation − spin0) / perCycle) mod 1.
  * The hub is in metres at scale 1: give the operator setScale(1) (a levi's seeded ±5 % moves his fists 7–9 cm).
  */
 export const CRANK = (() => {
   const A = AMAH;
-  const st = { eastOfWheel: 0.84, fromAxle: -1.85, heading: 270 };
-  const stroke = [126, 171];
+  const st = { eastOfWheel: 0.79, fromAxle: -1.6, heading: 270 };
+  const stroke = [134, 179];
   const spin0 = ((stroke[0] % 45) * Math.PI) / 180;
   return {
-    hub: [-st.fromAxle * A, 5.2 * A, -st.eastOfWheel * A], radius: 2.42 * A, spokes: 8, stroke, spin0, perCycle: Math.PI / 2,
+    hub: [-st.fromAxle * A, 5.2 * A, -st.eastOfWheel * A], grips: [2.53 * A, 2.325 * A], move: 0.11, curl: 66, spokes: 8, stroke, spin0, perCycle: Math.PI / 2,
     stand: st,
     phaseAt(angle) { const p = (angle - spin0) / (Math.PI / 2); return p - Math.floor(p); },
   };
@@ -1963,33 +1984,31 @@ export const PEOPLE4_CLIPS = {
     },
   },
   crank: {
-    frames: 32, loop: true, rate: 0.25,
+    frames: 48, loop: true, rate: 0.25,
     fn(P, r, ph) {
-      const W = CRANK, [hx, hy, hz] = W.hub, R = W.radius;
+      const W = CRANK, [hx, hy, hz] = W.hub;
       const [a0, a1] = W.stroke.map((x) => x * D2R);
       const k = r.dims.H / 1.67;
       const g = {};
-      let pull = 0, lowL = 0, lowR = 0;
-      // the left hand leads the stroke over phase 0–0.5, the right over 0.5–1; the hand not pulling goes back up clear
-      // of the spokes (off them toward him) to the next one
-      for (const [s, off] of [['l', 0], ['r', 0.5]]) {
-        const u = (ph + off) % 1;
-        let a, out = 0, curl = 86;
-        if (u < 0.5) { const q = u / 0.5; a = lerp(a0, a1, q); pull = Math.max(pull, Math.sin(Math.PI * q)); if (s === 'r') lowR = q; else lowL = q; } else {
-          const q = smooth(0, 1, (u - 0.5) / 0.5);
-          a = lerp(a1, a0, q); out = Math.sin(Math.PI * q); curl = 86 - 60 * Math.sin(Math.PI * Math.min(1, q * 1.15));
-        }
+      // each half cycle one spoke comes down from stroke[0] to stroke[1]. The left hand takes the first and the right the
+      // second, each from the top to the bottom; between, a hand goes up at once to the spoke the other is pulling and
+      // helps it down, then on to the next one at the top: one hand is always closed on a spoke, mostly both
+      const spoke = (u) => a0 + (a1 - a0) * (u * 2);
+      for (const [s, off, R] of [['l', 0, W.grips[0]], ['r', 0.5, W.grips[1]]]) {
+        const u = (ph + off) % 1, T = W.move, e = 0.475;
+        let a, out = 0;
+        if (u < e) a = spoke(u);
+        else if (u < 0.5 + T) { const q = smooth(0, 1, (u - e) / (0.5 + T - e)); a = lerp(spoke(e), spoke(T), q); out = Math.sin(Math.PI * q); }
+        else if (u < 1 - T) a = spoke(u - 0.5);
+        else { const q = smooth(0, 1, (u - 1 + T) / T); a = lerp(spoke(0.5 - T), a0, q); out = Math.sin(Math.PI * q); }
         const rad = V(-Math.sin(a), Math.cos(a), 0);                    // hub → spoke, in his frame
-        const c = V(hx, hy, hz).addScaledVector(rad, R + 0.03 * out).add(V(0, 0, 0.045 + 0.1 * out));
-        g[s] = { c, rad, curl };
+        g[s] = { rad, out, curl: W.curl - (W.curl - 22) * Math.min(1, 1.6 * out), c: V(hx, hy, hz).addScaledVector(rad, R).add(V(s === 'l' ? -0.008 : 0.008, 0, 0.006 + 0.11 * out)) };
       }
-      // he leans in and his body follows the pulling hand down toward the stroke's lower end on his right (the hub is up
-      // to his right): the hips shift right, the shoulders turn right and drop on that side; most for the left hand,
-      // which has to cross his body
-      // (continuous over the cycle: the shift for the left hand's stroke eases back across the hand-over at 0.5)
-      void lowL; void lowR;
-      const low = smooth(0.02, 0.30, ph) * (1 - smooth(0.44, 0.56, ph)) + 0.35 * smooth(0.62, 0.95, ph) * (1 - smooth(0.95, 1, ph));
-      stance(P, r, { px: 0.07 * k * low, dy: -0.03 * k * pull, lean: -8 - 5 * pull, chest: -3, pr: -3 * low, sr: -4 * low, cr: -6 * low, cy: -8 - 18 * low, sy: -6 * low, py: -4 - 4 * low, head: 4 - 6 * pull, hy: -4 + 10 * low, lz: -0.05 * k, rz: 0.06 * k, rx: 0.03 * k });
+      // he leans in, and his body follows the hands down toward the stroke's lower end on his right (the hub is up to his
+      // right): the hips shift right, the shoulders turn right and drop on that side; most for the left hand, which has
+      // to cross his body
+      const x0 = -Math.sin(a0), x1 = -Math.sin(a1), low = smooth(0, 1, (0.52 * g.l.rad.x + 0.48 * g.r.rad.x - x0) / (x1 - x0)), pull = Math.sin(Math.PI * low);
+      stance(P, r, { px: (0.057 + 0.14 * low) * k, dy: -0.03 * k * low, lean: -12 - 4 * pull, chest: -3, pr: -3 * low, sr: -4 * low, cr: -6 * low, cy: -16 - 36 * low, sy: -6 * low, py: -4 - 4 * low, head: 10 - 8 * low, hy: -4 + 10 * low, lz: -0.05 * k, rz: 0.06 * k, lx: 0.03 * k, rx: 0.12 * k });
       for (const s of ['l', 'r']) {
         const h = g[s];
         // the fist round the spoke: its axis along the spoke (the thumb toward the hub), the fingers over it from in front

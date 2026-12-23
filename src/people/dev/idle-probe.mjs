@@ -10,8 +10,9 @@ import { QUAD_CLIPS } from '../animal-clips.js';
 
 const [rigKey = 'lamb', clipList = 'stand', list] = process.argv.slice(2);
 const rig = getRig(rigKey);
-const set = rig.kind === 'human' ? HUMAN_CLIPS : QUAD_CLIPS;
-const bones = list ? list.split(',') : rig.kind === 'human' ? ['nose', 'head', 'chest', 'hand_l', 'hand_r', 'pelvis'] : ['nose', 'head', 'ear_l', 'ear_r', 'tail2', 'chest'];
+const human = rig.index.farm_l !== undefined;
+const set = human ? HUMAN_CLIPS : QUAD_CLIPS;
+const bones = list ? list.split(',') : human ? ['nose', 'head', 'chest', 'hand_l', 'hand_r', 'pelvis'] : ['nose', 'head', 'ear_l', 'ear_r', 'tail2', 'chest'];
 const P = new PoseBuilder(rig);
 for (const name of clipList.split(',')) {
   const c = set[name];
@@ -21,7 +22,7 @@ for (const name of clipList.split(',')) {
     P.reset(); c.fn(P, rig, c.loop ? i / n : i / (n - 1));
     // 'nose' = a point 15 cm ahead of the head joint (−z is ahead in the figure frame; +z for the quad rigs' head)
     pos.push(bones.map((b) => b === 'nose'
-      ? new Vector3(0, 0, rig.kind === 'human' ? -0.15 : 0.15).applyQuaternion(P.worldQ('head')).add(P.worldPos('head'))
+      ? new Vector3(0, 0, human ? -0.15 : 0.15).applyQuaternion(P.worldQ('head')).add(P.worldPos('head'))
       : P.worldPos(b).clone()));
   }
   console.log(`${name}: ${n} frames, loop ${(1 / (c.rate ?? 0.2)).toFixed(1)} s, ${((1 / (c.rate ?? 0.2)) / n).toFixed(2)} s/frame`);

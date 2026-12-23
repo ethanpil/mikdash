@@ -1464,8 +1464,8 @@ function armBody(B, rig, lod, s, o) {
   hand(B, rig, lod, s);
 }
 
-export function hand(B, rig, lod, s) {
-  if (usePart(B, 'hand', { side: s })) return;
+export function hand(B, rig, lod, s, top = Infinity) {
+  if (usePart(B, 'hand', { side: s, keep: top < Infinity ? (x, y) => y * rig.dims.H / 1.67 < top : null })) return;
   const sg = s === 'l' ? -1 : 1;
   const hs = rig.dims.handS;
   const w = R(rig, `hand_${s}`), kn = R(rig, `fing_${s}`), k2 = R(rig, `fing2_${s}`), ix = R(rig, `idx_${s}`), i2 = R(rig, `idx2_${s}`), th = R(rig, `thb_${s}`);
@@ -1836,6 +1836,48 @@ function skirtW(rig, yTop, yHem, mid = 0.05) {
   };
 }
 
+const SIT_ROWS = [[0.035, -0.045, -0.12, 0.16], [0.035, -0.045, -0.12, 0.16], [0.02, -0.065]];      // by level, over the knee in m on a man of 1.67 m
+/** Rows where a sitting or kneeling man's skirt bends. A reduced garment keeps next to no points between the hip and the hem: seated,
+ *  its cloth ran straight from the lap to the shins and the knees and hands came through it. Long edges are cut at the hip's and
+ *  the knee's bend (an edge's own length decides, so two triangles never differ about it) and the new points take the skirt's weights.
+ *  Call it right after usePart (part from vertex `v0`, indices from `i0`); `rows`: their heights. */
+function bendRows(B, rig, v0, i0, W, rows, y0 = R(rig, 'skh_r').y, on = null) {
+  const { pos: P, idx: I } = B, k = rig.dims.H / 1.67, N = B.nset.find(([from]) => from === v0)[1], q = V(), e = V();
+  for (const dy of rows) {
+    const y = y0 + dy * k;
+    const cut = new Map(), end = I.length;
+    const at = (a, b) => {
+      const ya = P[a * 3 + 1] - y, yb = P[b * 3 + 1] - y;
+      if (ya * yb >= 0 || Math.min(Math.abs(ya), Math.abs(yb)) < 0.012 * k || Math.abs(ya - yb) < 0.07 * k || (on && !(on(a) && on(b)))) return -1;
+      const lo = Math.min(a, b), hi = Math.max(a, b), key = lo * 65536 + hi;
+      if (cut.has(key)) return cut.get(key);
+      const v = B.count, u = (y - P[lo * 3 + 1]) / (P[hi * 3 + 1] - P[lo * 3 + 1]), mix = (A, n) => { for (let j = 0; j < n; j++) A.push(lerp(A[lo * n + j], A[hi * n + j], u)); };
+      mix(B.uv, 2); mix(B.col, 3); mix(B.mat, 4); if (B.mo) mix(B.mo, 4);
+      e.set(...[0, 1, 2].map((j) => lerp(N[(lo - v0) * 3 + j], N[(hi - v0) * 3 + j], u))).normalize(); N.push(e.x, e.y, e.z);
+      mix(P, 3);
+      const w = W(q.fromArray(P, v * 3)).slice(0, B.maxInfluences || 4), t = w.reduce((m, c) => m + c[1], 0);
+      for (let j = 0; j < 4; j++) { B.si.push(w[j]?.[0] ?? 0); B.sw.push((w[j]?.[1] ?? 0) / t); }
+      cut.set(key, v);
+      return v;
+    };
+    for (let i = i0; i < end; i += 3) {
+      const t = [I[i], I[i + 1], I[i + 2]], c = [at(t[0], t[1]), at(t[1], t[2]), at(t[2], t[0])], n = c.filter((v) => v >= 0).length;
+      if (!n) continue;
+      if (n === 1) { const j = c.findIndex((v) => v >= 0), a = t[j], b = t[(j + 1) % 3], d = t[(j + 2) % 3]; I[i] = a; I[i + 1] = c[j]; I[i + 2] = d; I.push(c[j], b, d); continue; }
+      const j = c.findIndex((v) => v < 0), a = t[j], b = t[(j + 1) % 3], d = t[(j + 2) % 3], bd = c[(j + 1) % 3], da = c[(j + 2) % 3];      // (d stands alone on its side)
+      I[i] = d; I[i + 1] = da; I[i + 2] = bd; I.push(da, a, b, da, b, bd);
+    }
+  }
+}
+
+const ELBOW_ROWS = [[0.05, 0.015, -0.02, -0.055], [0.03, -0.035]];      // by level
+/** the same at the elbows of a reduced tunic, whose sleeves ran from the shoulder's bones to the wrist's without a point between */
+function elbowRows(B, rig, lod, v0, i0) {
+  const arm = armBones(rig), I = rig.index, k = rig.dims.H / 1.67, y0 = R(rig, 'farm_r').y;
+  const share = (v) => { let a = 0; for (let j = 0; j < 4; j++) if (arm.has(B.si[v * 4 + j])) a += B.sw[v * 4 + j]; return a > 0.6; };
+  bendRows(B, rig, v0, i0, (p) => { const w = smooth(y0 + 0.05 * k, y0 - 0.05 * k, p.y), s = p.x < 0 ? 'l' : 'r'; return [[I[`uarm_${s}`], 1 - w], [I[`farm_${s}`], w]]; }, ELBOW_ROWS[lod], y0, share);
+}
+
 /**
  * Drape of a long garment: folds fall from where the cloth is held (belt / shoulders) and open toward the hem —
  * rounded ridges between sharp creases (|sin|), two incommensurate families slanting slightly, valleys shaded
@@ -1977,13 +2019,24 @@ function easeArmholes(B, rig, v0, i0) {
   }
 }
 
+/** where the arm begins under a prepared sleeve (from vertex `v0`): three fingers above its hem. What the cloth covers came through it where the arm bends */
+function sleeveEnd(B, rig, v0) {
+  const arm = armBones(rig);
+  let y = Infinity;
+  for (let v = v0; v < B.count; v++) if (arm.has(B.si[v * 4]) && B.sw[v * 4] > 0.6) y = Math.min(y, B.pos[v * 3 + 1]);
+  return y + 0.035 * rig.dims.H / 1.67;
+}
+
 /** the ketonet: fitted linen tunic to just above the heel, hand-wide sleeves to the wrist, boxed (meshubetzet)
  *  weave; it hangs low and straight (meshulshalim — Rambam KhM 8:4, 8:16–17) and blouses softly at the avnet */
 export function ketonet(B, rig, lod, o = {}) {
   const hemY = R(rig, 'foot_r').y + 0.04 * rig.dims.H / 1.67, v0 = B.count, i0 = B.idx.length;
   if (usePart(B, 'ketonet', { cls: o.cls, color: o.color && lin(o.color), keep: o.noBody ? (x, y, z, arm) => arm > 0.5 && Math.abs(x) > 0.14 : null })) {     // (under the me'il the sleeves alone, from a little inside its armholes)
+    if (!o.noBody && lod < 3) bendRows(B, rig, v0, i0, skirtW(rig, R(rig, 'thigh_r').y - 0.06 * rig.dims.H / 1.67, hemY), SIT_ROWS[lod]);
+    if (lod < 2) elbowRows(B, rig, lod, v0, i0);
     easeArmholes(B, rig, v0, i0);
-    for (const s of ['l', 'r']) hand(B, rig, lod, s);
+    const top = sleeveEnd(B, rig, v0);
+    for (const s of ['l', 'r']) hand(B, rig, lod, s, top);
     return hemY;
   }
   B.set({ cls: o.cls ?? CLS.GA, pat: PAT.LINEN_BOX, rough: 0.82, metal: 0, color: o.color || [1, 1, 1], grp: 0 });
@@ -2056,9 +2109,12 @@ export function tunic(B, rig, lod, o = {}) {
   const len = o.sleeve === 'wrist' ? 'long' : 'short';
   const v0 = B.count, i0 = B.idx.length;
   if (!o.rent && usePart(B, `tunic_${len}`, { cls: o.cls, pat: o.pat === PAT.WOOL ? PAT.P_WOOL : undefined, hemY, girth: true })) {
+    if (lod < 3) bendRows(B, rig, v0, i0, skirtW(rig, R(rig, 'thigh_r').y - 0.06 * k, hemY), SIT_ROWS[lod]);
+    if (lod < 2 && len === 'long') elbowRows(B, rig, lod, v0, i0);
     easeArmholes(B, rig, v0, i0);
     B.prepTunic = len; B.tunicAt = [v0, B.count];
-    for (const s of ['l', 'r']) { hand(B, rig, lod, s); if (len === 'short') usePart(B, 'farm', { side: s }); }
+    const top = sleeveEnd(B, rig, v0);
+    for (const s of ['l', 'r']) { hand(B, rig, lod, s, len === 'long' ? top : Infinity); if (len === 'short') usePart(B, 'farm', { side: s, keep: (x, y) => y * k < top }); }
     return hemY;
   }
   B.set({ cls: o.cls ?? CLS.GA, pat: o.pat ?? PAT.WOOL_CLAVI, rough: 0.9, metal: 0, color: [1, 1, 1], grp: 0 });
@@ -2277,6 +2333,7 @@ export function mantle(B, rig, lod, o = {}) {
   const s1 = B.count, i1 = B.idx.length;
   if (!o.plain && usePart(B, 'mantle', { cls: CLS.GB, grp, girth: true, hemY: hemLow, weigh: (p) => W(p, sideAt(p, angleOf(p))) })) {
     // the draped cloth (prepared.js): the same place, weights, hang and arm clearance as the sheet below, with real folds
+    if (lod < 2) bendRows(B, rig, s1, i1, (p) => W(p, 0), [0.035, -0.12]);
     const q = V(0, 0, 0), end = B.count;
     B.mantleAt = [s1, end, i1];
     layLining(B, s1, i1);
