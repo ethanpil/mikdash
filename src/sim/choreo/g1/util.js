@@ -6,6 +6,7 @@
 // legs laid end to end. A leg is a hold (a place, a heading, a pose — with an optional turn and a phase curve) or a walk
 // (a SitePath between two distances, stride-matched). Each leg names its OWNER module, so several modules can stage
 // one person in turn (same seed in each module's pool → the same face and body) without ever showing him twice.
+import { ringPhase } from '../../lib/leaf.js';
 import { wrap, since, clamp, smooth, lerp } from '../../lib/core.js';
 import { SitePath, headingTo, angleDiff } from '../../lib/path.js';
 import { dressSteps, partPhase } from '../../lib/hands.js';
@@ -111,7 +112,7 @@ export const lotHand = (tUp = 0.06, tDown = 0.08, lower = true) => (local, dur) 
 };
 
 // ------------------------------------------------------------------------------------------------- applying
-const _q = {}, _qa = {}, _qb = {};
+const _q = {}, _qa = {}, _qb = {}, _man = {};
 const LOOK = 0.3; // m: walking heading from the path a little behind to a little ahead (turns over ≈0.6 m)
 
 /** smoothed heading of a path at distance d (no pop at the corners) */
@@ -149,6 +150,11 @@ export function applyLeg(ctx, slot, leg, local) {
     slot.heading(pathHeading(tl.path, d));
     if (moving) slot.pose(leg.pose, stridePhase(ctx, slot, leg.pose, d));
     else slot.pose(leg.idle || 'stand');
+  } else if (leg.kind === 'shift') {
+    // at the leaves of a gate (lib/leaf.js: gates.js moves them by the same plan)
+    const o = leg.S.man(local, _man);
+    slot.placeNear(o.X, o.Y, leg.z).heading(o.h);
+    slot.pose(o.pose, o.pose === 'walk' ? stridePhase(ctx, slot, 'walk', o.m) : Number.isFinite(o.ring) ? ringPhase(o.ring, leg.z, 1) : o.ph);
   } else if (leg.kind === 'walk') {
     const k = clamp(local / dur);
     const d = leg.d0 + (leg.d1 - leg.d0) * k;
@@ -269,6 +275,13 @@ export class Track {
       if (e > t0 && s < t1) leg[key] = [Math.max(0, t0 - s), Math.min(leg.dur, t1 - s) + (e <= t1 ? 1e-6 : 0)];
       s = e;
     }
+    return this;
+  }
+  /** a man's shift at a gate's leaves (lib/leaf.js leafShift), begun where the track stands */
+  shift(S, o = {}) {
+    const e = S.man(S.len, {});
+    this._push({ kind: 'shift', S, z: this.cur[2], dur: S.len, prop: o.prop, owner: o.owner, role: o.role });
+    this.cur = [e.X, e.Y, this.cur[2]]; this.h = e.h;
     return this;
   }
   /** minutes a walk through points would take at speed */

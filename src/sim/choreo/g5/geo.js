@@ -34,6 +34,8 @@ const anchorSite = (ctx, name) => {
 const LANE_RINGS = [[1, 1], [1, 3], [2, 0], [2, 2], [3, 1], [3, 3]];   // [row, col] ⚙
 const LANE_PILLARS = [3, 6, 1, 4, 2, 5];                              // nanasin index (0..7 from the west) ⚙
 
+/** where a man stands who brings a hide to the Parvah, facing south, the heap before him (l: 0–5) ⚙ */
+export const parvahSpot = (l) => [128 + 0.9 * l, 271.75];
 export function buildGeo(ctx) {
   const el = (id) => ctx.elOpt(id);
   const rp = el('altar.rings')?.params;
@@ -132,7 +134,8 @@ export function buildGeo(ctx) {
   S.med = medichin(el);
   S.medSpot = [0, 1, 2, 3, 4, 5].map((l) => (l < 3 ? [S.med.xsA[l], S.med.yA, D16] : [S.med.xs[l - 3], S.med.yB, D16]));
   S.medFace = [0, 1, 2, 3, 4, 5].map((l) => (l < 3 ? 180 : 0));
-  S.parSpot = [0, 1, 2, 3, 4, 5].map((l) => inRoom('azarah.chamber.parvah', { min: [120.25, 263], max: [140.25, 275] }, l, 3, 3.0, 2.6));
+  // … in the Parvah before the tables on which the hides are laid as they come (chambers-daily, g4/hides.js) ⚙
+  S.parSpot = [0, 1, 2, 3, 4, 5].map((l) => [...parvahSpot(l), D16]);
   S.melSpot = [0, 1, 2].map((l) => inRoom('azarah.chamber.melach', { min: [75, 263], max: [95, 275] }, l, 3, 2.6, 2.6));
   // the lower west half of the kevesh, where the eimurim are salted (Rambam MK 6:4): north of the olah's limbs and
   // their salter (X 214–218, Y 279–283), east of the way down the west half ⚙

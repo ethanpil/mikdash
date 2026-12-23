@@ -4,7 +4,7 @@
 // with the image of Shushan the capital on its east face (Middot 1:3) and the two standard amot of Kelim 17:9 inside.
 import { Group, Mesh, BoxGeometry, CylinderGeometry, Vector3 } from 'three';
 import { AMAH, m2w } from '../../core/units.js';
-import { mergeGeometries, applyWorldUV } from '../geom.js';
+import { mergeGeometries, applyWorldUV, leafRings, leafSwing } from '../geom.js';
 import { siteDir, worldQuad } from './kit.js';
 import { wallDesc, wallKeys } from './walls.js';
 
@@ -68,7 +68,7 @@ function makeDoors(ctx, id, W, o, detail) {
     let d = th1 - th0;
     while (d > Math.PI) d -= 2 * Math.PI;
     while (d < -Math.PI) d += 2 * Math.PI;
-    p.userData = { th0, d };
+    p.userData = { th0, d, f: 0, swing: leafSwing(W.pt(sh, tH, o.z0), W.nS(sgn), W.nT(-W.extSign), wL, T / 2) };
     p.rotation.y = th0;
     const leaf = new Mesh(leafGeo, mat);
     leaf.castShadow = true;
@@ -84,7 +84,16 @@ function makeDoors(ctx, id, W, o, detail) {
     open(f) {
       const v = Math.max(0, Math.min(1, f));
       grp.userData.amount = v;
-      for (const p of pivots) p.rotation.y = p.userData.th0 + p.userData.d * v;
+      for (const p of pivots) { p.userData.f = v; p.rotation.y = p.userData.th0 + p.userData.d * v; }
+    },
+    swing: pivots.map((p) => p.userData.swing),
+    /** one leaf alone (its man at its ring: sim/lib/leaf.js) */
+    openLeaf(i, f) {
+      const p = pivots[i];
+      if (!p) return;
+      p.userData.f = Math.max(0, Math.min(1, f));
+      p.rotation.y = p.userData.th0 + p.userData.d * p.userData.f;
+      grp.userData.amount = (pivots[0].userData.f + pivots[1].userData.f) / 2;
     },
     /** 0 shut … 1 open (the contract the other builders and env/interiors read) */
     get openAmount() { return grp.userData.amount; },
@@ -185,6 +194,7 @@ function leafGeometry(w, h, hs, t, detail) {
       for (const y of rails) for (let x = sw + step / 2; x < w - sw; x += step) boxAt(x - b, x + b, y - b, y + b, z0, z1);
     }
   }
+  for (const g of leafRings(w / A, T2 / A)) { g.userData.mkUV = true; parts.push(g); }   // the ring it is drawn by
   // world UVs per part from its own (flat) normals; the smooth-shaded parts already carry theirs
   return mergeGeometries(parts.map((p) => {
     if (p.userData.mkUV) return p;

@@ -7,16 +7,19 @@
 //   muchni  the wooden wheel-machine, itself chol, that sinks the kiyor into the well overnight so its water is not
 //           disqualified by linah (Yoma 37a–b, Abaye; Tamid 3:8 — its wood heard to Yericho). Form ⚙: two oak trestles
 //           south of the kiyor (params.wheel box) carrying a windlass (axle, rope drum, a spoked hand-wheel inside the
-//           east trestle) and a braced boom over the kiyor with a head-sheave; the rope descends to a bronze bail that
-//           is hooked into the laver's lugs only while it is lowered or raised (unhooked once it stands in place).
+//           east trestle) and a braced boom over the kiyor with a head-sheave; the rope is wound on the drum, runs over the
+//           sheave and down to a bronze bail in the laver's lugs: it stays on it, for nobody is told of who unhooks it.
 // Movables: 'altar.kiyor' (userData.raise(f): 1 = up, in use; 0 = sunk in the well carved by build-courts, its water
-//           at +14½; also turns the wheel and shows the bail while f < 1), 'wheel:altar.kiyor.muchni'
+//           at +14½; also turns the wheel, winds the rope and lets it down;
+//           tap(i, t): the water runs from spigot i at second t, tap(i, null) stops it), 'wheel:altar.kiyor.muchni'
 //           (userData.spin(rad) about its E–W axle).
 // Collider: a static cylinder 'altar:kiyor' round the raised laver (it also fences the open shaft at night).
 import { Group, Mesh, CylinderGeometry, CircleGeometry, TorusGeometry, CatmullRomCurve3, TubeGeometry, Vector3, BoxGeometry, Matrix4 } from 'three';
-import { Mesher, latheLocal, torusUV } from './lib.js';
+import { latheLocal, torusUV } from './lib.js';
 import { applyWorldUV, mergeGeometries } from '../geom.js';
 import { AMAH } from '../../core/units.js';
+import { Coil, Span, strand } from '../rope.js';
+import { Stream } from '../water-stream.js';
 
 export function buildKiyor(A) {
   const { el, d, B, ctx } = A;
@@ -72,8 +75,7 @@ export function buildKiyor(A) {
   kMesh.castShadow = true;
   kMesh.receiveShadow = true;
   kiyor.add(kMesh);
-  // the bronze bail, hooked into the lugs only while the laver is lowered or raised (hidden once it stands in use, so
-  // it never frames the basin like a cauldron's handle)
+  // the bronze bail in the lugs
   const bailTop = zRim + 1.35, ringR = 0.12;
   const bailCurve = new CatmullRomCurve3([-1, -0.7, 0, 0.7, 1].map((t) => new Vector3(t * 2.0 * sc * s, (zRim - 0.05 + (bailTop - zRim) * Math.sqrt(Math.max(0, 1 - t * t))) * s, 0)));
   const bail = new Mesh(mergeGeometries([nonIdx(new TubeGeometry(bailCurve, d >= 2 ? 24 : 12, 0.045 * s, d >= 1 ? 6 : 4, false)),
@@ -140,11 +142,12 @@ export function buildKiyor(A) {
     const pa = [x, fy1 - 0.35 + (yA + 0.12 - fy1 + 0.35) * tl, fz0 + 0.3 + (zCap - fz0 - 0.3) * tl];
     beam(MV, pa, [cx + Math.sign(x - cx) * 0.16, cy - 1.2, zBoom - 0.2], 0.24, 0.24);
   }
-  // sheave cheeks + pulley at the boom head
+  // sheave cheeks + pulley at the boom head (SR, DR: the rope's middle line on the sheave and on the drum)
+  const SR = 0.24, DR = 0.36, ROPE_R = 0.035;
   M.box([cx - 0.24, yHead - 0.3, zBoom - 0.7], [cx - 0.2, yHead + 0.3, zBoom - 0.2]);
   M.box([cx + 0.2, yHead - 0.3, zBoom - 0.7], [cx + 0.24, yHead + 0.3, zBoom - 0.2]);
   const zSheave = zBoom - 0.5;
-  B.geo(applyWorldUV(new CylinderGeometry(0.24 * s, 0.24 * s, 0.34 * s, 16).rotateZ(Math.PI / 2).translate(cx * s, zSheave * s, -yHead * s)), OAK, { collide: false });
+  B.geo(applyWorldUV(new CylinderGeometry((SR - ROPE_R) * s, (SR - ROPE_R) * s, 0.34 * s, 16).rotateZ(Math.PI / 2).translate(cx * s, zSheave * s, -yHead * s)), OAK, { collide: false });
 
   // ---------------------------------------------------------------- the windlass (movable wheel)
   const wheel = new Group();
@@ -156,7 +159,7 @@ export function buildKiyor(A) {
   const wx = xT[1] - T / 2 - 0.25 - cx;                                // local x of the wheel's plane
   const wp = [];
   wp.push(wuv(new CylinderGeometry(0.16 * s, 0.16 * s, (fx1 - fx0 - 0.3) * s, 10).rotateZ(Math.PI / 2)));                 // axle
-  wp.push(wuv(new CylinderGeometry(0.36 * s, 0.36 * s, 1.2 * s, 14).rotateZ(Math.PI / 2)));                               // rope drum
+  wp.push(wuv(new CylinderGeometry((DR - ROPE_R) * s, (DR - ROPE_R) * s, 1.2 * s, 14).rotateZ(Math.PI / 2)));                               // rope drum
   for (const dx of [-0.62, 0.62]) wp.push(wuv(new CylinderGeometry(0.5 * s, 0.5 * s, 0.06 * s, 14).rotateZ(Math.PI / 2).translate(dx * s, 0, 0)));
   // the rim keeps the torus's own UVs in meters: the grain runs round the rim
   wp.push(nonIdx(torusUV(new TorusGeometry(wr * s, 0.13 * s, d >= 1 ? 6 : 4, d >= 2 ? 40 : 24), wr * s, 0.13 * s).rotateY(Math.PI / 2).translate(wx * s, 0, 0)));
@@ -177,36 +180,48 @@ export function buildKiyor(A) {
   A.group.add(wheel);
   A.movables.set(wheel.name, wheel);
 
-  // ---------------------------------------------------------------- ropes: drum → head-sheave (static), head → bail (moves)
+  // ---------------------------------------------------------------- the rope, one piece: wound on the drum (Coil, turning with
+  // it), from the drum's north side up over the sheave (it lies still), and down to the bail's ring (Span)
+  const ringTop = bailTop + 2 * ringR;                 // local amot above the laver's foot
+  const drop = ringTop + 0.28;                         // sunk: the whole laver, bail and ring below the pavement
+  const ropeM = ctx.mats.get(ROPE), fine = d >= 2, TURN = 2 * Math.PI, DEAD = 2.6 * TURN, FULL = drop / DR;
+  // the line touches the drum on its north side and the sheave on its south: n = across it, toward the drum's centre
+  const dy = yHead - yA, dz = zSheave - zA, nA = Math.atan2(dz, dy) + Math.acos(-(DR + SR) / Math.hypot(dy, dz)), ny = Math.cos(nA), nz = Math.sin(nA);
+  const phiT = Math.atan2(ny, -nz);                    // where it leaves the drum: from up toward the south
+  const coil = new Coil(ropeM, 'altar.kiyor:coil', { R: DR * s, r: ROPE_R * s, max: DEAD + FULL + 0.3, pitch: 2.15 * ROPE_R * s, x0: -(2.15 * ROPE_R * s * (DEAD + FULL / 2)) / TURN,
+    phi: (u) => phiT - FULL - DEAD + u, sides: fine ? 8 : 5, seg: fine ? 36 : 20 });
+  wheel.add(coil.mesh);
   {
-    const a = [cx, yA + 0.36, zA + 0.05], b = [cx, yHead - 0.05, zSheave + 0.23];
-    const m = new Mesher();
-    beamBetween(m, a, b, 0.07, 0.07);
-    B.geo(m.geometry(), ROPE, { collide: false, cast: true });
+    const pts = [[yA - DR * ny, zA - DR * nz], [yHead + SR * ny, zSheave + SR * nz]], a0 = Math.atan2(nz, ny);
+    for (let k = 1; k <= 6; k++) { const a = a0 * (1 - k / 6); pts.push([yHead + SR * Math.cos(a), zSheave + SR * Math.sin(a)]); }
+    const m = new Mesh(strand(pts.map(([y, z]) => [cx * s, z * s, -y * s]), ROPE_R * s, fine ? 9 : 6), ropeM);
+    m.name = 'altar.kiyor:rope-head'; m.castShadow = true; m.receiveShadow = true;
+    A.group.add(m);
   }
-  const ropeGeo = new CylinderGeometry(0.035 * s, 0.035 * s, 1, 6).translate(0, -0.5, 0);   // unit length, hanging down from 0
-  const rope = new Mesh(ropeGeo, ctx.mats.get(ROPE));
-  rope.name = 'altar.kiyor:rope';
-  rope.position.set(cx * s, zSheave * s, -cy * s);
-  A.group.add(rope);
-  const ringTop = bailTop + 2 * ringR + 0.03;          // local amot above the laver's foot
-  const drop = ringTop + 0.25;                         // sunk: the whole laver, bail and ring below the pavement
-  const slack = 0.7;                                   // amot of rope hanging from the sheave when the bail is unhooked
+  const span = new Span(ropeM, 'altar.kiyor:rope', { length: (zSheave - cz + drop) * s, r: ROPE_R * s, sides: fine ? 9 : 6, step: 0.06 });
+  A.group.add(span.mesh);
   let raised = 1;
   const apply = () => {
-    const off = -(1 - raised) * drop * s;
-    kiyor.position.y = cz * s + off;
-    const hooked = raised < 0.999;
-    bail.visible = hooked;
-    const len = hooked ? Math.max(0.05, zSheave * s - (cz * s + off + ringTop * s)) : slack * s;
-    rope.scale.set(1, len, 1);
-    // rope paid out from the drum turns the windlass
-    wheel.rotation.x = ((1 - raised) * drop * s) / (0.36 * s);
+    const out = (1 - raised) * drop;
+    kiyor.position.y = (cz - out) * s;
+    wheel.rotation.x = out / DR;                       // rope paid out from the drum turns the windlass
+    coil.set(DEAD + FULL - out / DR);
+    span.set(cx * s, (cz - out + ringTop - 0.03) * s, -cy * s, cx * s, zSheave * s, -cy * s);
   };
   kiyor.userData.raise = (f) => { raised = Math.min(1, Math.max(0, f)); apply(); };
   kiyor.userData.raised = () => raised;
   kiyor.userData.dropAmot = drop;
   apply();
+  // the water at the spigots: it runs while a man stands with his hands and feet under one
+  const taps = new Array(12).fill(null);
+  kiyor.userData.taps = { r: rOut, z: zSp - 0.17 };
+  kiyor.userData.tap = (i, t) => {
+    let w = taps[i];
+    if (t == null) { if (w) w.mesh.visible = false; return; }
+    if (!w) { w = taps[i] = new Stream(ctx.mats.get('water'), 'altar.kiyor:tap', { rings: 14, sides: 6 }); A.group.add(w.mesh); }
+    const a = (i + 0.5) * Math.PI / 6, c = Math.cos(a), n = Math.sin(a);
+    w.set((cx + rOut * c) * s, (cz + zSp - 0.16) * s, -(cy + rOut * n) * s, 0.06 * c, -0.06 * n, (cz + 0.2) * s, 0.0065, 0.0065, 1, 0, t + i * 0.37);
+  };
   A.group.add(kiyor);
   A.movables.set(kiyor.name, kiyor);
 }

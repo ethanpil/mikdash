@@ -6,10 +6,10 @@
 //    (see world/materials/) so textures tile at physical scale on every surface.
 //  * Static architecture goes through StaticBatcher so each material is ONE draw call.
 import {
-  BoxGeometry, BufferGeometry, Mesh, Group, Matrix4, Vector3, Float32BufferAttribute,
+  BoxGeometry, BufferGeometry, Mesh, Group, Matrix4, Vector3, Float32BufferAttribute, TorusGeometry, CylinderGeometry,
 } from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { boxToWorld } from '../core/units.js';
+import { boxToWorld, AMAH } from '../core/units.js';
 
 /**
  * Re-project UVs from world position by dominant normal axis (box/triplanar-style per face).
@@ -147,3 +147,25 @@ export class StaticBatcher {
 }
 
 export { mergeGeometries, mergeVertices, Matrix4, Vector3 };
+
+/**
+ * The ring by which a gate's leaf is drawn open and shut ⚙ (a heavy leaf needs a hold; its form is reconstruction): on the
+ * meeting stile, on both faces. RING: its middle from the leaf's free edge and over its foot, and the ring's bar before the
+ * stile's face (amot); hold = where the fist closes on it, its lowest point. The leaf's man takes it there (sim/lib/leaf.js).
+ */
+export const RING = { edge: 0.27, y: 2.2, off: 0.085, r: 0.16, hold: 2.04 };
+/** its parts in the leaf's frame (metres; hinge at x 0, meeting stile at w): w the leaf's width, zFace its stile's face (amot) */
+export function leafRings(w, zFace) {
+  const A = AMAH, out = [];
+  for (const s of [1, -1]) {
+    const x = (w - RING.edge) * A, z = s * (zFace + RING.off) * A;
+    const ring = new TorusGeometry(RING.r * A, 0.011, 6, 18).translate(x, RING.y * A, z);
+    const eye = new CylinderGeometry(0.014, 0.014, RING.off * A + 0.024, 8).rotateX(Math.PI / 2).translate(x, (RING.y + RING.r) * A, s * (zFace + RING.off / 2) * A + s * 0.008);
+    const plate = new CylinderGeometry(0.05, 0.05, 0.012, 14).rotateX(Math.PI / 2).translate(x, (RING.y + RING.r) * A, s * zFace * A);
+    for (const g of [ring, eye, plate]) { const n = g.toNonIndexed(); applyWorldUV(n); out.push(n); }
+  }
+  return out;
+}
+/** what a man needs to swing the leaf (movable's userData.swing): site frame, amot; ang: its whole swing; face: the stile's face
+ *  from the leaf's middle plane */
+export const leafSwing = (hinge, along, into, w, face, ang = Math.PI / 2, group = 'all') => ({ hinge, along, into, w, face, ang, group });

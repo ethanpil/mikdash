@@ -2,12 +2,16 @@
 // Gazit trio north): Lishkat HaGazit (a hewn-stone basilica half kodesh / half chol), Lishkat HaGolah (cistern and
 // wheel), Lishkat HaEtz = Parhedrin (the Kohen Gadol's chamber, opening only to the chel), and Melach, Parvah (the KG's
 // roof mikveh) and Medichin (its winding stair).
-import { B, gridSolid, lathe } from './lib/geo.js';
+import { B, gridSolid, lathe, latheLocal } from './lib/geo.js';
 import { shell, flight, spiral, lampStand, wallLamp } from './lib/parts.js';
 import { classify, WALL_IN } from './masonry.js';
-import { meshOf, Object3D, boxAt, finishLocal } from './lib/kit.js';
+import { meshOf, Object3D, Group, Vector3, boxAt, finishLocal, mergeGeometries } from './lib/kit.js';
 import { AMAH, m2w } from '../../core/units.js';
-import { CylinderGeometry, TorusGeometry } from 'three';
+import { CylinderGeometry, TorusGeometry, TubeGeometry, CatmullRomCurve3, CircleGeometry, PlaneGeometry, SphereGeometry } from 'three';
+import { WELL } from './well-plan.js';
+import { Span, Coil } from '../rope.js';
+import { Stream } from '../water-stream.js';
+import { surface } from '../../people/contents.js';
 
 export function buildChambers(C) {
   gazit(C);
@@ -140,38 +144,59 @@ function golah(C) {
   const dr = p.door, zD = dr.z ? dr.z[1] : Z + 8;                // height from site.js (door.z) when given
   shell(C, B(...b.min, ...b.max), { t, room: 'ashlar_plain', floor: 'paving_azarah', top: 'roof_plaster',
     doors: [B(dr.x[0], b.min[1] - 0.01, Z - 0.01, dr.x[1], b.min[1] + t + 0.01, zD, { mat: 'marble_white' })] });
-  C.doorSingle('azarah.chamber.golah', 'cedarSmall4x8', [dr.x[0], b.min[1] + 0.2, Z], [1, 0], [0, 1], dr.x[1] - dr.x[0], zD - Z, { open: 0.8 });
+  // the leaf opens out and lies back by the wall: inward it would strike the well's curb, 2 amot from the door
+  C.doorSingle('azarah.chamber.golah', 'cedarSmall4x8', [dr.x[0], b.min[1] - 0.12, Z], [1, 0], [-1, -0.2], dr.x[1] - dr.x[0], zD - Z, { open: 1, maxAngle: 168 * Math.PI / 180 });
   C.doorCase({ axis: 'y', at: b.min[1], out: -1, lo: dr.x[0], hi: dr.x[1], z0: Z, z1: zD }, 0.6, 0.16);
-  // the cistern: plastered pit under the floor, mouth 3 × 3 with a stone curb
-  const cb = p.cistern.box, cx = (cb.min[0] + cb.max[0]) / 2, cyy = (cb.min[1] + cb.max[1]) / 2;
-  const mouth = 1.5;
+  // the cistern: plastered pit under the floor, mouth 3 × 3 with a stone curb (the sizes: well-plan.js)
+  const cb = p.cistern.box, { cx, cy: cyy, mouth, curb, waterZ, trough: tr } = WELL;
   // carved out of the court's fill: the cistern chamber and its mouth through the pavement
   C.floorHoles.push(B(cx - mouth, cyy - mouth, cb.max[2] - 0.01, cx + mouth, cyy + mouth, Z + 0.01, { room: 'ashlar_plain' }));
   C.floorHoles.push(B(cb.min[0], cb.min[1], cb.min[2], cb.max[0], cb.max[1], cb.max[2], { room: 'plaster', floor: 'plaster', ceil: 'ashlar_plain' }));
-  const waterZ = cb.min[2] + 6;
   C.kit.m('water', false, false).box([cb.min[0], cb.min[1], waterZ], [cb.max[0], cb.max[1], waterZ], 'Z');
-  // the curb (a raised stone collar round the mouth)
-  C.kit.solid(gridSolid([B(cx - mouth - 0.6, cyy - mouth - 0.6, Z, cx + mouth + 0.6, cyy + mouth + 0.6, Z + 1.3, { top: 'marble_white', side: 'marble_white' })],
-    [B(cx - mouth, cyy - mouth, Z - 0.1, cx + mouth, cyy + mouth, Z + 1.4, { room: 'marble_white' })], classify), true, true);
-  // ---- the wheel (galgal): posts carry an axle along X over the mouth: a rope drum and a large hand-wheel ⚙ form
-  const az = Z + 5.2;                        // axle height
+  // the curb (a raised stone collar round the mouth; narrower on the north, where the pail is taken in)
+  C.kit.solid(gridSolid([B(cx - mouth - curb.w, cyy - mouth - curb.w, Z, cx + mouth + curb.w, cyy + mouth + curb.north, Z + curb.h, { top: 'marble_white', side: 'marble_white' })],
+    [B(cx - mouth, cyy - mouth, Z - 0.1, cx + mouth, cyy + mouth, Z + curb.h + 0.1, { room: 'marble_white' })], classify), true, true);
+  // the trough that takes the pail's water, and the open runnel from it along the walls, out under the south wall to the
+  // court ("from there they supplied water to the whole Azarah") ⚙ form
+  const { min: t0, max: t1, wall: tw, floor: tf, out } = tr, X = b.min[0] + t, yr = t1[1] - 0.45;
+  C.kit.solid(gridSolid([B(...t0, ...t1, { top: 'marble_white', side: 'ashlar_plain' })], [B(t0[0] + tw, t0[1] + tw, Z + tf, t1[0] - tw, t1[1] - tw, t1[2] + 0.1, { room: 'marble_white', floor: 'marble_white' }),
+    B(t0[0] - 0.1, yr - 0.09, out - 0.01, t0[0] + tw + 0.1, yr + 0.09, out + 0.22, { room: 'marble_white', floor: 'marble_white' })], classify), true, true);
+  const rz = Z + 0.62, rb = [B(X, yr - 0.26, Z, t0[0], yr + 0.26, rz, { top: 'ashlar_plain', side: 'ashlar_plain' }), B(X, b.min[1] + t, Z, X + 0.52, yr + 0.26, rz, { top: 'ashlar_plain', side: 'ashlar_plain' })];
+  C.kit.solid(gridSolid(rb, [B(X + 0.13, yr - 0.13, rz - 0.2, t0[0] - 0.02, yr + 0.13, rz + 0.1, { room: 'plaster', floor: 'plaster' }), B(X + 0.13, b.min[1] + t - 0.01, rz - 0.2, X + 0.39, yr + 0.13, rz + 0.1, { room: 'plaster', floor: 'plaster' })], classify), true, false);
+  const run = C.kit.m('water', false, false);
+  run.box([X + 0.13, yr - 0.13, rz - 0.12], [t0[0] - 0.02, yr + 0.13, rz - 0.12], 'Z'); run.box([X + 0.13, b.min[1] + t, rz - 0.12], [X + 0.39, yr - 0.13, rz - 0.12], 'Z');
+  // ---- the wheel (galgal): two posts from the floor carry an axle along X over the mouth: a rope drum and a large hand-wheel ⚙ form
+  const az = WELL.axleZ;
   const postX = [cx - mouth - 1.2, cx + mouth + 1.2];
-  const posts = C.kit.m('cedar_v', true, true);
-  for (const x of postX) posts.box([x - 0.3, cyy - 0.3, Z + 1.3], [x + 0.3, cyy + 0.3, az + 0.5]);
-  for (const x of postX) C.kit.m('cedar', false, true).beam([x, cyy - 1.4, Z + 1.3], [x, cyy, az - 0.2], 0.25, 0.25);
-  const A = AMAH;
-  const parts = [];
-  const axle = new CylinderGeometry(0.16 * A, 0.16 * A, (postX[1] - postX[0] + 0.8) * A, 10); axle.rotateZ(Math.PI / 2); parts.push(axle);
-  const drum = new CylinderGeometry(0.55 * A, 0.55 * A, 2.2 * A, C.d >= 2 ? 18 : 12); drum.rotateZ(Math.PI / 2); parts.push(drum);
-  const R = 2.1, wx = postX[1] - cx - 0.6;
-  const rim = new TorusGeometry(R * A, 0.13 * A, 6, C.d >= 2 ? 36 : 20); rim.rotateY(Math.PI / 2); rim.translate(wx * A, 0, 0); parts.push(rim);
-  for (let i = 0; i < 8; i++) {
-    const sp = boxAt(-0.08 * A, -R * A, -0.08 * A, 0.08 * A, R * A, 0.08 * A);
-    sp.rotateX((i * Math.PI) / 8); sp.translate(wx * A, 0, 0); parts.push(sp);
+  const posts = C.kit.m('cedar_v', true, true), sills = C.kit.m('cedar_v', false, true);
+  for (const x of postX) {
+    posts.box([x - 0.3, cyy - 0.3, Z], [x + 0.3, cyy + 0.3, az + 0.5]);
+    // (the braces on the north: the wheelman stands by the east post's south side)
+    sills.beam([x, cyy + 1.55, Z + 0.02], [x, cyy + 0.1, az - 0.9], 0.25, 0.25);
   }
-  for (let i = 0; i < 8; i++) {   // hand-spokes beyond the rim
-    const a = (i * Math.PI) / 4, h = boxAt(-0.06 * A, (R - 0.1) * A, -0.06 * A, 0.06 * A, (R + 0.55) * A, 0.06 * A);
-    h.rotateX(a); h.translate(wx * A, 0, 0); parts.push(h);
+  const A = AMAH, seg = [14, 20, 28, 36][C.d] ?? 20;
+  const own = (g) => { const q = g.index ? g.toNonIndexed() : g; q.userData.mkUV = true; return q; };      // (toNonIndexed drops userData)
+  // turned timber: the grain runs along it (u in metres), a whole number of the wood's rows goes round, no seam
+  const log = (r, len, n = seg) => {
+    const g = new CylinderGeometry(r * A, r * A, len * A, n, 1).rotateZ(Math.PI / 2), uv = g.attributes.uv, nr = g.attributes.normal, ps = g.attributes.position, rows = Math.max(1, Math.round((2 * Math.PI * r * A) / 0.5)) * 0.5;
+    for (let i = 0; i < uv.count; i++) if (Math.abs(nr.getX(i)) > 0.5) uv.setXY(i, ps.getY(i), ps.getZ(i)); else uv.setXY(i, ps.getX(i), uv.getX(i) * rows);
+    return own(g);
+  };
+  const parts = [log(0.16, postX[1] - postX[0] + 0.8, 10), log(WELL.drum.r, 2 * WELL.drum.half)];
+  // flanges keep the rope on the drum
+  for (const s of [-1, 1]) parts.push(log(WELL.drum.r + 0.16, 0.1).translate(s * (WELL.drum.half + 0.05) * A, 0, 0));
+  const R = 2.1, wx = postX[1] - cx - 0.6;
+  const rim = new TorusGeometry(R * A, 0.13 * A, 7, C.d >= 2 ? 40 : 26), ru = rim.attributes.uv;
+  for (let i = 0; i < ru.count; i++) ru.setXY(i, ru.getX(i) * 6, ru.getY(i) * 0.5);        // (the grain round the rim)
+  parts.push(own(rim).rotateY(Math.PI / 2).translate(wx * A, 0, 0));
+  const bar = (r0, r1, w) => {                                             // a spoke: the grain along it
+    const g = boxAt(-w * A, r0 * A, -w * A, w * A, r1 * A, w * A), uv = g.attributes.uv, ps = g.attributes.position, nr = g.attributes.normal;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getY(i), Math.abs(nr.getX(i)) > 0.5 ? ps.getZ(i) : ps.getX(i));
+    return own(g);
+  };
+  for (let i = 0; i < 8; i++) {
+    parts.push(bar(-R, R, 0.08).rotateX((i * Math.PI) / 8).translate(wx * A, 0, 0));
+    parts.push(bar(R - 0.1, R + 0.55, 0.06).rotateX((i * Math.PI) / 4).translate(wx * A, 0, 0));      // hand-spokes beyond the rim
   }
   const wheel = meshOf(C.kit, finishLocal(parts), 'cedar', 'courts:golah-wheel');
   const pivot = new Object3D();
@@ -179,16 +204,82 @@ function golah(C) {
   pivot.position.copy(m2w(cx, cyy, az));
   pivot.add(wheel);
   wheel.matrixAutoUpdate = true;
+  const well = wellTackle(C, wheel);
   pivot.userData = { kind: 'wheel', id: 'azarah.chamber.golah', axis: 'site X (world x)', angle: 0,
-    spin(a) { pivot.userData.angle = a; wheel.rotation.x = a; return a; } };
+    spin(a) { pivot.userData.angle = a; wheel.rotation.x = a; return a; }, draw: well.draw };
   C.kit.group.add(pivot);
   C.ctx.movables.set(pivot.name, pivot);
-  // rope and bucket down to the water
-  C.kit.m('timber_rough', false, false).box([cx - 0.05, cyy + 0.5, waterZ + 0.6], [cx + 0.05, cyy + 0.6, az]);
-  C.kit.geo(lathe([[0, 0], [0.35, 0], [0.42, 0.6], [0.38, 0.62], [0, 0.1]], [cx, cyy + 0.55, waterZ + 0.05], 10), C.kit.mat('copper_worn', 'copper'), { collide: false });
   // an oil lamp on a bracket on the west wall, for the draws before dawn (fire 'service', dark until the sim lights it) ⚙
   wallLamp(C, 'courts.golah.lamp', b.min[0] + t, cyy - 2, Z + 4.4, [1, 0], { schedule: 'service', intensity: 0 });
   C.anchor('courts.chamber.golah', [cx, b.min[1] + t + 0.8, Z], 0, e.name.en);
+}
+
+/**
+ * The rope, the pail and the water of the well, all placed from one state (well-plan.js wellAt): the coils on the drum (they
+ * turn with it), the free rope, the pail on its bail, what is in it, what runs out of it, and the trough's level. rest = the
+ * wheel's angle when the pail is at its lowest. draw(o, rest, s, near): near false leaves it all out (nobody can see it).
+ */
+function wellTackle(C, wheel) {
+  const { ctx, kit } = C, A = AMAH, W = WELL, mats = ctx.mats, hi = C.d >= 2, COP = kit.mat('copper_worn', 'copper');
+  const g = new Group(); g.name = 'courts:golah-well'; g.visible = false; g.matrixAutoUpdate = false;
+  const span = new Span(mats.get('rope'), 'courts:well-rope', { length: (W.SPIN * W.R + 5) * A, r: W.rope.r * A, sides: hi ? 9 : 6, step: hi ? 0.04 : 0.06 });
+  let coil = null;
+  const mesh = (geo, key, name) => { const m = meshOf(kit, geo, key, name); m.castShadow = false; g.add(m); return m; };
+  // the pail: staves, their hoops, the bail with the rope's knot on it (its own frame: the base's middle, y up; the bail's: its grip)
+  const { h, r, base, bail } = W.pail, n = hi ? 20 : 14, at = (q) => base + (r - base) * q, th = 0.045;
+  let staves = latheLocal([[0, 0], [base, 0], [r, h], [r - th, h], [at(0.09) - th, 0.05], [0, 0.05]], n);
+  { const uv = staves.attributes.uv, ps = staves.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getY(i), Math.floor(i / 6) / n); staves = staves.toNonIndexed(); staves.userData.mkUV = true; }
+  const pail = mesh(finishLocal([staves]), 'oak_milah', 'courts:well-pail');
+  const hoops = mesh(finishLocal([0.12, 0.86].map((q) => new TorusGeometry((at(q) + 0.008) * A, 0.016 * A, 5, n).scale(1, 1, 2).rotateX(Math.PI / 2).translate(0, q * h * A, 0))), COP, 'courts:well-hoops');
+  const arc = [-90, -60, -30, 0, 30, 60, 90].map((d) => new Vector3(0, (-bail + bail * Math.cos((d * Math.PI) / 180)) * A, r * Math.sin((d * Math.PI) / 180) * A));
+  const handle = mesh(finishLocal([new TubeGeometry(new CatmullRomCurve3(arc), 14, 0.02 * A, 5)]), COP, 'courts:well-bail');
+  const knot = mesh(finishLocal([new TorusGeometry(0.05 * A, W.rope.r * A, 6, 12).scale(1, 1.25, 1).translate(0, 0.035 * A, 0), new CylinderGeometry(0.058 * A, 0.052 * A, 0.16 * A, 8).translate(0, 0.17 * A, 0)]), 'rope', 'courts:well-knot');
+  const water = mesh(new CircleGeometry(1, hi ? 24 : 14).rotateX(-Math.PI / 2), 'water', 'courts:well-pail-water'), t = W.trough;
+  const level = mesh(new PlaneGeometry((t.max[0] - t.min[0] - 2 * t.wall) * A, (t.max[1] - t.min[1] - 2 * t.wall) * A).rotateX(-Math.PI / 2), 'water', 'courts:well-trough-water');
+  const pour = new Stream(mats.get('water'), 'courts:well-pour', { rings: 10, sides: 8 }), spout = new Stream(mats.get('water'), 'courts:well-spout', { rings: 6, sides: 6 });
+  // drops from its wet outside
+  const nd = hi ? 9 : 6, drops = mesh(mergeGeometries(Array.from({ length: nd }, () => new SphereGeometry(1, 5, 4)), false), 'water', 'courts:well-drops');
+  const unit = drops.geometry.attributes.position.array.slice(), per = unit.length / nd;
+  drops.frustumCulled = false; drops.matrix.identity();
+  g.add(span.mesh, pour.mesh, spout.mesh);
+  kit.group.add(g);
+  const I = { inside: [[at(0.09) - th, 0.05], [r - th, h]].map(([a, b]) => [a * A, b * A]) }, V = { liquid: true };
+  level.matrix.makeTranslation(((t.min[0] + t.max[0]) / 2) * A, 0, (-(t.max[1] + t.min[1]) / 2) * A);
+  const place = (m, x, y, z, q) => { const c = Math.cos(q), s = Math.sin(q); m.matrix.set(c, -s, 0, x, s, c, 0, y, 0, 0, 1, z, 0, 0, 0, 1); m.matrixWorldNeedsUpdate = true; };
+  const yr = (t.max[1] - 0.45) * A;
+  return { draw(o, rest, s, near) {
+    g.visible = near;
+    if (!coil) {                                                           // (rest is known when a man first works it)
+      coil = new Coil(mats.get('rope'), 'courts:well-coil', { R: W.R * A, r: W.rope.r * A, pitch: W.rope.pitch * A, max: W.rope.dead + W.SPIN + 0.3, sides: hi ? 8 : 5, seg: hi ? 40 : 26,
+        x0: (W.x0 - W.cx) * A - (W.rope.pitch * A * W.rope.dead) / (2 * Math.PI), phi: (u) => -Math.PI / 2 - rest + W.rope.dead - u });
+      wheel.add(coil.mesh);
+    }
+    coil.mesh.visible = near;
+    if (!near) return;
+    coil.set(W.rope.dead + o.a);
+    const x = o.P[0] * A, y = o.P[2] * A, z = -o.P[1] * A, q = (o.tilt * Math.PI) / 180, sn = Math.sin(q), cs = Math.cos(q);
+    span.set(x, y + 0.2 * A, z, o.T[0] * A, o.T[2] * A, -o.T[1] * A);
+    place(handle, x, y, z, 0); place(knot, x, y, z, 0);
+    const bx = x + sn * h * A, by = y - bail * A - cs * h * A;
+    place(pail, bx, by, z, q); place(hoops, bx, by, z, q);
+    water.visible = o.tilt < 40 && surface(pail.matrix, I, V, o.fill, water.matrix.elements); water.matrixWorldNeedsUpdate = true;
+    level.matrix.elements[13] = (W.Z + t.floor + o.trough) * A; level.matrixWorldNeedsUpdate = true;
+    // over the lip: a broad sheet that draws together
+    if (o.pour) { const lx = x - cs * (r - th) * A, ly = y - bail * A - sn * (r - th) * A; pour.set(lx, ly, z, -0.75, 0.05, (W.Z + t.floor + o.trough) * A, 0.022, 0.075, 1, 0, s); } else pour.mesh.visible = false;
+    const flow = Math.min(1, Math.max(0.12, (o.trough - 0.13) / t.rise));
+    spout.set((t.min[0] + 0.04) * A, (t.out + 0.05) * A, -yr, -0.3, 0, (W.Z + 0.5) * A, 0.012 + 0.012 * flow, 0.02 + 0.02 * flow, 1, 0, s);
+    // the drops: each lets go of the base in its turn and falls
+    drops.visible = o.drip > 0.02 && !o.pour;
+    if (drops.visible) {
+      const P = drops.geometry.attributes.position;
+      for (let i = 0; i < nd; i++) {
+        const T = 0.75 + 0.11 * i, k = (s + i * 0.37) % T, a = i * 2.4, fall = 4.9 * k * k, py = by - fall - 0.01, big = i / nd < o.drip && py > W.waterZ * A ? 0.0042 : 0, L = big * (1 + 4 * Math.min(1, k * 2));
+        const px = bx + Math.cos(a) * base * A, pz = z + Math.sin(a) * base * A;
+        for (let j = i * per; j < (i + 1) * per; j += 3) { P.array[j] = px + unit[j] * big; P.array[j + 1] = py + unit[j + 1] * L; P.array[j + 2] = pz + unit[j + 2] * big; }
+      }
+      P.needsUpdate = true;
+    }
+  } };
 }
 
 // ------------------------------------------------------------------------------------- Etz / Parhedrin
@@ -331,7 +422,13 @@ function hides(C, r) {
       }
     }
   };
-  for (let i = 0; i < 3; i++) {
+  // two tables for the salting, before the racks (their men and what lies on them: sim/choreo/g4/hides.js TABLES) ⚙
+  const top = C.kit.m('cedar', true, true), leg = C.kit.m('cedar_v', true, true);
+  for (const x of [123.6, 136.9]) {
+    top.box([x - 1.75, 270.9, z + 1.58], [x + 1.75, 272.6, z + 1.7]);
+    for (const sx of [-1.55, 1.55]) for (const y of [271.05, 272.45]) leg.box([x + sx - 0.09, y - 0.09, z], [x + sx + 0.09, y + 0.09, z + 1.58]);
+  }
+  for (let i = 0; i < 2; i++) {
     const y = r.min[1] + 1.5 + i * 3, zr = z + 3.4;
     wood.box([r.min[0] + 1, y - 0.1, z + 3.2], [r.max[0] - 1, y + 0.1, zr]);
     for (const x of [r.min[0] + 1, r.max[0] - 1.2]) wood.box([x, y - 0.1, z], [x + 0.2, y + 0.1, zr]);

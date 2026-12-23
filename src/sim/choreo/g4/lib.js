@@ -11,6 +11,7 @@
 import { AMAH } from '../../../core/units.js';
 import { clamp, wrap, since, rand, hashStr, upperBound } from '../../lib/core.js';
 import { dressSteps, partPhase } from '../../lib/hands.js';
+import { SIT } from '../../../people/chamber-clips.js';
 import { headingTo, angleDiff } from '../../lib/path.js';
 
 export const DEG = Math.PI / 180;
@@ -184,6 +185,8 @@ export class Itin {
   walk(route, d0, d1, v, opts = {}) {
     const len = Math.abs(d1 - d0);
     if (len < 1e-3) return this;
+    const last = this.legs[this.legs.length - 1];
+    if (last?.pose === 'sit') this._rise(last);
     const dur = len / v / 60;
     const rev = d1 < d0, side = opts.side || 0;
     const q0 = route.sample(d0, _q0, side, rev);
@@ -225,7 +228,16 @@ export class Itin {
    */
   stand(min, heading, opts = {}) {
     if (!(min > 0)) return this;
+    const last = this.legs[this.legs.length - 1];
+    if (last?.pose === 'sit' && opts.pose !== 'sit') this._rise(last);
     const at = opts.at || (this.end ? [this.end.X, this.end.Y, this.end.Z] : [0, 0, 0]);
+    // onto a seat: his feet to their place before it, turned about, and down (people's sit_down)
+    if (opts.pose === 'sit' && opts.ease > 0 && this.end && last?.pose !== 'sit' && min > 0.09 + SIT.min) {
+      const a = heading * DEG, feet = [at[0] + (Math.sin(a) * SIT.feet) / AMAH, at[1] + (Math.cos(a) * SIT.feet) / AMAH, at[2]], held = { prop: opts.prop, hand: opts.hand, left: opts.left };
+      this.stand(0.06, heading, { at: feet, ease: 0.045, ...held });
+      this.stand(SIT.min, heading, { at, pose: 'sit_down', phase: (k) => k, turn: false, ...held });
+      return this.stand(min - 0.06 - SIT.min, heading, { ...opts, ease: 0, turn: false });
+    }
     // ease: minutes over which the figure moves from where it was to `at` (sitting down, stepping into place)
     const from = this.end && opts.ease > 0 ? [this.end.X, this.end.Y, this.end.Z] : null;
     const leg = { kind: STAND, t0: this.T, t1: this.T + min, X: at[0], Y: at[1], Z: at[2], h: heading, hIn: NaN, hOut: NaN, from, ease: opts.ease || 0,
@@ -236,6 +248,14 @@ export class Itin {
     this.T += min;
     this.end = { X: at[0], Y: at[1], Z: at[2], heading };
     return this;
+  }
+  /** up from the seat he sits on, at the end of that leg: on his feet before it */
+  _rise(g) {
+    if (!(g.t1 - g.t0 > SIT.min * 2)) return;
+    const a = g.h * DEG;
+    g.t1 -= SIT.min;
+    this.legs.push({ ...g, t0: g.t1, t1: g.t1 + SIT.min, pose: 'sit_down', phase: (k) => 1 - k, from: null, ease: 0, turn: false });
+    this.end = { X: g.X + (Math.sin(a) * SIT.feet) / AMAH, Y: g.Y + (Math.cos(a) * SIT.feet) / AMAH, Z: g.Z, heading: g.h };
   }
   /** finish: link the stand legs' turn-in / turn-out headings to their neighbours */
   done() {

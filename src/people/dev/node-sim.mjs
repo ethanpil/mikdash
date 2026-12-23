@@ -77,6 +77,7 @@ export async function openSim({ date = '2026-12-22', q = 'medium', world = false
   ctx.fx = { fires, add: (s) => { fires.set(s.id, { spec: s, target: 0 }); return fires.get(s.id); }, setFire: (id, v) => { const f = fires.get(id); if (f) f.target = v; }, remove: (id) => fires.delete(id?.spec?.id ?? id), snap: noop };
   // what the rites hand to the altar's fire (world/altar/burning.js), by owner
   if (!built) ctx.altarFire = { items: new Map(), lay(owner, items) { this.items.set(owner, items); }, aim: () => null, aside: () => {}, top: () => 27, list: () => [] };
+  ctx.everywhere = true;                       // what is drawn only near the visitor (g4/bench.js) is here drawn everywhere
   ctx.player = { position: engine.camera.position, mode: 'walk', heading: 0, pitch: 0, eye: engine.camera.position };
   const err = console.error, errors = []; console.error = (...a) => { errors.push(a.map((x) => x?.stack || String(x)).join(' ')); };
   await (await load('/src/time/index.js')).init(ctx);

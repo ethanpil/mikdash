@@ -592,7 +592,7 @@ export function visit(it, o) {
   if (spur) {
     arrive(it, o);
     build?.(it);
-    leave(it, o);
+    leave(it, 'propOut' in o ? { ...o, prop: o.propOut } : o);
     return it;
   }
   // a circuit only: round to the first exit at least minArc on (the strict reading of "go round")

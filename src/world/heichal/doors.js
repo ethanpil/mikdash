@@ -17,13 +17,14 @@ export function buildDoors(H) {
   const unitW = (yN - yS) / 2;
   const gold = leafSet(kit, 'gold-gate', 'gold_vessel', () => leafGeometry(unitW, hG, T, 'gold', d));
   const wOuter = unitW - T / 2 - gap, wInner = unitW - gap;
+  const face = T / 2 + (d >= 1 ? 0.06 : 0);
   const leaves = [
     // outer pair: hinge T/2 inside the passage from the Ulam face and from the jamb
-    { set: gold, group: 'outer', hinge: [xU - T / 2, yS + T / 2, zF], along: [0, 1], into: [-1, 0], scale: [wOuter / unitW, 1, 1] },
-    { set: gold, group: 'outer', hinge: [xU - T / 2, yN - T / 2, zF], along: [0, -1], into: [-1, 0], scale: [wOuter / unitW, 1, 1] },
+    { set: gold, group: 'outer', hinge: [xU - T / 2, yS + T / 2, zF], along: [0, 1], into: [-1, 0], scale: [wOuter / unitW, 1, 1], w: wOuter, face },
+    { set: gold, group: 'outer', hinge: [xU - T / 2, yN - T / 2, zF], along: [0, -1], into: [-1, 0], scale: [wOuter / unitW, 1, 1], w: wOuter, face },
     // inner pair: hinge on the Kodesh face line, closing just inside the house, folding back 180° onto the wall
-    { set: gold, group: 'inner', hinge: [xK - T / 2, yS, zF], along: [0, 1], into: [-1, 0], angle: Math.PI, scale: [wInner / unitW, 1, 1] },
-    { set: gold, group: 'inner', hinge: [xK - T / 2, yN, zF], along: [0, -1], into: [-1, 0], angle: Math.PI, scale: [wInner / unitW, 1, 1] },
+    { set: gold, group: 'inner', hinge: [xK - T / 2, yS, zF], along: [0, 1], into: [-1, 0], angle: Math.PI, scale: [wInner / unitW, 1, 1], w: wInner, face },
+    { set: gold, group: 'inner', hinge: [xK - T / 2, yN, zF], along: [0, -1], into: [-1, 0], angle: Math.PI, scale: [wInner / unitW, 1, 1], w: wInner, face },
   ];
   addDoor(kit, 'heichal.gate.great', leaves, {
     open: 1, center: [(xU + xK) / 2, (yS + yN) / 2, zF], label: 'The great gate of the Heichal',
@@ -35,7 +36,7 @@ export function buildDoors(H) {
     const b = el(id).box;
     const h = b.max[2] - b.min[2] - 0.02, w = b.max[1] - b.min[1] - Tw / 2 - gap;
     const set = leafSet(kit, 'gold-wicket', 'gold_vessel', () => leafGeometry(3 - Tw / 2 - gap, 8 - 0.02, Tw, 'gold', d));
-    addDoor(kit, id, [{ set, hinge: [b.max[0] - Tw / 2, b.min[1] + Tw / 2, b.min[2]], along: [0, 1], into: [-1, 0], scale: [w / (3 - Tw / 2 - gap), h / (8 - 0.02), 1] }],
+    addDoor(kit, id, [{ set, hinge: [b.max[0] - Tw / 2, b.min[1] + Tw / 2, b.min[2]], along: [0, 1], into: [-1, 0], w, face: Tw / 2 + (d >= 1 ? 0.06 : 0), scale: [w / (3 - Tw / 2 - gap), h / (8 - 0.02), 1] }],
       { open, center: [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, b.min[2]], label: el(id).name.en, extra });
   };
   wk('heichal.gate.wicket-n', 0, { daily: true });
@@ -47,7 +48,7 @@ export function buildDoors(H) {
   const ta = el('heichal.ta.door-ne').box;
   const setTa = leafSet(kit, 'gold-wicket', 'gold_vessel', null);
   const wTa = ta.max[0] - ta.min[0] - Tw / 2 - gap;
-  addDoor(kit, 'heichal.ta.door-ne', [{ set: setTa, hinge: [ta.min[0] + Tw / 2, ta.max[1] - Tw / 2, ta.min[2]], along: [1, 0], into: [0, 1], scale: [wTa / (3 - Tw / 2 - gap), 1, 1] }],
+  addDoor(kit, 'heichal.ta.door-ne', [{ set: setTa, hinge: [ta.min[0] + Tw / 2, ta.max[1] - Tw / 2, ta.min[2]], along: [1, 0], into: [0, 1], w: wTa, face: Tw / 2 + (d >= 1 ? 0.06 : 0), scale: [wTa / (3 - Tw / 2 - gap), 1, 1] }],
     { open: 0, center: [(ta.min[0] + ta.max[0]) / 2, ta.max[1], ta.min[2]], label: 'Door from the NE ta into the Heichal' });
   const md = el('heichal.ta-wall.north').params.door;
   const cedarS = leafSet(kit, 'cedar-small', 'cedar_v', () => leafGeometry(3 - Tw / 2 - gap, 8 - 0.02, Tw, 'plank', d));

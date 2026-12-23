@@ -53,6 +53,7 @@ const WORK = [
   { re: /^anoint/, at: [0.55], by: 'finger', on: 'man' },
   { re: /^melikah/, at: [0.5], by: 'palm_r', on: 'own' },
   { re: /^kemitzah|^stir/, at: [0.45], by: 'finger', on: 'own' },
+  { re: /^shave$/, at: [0.06, 0.14, 0.31, 0.39, 0.56, 0.64, 0.81], by: 'tool', on: 'man', tool: /razor/ },
   { re: /^knead/, at: [0, 0.25, 0.5, 0.75], by: 'palm_r|palm_l', on: 'prop world move' },
   { re: /^crank|^windlass/, at: [0, 0.25, 0.5, 0.75], by: 'palm_r|palm_l', on: 'move', own: true, d: 0.05 },
   { re: /^lock/, at: [0.3], by: 'tool|palm_r', on: 'world move', d: 0.05 },

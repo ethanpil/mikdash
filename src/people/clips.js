@@ -1477,10 +1477,11 @@ for (const [name, arm] of Object.entries(HOLD_ARMS)) {
     };
   }
 }
-// a hide on his right shoulder, and the knife he flayed it with in his left hand
-for (const n of ['carry_shoulder', 'carry_shoulder_walk']) {
-  const c = HUMAN_CLIPS[n];
-  SERVICE_CLIPS[`${n}_2`] = { ...c, fn(P, r, ph) { c.fn(P, r, ph); HOLD_ARMS.hold_blade(P, r, 'l', -1, 0); } };
+// a hide hung over his right shoulder, his hand on what hangs before it; and the knife he flayed it with in his left (_2)
+for (const [n, base] of [['carry_hide', 'stand_hold'], ['carry_hide_walk', 'walk']]) {
+  const c = HUMAN_CLIPS[base] || SERVICE_CLIPS[base], arm = (P, r) => { const k = r.dims.H / 1.67; fist(P, r, 'r', V(0.17 * k, 1.17 * k, -0.17 * k), V(0, 1, -0.1), V(-0.6, 0.1, -0.8), { curl: 52, icurl: 46, thumb: 30, elbow: [0.7, -0.8, 0.1] }); };
+  const clip = SERVICE_CLIPS[n] = { ...c, grip: 'shoulder', hand: 'r', fn(P, r, ph) { c.fn(P, r, ph); arm(P, r); } };
+  SERVICE_CLIPS[`${n}_2`] = { ...clip, fn(P, r, ph) { clip.fn(P, r, ph); HOLD_ARMS.hold_blade(P, r, 'l', -1, 0); } };
 }
 // a trumpet, a pipe or the cymbals in the hands of men who run to their places, or bow
 for (const [sfx, sides] of [['', 'r'], ['_2', 'rl']]) {
@@ -1944,6 +1945,24 @@ Object.assign(HUMAN_CLIPS, SERVICE_CLIPS);
 /** the working surface the knead pose assumes (m): its top KNEAD.surface above the floor, the dough KNEAD.reach ahead
  *  (at scale 1: give the kneader setScale(1), or scale the surface with him); the 'dough' prop lies there */
 export const KNEAD = { surface: 0.78, reach: 0.42 };
+/** the kneading pose over a surface `top` metres high */
+const kneadAt = (top) => ({
+  frames: 24, loop: true, rate: 0.5,
+  fn(P, r, ph) {
+    const d = r.dims, k = d.H / 1.67;
+    const push = smooth(0.02, 0.42, ph) * (1 - smooth(0.46, 0.72, ph));   // forward and down with the heels
+    const fold = smooth(0.46, 0.6, ph) * (1 - smooth(0.68, 0.8, ph));     // the fingers draw the far edge back
+    const press = smooth(0.78, 0.9, ph) * (1 - smooth(0.94, 1, ph));
+    stance(P, r, { dy: -0.02 * k, pz: 0.03 * k, pp: -8, lean: -14 - 8 * push, chest: -6 - 3 * push, head: -16, lz: 0.03 * k, rz: -0.03 * k });
+    const z0 = -KNEAD.reach * k;
+    for (const [s, sg] of [['r', 1], ['l', -1]]) {
+      const h = palmDown(s);
+      const w = V(sg * (0.1 - 0.015 * push) * k, top + 0.06 - 0.028 * push - 0.018 * press + 0.025 * fold, z0 + (0.08 - 0.13 * push + 0.04 * fold) * k);
+      openHand(P, s, w, h.thumb, V(-sg * 0.08, -0.5 - 0.35 * fold, -1), { curl: 18 + 62 * fold, icurl: 14 + 58 * fold, thumb: 16 + 20 * fold, elbow: [0.7, -0.7, 0.4] });
+    }
+    breathe(P, ph);
+  },
+});
 /** the eat pose: the bite at the lips at phase ≈ 0.36–0.42 */
 export const EAT = { bite: [0.3, 0.46], reach: 0.062 };   // reach: the piece's edge beyond the fist's centre (m)
 /** a loose fist holding a piece between thumb and fingers (the eat clip) */
@@ -2141,23 +2160,7 @@ export const PEOPLE4_CLIPS = {
       openHand(P, 'l', V(-0.12 * k, 0.235 * k, -0.4 * k), V(0.55, 0.2, -0.8), V(0.55, -0.75, -0.35), { curl: 46, icurl: 40, thumb: 30, elbow: [0.9, 0.2, 0.4] });
     },
   },
-  knead: {
-    frames: 24, loop: true, rate: 0.5,
-    fn(P, r, ph) {
-      const d = r.dims, k = d.H / 1.67;
-      const push = smooth(0.02, 0.42, ph) * (1 - smooth(0.46, 0.72, ph));   // forward and down with the heels
-      const fold = smooth(0.46, 0.6, ph) * (1 - smooth(0.68, 0.8, ph));     // the fingers draw the far edge back
-      const press = smooth(0.78, 0.9, ph) * (1 - smooth(0.94, 1, ph));
-      stance(P, r, { dy: -0.02 * k, pz: 0.03 * k, pp: -8, lean: -14 - 8 * push, chest: -6 - 3 * push, head: -16, lz: 0.03 * k, rz: -0.03 * k });
-      const top = KNEAD.surface, z0 = -KNEAD.reach * k;
-      for (const [s, sg] of [['r', 1], ['l', -1]]) {
-        const h = palmDown(s);
-        const w = V(sg * (0.1 - 0.015 * push) * k, top + 0.06 - 0.028 * push - 0.018 * press + 0.025 * fold, z0 + (0.08 - 0.13 * push + 0.04 * fold) * k);
-        openHand(P, s, w, h.thumb, V(-sg * 0.08, -0.5 - 0.35 * fold, -1), { curl: 18 + 62 * fold, icurl: 14 + 58 * fold, thumb: 16 + 20 * fold, elbow: [0.7, -0.7, 0.4] });
-      }
-      breathe(P, ph);
-    },
-  },
+  knead: kneadAt(KNEAD.surface),
   crank: {
     frames: 48, loop: true, rate: 0.25,
     fn(P, r, ph) {
@@ -2478,4 +2481,4 @@ export const SERVICE_ANY = new Set(['sit_floor', 'warm', 'eat', 'reach_down', 'r
 export const SERVICE_ALSO = { woman: new Set(['hold_palm', 'hold_palm_walk', 'drop_coins', 'reach_down_10', 'change_hands']) };
 export { handQ, fist };
 /** what festival-clips.js builds its poses from */
-export const CLIP_KIT = { stance, armHang, fist, openHand, walkBody, breathe, glance, keyKneel, palmUp, feetCycle, keySitFloor };
+export const CLIP_KIT = { bladeL: (P, r) => HOLD_ARMS.hold_blade(P, r, 'l', -1, 0), stance, armHang, fist, openHand, walkBody, breathe, glance, keyKneel, palmUp, feetCycle, keySitFloor, keySit, kneadAt };

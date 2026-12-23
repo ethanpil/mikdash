@@ -58,7 +58,7 @@ import { m2w } from '../core/units.js';
 import { wrap, near } from './lib/core.js';
 import { SIM, cueAt } from './lib/cue.js';
 import { ActorPool, CrowdHandle } from './lib/actors.js';
-import { movable, FireBoard, sound, caption } from './lib/world.js';
+import { movable, LEAF_KEYS, FireBoard, sound, caption } from './lib/world.js';
 import { PlanJob } from './lib/planjob.js';
 
 const MODULES = import.meta.glob('./choreo/*.js');
@@ -172,6 +172,8 @@ export async function createRuntime(ctx, schedule) {
         w.grp[i] = +f;
         return p;
       },
+      /** … for one leaf by its number (its man at its ring: lib/leaf.js) */
+      setLeaf(i, f) { return p.setGroup(LEAF_KEYS[i], f); },
     };
     return p;
   }

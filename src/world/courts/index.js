@@ -73,13 +73,13 @@ export async function build(ctx) {
     const set = C.leafSet(name, w, h), scale = leafScale(name, w, h);
     const P = (s) => (axis === 'x' ? [s, at, z0] : [at, s, z0]);
     const along = axis === 'x' ? [1, 0] : [0, 1];
-    const maxAngle = o.maxAngle;
-    return C.doors.addDoor(id, [{ set, scale, hinge: P(s0), along, into, maxAngle }, { set, scale, hinge: P(s1), along: [-along[0], -along[1]], into, maxAngle }],
+    const maxAngle = o.maxAngle, face = LEAF[name].t / 2 + (LEAF[name].style !== 'plank' && C.d >= 1 ? 0.14 : 0);
+    return C.doors.addDoor(id, [{ set, scale, w, face, hinge: P(s0), along, into, maxAngle }, { set, scale, w, face, hinge: P(s1), along: [-along[0], -along[1]], into, maxAngle }],
       { open: o.open ?? 1, center: P((s0 + s1) / 2), label: o.label });
   };
   C.doorSingle = (id, name, hinge, along, into, w, h, o = {}) => {
     const set = C.leafSet(name, w - 0.04, h - 0.02), scale = leafScale(name, w - 0.04, h - 0.02);
-    return C.doors.addDoor(id, [{ set, scale, hinge, along, into }], { open: o.open ?? 1, center: hinge, label: o.label, kind: 'door' });
+    return C.doors.addDoor(id, [{ set, scale, hinge, along, into, maxAngle: o.maxAngle }], { open: o.open ?? 1, center: hinge, label: o.label, kind: 'door' });
   };
   C.curtain = (id, left, along, label) => C.curtains.add(id, { left, along, open: 1, label });
   // the Kohen Gadol's linen sheets (Yoma 3:4): spread only for his Yom Kippur immersions — rolled to the poles by default
