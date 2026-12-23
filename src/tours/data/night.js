@@ -5,7 +5,7 @@ export default [
     title: { en: '“Peace be upon you!”', he: '״שלום עליך!״' },
     text: { en: 'The officer of the Temple Mount goes round all the posts, all night long, with torches burning before him. The guard must stand and greet him: “Peace be upon you, officer of the Temple Mount!”', he: 'איש הר הבית מחזר על כל המשמרות כל הלילה, ואבוקות דולקות לפניו. השומר צריך לעמוד ולומר לו: ״איש הר הבית, שלום עליך!״' },
     sources: ['Middot 1:2', 'Rambam Beit HaBechirah 8:10'] },
-  { t: 'n4', at: [141, 331.5, 22], look: { el: 'heichal.menorah', f: [0.5, 0.5, 0.9] },
+  { t: 'n4', at: [135.8, 330.2, 22], look: { el: 'heichal.menorah', f: [0.5, 0.5, 0.9] },
     title: { en: 'Light with nobody there', he: 'אור בהיכל ריק' },
     text: { en: 'Behind the locked doors the Menorah burns alone. Other people build windows that are narrow outside and wide inside, to bring light in. Solomon’s windows were made the other way round: this House does not need light, it gives it.', he: 'מאחורי הדלתות הנעולות דולקת המנורה לבדה. אדם שבונה בית עושה חלונות צרים מבחוץ ורחבים מבפנים, כדי להכניס אור. חלונות המקדש נעשו להפך: הבית הזה אינו צריך אור, אלא מאיר החוצה.' },
     sources: ['Menachot 86b', 'Melachim I 6:4', 'Vayikra 24:3'] },

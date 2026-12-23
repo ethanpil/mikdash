@@ -17,7 +17,7 @@ export default [
     title: { en: 'Between weekday and holy', he: 'להבדיל בין קודש לחול' },
     text: { en: 'The sun is almost down, and three more blasts mark the line between weekday and holy day. They are the last of the week’s work: on the altar too, only what was laid on by day goes on burning.', he: 'השמש כמעט שקעה, ושלוש תקיעות נוספות מבדילות בין קודש לחול. בזה נגמר השבוע: גם על המזבח ממשיך לבעור רק מה שהונח עליו מבעוד יום.' },
     sources: ['Sukkah 5:5', 'Rambam Temidin uMusafin 1:7'] },
-  { event: 'lamp-inspection-shabbat', t: 'alot-55.68', stay: 28, act: 'cue:shalom-call',
+  { event: 'lamp-inspection-shabbat', t: 'alot-55.68', stay: 28, act: 'cue:shalom-call', at: [234, 319.4, 16], look: [238.5, 319.4, 17.7],
     title: { en: 'No torches tonight', he: 'הלילה בלי אבוקות' },
     text: { en: 'Before dawn the priests go round the court as they do every night, but their hands are empty. No fire is carried on Shabbat. They look about them by lamps that were lit before it came in. “Is it well?” “All is well!”', he: 'לפני עלות השחר מקיפים הכהנים את העזרה כמו בכל לילה, אבל ידיהם ריקות. בשבת אין נושאים אש. הם בודקים לאור נרות שהודלקו מערב שבת. ״שלום?״ ״הכול שלום!״' },
     sources: ['Tamid 1:3', 'Rambam Beit HaBechirah 8:12'] },
