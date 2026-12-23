@@ -14,6 +14,7 @@ import { PoseBuilder, blendPose } from './pose.js';
 import { TAU, smooth, clamp, lerp } from './util.js';
 import { AMAH } from '../core/units.js';
 import { LYRES, lyreRot, stringAt } from './lyres.js';
+import { slaughterClips } from './slaughter-clips.js';
 
 const sin = Math.sin, cos = Math.cos, abs = Math.abs;
 const V = (x, y, z) => new Vector3(x, y, z);
@@ -2290,6 +2291,7 @@ Object.assign(SERVICE_CLIPS, {
     },
   },
 });
+Object.assign(SERVICE_CLIPS, slaughterClips({ keyKneel, fist, openHand }));
 Object.assign(HUMAN_CLIPS, SERVICE_CLIPS);
 /** the middle of what he lets go, at that moment (m, in the frame of a man of 1.67: before him, to his right, up) */
 export const WOOD_GO = { lay_wood: [0.42, 0.06, 1.0], lay_wood_x: [0.62, -0.1, 0.97] };

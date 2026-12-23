@@ -30,7 +30,7 @@ export function pickShape(kindOrRole, poseName, scale = 1) {
   if (SMALL_STOCK.has(k)) return ANIMAL_DOWN.has(pose) ? { type: 'box', len: 1.1 * s, wid: 0.6 * s, h: 0.5 * s, off: 0 } : { type: 'box', len: 1.1 * s, wid: 0.45 * s, h: 0.8 * s, off: 0 };
   const H = (ROLE_H[k] ?? 1.75) * s;
   if (LYING.has(pose)) return { type: 'box', len: 1.9 * s * (H / 1.75), wid: 0.6 * s, h: 0.5 * s, off: 0 };
-  if (KNEEL.has(pose)) return { type: 'capsule', r: 0.32 * s, h: 1.1 * (H / 1.75) };
+  if (KNEEL.has(pose) || /^(slaughter_|hold_legs_)/.test(pose)) return { type: 'capsule', r: 0.32 * s, h: 1.1 * (H / 1.75) };
   if (SIT.has(pose)) return { type: 'capsule', r: 0.32 * s, h: 1.0 * (H / 1.75) * (pose === 'sit' ? 1.3 : 1) };
   if (BOW.has(pose)) return { type: 'capsule', r: 0.34 * s, h: 1.5 * (H / 1.75) };
   return { type: 'capsule', r: 0.3 * s, h: H };
