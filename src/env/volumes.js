@@ -178,7 +178,11 @@ export function defineVolumes(ctx) {
     add('azarah.chamber.gazit', gz, { base: 0.01, apertures: ap([...doors, win(-1, 4), win(+1, 2)]) });
   }
   for (const id of ['azarah.chamber.golah', 'azarah.chamber.etz', 'azarah.chamber.melach', 'azarah.chamber.parvah', 'azarah.chamber.medichin',
-    'azarah.chamber.kelim', 'azarah.chamber.pinchas', 'azarah.chamber.chavitin', 'azarah.beit-avtinas', 'azarah.beit-hanitzotz']) add(id, box(id));
+    'azarah.chamber.kelim', 'azarah.chamber.pinchas', 'azarah.chamber.chavitin', 'azarah.beit-avtinas', 'azarah.beit-hanitzotz']) add(id, box(id), id === 'azarah.chamber.golah' ? { joins: ['-Z'] } : {});
+  // the well under Lishkat HaGolah: its shaft lay below the room's box and was lit as the open court (a white glow round the
+  // mouth, by day). It sees the room through its mouth, and nothing else
+  const go = box('azarah.chamber.golah'), well = par('azarah.chamber.golah').cistern?.box;
+  if (go && well) add('azarah.chamber.golah.well', { min: [...well.min], max: [well.max[0], well.max[1], go.min[2]] }, { base: 0.018, shell: 0, joins: ['+Z'] });
   // gate passages through the Azarah walls: dark when their doors are shut
   for (const g of ['delek', 'bechorot', 'mayim', 'nitzotz', 'korban']) {
     const b = box(`azarah.gate.${g}`);
