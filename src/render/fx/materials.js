@@ -487,7 +487,8 @@ void main() {
   g = 0.4 * g + 0.6 * exp(-r2 * 30.0) * (1.0 - r2);
   float hv = softFade(vViewZ, 2.0) * (1.0 - fogAmount()) * vShare;
   vec3 col = capEmission(vColor * vInten * uP * uFireGain) * g * hv;
-  gl_FragColor = vec4(col, clamp(2.0 * g * hv, 0.0, 1.0)); // alpha: emitter coverage (setBlend)
+  // (a fire that is out covers nothing: the unlit lamps of the Menorah showed as pale dots over their cups)
+  gl_FragColor = vec4(col, vInten > 0.0 ? clamp(2.0 * g * hv, 0.0, 1.0) : 0.0); // alpha: emitter coverage (setBlend)
   ${OUTPUT}
 }
 `;
