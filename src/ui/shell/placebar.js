@@ -14,7 +14,10 @@ export function createPlaceBar(app) {
   const { ctx, data } = app;
   const name = h('span.mk-place__name');
   const other = he('', 'mk-place__he');
-  const when = h('span.mk-place__when');
+  // one row beside the speed, always: where the rite's name does not fit it wraps out of the line and out of sight (Explore
+  // and Now have it), never cut or on a second row
+  const hour = h('span'), rite = h('span');
+  const when = h('span.mk-place__when', hour, rite);
   const btn = h('button.mk-place__b', { type: 'button', on: { click: () => app.open('explore') } },
     h('span.mk-place__l1', name, other), when);
   const note = h('p.mk-place__note', { hidden: true });
@@ -66,7 +69,9 @@ export function createPlaceBar(app) {
     setText(name, n);
     setText(other, o);
     other.hidden = !o;
-    setText(when, w);
+    setText(hour, part);
+    setText(rite, w.slice(part.length));
+    btn.title = w;
     btn.setAttribute('aria-label', `${n}. ${w}. ${t('About this place')}`);
   }
   return {
