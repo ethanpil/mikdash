@@ -12,7 +12,7 @@ export default [
     title: { en: 'The incense at the end of the day', he: 'הקטורת של בין הערביים' },
     text: { en: 'The day is ending. One priest burns the incense, and no one else may stand near the Sanctuary while the smoke goes up.', he: 'היום פונה. כהן אחד מקטיר את הקטורת, ואיש אינו עומד סמוך להיכל בשעה שהעשן עולה.' },
     sources: ['Yoma 44a', 'Shemot 30:8'] },
-  { event: 'menorah-lighting', t: 'd9.316', stay: 26, act: 'pose:tend_lamp', at: [135.8, 322, 22], look: [130.4, 323.8, 25.5], find: { event: 'menorah-lighting', min: 0.98, lead: 6 },
+  { event: 'menorah-lighting', t: 'd9.312', stay: 26, act: 'pose:tend_lamp', at: [135.8, 322, 22], look: [130.4, 323.8, 25.5], find: { event: 'menorah-lighting', min: 0.83, lead: 6 },
     title: { en: 'Lighting the lamps', he: 'הדלקת הנרות' },
     text: { en: 'Then the Menorah is lit. The priest stands on a stone with three steps to reach the seven lamps, and lights them with olive oil.', he: 'אחר כך מדליקים את המנורה. הכהן עומד על אבן בת שלוש מעלות כדי להגיע אל שבעת הנרות, ומדליק אותם בשמן זית.' },
     sources: ['Tamid 3:9', 'Yoma 14b–15a', 'Shemot 27:20'] },

@@ -12,7 +12,7 @@ export const MOMENTS = [
     title: { en: 'Midday offerings', he: 'קרבנות הצהריים' }, text: { en: 'People bring their own offerings', he: 'אנשים מביאים את קרבנותיהם' } },
   { id: 'afternoon', event: 'afternoon-song', t: 'd9.68', day: 'weekday',
     title: { en: 'Afternoon offering', he: 'תמיד של בין הערביים' }, text: { en: 'The Levites sing once more', he: 'הלויים שרים שוב' } },
-  { id: 'menorah', event: 'menorah-lighting', t: 'd9.32', look: { el: 'heichal.menorah', f: [0.5, 0.5, 0.9] },
+  { id: 'menorah', event: 'menorah-lighting', t: 'd9.314', look: { el: 'heichal.menorah', f: [0.5, 0.5, 0.9] },
     title: { en: 'Lighting the Menorah', he: 'הדלקת המנורה' }, text: { en: 'The lamps are lit for the night', he: 'הנרות נדלקים לקראת הלילה' } },
   { id: 'night', event: 'ish-har-habayit', t: 'tzeit+90',
     title: { en: 'Night watch', he: 'משמרות הלילה' }, text: { en: 'Guards, torches and stars', he: 'שומרים, אבוקות וכוכבים' } },

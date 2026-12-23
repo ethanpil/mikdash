@@ -50,7 +50,7 @@ export default [
     title: { en: 'He reads to everyone', he: 'קורא לפני העם' },
     text: { en: 'In the women’s court a Torah scroll passes from hand to hand until it reaches the High Priest. He stands and reads the story of this day. The last part he says by heart, so that the people need not wait while the scroll is rolled.', he: 'בעזרת הנשים עובר ספר התורה מיד ליד עד שהוא מגיע לכהן הגדול. הוא קורא בעמידה את פרשת היום. את החלק האחרון הוא אומר בעל פה, כדי שלא ימתין הקהל בזמן שגוללים את הספר.' },
     sources: ['Yoma 7:1', 'Yoma 70a'] },
-  { event: 'yk-incense-afternoon', t: 'd9.6', stay: 26, act: 'pose:tend_lamp', find: { event: 'yk-incense-afternoon', min: 5.55, lead: 6 },
+  { event: 'yk-incense-afternoon', t: 'd9.6', stay: 26, act: 'pose:tend_lamp', find: { event: 'yk-incense-afternoon', min: 5.465, lead: 6 },
     at: [136.1, 325, 22], look: [130.8, 323.9, 25.5],
     title: { en: 'The last lights', he: 'הנרות האחרונים' },
     text: { en: 'It is late in the day. He has gone in once more to bring out the pan, bathed a fifth time, and put on his gold again. Now he lights the seven lamps. With this the work of the day is done.', he: 'היום פנה. הוא נכנס פעם נוספת להוציא את המחתה, טבל טבילה חמישית וחזר ללבוש זהב. עכשיו הוא מדליק את שבעת הנרות. בזה נשלמת עבודת היום.' },
