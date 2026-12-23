@@ -1160,6 +1160,7 @@ function meal(state, P, seed, sim) {
   const lane = (pl) => (pl.at[0] < pl.c[0] ? 234.7 : 241.7);
   /** at his place: piece after piece out of the bowl, which empties; now and then he only stands */
   const eatFor = (it, min, pl, k, tag, n0) => {
+    min -= 0.083;
     let left = min, n = 0;
     while (left > 0.02 && n < 60) {
       const r = rand(seed, 'ea', tag, k * 131 + n0 * 17 + n), d = Math.min(left, n % 3 === 2 ? 0.25 + 0.35 * r : 0.9 + 0.9 * r), f = FULL * Math.max(0.12, left / min);
@@ -1168,17 +1169,25 @@ function meal(state, P, seed, sim) {
       else for (let m = 0, q = Math.max(1, Math.round(d / 0.4)); m < q; m++) it.stand(d / q, h, { pose: 'eat_bowl', prop: PIECE, left: dish(FULL * Math.max(0.1, (left - (d * m) / q) / min)), at: pl.at, turn: m === 0 });
       left -= d; n++;
     }
+    // … and the last of his bread with the last of the dish
+    const h = pl.face, B = { pose: 'eat_bowl', at: pl.at, turn: false };
+    it.stand(0.035, h, { ...B, phase: (q) => q * 0.42, prop: PIECE, left: dish(FULL * 0.1) });
+    it.stand(0.048, h, { ...B, phase: (q) => 0.42 + q * 0.58, left: EMPTY });
   };
   /** one man's meal: in by `way`, to the cook (t0abs: his start on the clock; hot: is the cook there at a minute), to his place, out */
   const dine = (it, t0abs, way, pl, k, tag, n0, until, hot) => {
-    const tc = t0abs + it.T, out = outside(pl), W = { prop: null, left: EMPTY };
+    const tc = t0abs + it.T, out = outside(pl), W = { prop: PIECE, left: EMPTY };
     if (hot(tc + 1)) {
-      it.walkTo([...way, [236.8, 299.2, 16], SERVE], 1.2, W);
-      const ts = slotAt(t0abs + it.T + 0.25);
-      it.stand(ts - (t0abs + it.T), TO_COOK, { pose: 'hold_bowl_l', left: EMPTY, at: SERVE });
-      it.stand(0.18, TO_COOK, { pose: 'hold_bowl_l', left: dish(FULL), at: SERVE });
-      it.walkTo([SERVE, [lane(pl), 299.4, 16], [lane(pl), out[1], 16], out, pl.at], 1.0, { prop: null, left: dish(FULL) });
-    } else it.walkTo([...way, [lane(pl), 300, 16], out, pl.at], 1.2, { prop: null, left: dish(FULL) });      // (cooked before)
+      // one at a time before the cook; whoever comes meanwhile waits a little way off
+      const Q = [237.5 + 1.05 * (k % 5), 298.5, 16], D = Math.hypot(Q[0] - SERVE[0], Q[1] - SERVE[1]) / 150 + 0.05;
+      it.walkTo([...way, Q], 1.2, W);
+      const ts = slotAt(t0abs + it.T + D + 0.2), w = ts - 0.2 - D - (t0abs + it.T);
+      if (w > 0.05) it.stand(w, TO_COOK, { pose: 'hold_bowl_l', prop: PIECE, left: EMPTY, at: Q });
+      it.walkTo([Q, SERVE], 1.2, W);
+      it.stand(ts - (t0abs + it.T), TO_COOK, { pose: 'hold_bowl_l', prop: PIECE, left: EMPTY, at: SERVE });
+      it.stand(0.18, TO_COOK, { pose: 'hold_bowl_l', prop: PIECE, left: dish(FULL), at: SERVE });
+      it.walkTo([SERVE, [lane(pl), 299.4, 16], [lane(pl), out[1], 16], out, pl.at], 1.0, { prop: PIECE, left: dish(FULL) });
+    } else it.walkTo([...way, [lane(pl), 300, 16], out, pl.at], 1.2, { prop: PIECE, left: dish(FULL) });      // (cooked before)
     eatFor(it, Math.max(1.5, until - (t0abs + it.T)), pl, k, tag, n0);
   };
   // by day: in from Pinchas' chamber over the duchan, eat, and out the same way
@@ -1312,6 +1321,11 @@ function meal(state, P, seed, sim) {
   if (P.W.meal) cookEps.push(cookIt(P.W.meal[0] - 22, P.W.meal[1] - 8, false));
   if (P.W.night) {
     cookEps.push(cookIt(P.W.night[0] - 4, Math.max(P.W.night[0] + 10, cookEndNight), true));
+  }
+  // the meat in the cauldron: it goes in while he stands there first, and is eaten up at the last
+  if (cookEps.length) {
+    const F = moves.filter((y) => y.name === 'flesh_fork'), on = F[0].t, off = F[F.length - 1].t, K = (t, Z, dur) => ({ t, X: 236.6, Y: 295.45, Z, h: 0, ...(dur ? { lerp: true, dur } : {}) });
+    P.pots.push({ name: 'cauldron_meat', show: [on, off], keys: [K(on, 16.86), K(on + 0.05, 16.93, 0.3), K(off - 0.4, 16.86, 0.35)] });
   }
   // what he does not hold lies by him, from one use to the next, through the night too
   for (const name in LIES) {

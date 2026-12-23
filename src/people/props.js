@@ -2458,6 +2458,10 @@ export const PEOPLE4_PROPS = {
   sal_matzot: { big: true, build(B, lod) { salMatzot(B, lod); }, grips: { tray: { grip: [0, -0.02, 0.1], rot: ID() }, shoulder: { grip: [-0.05, 0, 0], rot: eul(0, 0, -12) }, fist: { grip: [0.245, 0.11, 0], rot: eul(0, -90, 0) }, free: { rot: ID(), pos: [0, 0, 0] } } },
   razor: { build(B, lod) { razor(B, lod); }, grips: { fist: { grip: [0, 0.035, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.007, 0] } } },
   clay_pot: { build(B, lod) { clayPot(B, lod); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, fist: { grip: [0.11, 0.16, 0], rot: eul(0, -90, 0) }, pour: { grip: [0, 0.17, 0.11], rot: PAN_FIST }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  cauldron_meat: { big: true, build(B, lod) { // the offering's meat in its broth, seen in the cauldron's mouth
+    S(B, 'copper', { color: '#5e3a22', rough: 0.22, metal: 0 }); lathe(B, [[0.168, -0.004], [0.166, 0], [0.001, 0.001]], sg(lod, 20, 10));
+    for (let i = 0; i < (lod ? 6 : 11); i++) { const a = i * 2.4, q = 0.035 + 0.1 * ((i * 0.37) % 1); S(B, 'flour', { color: ['#7a4a34', '#8a5a40', '#693d2a', '#b99b72'][i % 4], rough: 0.6 }); B.ellipsoid(V(q * Math.cos(a), 0.002, q * Math.sin(a)), [0.03 + 0.008 * (i % 3), 0.013, 0.022], { nu: lod ? 6 : 9, nv: 5 }); }
+  }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
   flesh_fork: { // mazleg: the cook's own, an amah and a half, two prongs of bronze
     build(B, lod) {
       S(B, 'wood'); rodY(B, -0.58, 0.14, 0.011, 0.013, sg(lod, 8, 5), { capA: 'flat' });
@@ -3009,6 +3013,7 @@ for (const [poses, names] of [
 for (const [k, p] of [['machtah_silver', PAN.silver], ['machtah_gold', PAN.daily], ['machtah_gold_yk', PAN.yk]]) {
   INSIDE[k] = { inside: [[0.8, p.wall * 1.1], [0.9, p.h]], sx: (p.w / 2) * 1.04, sz: (p.d / 2) * 1.04, spill: 0.5 };
 }
+PROPS.matzah_piece.poses2 = { stand: 'bowl_piece', hold_bowl_l: 'bowl_piece', walk: 'bowl_piece_walk' };
 INSIDE.kaf = { inside: KAF.prof.slice(1).map(([r, y]) => [Math.max(0.002, r - 0.003), y + 0.002]) };
 
 // ---------------------------------------------------------------------------------------------- placement

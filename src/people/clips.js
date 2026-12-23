@@ -1862,7 +1862,7 @@ Object.assign(HUMAN_CLIPS, SERVICE_CLIPS);
 //   eat         a piece raised to the mouth and bitten, lowered, chewed (the showbread eaten standing in the court,
 //               Rambam MK 10:3; Sukkah 5:8): rest 0–0.1, up by 0.3, at the mouth 0.3–0.46 (the bite pulls away at
 //               ≈ 0.42), down by 0.64, chewing to 1. Right hand, grip 'palm' (bread_piece), the left arm at rest
-//   eat_bowl    the same out of a bowl by its rim in the left hand
+//   eat_bowl    the same out of a bowl by its rim in the left hand (bowl_piece, bowl_piece_walk: held so)
 //   scour       on his knees: a pot in the basin before him (its mouth 0.46 m ahead, 0.2 m up) held by its rim, the cloth round within it
 //   knead       kneading dough in a trough or on a table whose working surface is KNEAD.surface high, KNEAD.reach
 //               ahead: the heels of both hands push the dough forward and down (0–0.45), fold it back (0.45–0.75),
@@ -1974,7 +1974,22 @@ const eating = (bowl) => ({
       openFist(P, r, c0.lerp(c1, up), t0.lerp(t1, up).normalize(), f0.lerp(f1, up).normalize());
     },
 });
+// the bowl in his left hand and the piece he eats with it in his right, standing and walking (eat_bowl's own rest)
+function bowlAndPiece(P, r, w) {
+  const d = r.dims, k = d.H / 1.67;
+  HOLD_ARMS.hold_bowl(P, r, 'l', -1, w);
+  openFist(P, r, V(-0.045 * k, d.H * 0.605 + 0.055 * k + 0.003 * w, -0.27 * k), V(0.05, 1, -0.1).normalize(), V(-0.35, 0, -1).normalize());
+}
 export const PEOPLE4_CLIPS = {
+  bowl_piece: {
+    frames: 48, loop: true, rate: 0.0625, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const w = sin(ph * TAU * 2), g = glance(ph, 0.35, 11);
+      stance(P, r, { px: 0.008 * w, pr: -1 * w, sr: 0.7 * w, cr: 0.4 * w, hy: 2 * sin(ph * TAU * 2 + 1.3) + g, ny: 0.45 * g, hr: 0.8 * w, head: -3 });
+      bowlAndPiece(P, r, w); breathe(P, ph * 4);
+    },
+  },
+  bowl_piece_walk: { frames: 32, loop: true, stride: 'stride', grip: 'fist', hand: 'r', fn(P, r, ph) { walkBody(P, r, ph); bowlAndPiece(P, r, cos(2 * TAU * (ph - 0.3))); } },
   eat: eating(false),
   eat_bowl: eating(true),
   drop_coins: { // into the narrow mouth of a chest (a shofar) before him: the fist over it, and it opens at COINS_FALL
