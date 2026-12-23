@@ -35,11 +35,12 @@ function great() {
     if (r) out.push(r); else console.warn('lintel', k, 'does not lie');
   }
   out.push(...stack({ ...o, target: (X, Y) => (X > x1 - 0.55 && Math.abs(Y - yc) < 0.7 ? Z - 1 : shape(X, Y)), least: 0.17 }));
-  // the two logs brought with the tamid, morning and afternoon (Yoma 2:5; Rambam TuM 2:2): laid on the finished pile from
-  // its face, on the north, out of the way of the limbs thrown from the south ⚙
-  const two = [1.35, 2.05].map((d, k) => {
+  // the two gizrin (Yoma 2:5; Rambam TuM 2:2), of the measure Moshe made them: an amah by an amah and thin (Zevachim 62b).
+  // On the finished pile, from its face, north of its middle, out of the way of the limbs thrown from the south ⚙
+  const two = [1.35, 2.25].map((d, k) => {
     let r = null;
-    for (let j = 0; j < 24 && !r; j++) r = layLog(F, { X: x1 - 1.75 - 0.1 * k - 0.05 * (j % 4), Y: yc + d + 0.05 * (j % 3), len: 1.9, r: 0.17, yaw: 0.06 - 0.1 * k, roll: 1 + k + j, kind: 0, sp: 1, seed: 90 + k + 10 * j }, Infinity, true);
+    for (let j = 0; j < 240 && !r; j++) r = layLog(F, { X: x1 - 1.4 - 0.1 * (j % 15), Y: yc + d - 0.4 + 0.06 * Math.floor(j / 15), len: 1, r: 0.073, yaw: 0.12 - 0.3 * k, roll: 0, kind: 3, sp: 1, seed: 90 + k }, Infinity, true);
+    if (!r) console.warn('gizer', k, 'does not lie');
     return r;
   });
   return { out, two };

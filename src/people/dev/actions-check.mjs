@@ -13,6 +13,8 @@
 //   appears   a thing that comes into a hand or leaves it with nothing there to be taken up from or put down on
 //   unseen    … his hands go to a place to take it or leave it, but nothing is seen lying there before or after
 //   through   two figures in one place
+//   itself    a log, a board or a shovelful of ash that comes onto the altar's piles (world/altar/wood-live.js) with no man
+//             letting it go there at that minute, or that leaves a hand and comes to no pile
 import { writeFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { openSim } from './node-sim.mjs';
@@ -38,6 +40,19 @@ const GW = await S.load('/src/people/giveway.js').catch(() => null);            
 const wrapd = (x) => x - Math.round(x), angd = (a) => ((a + 540) % 360) - 180;
 const TOOL = /^(knife|razor|fork|torch|trumpet|magrefah|taper|staff|key)/;
 const later = [], HANDS = /change_hands|reach|toss|give|receive|scoop|lift_mitre|hold_legs|lay_|flay|rinse|throw|cup_hands|kneel/;
+// the wood and the ash as the altar draws them: what lands, when, from where, and what its man must be doing
+const TH = S.rt.entries.find((e) => e.id === 'terumat-hadeshen')?.state?.plan, NIGHT = S.rt.entries.find((e) => e.id === 'altar-night')?.state?.plan;
+const LANDS = !TH ? [] : [...TH.piles.great.lays.map((l) => ({ ...l, re: /^lay_wood/, w: 'log' })), ...TH.piles.incense.lays.map((l) => ({ ...l, re: /^lay_wood/, w: 'fig log' })),
+  ...(NIGHT?.altar?.wood || []).map((l) => ({ ...l, re: /^lay_wood/, w: 'night log' })), ...TH.boards.map((l) => ({ ...l, re: /^toss_limb/, w: 'board' })), ...TH.casts.map((l) => ({ ...l, re: /^cast_shovel/, w: 'ash' }))].map((l) => ({ ...l, t: ((l.t % 1440) + 1440) % 1440 }));
+const WOODEN = /^(firewood|figwood|billet)/, logs = (f) => [f.prop, f.prop2].reduce((n, p) => n + (!p || !WOODEN.test(p.name) ? 0 : /^billet/.test(p.name) ? 1 : +p.name.slice(-1)), 0);
+/** what passes from his shoulder to his hand and from there to a pile, or the ash to and from his shovel, is accounted for */
+const accounted = (a, b, t0, t1) => {
+  const landed = (re) => LANDS.filter((l) => l.re.test(re) && l.t > t0 - 0.01 && l.t < t1 + 0.01 && Math.hypot(l.from[0] - b.X, l.from[1] - b.Y) < 3.8).length;
+  if (WOODEN.test(a.prop?.name) || WOODEN.test(a.prop2?.name) || WOODEN.test(b.prop?.name) || WOODEN.test(b.prop2?.name)) { const n = logs(a) - logs(b); return n === 0 || (n > 0 && landed('lay_wood') >= n); }
+  if (/^log/.test(a.prop?.name) && !b.prop) return landed('toss_limb') > 0;
+  if (/^magrefah/.test(a.prop?.name) && /^magrefah/.test(b.prop?.name)) return b.prop.name === 'magrefah_ash' ? /scoop_shovel|hold_shovel/.test(b.clip) : landed('cast_shovel') > 0;
+  return false;
+};
 const seen = new Set(), prev = new Map(), tick = new Map();
 let samples = 0;
 const t0 = Date.now();
@@ -76,7 +91,7 @@ for (let t = T0; t < T1; t += STEP) {
     const q = prev.get(f.slot);
     if (q && t - q.t < STEP * 1.5) for (const [k, side] of [['prop', 'r'], ['prop2', 'l']]) {
       const a = q.f[k]?.name || null, c = f[k]?.name || null;
-      if (a === c || (k === 'prop2' && f.prop?.name === a)) continue;
+      if (a === c || (k === 'prop2' && f.prop?.name === a) || accounted(q.f, f, q.t, t)) continue;
       const who = a ? q.f : f, name = a || c, w = palm(who, side);
       const near = (L) => L.some((p) => p.name.replace(/_open|_l$/, '') === name.replace(/_open|_l$/, '') && Math.hypot(p.x - w.x, p.y - w.y, p.z - w.z) < 0.75);
       const hands = (L) => L.some((g) => g.slot !== f.slot && !g.animal && (g.prop?.name === name || g.prop2?.name === name) && Math.hypot(g.x - f.x, g.z - f.z) < 1.7);
@@ -104,8 +119,18 @@ for (const [f, t0, t1] of later) {
   flag(HANDS.test(how) ? 'unseen' : 'appears', f, t1, 1);
 }
 void seen;
+for (const l of LANDS) {
+  if (l.t < T0 || l.t >= T1) continue;
+  S.at(l.t - 0.002);
+  const [x, y, z] = [l.from[0] * S.AMAH, l.from[2] * S.AMAH, -l.from[1] * S.AMAH];
+  const near = S.figures().filter((f) => !f.animal && l.re.test(f.clip)).map((f) => { const w = palm(f, 'r'); return [Math.hypot(w.x - x, w.y - y, w.z - z), f]; }).sort((a, b) => a[0] - b[0])[0];
+  samples++;
+  // (the shovel's blade is an arm's length and a shaft from the hand)
+  if (!near || near[0] > (l.w === 'ash' ? 1.75 : 0.45)) flag('itself', near?.[1] || { owner: 'nobody', pool: '-', clip: l.w, X: l.from[0], Y: l.from[1], Z: l.from[2] }, l.t, near ? near[0] : 9, l.w);
+}
+console.log(`${LANDS.length} logs, boards and shovelfuls come onto the altar`);
 console.log(`${arg('date', '2026-12-22')} ${S.ctx.time.dayType} ${S.ctx.time.occasions}: ${samples} figure samples, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-for (const k of ['slide', 'glide', 'turn', 'fast', 'swing', 'empty', 'nowhere', 'undrawn', 'tempo', 'appears', 'unseen', 'through']) {
+for (const k of ['slide', 'glide', 'turn', 'fast', 'swing', 'empty', 'nowhere', 'undrawn', 'tempo', 'appears', 'unseen', 'through', 'itself']) {
   const L = Object.entries(F[k] || {}).sort((a, b) => b[1].n - a[1].n);
   console.log(`${k.padEnd(8)} ${L.length} kinds, ${L.reduce((s, x) => s + x[1].n, 0)} samples`);
   if (process.argv.includes('--list')) for (const [n, o] of L.slice(0, +arg('max', 40))) console.log(`   ${n}  x${o.n} max ${o.max} t ${o.t} #${o.i} @${o.at}`);

@@ -10,8 +10,11 @@
 //                     of the ramp about ten amot and heaps the coals three tefachim from it (Tamid 1:4; Zevachim 6:3).
 //   clearing-altar    seeing him come down, his brothers run, sanctify at the kiyor, take the shovels and forks and go up;
 //                     the limbs left from the evening are pushed to the sides of the altar (Tamid 2:1).
-//   tapuach           the ashes are raked up onto the tapuach in the middle of the altar (Tamid 2:2).
-//   great-pile        logs are carried up; the winner builds the great pile on the east, its face east (Tamid 2:3–4; Yoma 22a).
+//   tapuach           the ashes are shovelled up onto the tapuach in the middle of the altar (Tamid 2:2), and the night's
+//                     burnt-out logs broken down with the forks.
+//   great-pile        logs are carried up on the shoulder and laid one by one; the winner arranges the great pile on the east,
+//                     its face east (Tamid 2:3–4; Yoma 22a). Every log, board and shovelful comes from a hand at its own
+//                     minute (g2/woodwork.js, world/altar/wood-live.js); ten more of the watch carry with the brothers ⚙.
 //   second-pile       fig wood for the incense pile opposite the SW horn; the leftover limbs pushed back into the fire; the
 //                     two logs (Yoma 22a, 33a); both piles lit; all go down to Lishkat HaGazit (Tamid 2:5). On Shabbat the
 //                     leftover limb is Friday's: it stays at the side of the altar until Shabbat ends - the end of a weekday's
@@ -23,7 +26,9 @@
 import { Script, runScripts, FreeProps, movableCall, playerNear, win, walkMin, jit, SPEED,
   since, within, wrap, smooth } from './g2/lib.js';
 import { places, rampUp, rampDown, circuit } from './g2/places.js';
-import { pmLogs } from './g2/tamid.js';
+import { pmLogs, stackPoint, boardAt, boardFrom, layBoard, PM_H } from './g2/tamid.js';
+import { GREAT, INCENSE, KEEP, LOADS, CARRY, Pile, woodStack, takeLoad, stations, layLoad, forkWork, shovelful } from './g2/woodwork.js';
+import { LET_GO } from '../lib/throw.js';
 import { toolStand, toolRest, TOOL_H, isOut } from './g1/forks.js';
 import { HUMAN_CLIPS } from '../../people/clips.js';
 import { landing } from '../../people/contents.js';
@@ -34,16 +39,16 @@ import { terumatHadeshen as inspectHooks } from './describe/dawn.js';
 
 const SEED = 0x7468;
 const NB = 8;                      // "his brothers" (Tamid 2:1) — the number is not given ⚙
-const CARRIERS = [0, 1, 2, 3, 4, 6];   // carry logs (Tamid 2:3) ⚙
+const CARRIERS = [0, 1, 2, 3, 4, 6];   // carry logs (Tamid 2:3) once the ashes are up ⚙
 const TENDERS = [5, 7];            // tend the fire: the leftover limbs back into it (Tamid 2:5) ⚙
-const FIG = [4, 6];                // their second load is the fig wood for the incense pile (Tamid 2:5) ⚙
-const TRIPS = 2;                   // log trips per carrier ⚙
+// Forty-odd loads of four billets make the pile, one every WOOD_GAP minutes: more than his eight brothers can bring in the
+// time, so more of the watch come out of Beit HaMoked for the wood ⚙ (Tamid 2:1 "his brothers saw … and came running")
+const NW = 10, WOOD_GAP = 0.21;
 const LIFT = 1.7;                  // minutes the muchni takes to raise or sink the kiyor ⚙
 const TWO_LOGS_BURN = 90;          // minutes the two thin gizrin stay visible on the great pile ⚙
 const COALS_GLOW = 40;             // minutes the heaped coals glow at Beit HaDeshen ⚙
 const LIMBS_BURN = 60;             // minutes the evening's leftover limbs stay visible once back in the fire ⚙
 const SHABBAT_LIMB_END = 40;       // Shabbat: Friday's limb lies at the side until nightfall, sunset + this ⚙ (then burned, unstaged)
-const WOOD_BURN = 420;             // minutes the morning's new wood shows on the piles, until the afternoon's two logs ⚙
 const COALS_PEAK = 0.2;            // the heaped coals: a low red glow, small flickers (fx has no 'embers' kind yet) ⚙
 const SHABBAT_INCENSE = 0.85;      // Shabbat: eight se'ah of coals in the incense pile, not five (Tamid 2:5) ⚙ level
 const SHABBAT_INCENSE_EASE = 240;  // … burning down to the builder's level over the morning ⚙
@@ -53,6 +58,7 @@ const FIRES = { great: 'altar.maarachah.great', inner: 'altar.maarachah.great.in
 const FIRE_KEYS = Object.keys(FIRES);
 const FIRE_DEFAULT = { great: 1, inner: 0.9, incense: 0.6, kiyum: 0.75 };   // as the altar builder lights them
 /** the night's embers the clearer finds at the muchni ⚙ — altar-night's wants sink to them before this module's begin */
+const C2 = (b) => [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2];
 export const EMBERS = { great: 0.55, inner: 0.45 };
 const COALS_FIRE = 'sim.g2.terumat-coals';
 // the muchni's wheel as the operator's pose meets it (people's ctx.people.stations.windlass / windlassRaise): the
@@ -67,9 +73,8 @@ const TAPUACH_LOW = 0.94;
 // the evening's limb not consumed by dawn (Tamid 2:1), lying on the altar's fire (altar-night's LAST_LIMB; spelled out here,
 // since altar-night imports this module); the forks lift it over the pile's edge in FORKED minutes ⚙
 const LAST_LIMB = 'last-limb', FORKED = 0.07;
-const BRANCH = 'gizrin_branch', BUNDLE = 'branch_bundle';
 // the side "Go" watches the winner from: the head of the ramp (site amot) ⚙
-const KEVESH_SIDE = [217, 296];   // the pile's wood (Tamid 2:3): fig, walnut, oil-wood
+const KEVESH_SIDE = [217, 296];
 
 export default {
   id: 'terumat-hadeshen',
@@ -87,11 +92,12 @@ export default {
       // the winner works the muchni's wheel: an operator at a fixture at scale 1 (people-4-fix), as in every G1 module
       winner: sim.pool({ name: 'winner', role: 'kohen', count: 1, seed: SEED, importance: 3, scale: 1 }),
       brothers: sim.pool({ name: 'brothers', role: 'kohen', count: NB, seed: SEED + 1, importance: 2 }),
+      carriers: sim.pool({ name: 'wood-carriers', role: 'kohen', count: NW, seed: SEED + 3, importance: 2 }),
       lowerer: sim.pool({ name: 'kiyor-lowerer', role: 'kohen', count: 1, seed: SEED + 2, importance: 1, scale: 1 }),
       wicket: sim.door('azarah.gate.moked.pishpash'),
       props: new FreeProps(ctx),
       plan: null, planGen: -1,
-      out: {}, fW: [], fB: [], fL: [],
+      out: {}, fW: [], fB: [], fC: [], fL: [],
       coals: null, coalsLevel: 0,
       fmt: (m) => ctx.time?.format?.(m) ?? '--',
     };
@@ -109,19 +115,16 @@ export default {
     const S = state;
     runScripts(ctx, S.winner, [P.W], t, S.out, S.fW);
     runScripts(ctx, S.brothers, P.B, t, S.out, S.fB);
+    runScripts(ctx, S.carriers, P.C, t, S.out, S.fC);
     runScripts(ctx, S.lowerer, [P.L], t, S.out, S.fL);
     S.props.update(t);
     // the kiyor on the muchni: sunk overnight, raised at dawn (Yoma 37a; Tamid 1:4)
     movableCall(ctx, S, 'altar.kiyor', 'raise', kiyorQ(P, t));
-    // the great pile cleared with the night's ash and built again log by log (Tamid 2:2–4); the tapuach heaped up
-    movableCall(ctx, S, 'altar.maarachah.great.pile', 'build', Math.round(pileAt(P, t) * 1e4) / 1e4);
+    // the tapuach, higher by each shovelful as it lands (Tamid 2:2). The two piles' wood draws itself from the men's minutes,
+    // which the plan has given it (world/altar/wood-live.js)
     movableCall(ctx, S, 'altar.tapuach', 'grow', Math.round(tapuachAt(P, t) * 1e4) / 1e4);
     // the silver pan in its niche (Tamid 1:4): out of it from his stoop until he puts it back ⚙
     movableCall(ctx, S, 'altar.machtah', 'visible', !within(t, P.panOut[0], P.panOut[1]));
-    // the two logs on the great pile (Yoma 22a, 33a; afternoon: Yoma 2:5)
-    let two = false;
-    for (const w of P.twoLogs) if (within(t, w[0], w[1])) two = true;
-    movableCall(ctx, S, 'altar.two-logs', 'visible', two);
     // the Moked's wicket open for those coming out (and the lowerer going in at the locking) ⚙
     let wk = 0;
     for (const [a, b] of P.wicket) if (within(t, a, b)) wk = Math.max(wk, smooth(0, 0.08, since(t, a)) * (1 - smooth(since(b, a) - 0.08, since(b, a), since(t, a))));
@@ -137,8 +140,8 @@ export default {
   debug(s) {
     const P = s.plan, f = s.fmt;
     if (!P) return 'no plan';
-    const warn = [P.W, ...P.B, P.L].flatMap((x) => x?.warn || []);
-    return `muchni ${f(P.tWheel)} · pan ${f(P.panOut[0])}–${f(P.panOut[1])} · pour ${f(P.tPour)} · run ${f(P.tRun)} · two logs ${f(P.twoLogs[0][0])} · light ${f(P.tLight)} · props ${s.props.shown}/${s.props.count}${warn.length ? `\n   ⚠ ${warn.slice(0, 3).join(' · ')}` : ''}`;
+    const warn = [P.W, ...P.B, ...P.C, P.L].flatMap((x) => x?.warn || []);
+    return `muchni ${f(P.tWheel)} · pan ${f(P.panOut[0])}–${f(P.panOut[1])} · pour ${f(P.tPour)} · run ${f(P.tRun)} · two logs ${f(P.twoLogs[0].t)} · wood ${f(P.wood[0])}–${f(P.wood[1])} · light ${f(P.tLight)} · props ${s.props.shown}/${s.props.count}${warn.length ? `\n   ⚠ ${warn.slice(0, 3).join(' · ')}` : ''}`;
   },
 };
 
@@ -184,7 +187,7 @@ function plan(ctx, sim, state) {
   const tap = A.tap.center;
   const tWheel = MU[0] + CUE_LEAD;        // the creak: the event's headline moment (CUE_LEAD after its start)
   const tools = toolSpots();
-  const stack = stackSpots();
+  const stack = woodStack(P, SEED);
   const limbs = leftoverLimbs(A);
   const limbKeys = limbs.map(() => []);              // where the forks move it (world/altar/burning.js aside)
   const limbBack = limbs.map(() => null);
@@ -280,33 +283,21 @@ function plan(ctx, sim, state) {
   w.walk([[203.8, 279, Z], [206.3, 274.3, Z], footE(), [R.east, R.foot, R.z(R.foot)]], { speed: SPEED.walk, props: WT });
   w.walk(rampUp(P), { speed: SPEED.ramp, props: WT });
   w.walk([[A.wk.E, A.wk.S, ZT], A.greatFace], { speed: SPEED.walk, props: WT });
-  // the ash at the face of the pile, then the pile itself as the logs come: its face east, the inner ends touching the
-  // tapuach, gaps for the kindling (Tamid 2:4) — he who won the clearing builds it (Yoma 22a)
-  w.until(GP[0], { pose: 'stoke', heading: 270, props: WT });
-  w.until(SP[0] + 0.5, { pose: 'stoke', heading: 270, sway: 10, seed: SEED + 7, props: WT });
+  // the night's logs broken down with the fork; then the pile itself as the logs come: its face east, the inner ends
+  // touching the tapuach, gaps for the kindling (Tamid 2:4) — he who won the clearing arranges it (Yoma 22a)
+  const strokes = [], RAKE = { from: CL[1] - 0.2, to: TP[0] + 0.72 * (TP[1] - TP[0]) };
+  forkWork(w, GP[0] - 0.4, strokes, { heading: 270, props: WT }, RAKE);
+  w.shift([A.greatFace[0] - 0.7, A.greatFace[1], ZT], 0.03, { heading: 270, props: WT });
 
   // ---------------------------------------------------------------------------------------------- the brothers
   const tRun = CL[0];
-  const RK = [205, 238, 270, 302, 335, 190, 350, 222];
-  const rakeH = (i, k) => RK[(i * 3 + k) % RK.length] + jit(SEED, 5, 'rk', i * 10 + k);
-  const onRing = (deg) => { const h = deg / 57.2958, r = A.tap.radius + 1.6; return [tap[0] + Math.sin(h) * r, tap[1] + Math.cos(h) * r, ZT]; };
-  // round the west half of the tapuach (the great pile is on its east); a shift every few minutes ⚙
-  // from the mound's south (180°) or north (360°) foot round its west to his first raking place
-  const toRing = (i, north) => {
-    const a = north ? 360 : 180, b = rakeH(i, 0), n = Math.max(1, Math.ceil(Math.abs(b - a) / 20));
-    return Array.from({ length: n + 1 }, (_, q) => onRing(a + ((b - a) * q) / n));
-  };
-  // from one raking place to the next round the mound's foot, never across the ash heap (all on its west half)
-  const rakeArc = (i, k) => {
-    const a = rakeH(i, k - 1), b = rakeH(i, k), n = Math.max(1, Math.ceil(Math.abs(b - a) / 20));
-    return Array.from({ length: n }, (_, q) => onRing(a + ((b - a) * (q + 1)) / n));
-  };
   // waiting on the north walkway, facing the fire ⚙
   const waitSpot = (n) => [207.2 + 2.5 * n, A.wk.N - 0.2, ZT];
-  const B = [];
-  const lay = [];
-  let logK = 0;
+  const B = [], men = [], casts = [], figStrokes = [], SHOVELS = [0, 2, 4, 6];
+  const topAt = (X, Y) => ctx.movables?.get?.('altar.tapuach')?.userData?.heightAt?.(X, Y);
   const wicketPass = [];
+  // the leftover limbs go back when the new pile stands (Tamid 2:5) ⚙
+  const tLimbs = SP[1] - 4.9;
   for (let i = 0; i < NB; i++) {
     // brothers 0–3 come with the winner from the torch inspection (G1 hands them over here at muchni.t0 − 0.8); the
     // others come out of Beit HaMoked through the wicket as the clearing nears ⚙
@@ -338,81 +329,52 @@ function plan(ctx, sim, state) {
     const fork = tool.name === 'fork';
     if (fork) {
       // the limbs and fats not consumed since evening pushed to the sides of the altar (Tamid 2:1)
-      const fi = (i - 1) / 2;
-      const l = limbs[fi];
+      const l = limbs[(i - 1) / 2];
       if (l) {
         s.walk([[A.wk.E, A.wk.S, ZT], [A.wk.E, A.wk.N, ZT], l.stand], { speed: SPEED.walk, props: TOOL });
         s.act(0.15, { pose: 'stoke', face: [l.pile.X, l.pile.Y], props: TOOL });
-        limbKeys[fi].push({ t: s.now(), ...l.edge, dur: FORKED });
+        limbKeys[(i - 1) / 2].push({ t: s.now(), ...l.edge, dur: FORKED });
         s.act(0.35, { pose: 'stoke', face: [l.pile.X, l.pile.Y], props: TOOL });
         s.until(CL[1], { pose: 'stoke', face: [l.edge.X, l.edge.Y], props: TOOL });
-        // to the tapuach's foot from the north, round its west to his raking place
-        s.walk([[tap[0] + 0.3, s.cur[1] - 0.2, ZT], ...toRing(i, true)], { speed: SPEED.walk, props: TOOL });
+        // … then the night's incense pile taken down to its lowest pieces
+        s.walk([[s.cur[0], A.wk.N - 0.4, ZT], [A.wk.W, A.wk.N, ZT], [A.wk.W, A.wk.S, ZT], [A.incenseAt[0], A.wk.S, ZT], [A.incenseAt[0] - 0.3, A.incense.min[1] + 1, ZT]], { speed: SPEED.walk, props: TOOL });
+        forkWork(s, TP[1] - 0.8, figStrokes, { face: C2(A.incense), props: TOOL });
       } else {
-        // the others spread the night's coals about the pile with their forks ⚙
-        const f = [[A.wk.E - 0.6, A.great.min[1] + 1.4, ZT], [A.great.min[0] + 3, A.great.min[1] - 1.5, ZT], [A.wk.E - 0.6, A.great.max[1] - 1.4, ZT]][fi % 3];
-        s.walk([[A.wk.E, A.wk.S, ZT], f], { speed: SPEED.walk, props: TOOL });
-        s.until(CL[1], { pose: 'stoke', face: [A.great.min[0] + 3, (A.great.min[1] + A.great.max[1]) / 2], props: TOOL });
-        // south of the great pile to the tapuach's foot, round its west to his raking place
-        s.walk([[s.cur[0], A.great.min[1] - 2.0, ZT], ...toRing(i, false)], { speed: SPEED.walk, props: TOOL });
+        // the others at the great pile: what is left of the night's logs broken down with the forks, the embers spread ⚙
+        const [f, h] = [[[A.great.min[0] + 3.6, A.great.min[1] - 1.8, ZT], 0], [[A.great.min[0] + 3.6, A.great.max[1] + 1.8, ZT], 180], [[A.greatFace[0] - 0.2, A.great.max[1] - 1.2, ZT], 270]][(i - 3) / 2];
+        s.walk([[A.wk.E, A.wk.S, ZT], ...(f[1] > A.great.max[1] ? [[A.wk.E, f[1], ZT]] : f[1] < A.great.min[1] ? [[f[0], A.wk.S, ZT]] : []), f], { speed: SPEED.walk, props: TOOL });
+        forkWork(s, CARRIERS.includes(i) ? TP[1] - 0.55 : TP[1] - 0.2, strokes, { heading: h, props: TOOL }, RAKE);
       }
     } else {
-      s.walk([[R.east - 2, A.wk.S + 1.2, ZT], [tap[0], A.wk.S + 1.2, ZT], ...toRing(i, false)], { speed: SPEED.walk, props: TOOL });
-      s.until(CL[1], { pose: 'sweep', face: tap, props: TOOL });
-    }
-    // the ashes heaped up onto the tapuach (Tamid 2:2), a shift round the mound every few minutes ⚙
-    const tpEnd = CARRIERS.includes(i) ? GP[0] + 0.15 + CARRIERS.indexOf(i) * 0.32 : TP[1];
-    for (let k = 1; k <= 3; k++) {
-      s.walk(rakeArc(i, k), { speed: 0.8, props: TOOL });
-      s.until(Math.min(tpEnd, TP[0] + ((TP[1] - TP[0]) * k) / 3), { pose: fork ? 'stoke' : 'sweep', face: tap, props: TOOL });
+      // the ashes up onto the tapuach (Tamid 2:2), shovelful by shovelful: two men at each end of the bed's edge, the one
+      // turning from it to the mound, the other going to and fro behind him ⚙
+      const n = SHOVELS.indexOf(i), side = n % 2 ? 1 : -1, far = n > 1, yc = tap[1], at = (x, d) => [x, yc + side * d, ZT];
+      const scoop = far ? { at: at(221.7, 7.3), h: side < 0 ? 8 : 172 } : { at: at(218.8, 6.3), h: side < 0 ? 48 : 132 }, cast = far ? at(215.4, 7.4) : at(218.8, 6.3);
+      const by = far ? [at(219, 8.9)] : [];
+      s.walk([...(side < 0 ? [[s.cur[0], A.wk.S + 2.4, ZT]] : [[A.wk.E, A.wk.S, ZT], [A.wk.E, A.wk.N - 2, ZT]]), scoop.at], { speed: SPEED.walk, props: TOOL });
+      s.until(CL[1] - 0.6 + 0.09 * n, { pose: 'hold_shovel', heading: scoop.h, props: TOOL });
+      const tEnd = TP[1] - 0.5 - 0.16 * n;
+      while (s.now() < tEnd) {
+        shovelful(s, { at: scoop.at, h: scoop.h }, { at: cast, via: by }, A.tap, casts, SEED, topAt);
+        if (far) s.walk([...by, scoop.at], { speed: SPEED.walk, pose: 'hold_shovel_walk', props: TOOL });
+      }
     }
     if (CARRIERS.includes(i)) {
-      // the logs (Tamid 2:3)
-      const c = CARRIERS.indexOf(i);
-      for (let k = 0; k < TRIPS; k++) {
-        s.until(GP[0] + 0.15 + c * 0.32 + k * 2.6, { pose: k ? 'stand' : fork ? 'stoke' : 'sweep', face: tap, props: k === 0 ? TOOL : null });
-        s.walk(toHeadW(s.cur), { speed: SPEED.walk, props: k === 0 ? TOOL : null });
-        const dx = R.west + jit(SEED, 0.5, 'dx', i * 3 + k);
-        s.walk(rampDown(P, dx), { speed: 1.1, props: k === 0 ? TOOL : null });
-        if (k === 0) {
-          // the tool laid back with the vessels, west of the ramp
-          s.walk([[206.3, 274.3, Z], [203.8, 279, Z], tool.stand], { speed: SPEED.walk, props: TOOL });
-          dropTool(s, tool);
-          s.walk([[203.8, 279, Z], [206.3, 274.3, Z]], { speed: SPEED.walk });
-        }
-        const st = stack[logK++];
-        s.walk([[R.west + 2.5, R.foot - 1.7, Z], [R.box.max[0] + 1.2, R.foot - 1.6, Z], st.stand], { speed: SPEED.walk });
-        s.act(0.08, { pose: 'bow', phase: [0, 0.45], face: [st.X, st.Y] });
-        st.pick = s.now();
-        // a branch of the pile's wood on the shoulder (people's gizrin_branch → carry_log); the fig wood for the
-        // incense pile as a bundle of fine branches (Tamid 2:5)
-        const LOG = [FIG.includes(i) && k === TRIPS - 1 ? BUNDLE : BRANCH, null];
-        st.name = LOG[0];
-        s.act(0.1, { pose: 'bow', phase: [0.6, 1], face: [st.X, st.Y], props: LOG });
-        const lx = R.east + jit(SEED, 0.5, 'lx', i * 3 + k);
-        s.walk([footE(lx), [lx, R.foot, R.z(R.foot)]], { speed: SPEED.walk, pose: 'carry_shoulder_walk', props: LOG });
-        s.walk(rampUp(P, lx), { speed: SPEED.ramp, pose: 'carry_shoulder_walk', props: LOG });
-        if (FIG.includes(i) && k === TRIPS - 1) {
-          // "they chose fine fig wood from there for the second pile, for the incense" (Tamid 2:5)
-          const e = 0.9 * FIG.indexOf(i), inc = [A.incenseAt[0] + e, A.incenseAt[1] - e, ZT];      // the two of them side by side
-          s.walk([[A.wk.E, A.wk.S, ZT], ...circuit(P, 'ne', 'sw'), [A.incenseAt[0], A.wk.S, ZT], inc], { speed: SPEED.walk, pose: 'carry_shoulder_walk', props: LOG });
-          s.act(0.15, { pose: 'toss', phase: [0, 1], heading: 225, props: LOG });
-          lay.push([s.now(), 'incense']);
-          s.act(0.5, { pose: 'stand', heading: 225 });
-        } else {
-          const face = [A.wk.E - 0.5, A.great.min[1] + 0.8 + ((c * 2 + k) % 6) * 1.25, ZT];
-          s.walk([[A.wk.E, A.wk.S, ZT], face], { speed: SPEED.slow, pose: 'carry_shoulder_walk', props: LOG });
-          s.act(0.15, { pose: 'toss', phase: [0, 1], heading: 270, props: LOG });
-          lay.push([s.now(), 'great']);
-          // (each to his own place on the south walkway, till it is his turn to go down again)
-          s.walk([...circuit(P, 'ne', 'sw'), [A.wk.W + 1.3 * c, A.wk.S, ZT]], { speed: SPEED.walk });
-        }
-      }
-      s.walk([[A.wk.W, s.cur[1], ZT], [A.wk.W, A.wk.N, ZT], waitSpot(c)], { speed: SPEED.walk });
+      // his tool laid back with the vessels, west of the ramp; then to the wood with the others (Tamid 2:3)
+      s.walk(toHeadW(s.cur), { speed: SPEED.walk, props: TOOL });
+      s.walk(rampDown(P, R.west + jit(SEED, 0.5, 'dx', i)), { speed: 1.1, props: TOOL });
+      s.walk([[206.3, 274.3, Z], [203.8, 279, Z], tool.stand], { speed: SPEED.walk, props: TOOL });
+      dropTool(s, tool);
+      s.walk([[203.8, 279, Z], [206.3, 274.3, Z]], { speed: SPEED.walk });
+      men.push({ s, c: men.length, brother: i });
     } else {
       // the tenders: the evening's limbs pushed back into the fire with the forks (Tamid 2:5)
       const n = TENDERS.indexOf(i);
-      s.until(SP[0] + 0.3 + n * 0.6, { pose: 'stoke', face: tap, props: TOOL });
+      // while the wood goes up they mind the fire that is never let out and the small pile's embers, clear of the carriers ⚙
+      s.walk([...pathOnTop(A, s.cur, [208.5, A.wk.N, ZT]), [208.5, 321, ZT], n ? [A.incenseAt[0], A.incense.max[1] - 0.8, ZT] : [A.kiyum.min[0] + 1.5, A.kiyum.max[1] + 1.1, ZT]], { speed: SPEED.walk, props: TOOL });
+      forkWork(s, n ? SP[0] - 0.4 : SP[0] + 1.2, [], { face: C2(n ? A.incense : A.kiyum), props: TOOL });
+      s.walk([[208.5, 321, ZT], [208.5, A.wk.N, ZT], waitSpot(6 + n)], { speed: SPEED.walk, props: TOOL });
+      s.until(tLimbs + n * 0.6, { pose: 'stand', face: tap, sway: 8, seed: SEED + 17 * n, props: TOOL });
       // not on Shabbat: the limb is Friday's, and the end of a weekday's tamid does not override Shabbat - it stays at the
       // side of the altar until Shabbat is out (Rambam TuM 1:7; Kesef Mishneh in the name of the Ritva)
       for (let j = n; !shabbat && j < limbs.length; j += TENDERS.length) {
@@ -434,22 +396,94 @@ function plan(ctx, sim, state) {
     B.push(s);
   }
 
-  // ---- the winner: the two logs (Moshe's measure, an amah square and thin — Zevachim 62b; Yoma 22a, 33a)
-  w.walk([[A.wk.E, A.wk.N, ZT], [A.wk.W, A.wk.N, ZT], [A.wk.W, A.wk.S, ZT], [R.west, A.wk.S, ZT]], { speed: SPEED.walk, props: WT });
+  // ---------------------------------------------------------------------------------------------- the wood (Tamid 2:3–5)
+  const greatPile = new Pile(GREAT, strokes, KEEP.great, true), figPile = new Pile(INCENSE, figStrokes, KEEP.incense);
+  const tWood = GP[0] - 0.35;                          // the first load off the stack: on the pile as its time begins
+  const C = [];
+  for (let c = 0; c < NW; c++) {
+    // out of Beit HaMoked one after another, sanctified at the kiyor, to the wood by the ramp ⚙
+    const t0 = tWood - 3.75 + 0.1 * c, q = c % K.spots.length, at = K.spots[q], west = at[0] < K.c[0];
+    const s = Script.from(t0, P.moked.wicketIn, 180, `carrier${c}`).exact();
+    s.walk([P.moked.wicket, P.moked.wicketOut, [P.moked.wicketOut[0], 378.5, Z], [P.moked.wicketOut[0] - 0.2, 371, Z], [205, 346, Z], [P.apronX, 340.2, Z], [P.apronX, 321, Z],
+      ...(west ? [[199.6, 309.2, Z], [196.0, 308.8, Z], [184.2, 308.9, Z], [184.0, at[1], Z]] : []), at], { speed: 1.7 });
+    sanctify(s, K.spotHeadings[q], 0.5);
+    s.walk([...(west ? [[184.0, at[1], Z], [184.2, 308.9, Z], [196.0, 308.8, Z]] : [[195.4, 315.7, Z], [196.4, 309.0, Z]]), ...P.way.westDown.slice(1, 4), [203.8, 279, Z], [206.3, 274.3, Z]], { speed: 1.6 });
+    C.push(s); men.push({ s, c: men.length, brother: null });
+  }
+  wicketPass.push([C[0].t0 - 0.1, C[NW - 1].t0 + 0.25]);
+  {
+    // who is free takes the next load; each waits west of the stack, off the way to the ramp ⚙
+    const yard = (m) => [[R.box.max[0] + 0.4 + 1.25 * (m.c % 3), 272.2 - 1.3 * Math.floor(m.c / 3), Z]];
+    for (const m of men) m.s.walk([[R.west + 2.5, R.foot - 2.1, Z], ...yard(m)], { speed: SPEED.walk });
+    const S8 = stations(A), incAt = [[A.incenseAt[0] - 0.2, A.incense.min[1] + 0.6, ZT], [A.incenseAt[0] - 0.5, A.incense.max[1] + 0.6, ZT]];
+    let tNext = tWood;
+    stack.forEach((st, j) => {
+      const fig = j >= LOADS.great, to = (m) => m.s.now() + walkMin(m.s.cur, [st.stand], SPEED.walk);
+      const m = men.reduce((a, b) => (to(b) < to(a) - 1e-6 ? b : a)), s = m.s;
+      s.walkAt(Math.max(tNext, to(m)), [st.stand], { speed: SPEED.walk, wait: { pose: 'stand', face: [st.X, st.Y], sway: 8, seed: SEED + 13 * m.c } });
+      tNext = s.now() + WOOD_GAP;
+      takeLoad(s, st);
+      const LOG = [st.name, null], lx = R.east + jit(SEED, 0.45, 'lx', j), go = { ...CARRY, props: LOG };
+      s.walk([footE(lx), [lx, R.foot, R.z(R.foot)]], go);
+      s.walk(rampUp(P, lx), { ...go, speed: SPEED.ramp });
+      if (fig) {
+        // "they chose fine fig wood from there for the second pile, for the incense" (Tamid 2:5)
+        const at = incAt[(j - LOADS.great) % 2];
+        s.walk([[A.wk.E, A.wk.S, ZT], ...circuit(P, 'ne', 'sw'), [at[0], A.wk.S, ZT], at], go);
+        layLoad(s, figPile, st.name);
+        s.walk([[208.9, A.wk.S, ZT], [R.west, A.wk.S, ZT]], { speed: SPEED.walk });
+      } else {
+        // to the end or the face of the pile where his wood is wanted next and nobody stands
+        const eta = s.now() + 0.12, S1 = S8.map((q) => ({ q, v: greatPile.up.cost(eta, q.at) + (q.busy > eta ? 60 + 40 * (q.busy - eta) : 0) + ({ E1: -0.6, E2: -1.8 }[q.id] || 0) })).sort((a, b) => a.v - b.v)[0].q;
+        const [x, y] = S1.at, yN = A.great.max[1] + 5, way = { S: [], E: [[A.wk.E, A.wk.S, ZT], [A.wk.E, y, ZT]], N: [[A.wk.E, A.wk.S, ZT], [A.wk.E, yN, ZT], [x, yN, ZT]] }[S1.in];
+        s.walk([...way, S1.at], go);
+        layLoad(s, greatPile, st.name);
+        S1.busy = s.now() + 0.03;
+        // on round the altar to the right and down the west half (Zevachim 6:3)
+        const E = A.wk.E + 0.3;
+        s.walk([...(S1.in === 'S' ? [[x, A.great.min[1] - 3.4, ZT], [E, A.great.min[1] - 3.4, ZT], [E, yN, ZT]] : S1.in === 'E' ? [[E, y + 0.8, ZT], [E, yN, ZT]] : [[x, yN, ZT], [x - 3.5, yN + 0.6, ZT]]),
+          ...(S1.in === 'N' ? [[A.wk.W, yN + 1.2, ZT]] : [[E, A.wk.N, ZT], [A.wk.W, A.wk.N, ZT]]), [A.wk.W, A.wk.S, ZT], [R.west, A.wk.S, ZT]], { speed: SPEED.walk });
+      }
+      m.trips = (m.trips || 0) + 1;
+      // the last loads up: his brothers stay above till all go down; the rest go back to Beit HaMoked
+      const more = stack.length - 1 - j >= men.length;
+      m.up = !more && m.brother != null;
+      if (m.up) return;
+      s.walk(rampDown(P, R.west + jit(SEED, 0.5, 'dw', j)), { speed: 1.15 });
+      s.walk([[R.west + 2.5, R.foot - 2.1, Z], ...yard(m)], { speed: SPEED.walk });
+    });
+    for (const m of men) {
+      const s = m.s;
+      if (m.brother != null) {
+        if (m.up) s.walk([[A.wk.W, A.wk.S, ZT], [A.wk.W, A.wk.N, ZT], waitSpot(CARRIERS.indexOf(m.brother))], { speed: SPEED.walk });
+        continue;
+      }
+      s.walk([[R.west + 1.5, R.foot - 2.3, Z], [206.3, 274.3, Z], ...P.way.westUp.slice(1), [P.apronX, 321, Z], [P.apronX, 340.2, Z], [205, 346, Z], [P.moked.wicketOut[0] - 0.2, 371, Z], [P.moked.wicketOut[0], 378.5, Z], P.moked.wicketOut, P.moked.wicket, P.moked.wicketIn], { speed: SPEED.walk });
+      wicketPass.push([s.tEnd - 0.35, s.tEnd + 0.05]);
+    }
+  }
+  const tBuilt = Math.max(greatPile.lays.at(-1)?.t ?? GP[1], figPile.lays.at(-1)?.t ?? GP[1]);
+
+  // ---- the winner: the two logs (Moshe's measure, an amah square and thin — Zevachim 62b; Yoma 2:5, 22a, 33a)
+  // after the second pile (Yoma 33a: the great pile, the second pile, the two logs): he goes for them while its wood comes up
+  forkWork(w, tBuilt - 2.35, [], { heading: 270, sway: 8, seed: SEED + 7, props: WT });
+  w.walk([[A.wk.E + 0.3, A.wk.N, ZT], [A.wk.W, A.wk.N, ZT], [A.wk.W, A.wk.S, ZT], [R.west, A.wk.S, ZT]], { speed: SPEED.walk, props: WT });
   w.walk(rampDown(P), { speed: 1.1, props: WT });
   w.walk([[206.3, 274.3, Z], [203.8, 279, Z], wTool.stand], { speed: SPEED.walk, props: WT });
   dropTool(w, wTool);
-  const two = [stack[CARRIERS.length * TRIPS + 1], stack[CARRIERS.length * TRIPS]];
-  w.walk([[203.8, 279, Z], [206.3, 274.3, Z], [R.west + 2.5, R.foot - 1.7, Z], [R.box.max[0] + 1.2, R.foot - 1.6, Z], two[0].stand], { speed: SPEED.walk });
-  w.act(0.1, { pose: 'bow', phase: [0, 0.45], face: [two[0].X, two[0].Y] });
-  two[0].pick = w.now(); two[1].pick = w.now();
-  const TWO = ['log', null];
-  w.act(0.1, { pose: 'bow', phase: [0.6, 1], face: [two[0].X, two[0].Y], props: TWO });
-  w.walk([footE(), [R.east, R.foot, R.z(R.foot)]], { speed: SPEED.walk, pose: 'carry_walk', props: TWO });
-  w.walk(rampUp(P), { speed: SPEED.ramp, pose: 'carry_walk', props: TWO });
-  w.walk([[A.wk.E, A.wk.S, ZT], A.greatFace], { speed: SPEED.slow, pose: 'carry_walk', props: TWO });
-  w.act(0.15, { pose: 'toss', phase: [0, 1], heading: 270, props: TWO });
-  const tTwoLogs = w.now();
+  const bd = stackPoint(0), bdStand = [bd[0] - 1.3, bd[1], Z];
+  w.walk([[203.8, 279, Z], [206.3, 274.3, Z], [R.west + 2.5, R.foot - 1.7, Z], [R.box.max[0] + 1.2, R.foot - 1.6, Z], bdStand], { speed: SPEED.walk });
+  w.act(0.05, { pose: 'bow', phase: [0, 0.45], face: bd });
+  const tBoards = w.now();
+  const TWO = ['log_2', null];
+  w.act(0.05, { pose: 'bow', phase: [0.6, 1], face: bd, props: TWO });
+  w.walk([[R.box.max[0] + 1.2, R.foot - 1.6, Z], footE(), [R.east, R.foot, R.z(R.foot)]], { speed: SPEED.walk, pose: 'carry_shoulder_walk', props: TWO });
+  w.walk(rampUp(P), { speed: SPEED.ramp, pose: 'carry_shoulder_walk', props: TWO });
+  w.walk([[A.wk.E, A.wk.S, ZT], [A.wk.E, A.greatFace[1] + 0.6, ZT], boardAt(A)], { speed: SPEED.slow, pose: 'carry_shoulder_walk', props: TWO });
+  w.until(Math.max(w.now() + 0.03, tBuilt + 0.05), { pose: 'carry_shoulder', heading: 285, props: TWO });
+  const tTwo = layBoard(w, TWO);
+  const boards = [0, 1].map((k) => ({ k, ...tTwo, burn: TWO_LOGS_BURN, dry: 1.5 }));
+  w.once('toss', { phase: [LET_GO, 1], heading: 285 });
   // fire for the kindling from the third pile, kept burning for that (R' Yosi, Yoma 45a; lock #17) ⚙
   const brandAt = [A.kiyum.max[0] + 1.3, A.kiyum.min[1] - 0.6, ZT];
   const BRAND = ['torch', null];
@@ -517,11 +551,13 @@ function plan(ctx, sim, state) {
   // ---------------------------------------------------------------------------------------------- free props
   const items = [];
   const ready = W.midnight;          // the wood is ready by the ramp from midnight ⚙
-  const pmPick = pmLogs(W.pm)?.pick;
-  stack.forEach((st, j) => {
-    const end = j >= CARRIERS.length * TRIPS + 2 ? (pmPick ? pmPick[j - CARRIERS.length * TRIPS - 2] : wrap(SP[1] + 600)) : wrap(st.pick ?? SP[1]);
-    items.push({ name: st.name, show: [ready, end], keys: [{ t: ready, X: st.X, Y: st.Y, Z: st.Z, h: st.h }] });
-  });
+  const pm = pmLogs(W.pm);
+  for (const st of stack) items.push({ name: st.name, show: [ready, wrap(st.pick ?? SP[1])], keys: [{ t: ready, X: st.X, Y: st.Y, Z: st.Z, h: st.h }] });
+  // the four gizrin beside it: the morning's two on one of the afternoon's (Yoma 2:5) ⚙ place
+  const board = (name, p, z, end, h) => items.push({ name, show: [ready, end], keys: [{ t: ready, X: p[0], Y: p[1], Z: z, h }] });
+  board('log', stackPoint(0), Z, pm ? pm.pick[0] : wrap(SP[1] + 600), 87);
+  board('log', stackPoint(1), Z, pm ? pm.pick[1] : wrap(SP[1] + 600), 92);
+  board('log_2', stackPoint(0), Z + 0.075, wrap(tBoards), 93);
   for (const tool of tools) {
     const rest = tool.drop ?? SP[1] + 2;
     items.push({ name: tool.name, unless: tool.name === 'fork' ? (t) => isOut(tool.i, t) : null, show: [wrap(rest), wrap(tool.pick ?? MU[0])], keys: [{ t: wrap(rest), X: tool.at[0], Y: tool.at[1], Z: tool.at[2], h: tool.h }] });
@@ -530,36 +566,26 @@ function plan(ctx, sim, state) {
   // the limb: lying on the fire since the evening, drawn to the altar's side, put back to burn away
   const lk = limbKeys[0].map((k) => ({ ...k, t: wrap(k.t) })).sort((x, y) => x.t - y.t);
   ctx.altarFire?.aside(LAST_LIMB, lk.length ? { off: lk[0].t, on: limbBack[0] == null ? null : wrap(limbBack[0]), end: limbEnd != null ? wrap(limbEnd) : wrap((limbBack[0] ?? SP[1]) + LIMBS_BURN), keys: lk } : null);
-  // the new wood as each load is thrown on (Tamid 2:3–5): the great pile is the altar builder's movable, built again
-  // load by load (pileAt below, its inner ends touching the tapuach, Tamid 2:4); the fig wood on the incense pile shows
-  // as the bundles laid there ⚙
-  const woodEnd = pmLogs(W.pm)?.lay;
-  let ni = 0;
-  const greatLays = [];
-  for (const [tl, which] of lay.slice().sort((a, b) => a[0] - b[0])) {
-    const end = Number.isFinite(woodEnd) ? woodEnd : wrap(tl + WOOD_BURN);
-    if (which === 'great') greatLays.push(tl);
-    else {
-      const g = A.incense;
-      const X = (g.min[0] + g.max[0]) / 2 + jit(SEED, 0.15, 'ix', ni), Y = g.min[1] + 0.6 + 0.8 * ni;
-      items.push({ name: BUNDLE, show: [wrap(tl), end], keys: [{ t: wrap(tl), X, Y, Z: ctx.altarFire?.top('incense', X, Y, 0.4) ?? g.max[2], h: 90 + 25 * ni }] });
-      ni++;
-    }
-  }
   state.props.setPlan(items);
 
-  // the great pile (world: altar.maarachah.great.pile build(f)): the night's pile raked down with its embers once the
-  // limbs are moved aside (Tamid 2:2 — through the clearing and the heaping of the tapuach), then built again: each
-  // load's share of the billets laid as it lands, the builder arranging it ⚙ (Tamid 2:3–4; Yoma 22a)
-  const pile = { down: [CL[1] - 0.2, TP[0] + 0.6 * (TP[1] - TP[0])], lays: greatLays, n: Math.max(1, greatLays.length) };
-  // the tapuach: settling through the night from sunset, the morning's ash raked onto it through the tapuach event ⚙
-  const tap2 = { settle0: ctx.time?.zmanim?.sunset ?? 1020, heap: [TP[0], TP[1]] };
+  // what the men's hands do to the two piles, the mound and the boards, for the altar's drawing (world/altar/wood-live.js)
+  const node = (id, fn, v) => ctx.movables?.get?.(id)?.userData?.[fn]?.(v);
+  const base = CL[1] - 1.5, pilePlans = { great: greatPile.plan(base, tLight), incense: figPile.plan(base, tLight) };
+  if (pm) for (const k of [0, 1]) boards.push({ k, t: pm.lay[k], ...boardFrom(boardAt(A, k), PM_H[k]), burn: TWO_LOGS_BURN, dry: 1.5 });
+  node('altar.maarachah.great.pile', 'plan', pilePlans.great);
+  node('altar.maarachah.incense.pile', 'plan', pilePlans.incense);
+  node('altar.two-logs', 'lay', boards.map((q) => ({ ...q, t: wrap(q.t) })));
+  casts.sort((x, y) => x.t - y.t);
+  node('altar.ash-cast', 'cast', casts);
+  // the tapuach: settling through the night from sunset, higher by every shovelful of the morning ⚙
+  const tap2 = { settle0: ctx.time?.zmanim?.sunset ?? 1020, heap: casts.map((c) => c.t + 0.5 / 60) };
   const out = {
-    W: w, B, L: lo, MU, TH, CL, TP, GP, SP, pile, tap: tap2, base: b, shabbat,
+    W: w, B, C, L: lo, MU, TH, CL, TP, GP, SP, tap: tap2, piles: pilePlans, casts, boards, stack,
+    wood: [wrap(greatPile.lays[0]?.t), wrap(figPile.lays.at(-1)?.t)], base: b, shabbat,
     tWheel: wrap(tWheel), tLower: wrap(L0), tPour: wrap(tPour), tRun: wrap(tRun), tLight: wrap(tLight), tGo: wrap(tGo),
     panOut: [wrap(tPanUp), wrap(tPanBack)],
     wicket: wicketPass.map(([a, b]) => [wrap(a), wrap(b)]),
-    twoLogs: [[wrap(tTwoLogs), wrap(tTwoLogs + TWO_LOGS_BURN)]],
+    twoLogs: boards,
     coals: [wrap(tPour), wrap(tPour + COALS_GLOW)],
     fireWin: [wrap(MU[0] - 0.5), wrap(SP[1] + 0.5)],
     fireKeys: fireKeys(MU[0] - 0.5, CL, TP, GP, SP, tLight, shabbat),
@@ -569,10 +595,6 @@ function plan(ctx, sim, state) {
       run: `run:${Math.round(CL[0] * 10)}`, light: `light:${Math.round(tLight * 10)}` },
     G,
   };
-  // the afternoon's two logs, taken from the stack and laid on the great pile by the two extra kohanim of the afternoon
-  // tamid (Yoma 2:5) — the same times as tamid-afternoon's bearers (g2/tamid.js pmLogs)
-  const pm = pmLogs(W.pm);
-  if (pm) out.twoLogs.push([pm.lay, wrap(pm.lay + TWO_LOGS_BURN)]);
   state.plan = out;
   state.planGen = sim.generation;
   return out;
@@ -608,50 +630,15 @@ function toolSpots() {
   });
 }
 
-/**
- * The wood east of the ramp's foot (⚙ place): two piles, each the two thin gizrin of Moshe's measure at the bottom — an
- * amah square, as thick as a se'ah's strickle (Zevachim 62b; the 'log' board), the morning's and the afternoon's
- * (Yoma 2:5) — and the pile's branches of fig, walnut and oil-wood on them (Tamid 2:3; people's gizrin_branch, r 6 cm),
- * three side by side in two layers, taken from the top.
- */
-function stackSpots() {
-  const out = [];
-  const n = CARRIERS.length * TRIPS + 4;          // the carriers', the morning's two logs, the afternoon's two (Yoma 2:5)
-  const per = Math.ceil(n / 2), nb = CARRIERS.length * TRIPS;
-  const BOARD = 0.075, BR = 0.25;                 // amot: a board's thickness; a branch's (0.12 m)
-  for (let j = 0; j < n; j++) {
-    const pile = j % 2, level = per - 1 - Math.floor(j / 2);     // taken from the top
-    const X = 230.9 + jit(SEED, 0.06, 'sx', j), Y0 = 276.7 + pile * 2.15 + jit(SEED, 0.06, 'sy', j);
-    if (j >= nb) {
-      out.push({ name: 'log', X, Y: Y0, Z: 16 + BOARD * level, h: 90 + jit(SEED, 7, 'sh', j), stand: [X - 1.3, Y0 + (Math.floor(j / 2) % 2 ? 0.55 : -0.55), 16], pick: null });
-      continue;
-    }
-    const q = level - 2, layer = Math.floor(q / 3), pos = q % 3;   // above the two boards
-    const Y = Y0 + (pos - 1) * 0.27 + (layer ? 0.135 : 0);
-    out.push({ name: BRANCH, X, Y, Z: 16 + 2 * BOARD + layer * BR * 0.8, h: 90 + jit(SEED, 7, 'sh', j), stand: [X - 1.3, Y0 + (Math.floor(j / 2) % 2 ? 0.55 : -0.55), 16], pick: null });
-  }
-  return out;
-}
-
-/** the great pile at t (0 cleared … 1 built): 1 through the day and night; raked down over P.pile.down; rebuilt load by load */
-function pileAt(P, t) {
-  const b = P.base, u = b + since(t, b);
-  const D = P.pile;
-  if (u < D.down[0] || u >= b + 600) return 1;
-  let f = 1 - smooth(D.down[0], D.down[1], u);
-  if (u >= D.down[1]) {
-    f = 0;
-    for (let k = 0; k < D.lays.length; k++) f += smooth(D.lays[k], D.lays[k] + 0.6, u) / D.n;
-  }
-  return Math.max(0, Math.min(1, f));
-}
-
 /** the tapuach's size at t (world grow(f)): settled to TAPUACH_LOW from the evening to the morning ⚙; the ash raked up
  *  onto it again through the tapuach event (Tamid 2:2) */
 function tapuachAt(P, t) {
   const T = P.tap, b = P.base, u = b + since(t, b);
-  if (u < T.heap[0]) return TAPUACH_LOW;                          // from the muchni until the ash is raked up onto it
-  if (u < b + 600) return TAPUACH_LOW + (1 - TAPUACH_LOW) * smooth(T.heap[0], T.heap[1], u);
+  if (u < b + 600) {
+    let n = 0;
+    while (n < T.heap.length && T.heap[n] <= u) n++;
+    return T.heap.length ? TAPUACH_LOW + (1 - TAPUACH_LOW) * n / T.heap.length : 1;
+  }
   const len = wrap(b - T.settle0), e = since(t, T.settle0);       // overnight: from sunset to the muchni
   return e < len ? 1 - (1 - TAPUACH_LOW) * smooth(0, len, e) : 1;
 }

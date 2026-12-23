@@ -449,7 +449,7 @@ export const OBJECTS = {
     purpose: { en: "The place of the horns took an amah on each side, and the walking-place of the kohanim another: there remained twenty-four by twenty-four amot, the place of the pyre (ma'arachah).", sources: ['Middot 3:1'] },
     use: { en: "In the middle stood the ash heap, the tapuach — at times three hundred kor. Each morning the great pile was built on the east with its face east, the second pile for the incense opposite the south-west horn, four amot to the north; the limbs not consumed in the night were pushed to the sides and put back. Any wood but olive and vine; fig, walnut and oil-tree were the custom.", sources: ['Tamid 2:2–5'] },
     inAction: [{ event: 'terumat-hadeshen', label: { en: 'The ashes taken up' } }, { event: 'tapuach', label: { en: 'The ashes raised onto the tapuach' } }, { event: 'great-pile', label: { en: 'The great pile built' } }, { event: 'second-pile', label: { en: 'The incense pile and the two logs' } }, { event: 'limbs-up', label: { en: 'The limbs thrown on the fire' } }, { event: 'evening-altar', label: { en: "The day's last fats and limbs" } }],
-    aliases: ['altar.maarachah.great.pile', 'altar.tapuach', 'altar.two-logs'],
+    aliases: ['altar.maarachah.great.pile', 'altar.maarachah.incense.pile', 'altar.tapuach', 'altar.two-logs', 'altar.ash-cast'],
   },
   'altar.sovev': {
     title: { en: 'The sovev', he: 'סובב' }, aka: ['sovev', 'circuit', 'ledge', 'karkov'], glossary: 'sovev',

@@ -133,8 +133,8 @@ export const terumatHadeshen = describeWith({
         muchni: 'Alone, with no lamp, by the light of the altar fire; the wheel Ben Katin made for the kiyor creaks — and his brothers say "the time has come"',
         'terumat-hadeshen': 'Sanctifying his hands and feet at the kiyor; with the silver pan up the ramp, clearing the coals aside and scooping from the inner, consumed ones; down, and heaping them on the pavement three tefachim from the ramp',
         'clearing-altar': 'On the altar with his brothers, clearing it',
-        tapuach: 'Raising the ashes onto the tapuach in the middle of the altar',
-        'great-pile': 'Building the great pile on the east of the altar, its face to the east',
+        tapuach: 'Breaking down with his fork what is left of the night\'s wood, while his brothers raise the ashes onto the tapuach',
+        'great-pile': 'Arranging the great pile on the east of the altar, its face to the east, as his brothers lay the wood',
         'second-pile': 'Laying the second pile for the incense and the two logs; both piles lit',
       },
     },
@@ -145,8 +145,16 @@ export const terumatHadeshen = describeWith({
         'terumat-hadeshen': 'Watching for him to come down from the altar',
         'clearing-altar': 'Running to sanctify hands and feet at the kiyor, then up with shovels and forks: the limbs not consumed in the night pushed to the sides of the altar',
         tapuach: 'Raising the ashes onto the tapuach',
-        'great-pile': 'Carrying logs up the ramp for the great pile — fig, walnut or oil-tree, never olive or vine',
+        'great-pile': 'Carrying logs up the ramp on his shoulder and laying them on the great pile — fig, walnut or oil-tree, never olive or vine',
         'second-pile': 'Choosing fine fig wood for the incense pile; the leftover limbs put back on the fire; then down to Lishkat HaGazit',
+      },
+    },
+    'wood-carriers': {
+      phrase: 'one of the kohanim who bring the wood up to the altar', events: TH,
+      doing: {
+        tapuach: 'Coming out of Beit HaMoked and sanctifying his hands and feet at the kiyor, to bring wood',
+        'great-pile': 'Taking wood from the pile by the ramp, carrying it up on his shoulder and laying it log by log on the great pile — fig, walnut or oil-tree, never olive or vine',
+        'second-pile': 'Bringing the last of the wood; fine fig wood for the incense pile; then back to Beit HaMoked',
       },
     },
     'kiyor-lowerer': {

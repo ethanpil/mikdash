@@ -24,8 +24,9 @@
 //   'wheel:altar.kiyor.muchni'  userData.spin(rad) about the E–W axle
 //   'altar.libation-cups', 'altar.libation-cup.water', 'altar.libation-cup.wine'   the silver cups at the SW horn
 //   'altar.machtah'             the silver fire-pan in its niche (Tamid 1:4)
-//   'altar.two-logs'            the two gizrin laid on the great pile (toggle .visible)
-//   'altar.maarachah.great.pile'  userData.build(f) — 0 cleared to its ember bed … 1 the built (burning) pile; open(f) alias
+//   'altar.two-logs'            the two gizrin laid on the great pile: userData.lay([{ k, t, from, h, burn }]) (wood-live.js)
+//   'altar.maarachah.great.pile', '….incense.pile'   userData.plan(p), .night(l) — each log's minute, hand and place
+//   'altar.ash-cast'            userData.cast([{ t, from, to }]) — the shovelfuls of ash in the air
 //   'altar.tapuach'             userData.grow(f) — 1 site.js's mound … 0 a low remnant (the great pile's rows follow it);
 //                               open(f) alias; heightAt(X, Y) the visible mound's site Z (colliders stay the full mound)
 // Fires: 'altar.maarachah.great' | '.incense' | '.kiyum' (kind 'pyre', smoke, always); 'altar.kitchen.fire' (hearth) and

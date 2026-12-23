@@ -8,12 +8,13 @@
 // pile, for keeping the fire. The gizer itself (Zevachim 62b): "the gizrin Moshe made — length an amah, width an amah,
 // thickness as the strickle of a heaped se'ah; R' Yirmiyah: in a shortened amah". Positions/sizes from site.js
 // altar.maarachah-area params. Second Temple: an ordinary wood fire (fx 'pyre'), smoke straight up; no heavenly glow.
-// Movables: 'altar.maarachah.great.pile' (build(f)), 'altar.tapuach' (grow(f),
-// heightAt(X, Y)), 'altar.two-logs' (.visible) — below.
+// Movables: 'altar.maarachah.great.pile', '….incense.pile' (plan(p): wood-live.js), 'altar.tapuach' (grow(f),
+// heightAt(X, Y)), 'altar.two-logs' (lay(l)), 'altar.ash-cast' (cast(l)) — below.
 import { Group, Mesh, OctahedronGeometry, Matrix4, Quaternion, Euler, Vector3, BufferGeometry, Float32BufferAttribute } from 'three';
 import { heightField, polarField, logGeometry, logBetween, rng, noise2, Mesher } from './lib.js';
 import { laidLog } from './woodpile.js';
 import * as LAID from './woodpile-laid.js';
+import { LiveWood, LiveBoards, AshCast } from './wood-live.js';
 import { fromParams, greatBed, bedHeight } from './pile-shape.js';
 import { dressWood } from './wood-tex.js';
 import { applyWorldUV, mergeGeometries } from '../geom.js';
@@ -254,7 +255,8 @@ export function buildFire(A) {
     mesh.matrixAutoUpdate = false;
     A.group.add(mesh);
   };
-  own(merged([...LAID.INCENSE, ...LAID.KIYUM].map(logGeo)), WOODKEY, 'small-piles');
+  own(merged(LAID.KIYUM.map(logGeo)), WOODKEY, 'small-piles');
+  const live = [];
   if (chars.length) B.geo(merged(chars), CHAR, { collide: false, cast: true });
   // the ash: the floor sooted and strewn with charcoal round each arrangement (x: ~0.8 m beyond its box, fading out with
   // ~0.3 m wobble), the beds' coals and glowing hearts (above)
@@ -292,43 +294,20 @@ export function buildFire(A) {
   }
 
   // ---------------------------------------------------------------- the great pile and the tapuach as movables
-  // The sim (terumat-hadeshen) clears the great pile down to its bed of embers and builds it again with the new gizrin
+  // The sim (terumat-hadeshen) takes the great pile down to its lowest billets and builds it again with the new gizrin
   // (Tamid 2:3–4), and heaps the raked ash onto the tapuach (Tamid 2:2).
-  //   'altar.maarachah.great.pile'  userData.build(f): 0 = cleared (only the static ember bed and its coals remain) …
-  //                                 1 = the built pile; the logs appear in the order they were laid, each on those under it.
+  //   'altar.maarachah.great.pile', 'altar.maarachah.incense.pile'   userData.plan(p), .night(l): which log is taken off and
+  //                                 laid on, by whom and when (wood-live.js); without a plan the pile stands whole.
   //   'altar.tapuach'               userData.grow(f): 1 = site.js's mound (r 4, h 3: "at times about 300 kor") … 0 = a low
   //                                 remnant (radius × 0.55, height × 0.25) after the ash was carried out ⚙ scale.
   //                                 heightAt(X, Y): the visible mound's site Z there at the current size (null off it) — the
   //                                 colliders stay static.
-  // Both also answer open(f) (the sim's door-handle contract) and report amount / openAmount; default 1.
+  // All report amount / openAmount; the tapuach also answers open(f) (the sim's door-handle contract).
   {
-    // the logs in the order they were laid, each carried by those before it: building the pile is drawing more of them
-    const geos = LAID.GREAT.map(logGeo), N = geos.length, cum = new Int32Array(N + 1);
-    geos.forEach((g, i) => { cum[i + 1] = cum[i] + g.index.count; });
-    const mesh = new Mesh(mergeGeometries(geos, false), woodMat);
-    mesh.name = `altar.maarachah.great.pile:${WOODKEY}`;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    const pile = new Group();
-    pile.name = 'altar.maarachah.great.pile';
-    pile.add(mesh);
-    const pud = {
-      kind: 'pile', id: 'altar.maarachah.great.pile', f: 1, billets: N,
-      get amount() { return pud.f; },
-      get openAmount() { return pud.f; },
-      build(f) {
-        const v = Math.min(1, Math.max(0, +f || 0)), k = cum[Math.round(v * N)];
-        pud.f = v;
-        mesh.geometry.setDrawRange(0, k);
-        mesh.visible = k > 0;
-        return v;
-      },
-      open(f) { return pud.build(f); },
-    };
-    pud.build(1);
-    pile.userData = pud;
-    A.group.add(pile);
-    A.movables.set(pile.name, pile);
+    // every log comes and goes by a hand's or a fork's own minute (wood-live.js), as the rites' plans say
+    const pile = (recs, name) => { const w = new LiveWood(A, { recs, geos: recs.map(logGeo), material: woodMat, name }); A.group.add(w.group); A.movables.set(name, w.group); live.push(w); return w; };
+    pile(LAID.GREAT, 'altar.maarachah.great.pile');
+    pile(LAID.INCENSE, 'altar.maarachah.incense.pile');
 
     // (grow(f): the mound's radius and height factors)
     const Zb = Z - 0.03, growScale = (g) => [0.55 + 0.45 * g, 0.25 + 0.75 * g];
@@ -383,18 +362,16 @@ export function buildFire(A) {
 
   // ---------------------------------------------------------------- the two gizrin laid on the great pile (movable)
   // "two gizrei etzim" of the order of the day (Yoma 2:5, 26b; Rambam TuM 2:2), laid to rest on the finished pile ⚙ where
-  const two = new Group();
-  two.name = 'altar.two-logs';
   {
-    const mesh = new Mesh(mergeGeometries(LAID.TWO.map(logGeo), false), woodMat);
-    mesh.geometry.attributes.mkBurn.array.fill(0);        // (fresh)
-    mesh.name = 'altar.two-logs:mesh';
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    two.add(mesh);
+    const two = new LiveBoards(A, { recs: LAID.TWO, geos: LAID.TWO.map(logGeo), material: woodMat, name: 'altar.two-logs' });
+    A.group.add(two.group);
+    A.movables.set('altar.two-logs', two.group);
+    live.push(two);
   }
-  A.group.add(two);
-  A.movables.set(two.name, two);
+  // a shovelful of ash on its way from the blade to the heap (Tamid 2:2): 'altar.ash-cast' userData.cast([{ t, from, to }])
+  live.push(new AshCast(A, ctx.mats.get(A.mat('ash_heap', ASH)), mergeGeometries));
+  A.movables.set('altar.ash-cast', live.at(-1).group);
+  ctx.engine?.onUpdate?.(() => { const t = ctx.time?.t; if (Number.isFinite(t)) for (const w of live) w.update(t); }, 45);
 
   // ---------------------------------------------------------------- fires (fx: 'pyre' — ordinary wood fire, smoke straight up)
   // The great pile burns end to end with two emitters 2.7 amot (1.3 m) apart: fx clusters same-kind fires within 1.6 m

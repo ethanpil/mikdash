@@ -129,6 +129,30 @@ the kohanim's stores and the crowds' own belongings, and it is a list to read, n
 Reconstruction (⚙ in the code): where a source gives the act and not the hand: who held the knife before the slaughter, where
 it was laid, which hand gives, where the log of oil stood.
 
+### The altar's wood and ashes (Tamid 2:1–5)
+
+The fault: the new pile grew by the clock while ten men tossed ten branches at it, and the visitor said that the wood appears
+by itself. Now nothing lies on the altar that no hand let go there.
+
+- `world/altar/wood-plan.js` (numbers only): which log rests on which; the order in which forks can take the night's pile
+  down; which log a man at a given place can lay next.
+- `sim/choreo/g2/woodwork.js`: the pile by the ramp, taking up a load, the places to stand, `layLoad`, `forkWork`,
+  `shovelful`. The men's day is written with these, and each notes the minute and place at which something leaves a hand.
+- `world/altar/wood-live.js` draws from those notes, as a pure function of the minute: the log lies in his hand, flies less
+  than half a second and rests where it stays all day; what a fork strikes sinks into the coals; new wood is pale until the
+  fire has charred it. It is one mesh per pile with its index in the order of laying, so growing costs no draw call.
+- The evening's wood (`g1/plan.js woodTrip`) takes the place of four logs that burn away before it.
+- The gizrin are boards an amah square (Zevachim 62b), in the hand and on the pile the same: one man brings two in the
+  morning, after the second pile (Yoma 2:5, 33a); two men bring one each in the afternoon.
+
+What the sources do not give, and is ours ⚙: 172 of the 272 logs are new each morning; 100 charred ones stay as the foot.
+Forty-three loads of four billets and five of fig wood, one every 13 seconds, are more than his eight brothers can carry in
+the time, so ten more of the watch come out of Beit HaMoked. A log goes 0.9 m from the hand (median), 1.9 m at most for nine of
+ten, 3 m for the farthest: those in the pile's middle are tossed, not laid.
+
+Check: `actions-check.mjs` has the kind `itself` (a log, board or shovelful with no man letting it go at its minute and
+place, or the other way round); it must be 0.
+
 ## 5. What remains
 
 - On Yom Kippur the knife held beside the innards' fat is not drawn for about four seconds (minute 522.8).

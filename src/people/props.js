@@ -211,6 +211,7 @@ function lyreStrings(B, lod, L) {
 }
 
 // ---------------------------------------------------------------------------------------------- catalogue
+const PALM = basis([0, 1, 0], [0, 0, -1], [-1, 0, 0]);   // palm natural frame → fist frame
 export const PROPS = {
   torch: {
     big: true, tip: [0, 0.385, 0],      // (the flame clothes the pitch, it does not stand on it)
@@ -442,16 +443,13 @@ export const PROPS = {
     },
   },
   log: { // gizer: 1 amah × 1 amah, as thin as a se'ah strickle (Zevachim 62b)
-    big: true,
-    build(B, lod) {
-      S(B, 'wood', { color: '#8a6a48' });
-      const a = AMAH;
-      B.box(V(0, 0, 0), [a, 0.035, a], { shade: (p) => (Math.abs(p.x) > a * 0.48 || Math.abs(p.z) > a * 0.48 ? 0.7 : 1) });
-    },
+    big: true, poses: { toss: 'toss_limb' },
+    build(B) { board(B, 0); },
     grips: {
       tray: { grip: [0, -0.03, AMAH / 6], rot: eul(-75, 0, 0) },
       shoulder: { grip: [0, -0.02, 0], rot: eul(0, 0, 12) },
       fist: { grip: [0, 0, AMAH / 2], rot: eul(90, 0, 0) },
+      palm: { grip: [0.12, -0.02, 0.06], rot: PALM },
       free: { rot: ID(), pos: [0, 0.018, 0] },
     },
   },
@@ -518,10 +516,11 @@ export const PROPS = {
       S(B, 'wood'); rodY(B, -1.25, 0.06, 0.016, 0.016, sg(lod, 8, 5), { capB: 'flat' });
       S(B, 'copper');
       rodY(B, -1.3, -1.22, 0.02, 0.017, 8);
-      const m = eul(30, 0, 0);
-      B.box(V(0, -1.36, -0.06), [0.22, 0.17, 0.005], { m });
-      for (const s of [-1, 1]) B.box(V(s * 0.108, -1.36, -0.04), [0.005, 0.17, 0.04], { m });
-      B.box(V(0, -1.285, -0.02), [0.22, 0.006, 0.04], { m });
+      // the blade turned up from the shaft's line by 30°, so that it lies level when the shaft slopes before him; its rim up
+      const m = eul(-30, 0, 0);
+      B.box(V(0, -1.36, 0.06), [0.22, 0.17, 0.005], { m });
+      for (const s of [-1, 1]) B.box(V(s * 0.108, -1.35, 0.077), [0.005, 0.17, 0.04], { m });
+      B.box(V(0, -1.28, 0.034), [0.22, 0.006, 0.045], { m });
     },
     grips: { free: { rot: eul(0, 0, 90), pos: [0, 0.02, 0] } },
   },
@@ -1000,7 +999,6 @@ function foldedGarments(B, lod, cls, o = {}) {
 // chavitin; 9th the wine. The limbs lie on the open palm ('palm' grip: natural frame Y up out of the palm, −Z
 // toward the fingertips, +Z back toward the wrist). An olah is flayed entire (Vayikra 1:6), so every limb shows
 // fell and fat on its skin side and cut, marbled muscle and bone where it was jointed.
-const PALM = basis([0, 1, 0], [0, 0, -1], [-1, 0, 0]);   // palm natural frame → fist frame
 const palmGrip = (g = [0, 0, 0]) => ({ palm: { grip: g, rot: PALM }, tray: { grip: g, rot: ID() }, free: { rot: ID(), pos: [0, 0.04, 0] } });
 
 /** a lofted lump of meat along z: profile rows [z, halfW, halfH, yCentre]; fell/fat outside, cut faces at the ends */
@@ -1764,6 +1762,23 @@ function branchBundle(B, lod) {
   }
 }
 
+/** a gizer of Moshe's measure, its middle at height y */
+function board(B, y, x = 0) {
+  S(B, 'wood', { color: x ? '#7f6142' : '#8a6a48' });
+  B.box(V(x, y, x), [AMAH, 0.035, AMAH], { shade: (p) => (Math.abs(p.x) > AMAH * 0.48 || Math.abs(p.z) > AMAH * 0.48 ? 0.7 : 1) });
+}
+
+/** billets for the great pile: what a man brings on his shoulder at one time (sim/choreo/terumat-hadeshen.js), two on two;
+ *  he takes them from the top. n: how many are left. fig: the finer fig wood of the second pile (Tamid 2:5) ⚙ sizes */
+const BILLETS = [['oil', 0.071, -0.078, 0, 0.005], ['walnut', 0.074, 0.08, 0, -0.02], ['fig', 0.066, 0.07, 1, 0.015], ['walnut', 0.069, -0.074, 1, -0.01]];
+function firewood(B, lod, n, fig = false) {
+  const q = fig ? 0.68 : 1;
+  for (let i = 0; i < n; i++) {
+    const [bark, r0, x, up, z] = BILLETS[i], r = r0 * q, y = up ? (0.074 * 2 + r0 * 0.86) * q : r, L = (0.74 + 0.05 * hash1(i + 4)) * (fig ? 0.74 : 1);
+    branch(B, lod, { a: V(x * q, y, z - L / 2), b: V(x * q + 0.012 * (hash1(i) - 0.5), y, z + L / 2), r0: r, r1: r * 0.92, bark: fig ? 'fig' : bark, bow: 0.02 * (hash1(i + 2) - 0.5), sway: 0.02 * (hash1(i + 7) - 0.5), seed: i * 1.9 + 1, rows: 6 });
+  }
+}
+
 /** the slaughtered lamb, limp, unflayed (carried to the hook in the arms — Tamid 4:2; or laid down). Baked from the
  *  live rig: on its left side, the head hanging, legs dangling (carried) or lying out on the floor (free). Natural
  *  frame: the trunk across x (head toward −x), back toward +z, the origin under the middle of the trunk. */
@@ -1885,6 +1900,26 @@ export const SERVICE_PROPS = {
     poses: { carry_shoulder: 'carry_log', carry_shoulder_walk: 'carry_log_walk' },
     grips: { shoulder: { grip: [-0.04, 0.0, 0.03], rot: ID() }, tray: { grip: [0, 0, 0], rot: eul(0, 90, 0) }, free: { rot: ID(), pos: [0, 0, 0] } },
   },
+  // the great pile's billets: firewood_4 … firewood_1 on the left shoulder (carry_load), `billet` in the right hand (lay_wood)
+  ...Object.fromEntries([false, true].flatMap((fig) => [1, 2, 3, 4].map((n) => [`${fig ? 'figwood' : 'firewood'}_${n}`, {
+    big: true, build(B, lod) { firewood(B, lod, n, fig); }, poses: { stand: 'carry_load', walk: 'carry_load_walk', carry_shoulder: 'carry_load', carry_shoulder_walk: 'carry_load_walk' },
+    grips: { shoulder: { grip: [fig ? -0.04 : -0.095, 0.02, 0.02], rot: ID() }, fist: { grip: [0, fig ? 0.2 : 0.28, 0], rot: eul(-90, 0, 180) }, palm: { grip: [0, -0.012, 0.2], rot: PALM.clone().multiply(eul(0, 90, 0)) }, tray: { grip: [0, 0.02, 0], rot: eul(0, 90, 0) }, free: { rot: ID(), pos: [0, 0, 0] } },
+  }]))),
+  // the shovel with ash on its blade (Tamid 2:2)
+  magrefah_ash: { big: true, poses: { stand: 'hold_shovel', walk: 'hold_shovel_walk' }, build(B, lod) {
+    PROPS.magrefah.build(B, lod);
+    S(B, 'flour', { color: '#8f887e', rough: 0.98, pat: PAT.FLOUR });
+    const m = eul(-30, 0, 0), n = sg(lod, 12, 7), at = V(0, -1.36, 0.063);
+    B.grid(n, sg(lod, 4, 2), (i, j) => {
+      const th = (i / n) * Math.PI * 2, r = 1 - j / sg(lod, 4, 2), q = 1 + 0.12 * Math.sin(3 * th + 2) + 0.07 * Math.sin(5 * th);
+      return { p: V(Math.cos(th) * 0.1 * r * q, Math.sin(th) * 0.082 * r * q, 0.052 * (1 - r * r) + (r < 1 ? 0.006 * Math.sin(7 * th + 9 * r) : 0)).applyMatrix4(m).add(at), u: Math.cos(th) * r * 0.1, v: Math.sin(th) * r * 0.1, w: 0, shade: 0.8 + 0.2 * hash1(i * 7 + j) };
+    }, { wrap: true, inside: at.clone().add(V(0, 0, -1).applyMatrix4(m)) });
+  }, grips: { free: { rot: eul(0, 0, 90), pos: [0, 0.02, 0] } } },
+  billet: { big: true, build(B, lod) { firewood(B, lod, 1); }, grips: { fist: { grip: [-0.078, 0.014, -0.16], rot: eul(-90, 0, 0) }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  billet_fig: { big: true, build(B, lod) { firewood(B, lod, 1, true); }, grips: { fist: { grip: [-0.053, 0.008, -0.12], rot: eul(-90, 0, 0) }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  // both boards of the morning at once (Yoma 2:5: in the morning one man brings the two)
+  log_2: { big: true, build(B) { board(B, 0); board(B, 0.037, 0.012); }, poses: { toss: 'toss_limb', stand: 'carry_shoulder', walk: 'carry_shoulder_walk' },
+    grips: { shoulder: { grip: [0, -0.02, 0], rot: eul(0, 0, 12) }, tray: { grip: [0, -0.03, AMAH / 6], rot: eul(-75, 0, 0) }, fist: { grip: [0, 0, AMAH / 2], rot: eul(90, 0, 0) }, palm: { grip: [0.12, -0.02, 0.06], rot: PALM }, free: { rot: ID(), pos: [0, 0.018, 0] } } },
   // carried (carry_lamb): the left flank on the forearms ≈ 0.92 m up, the back against the belly (z ≈ −0.15 m); the
   // fleeced yearling is ≈ 0.49 m thick, so its top comes to the carrier's collarbones
   lamb_dead: { flesh: true, big: true, build(B, lod, cls) { lambDead(B, lod, cls); }, grips: { tray: { grip: [0, -0.015, -0.12], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
