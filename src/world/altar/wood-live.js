@@ -250,9 +250,10 @@ const CAST = 0.5 / 60;
 export class AshCast {
   constructor(A, material, merge) {
     const lumps = [];
-    for (let i = 0; i < 14; i++) {
-      const a = i * 2.4, r = 0.085 * Math.sqrt((i + 0.5) / 14), g = new OctahedronGeometry(0.016 + 0.018 * ((i * 0.618) % 1), 0);
-      g.scale(1.2, 0.8, 1); g.translate(Math.cos(a) * r, 0.03 * Math.sin(i * 5.1), Math.sin(a) * r);
+    // (many small round clots, closest at the middle: a few big ones read as a flight of stones)
+    for (let i = 0; i < 72; i++) {
+      const a = i * 2.4, u = (i + 0.5) / 72, r = 0.105 * u, g = new OctahedronGeometry(0.0035 + 0.0085 * ((i * 0.618) % 1) ** 2, 1);
+      g.scale(1.25, 0.8, 1); g.translate(Math.cos(a) * r, (1 - 0.6 * u) * 0.05 * Math.sin(i * 5.1), Math.sin(a) * r * 1.5);
       lumps.push(g);
     }
     this.group = new Group(); this.group.name = 'altar.ash-cast';
