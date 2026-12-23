@@ -215,6 +215,8 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
 - A tap or click on open ground walks there (`app.walkTo`), on a person or a thing opens its card, on a wall names it.
   Dragging looks; the captured mouse is a setting. The thumb stick is on by itself on touch screens (left walks, right looks). A phone's sheet closes when a walk or a Show me
   starts. Anything that opens over the view must respect `app.layout.free`.
+- A tour's card is a caption that folds into one line once read (`mayFold`), its map comes on arriving and goes: never let either
+  stay large by itself, it hid half of a phone's view (docs/console-design.md).
 - Tours (`src/tours/data/`) say only what the project's data supports, each stop with a primary source. A stop that names
   an action arrives a few seconds before it (`act`, `stay`, and `find` where the minute depends on the date): the
   man who acts fills 35–60 % of the picture, hands in view. After a change of a stop or of the choreography run

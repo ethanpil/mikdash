@@ -235,7 +235,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
     photo, h('button.mk-btn.mk-btn--primary', { type: 'button', on: { click: () => app.birdseye.down() } }, ico('walk'), h('span', t('Back to walking'))));
 
   // in Tab order: the place, the bar, the panel, what the moment brings, the world's own marks
-  const parts = [welcome.still, place.el, shell.nav, shell.el, tours.el, app.travel.bar, app.showbar.bar, app.showbar.chip, flyBar,
+  const parts = [welcome.still, place.el, shell.nav, shell.el, tours.mapEl, tours.el, app.travel.bar, app.showbar.bar, app.showbar.chip, flyBar,
     markers.el, pick.el, goal.el, app.captions.el, notices, pick.chooser, pick.nameChip, welcome.el, live, place.live, app.showbar.live];
   root.append(...parts);
   const onBody = [veil, app.travel.vignette, app.showbar.veilTxt];

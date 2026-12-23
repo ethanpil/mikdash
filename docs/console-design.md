@@ -85,15 +85,20 @@ A stop is one to three short sentences and names a primary source; nothing may b
 not support. It moves on after the time it takes to read it (2.3 words a second) and four seconds to look. Looking round
 or walking holds the tour; "Go on" returns to the stop's view.
 
-The card: a small map (the whole Mount, then the place, then live), the tour's name with "Stop 3 of 15" (press: all stops,
-to go to any of them), the title, the hour ("Sunrise (6:35am today)"), the
-text, the sources; a countdown to the next stop and the switch "Go on by itself" (`tourAuto`; on phones the countdown is on
-Next and the switch among the tools); the tools Drone view, Speed, Map, Sound; Back, Pause, Walk there, Next and End tour.
+The card is a caption, not a panel, because the view is what the visitor came for (it once took half of an upright phone):
+dark glass over the view in every look, the title, the hour ("Sunrise (6:35am today)"), the text, and one row of pictures: Back,
+Pause, Walk there, Drone view, More, Next with its countdown. Once there was time to read (`mayFold`, the reading time of the
+stop), the words fold into one line (title, stop, countdown, Pause, Next) until the next stop; a press on the line brings
+them back for that stop. It does not fold under a mouse, while "More" is open, or when Settings say so (`tourFold`).
+"More" opens the rest: the tour's name with "Stop 3 of 15" (press: all stops, to go to any of them), the sources (Scholar always
+shows them), the switch "Go on by itself" (`tourAuto`), Speed, Map, Sound, End tour in words. The small map (the whole Mount, then
+the place, then live) stands in the upper corner, comes on the way and on arriving, and goes after five seconds (`tourMapShow`:
+brief, stay, off). A phone held sideways has the caption along the bottom beside the thumb stick's corner, and the map over the stick.
 A faster speed runs the service and shortens the stay by as much, the time to read by no more than half. Pause stops the
-clock too. The card gets out of the way (`cardmoves.js`): "–" makes it one line (`tourMini`) with Pause, the countdown and
-Next; in a wide window it is dragged by its head and stays there; on a phone a stroke down makes it small, up large. On the way to a stop: where to and how far, Stop here,
+clock too. By hand (`cardmoves.js`): the arrow keeps it one line at every stop (`tourMini`); in a wide window it is dragged by its
+head and stays there; on a phone a stroke down folds it, up opens it. On the way to a stop: where to and how far, Stop here,
 Faster, Go straight there. It replaces the menu while the tour runs. Keys: Space, `N`, `B`,
-`M` (the map), `V` (drone view), `H` (small or large), `<` `>` (speed), Esc.
+`M` (the map), `V` (drone view), `H` (one line, or the words), `<` `>` (speed), Esc.
 How the hour, the day, the map and the walk work: `docs/decisions/tours-2.md`.
 
 The Tours page lists every tour with its picture, asks once how to see it (standing there or by drone, `tourDrone`), and

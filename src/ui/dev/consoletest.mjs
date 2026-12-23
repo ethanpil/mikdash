@@ -73,14 +73,15 @@ const VIEWS = {
   place: () => __mikdash.ui.card('zone:azarah'),
   rite: () => __mikdash.ui.card('event:ketoret-morning'),
   search: () => __mikdash.ui.search('menorah'),
-  tour: async () => { __mikdash.settings.set('tourMap', 'small'); await __mikdash.ui.tour('morning'); },
-  tourdrone: async () => { __mikdash.settings.set('tourMap', 'small'); __mikdash.settings.set('tourDrone', true); await __mikdash.ui.tour('morning'); __mikdash.settings.set('tourDrone', false); },
-  tourlist: () => { __mikdash.settings.set('tourMap', 'small'); document.querySelector('.mk-tour__n').click(); },
+  tour: async () => { __mikdash.settings.set('tourFold', false); await __mikdash.ui.tour('morning'); },
+  tourmore: () => { document.querySelector('.mk-tour:not(.is-more) .mk-tour__more')?.click(); },
+  tourdrone: async () => { __mikdash.settings.set('tourDrone', true); await __mikdash.ui.tour('morning'); __mikdash.settings.set('tourDrone', false); },
+  tourlist: () => { document.querySelector('.mk-tour:not(.is-more) .mk-tour__more')?.click(); document.querySelector('.mk-tour__n').click(); },
   tourspeed: () => { document.querySelector('.mk-tour__n').click(); document.querySelector('.mk-tour__speed').click(); },
   tourmini: () => { document.querySelector('.mk-tour__min').click(); },
-  tourmap: () => { __mikdash.settings.set('tourMini', false); document.querySelector('.mk-tour__full')?.click(); document.querySelector('.mk-tmap__size').click(); },
+  tourmap: async () => { if (document.querySelector('.mk-tour.is-mini')) document.querySelector('.mk-tour__full').click(); __mikdash.settings.set('tourMapShow', 'stay'); __mikdash.ui.console.tours.toggleMap(); __mikdash.ui.console.tours.toggleMap(); document.querySelector('.mk-tmap__size').click(); await new Promise((r) => { setTimeout(r, 500); }); __mikdash.settings.set('tourMapShow', 'brief'); },
   // (on foot, stopped on the way: the walk's own card shows for a moment before)
-  tourwalk: async () => { __mikdash.settings.set('tourMap', 'small'); await __mikdash.ui.tour('morning'); for (let i = 0; i < 80 && document.querySelector('.mk-tour__walk').disabled; i++) await new Promise((r) => { setTimeout(r, 100); }); document.querySelector('.mk-tour__walk').click(); __mikdash.settings.set('tourWay', 'auto'); },
+  tourwalk: async () => { __mikdash.settings.set('tourFold', false); await __mikdash.ui.tour('morning'); for (let i = 0; i < 80 && document.querySelector('.mk-tour__walk').disabled; i++) await new Promise((r) => { setTimeout(r, 100); }); document.querySelector('.mk-tour__walk').click(); __mikdash.settings.set('tourWay', 'auto'); },
 };
 async function auditAll(page, w, h, touch) {
   await page.setViewportSize({ width: w, height: h });
@@ -408,13 +409,34 @@ async function behave(page, touch) {
   ok('its map shows the whole Mount first', (await st(page)).tour.map.mode === 'overview', JSON.stringify((await st(page)).tour.map));
   ok('then comes to the place', await until(() => { const m = __mikdash.ui.console.state().tour.map; return m.mode === 'place' && m.still && m.k > 1; }), JSON.stringify((await st(page)).tour.map));
   ok('no more than 60 ms of drawing in a frame', (await st(page)).tour.map.longest < 60, String((await st(page)).tour.map.longest));
+  // the caption: small, folding by itself when read; the map gone after a while
+  const shape = () => run(page, () => { const s = __mikdash.ui.console.state().tour, r = document.querySelector('.mk-tour').getBoundingClientRect(); return { share: (r.width * r.height) / (innerWidth * innerHeight), h: r.height, folded: s.folded, mini: s.mini, map: s.mapOn }; });
+  let sh = await shape();
+  ok('the card leaves the view free', sh.share < (touch ? 0.38 : 0.14) && !sh.mini, JSON.stringify(sh));
+  ok('the map goes by itself', await until(() => !__mikdash.ui.console.state().tour.mapOn && document.querySelector('.mk-tour__mapbox').hidden, null, 30000));
+  if (!touch) await page.mouse.move(700, 300);
+  await press('.mk-tour__more');
+  await press(touch ? '.mk-tour__tauto' : '.mk-tour__auto');
+  ok('"More" opens the rest', await run(page, () => document.querySelector('.mk-tour__n').checkVisibility() && document.querySelector('.mk-tour__src').checkVisibility() && document.querySelector('.mk-tour__speed').checkVisibility()));
+  await press('.mk-tour__more');
+  if (!touch) await page.mouse.move(700, 300);
+  ok('read, the words fold into one line', await until(() => __mikdash.ui.console.state().tour.folded && document.querySelector('.mk-tour').getBoundingClientRect().height < 80, null, 90000), JSON.stringify(await shape()));
+  await press('.mk-tour__mb');
+  ok('a press brings them back, and they stay', !(await shape()).mini && await run(page, () => __mikdash.settings.get('tourMini') === false));
+  await run(page, () => { __mikdash.settings.set('tourFold', false); });
+  await press('.mk-tour__more');
+  await press(touch ? '.mk-tour__tauto' : '.mk-tour__auto');
+  await press('.mk-tour__map');
+  ok('the map can be kept', await until(() => document.querySelector('.mk-tour__mapbox').checkVisibility() && __mikdash.settings.get('tourMapShow') === 'stay', null, 8000));
+  if (touch) await press('.mk-tour__more');
   await press('.mk-tmap__size');
   const big = await run(page, () => document.querySelector('.mk-tour__mapbox').getBoundingClientRect().height);
   await press('.mk-tmap__size');
-  ok('the map grows and shrinks, and is remembered', big > 1.25 * await run(page, () => document.querySelector('.mk-tour__mapbox').getBoundingClientRect().height) && await run(page, () => __mikdash.settings.get('tourMap')) === 'small');
+  ok('the map grows and shrinks', big > 1.25 * await run(page, () => document.querySelector('.mk-tour__mapbox').getBoundingClientRect().height));
+  if (touch) await press('.mk-tour__more');
   await press('.mk-tour__map');
+  await sleep(page, 600);
   ok('the map can be put away', await run(page, () => !document.querySelector('.mk-tour__mapbox').checkVisibility()));
-  await press('.mk-tour__map');
   // when it goes on, how fast, all its stops, small and moved
   const tour = async () => (await st(page)).tour;
   await run(page, () => { __mikdash.settings.set('tourAuto', true); });
@@ -432,6 +454,7 @@ async function behave(page, touch) {
   await run(page, () => document.querySelector('.mk-tour__stops .mk-stop').click());
   await until(() => __mikdash.ui.console.state().tour.state === 'on' && __mikdash.ui.console.state().tour.left > 12);
   left0 = (await tour()).left;
+  await press('.mk-tour__more');
   await press('.mk-tour__speed');
   await press('.mk-tour .mk-speed__row [data-rate="2"]');
   ok('twice the speed: the clock runs so, and the stop is over sooner', (await clockRate()) === 2 && (await tour()).left < left0 * 0.62, `${left0} → ${(await tour()).left}`);
@@ -441,7 +464,7 @@ async function behave(page, touch) {
   await press('.mk-tour__n');
   await press('.mk-tour__min');
   const small = await run(page, () => { const r = document.querySelector('.mk-tour').getBoundingClientRect(); return [r.width, r.height, r.left, r.top]; });
-  ok('small, it is one line', small[1] < 80 && await run(page, () => !document.querySelector('.mk-tour__mapbox').checkVisibility()), String(small));
+  ok('small, it is one line', small[1] < 80, String(small));
   if (!touch) {
     const grab = [small[2] + 130, small[3] + small[1] / 2];
     await page.mouse.move(...grab); await page.mouse.down(); await page.mouse.move(grab[0] + 300, grab[1] - 200, { steps: 6 }); await page.mouse.up(); await sleep(page, 200);
@@ -449,12 +472,12 @@ async function behave(page, touch) {
     ok('it can be put anywhere', Math.abs(to[0] - small[2] - 300) < 3 && Math.abs(to[1] - small[3] + 200) < 3 && await run(page, () => document.querySelector('.mk-tour').classList.contains('is-mini')), String(to));
     await press('.mk-tour__full');
     await page.keyboard.press('>'); await page.keyboard.press('<');
-    ok('large again it is whole on the screen', await run(page, () => { const r = document.querySelector('.mk-tour').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.height > 200; }), await run(page, () => JSON.stringify(document.querySelector('.mk-tour').getBoundingClientRect())));
-    await page.keyboard.press('h'); ok('H makes it small', await run(page, () => document.querySelector('.mk-tour').classList.contains('is-mini')));
+    ok('large again it is whole on the screen', await run(page, () => { const r = document.querySelector('.mk-tour').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.height > 150; }), await run(page, () => JSON.stringify(document.querySelector('.mk-tour').getBoundingClientRect())));
+    await page.keyboard.press('h'); await sleep(page, 100); ok('H makes it small', await run(page, () => document.querySelector('.mk-tour').classList.contains('is-mini')));
     await page.keyboard.press('h');
   } else {
     await press('.mk-tour__full');
-    const t = await page.context().newCDPSession(page), g = await run(page, () => { const r = document.querySelector('.mk-tour__grip').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 10]; });
+    const t = await page.context().newCDPSession(page), g = await run(page, () => { const r = document.querySelector('.mk-tour__head').getBoundingClientRect(); return [r.left + r.width / 3, r.top + 14]; });
     await t.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: g[0], y: g[1] }] });
     for (let i = 1; i <= 5; i++) await t.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: g[0], y: g[1] + 22 * i }] });
     await t.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -465,7 +488,9 @@ async function behave(page, touch) {
   }
   if (!touch) ok('captions stand beside the card, on the screen', await run(page, () => { const c = document.createElement('div'); c.className = 'mk-cap in'; c.textContent = 'A call from the wall of the court, in some words'; const box = document.querySelector('.mk-captions'); box.append(c); __mikdash.ui.console.app?.updateCaptionGap?.(); const r = c.getBoundingClientRect(), t = document.querySelector('.mk-tour').getBoundingClientRect(); c.remove(); return r.top > 0 && r.bottom <= innerHeight && (r.left >= t.right || r.right <= t.left || r.top > t.bottom); }));
   // on foot to the next stop (it does not go on by itself while this looks at it)
+  await press('.mk-tour__more');
   await press(touch ? '.mk-tour__tauto' : '.mk-tour__auto');
+  await press('.mk-tour__more');
   const w0 = await pos();
   ok('there is a way on foot to the second stop', c.b.includes('Walk there') && await until(() => !document.querySelector('.mk-tour__walk').disabled), c.b.join(' | '));
   await press('.mk-tour__walk');

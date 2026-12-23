@@ -41,9 +41,10 @@ arrow. It is made of the map's own parts (plan, gestures, names) and keeps its r
   the centre moves so that the point both views share stays where it is, the scale in equal ratios.
 - The look at the whole is 1.4 s once the stop is reached, 0.4 s when the next stop is at the same place. With reduced
   motion it is a cut. Nothing waits for it: every button works throughout.
-- A tap makes it larger or smaller, a drag or the wheel moves it (it then stays where it was put until the next stop). Its
-  size (`tourMap`: small, large, off) is remembered. `M` puts it away.
-- Where: over the card in a wide window; in the top corner of a phone, where the scene is mostly sky.
+- A tap makes it larger or smaller, a drag or the wheel moves it (it then stays where it was put until the next stop). It
+  comes on the way and on arriving and goes five seconds later (`tourMapShow`: brief, stay, off); made large it stays until it is
+  made small. `M` keeps it in view, or not. It stood there all the time at first, and with the card it hid half of a phone's view.
+- Where: in the top corner, where the scene is mostly sky, on every screen.
 
 ## On foot
 

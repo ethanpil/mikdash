@@ -161,18 +161,17 @@ export function createShell(app) {
   // ---------------- what the panel leaves free ----------------
   function updateFree() {
     measure();
-    const b = nav.getBoundingClientRect(), beside = app.layout.mode === 'sheet-landscape', hidden = nav.hidden || app.barHidden?.();
+    const b = nav.getBoundingClientRect(), hidden = nav.hidden || app.barHidden?.();
     const f = { l: 0, r: 0, t: 0, b: 0 };
     // (on an upright phone what comes and goes at the bottom stands over the logo too; in a wider window beside it, unless the strip is out and leaves no room)
     if (!hidden && (app.layout.mode === 'sheet-portrait' || (unfolded && !isOpen && innerWidth < b.width * 3.4))) f.b = innerHeight - b.top;
     const tour = app.tours?.running ? app.tours.el.getBoundingClientRect() : null;
     if (tour?.width && !app.tours.mini) {
       // (in a wide window the card stands in the corner: the middle is free)
-      if (beside) { if (tour.left < innerWidth / 2) f.l = tour.right; else f.r = innerWidth - tour.left; }
-      else if (app.layout.mode === 'sheet-portrait') {
+      if (app.layout.isSheet) {
         f.b = innerHeight - tour.top;
         // (the tour's map, made large, takes the top of a phone)
-        const m = app.tours.el.dataset.map === 'large' ? app.tours.el.querySelector('.mk-tour__mapbox')?.getBoundingClientRect() : null;
+        const m = app.layout.mode === 'sheet-portrait' && app.tours.mapEl.dataset.size === 'large' && !app.tours.mapEl.hidden ? app.tours.mapEl.getBoundingClientRect() : null;
         if (m?.height) f.t = m.bottom;
       }
     }
@@ -186,7 +185,9 @@ export function createShell(app) {
     app.layout.setFree(f);
     // the thumb stick waits in the lower left of what is free, over the logo; not under a full sheet, nor in the drone's picture
     const r = Math.max(44, Math.min(70, Math.min(innerWidth, innerHeight) * 0.12));
-    const low = Math.max(f.b, app.root.dir === 'rtl' || hidden ? 0 : innerHeight - b.top, tour?.width && app.tours.mini ? innerHeight - tour.top : 0);
+    // (a card that leaves the corner free, on a phone held sideways, does not push it up)
+    const clear = tour?.width && tour.left >= r * 2 + 30;
+    const low = Math.max(clear ? 0 : f.b, app.root.dir === 'rtl' || hidden ? 0 : innerHeight - b.top, tour?.width && app.tours.mini && !clear ? innerHeight - tour.top : 0);
     const room = innerHeight - low - f.t > r * 2 + 90 && !app.welcomeOpen?.() && !fullScreen() && !app.tours?.flying && !app.travel?.trip;
     ctx.player?.setStick?.(room ? { x: f.l + r + 22, y: innerHeight - low - r - 18 } : null, { l: f.l, r: innerWidth - f.r });
     app.onFree?.();

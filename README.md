@@ -58,12 +58,12 @@ reading level is Simple (plain words) or Scholar (the Hebrew terms, measures, so
 | `+` `−` | faster / slower during a walk |
 | On the map | drag, wheel or pinch; a double click or `+` `−` zooms, `0` shows all; the nearer, the more it shows |
 | `?` | help |
-| `Space` · `N` · `B` · `M` · `V` · `H` | on a tour: pause · next · back · its map · drone view · the card small or large |
+| `Space` · `N` · `B` · `M` · `V` · `H` | on a tour: pause · next · back · keep its map in view · drone view · its words folded or not |
 | Drag the tour's card by its head | put it where it is not in the way; a double click brings it back |
 | **Drone view**, on a tour's card | the view follows the action from the air; the wheel or two fingers bring it nearer |
 
 **Touch:** the left thumb walks, and runs when pushed further (the stick is there by itself on a touch screen; Settings can turn
-it off; a tap with two fingers runs faster still), the right thumb looks round, or tap the ground to walk there. A stroke down on a tour's card makes it small, up large again. **Gamepad:** sticks walk and look, LT
+it off; a tap with two fingers runs faster still), the right thumb looks round, or tap the ground to walk there. A tour's words fold into one line once they are read; tap the line, or stroke up on it, to have them back, stroke down to fold them sooner. **Gamepad:** sticks walk and look, LT
 runs, Y is the bird's-eye view, Start opens the panel, View the map, X tells about what you face; in the panel the D-pad
 moves, A chooses, B goes back, LB/RB change the button.
 

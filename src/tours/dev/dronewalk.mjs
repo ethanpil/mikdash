@@ -21,7 +21,7 @@ await page.waitForFunction(() => globalThis.__mikdashReady === true, null, { tim
 const ok = (n, v, x = '') => { if (!v) bad++; console.log(`${v ? 'PASS' : 'FAIL'}  ${n}  — ${x}`); };
 const until = (fn, a, ms = 120000) => page.waitForFunction(fn, a, { timeout: ms, polling: 100 }).then(() => true, () => false);
 const tell = () => page.evaluate(() => { const c = __mikdash, s = c.ui.console.state().tour, D = c.ui.console.tours.drone; return JSON.stringify({ state: s?.state, i: s?.i, mode: c.player.mode, date: c.time.dateString, t: c.time.format(c.time.t), fly: D.running, kind: D.debug.cur?.story.kind }); });
-await page.evaluate(() => { const c = __mikdash; c.engine.drawing = false; c.ui.enter(); c.ui.close(); c.settings.set('tourMap', 'small'); });
+await page.evaluate(() => { const c = __mikdash; c.engine.drawing = false; c.ui.enter(); c.ui.close(); c.settings.set('tourFold', false); });
 const at = (i) => until((x) => { const s = __mikdash.ui.console.state().tour; return s?.i === x && s.state === 'on' && +getComputedStyle(document.querySelector('.mk-veil')).opacity < 0.05; }, i);
 // a stop's place as the data and the action give it on the day that is shown
 const where = (id, i) => page.evaluate(async ([tour, k]) => {

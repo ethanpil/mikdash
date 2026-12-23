@@ -26,7 +26,7 @@ for (const [name, w, h, touch] of [['desktop', 960, 540, false], ['phone', 360, 
   // the lens never shows the visitor's own eyes at the stop while the veil is up: watched from the first frame on
   await page.evaluate(async () => {
     const c = __mikdash;
-    c.engine.drawing = false; c.ui.enter(); c.ui.close(); c.settings.set('tourMap', 'small'); c.settings.set('tourDrone', true);
+    c.engine.drawing = false; c.ui.enter(); c.ui.close(); c.settings.set('tourFold', false); c.settings.set('tourDrone', true);
     globalThis.__ground = 0;
     c.engine.onUpdate(() => { const s = c.ui.console.state().tour; if (s?.state === 'on' && c.player.mode !== 'fly' && +getComputedStyle(document.querySelector('.mk-veil')).opacity < 0.5) globalThis.__ground++; }, 99);
     c.ui.tour('morning');

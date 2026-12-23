@@ -28,11 +28,13 @@ export const SETTING_DEFS = {
   reducedMotion: { type: 'bool', def: () => mq('(prefers-reduced-motion: reduce)') },
   travelWay: { type: 'enum', values: ['walk', 'run'], def: 'walk' },
   travelPace: { type: 'enum-num', values: PACES, def: 1 },
-  /** a tour's map, as the visitor left it, and how it goes on by itself: on foot after "Walk there" was chosen, until "Next" is */
-  tourMap: { type: 'enum', values: ['small', 'large', 'off'], def: 'small' },
+  /** how a tour goes on by itself: on foot after "Walk there" was chosen, until "Next" is */
+  /** the map on a tour: 'brief' on arriving and on the way, then gone; 'stay'; 'off' */
+  tourMapShow: { type: 'enum', values: ['brief', 'stay', 'off'], def: 'brief' },
   tourDrone: { type: 'bool', def: false }, // the view follows the action from the air (src/tours/drone.js)
-  /** a tour goes on by itself when a stop's time is up; its card made small, out of the way of the view */
+  /** a tour goes on by itself when a stop's time is up; its words fold into one line once they have been read; its card kept that small */
   tourAuto: { type: 'bool', def: true },
+  tourFold: { type: 'bool', def: true },
   tourMini: { type: 'bool', def: false },
   tourWay: { type: 'enum', values: ['auto', 'walk'], def: 'auto' },
   /** read by the player: 'drag' never captures the mouse; 'lock' (pointer lock) is an option */

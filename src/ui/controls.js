@@ -45,7 +45,7 @@ export const CONTROLS = {
       [['I'], N('Explore')], [['N'], N('Now')], [['M'], N('Map')], [['G'], N('Settings')],
       [['/'], N('search (also Ctrl K)')], [['T'], N('exact time')], [['P'], N('stop the clock, or let it run')], [['<', '>'], N('slower, faster: up to eight times (and you walk as much faster)')], [['?'], N('this page')],
     ] },
-    { title: N('On a tour'), rows: [[['Space'], N('pause, or go on')], [['N', 'B'], N('the next stop, the stop before')], [['V'], N('drone view, and back to standing there')], [['H'], N('the card small, and large again')], [['M'], N('the tour’s map: show or hide')], [[N('Drag')], N('the card by its head: put it where you like')]] },
+    { title: N('On a tour'), rows: [[['Space'], N('pause, or go on')], [['N', 'B'], N('the next stop, the stop before')], [['V'], N('drone view, and back to standing there')], [['H'], N('the words folded into one line, and back')], [['M'], N('the tour’s map: keep it in view, or not')], [[N('Drag')], N('the card by its head: put it where you like')]] },
     { title: N('Learning'), rows: [[[N('Click')], N('a person or a thing')], [['E'], N('what is at the pointer, or in front of you')]] },
     { title: N('On the map'), rows: [[[N('Drag')], N('move it; the wheel, a double click, or + and − zoom; 0 shows all')], [[N('Click')], N('a place; Enter goes there')]] },
   ],

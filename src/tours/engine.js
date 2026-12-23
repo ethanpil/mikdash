@@ -29,6 +29,8 @@ const WALK_MIN = 3, WALK_MAX = 1600; // metres: nearer there is nothing to walk,
 const MPS = 1.4; // the player's walk
 /** a long way is walked more briskly from the start: metres up to → pace */
 const PACE = [[50, 1.1], [130, 1.6], [300, 2.4], [Infinity, 3.5]], FASTER = 1.8, PACE_MAX = 8;
+const SEE_MAP = 5; // seconds the map stays once the stop is reached and it has begun to zoom in, when it is only shown briefly
+const FOLD_WALK = 5; // seconds the words of a walk stay up
 const SEE_ALL = 1.4, SEE_ALL_SAME = 0.4; // seconds with the whole Mount on the map once the stop is reached
 
 export function createTours(app) {
@@ -111,13 +113,17 @@ export function createTours(app) {
 
   // ---------------- the map ----------------
   const S = ctx.settings;
-  const map = createInset(app, { onTap: () => sizeMap(S.get('tourMap') === 'large' ? 'small' : 'large') });
+  // the map: in the upper corner, away from the words. It comes on the way and on arriving, then goes; or stays, or never
+  // comes, as the visitor has it (tourMapShow). Made large it stays until it is made small again.
+  let mapBig = false, mapFor = 0, mapOn = null, mapGone = 0;
+  const map = createInset(app, { onTap: () => growMap() });
   const mapIco = h('span.mk-ib');
-  const bSize = h('button.mk-tmap__size', { type: 'button', on: { click: () => sizeMap(S.get('tourMap') === 'large' ? 'small' : 'large') } }, mapIco);
-  const bMap = h('button.mk-tool.mk-tour__map', { type: 'button', on: { click: () => sizeMap(S.get('tourMap') === 'off' ? 'small' : 'off') } }, ico('map'), h('span.mk-tool__t', t('Map')));
+  const bSize = h('button.mk-tmap__size', { type: 'button', on: { click: () => growMap() } }, mapIco);
+  const bMap = h('button.mk-tool.mk-tour__map', { type: 'button', on: { click: () => keepMap() } }, ico('map'), h('span.mk-tool__t', t('Map')));
+  bMap.title = t('Keep the map in view. Without this it shows only on the way and on arriving.');
   const drone = createDrone(app);
   const toggleDrone = () => { if (!drone || !tour || tour.state === 'end') return; S.set('tourDrone', !S.get('tourDrone')); own = false; settleDrone(); };
-  const bDrone = h('button.mk-tool.mk-tour__drone', { type: 'button', hidden: !drone, on: { click: toggleDrone } }, ico('drone'), h('span.mk-tool__t', t('Drone view')));
+  const bDrone = h('button.mk-btn.mk-tour__drone', { type: 'button', hidden: !drone, on: { click: toggleDrone } }, ico('drone'), h('span', t('Drone view')));
   bDrone.title = t('Follow the action from the air. The wheel or two fingers bring you nearer.');
   let flying = false;   // the drone has the camera
   let flew = false;
@@ -175,18 +181,25 @@ export function createTours(app) {
     if (tour.state === 'on') { tour.state = 'held'; paintState(); }
     settleDrone();
   }
-  const mapBox = h('div.mk-tour__mapbox', { role: 'group', 'aria-label': t('Map: where you are') }, map.el, bSize);
-  /** 'small' | 'large' | 'off'; remembered */
-  function sizeMap(v) { S.set('tourMap', v); paintMap(); }
+  const mapBox = h('div.mk-tour__mapbox.mk-live', { role: 'group', 'aria-label': t('Map: where you are'), hidden: true }, map.el, bSize);
+  const growMap = () => { mapBig = !mapBig; mapFor = SEE_MAP; paintMap(); shape(); };
+  function keepMap() { S.set('tourMapShow', S.get('tourMapShow') === 'stay' ? 'brief' : 'stay'); mapBig = false; mapFor = 0; paintMap(); }
   function paintMap() {
-    const v = S.get('tourMap'), on = v !== 'off' && !mini;
-    el.dataset.map = mini ? 'off' : v;
-    mapBox.hidden = !on;
-    bMap.setAttribute('aria-pressed', on ? 'true' : 'false');
-    mapIco.replaceChildren(ico(v === 'large' ? 'shrink' : 'grow'));
-    bSize.setAttribute('aria-label', v === 'large' ? t('Smaller map') : t('Larger map'));
+    const v = S.get('tourMapShow'), st = tour?.state;
+    const on = !!tour && (mapBig || v === 'stay' || (v === 'brief' && (mapFor > 0 || ['moving', 'walking', 'stray'].includes(st)))) && st !== 'end';
+    bMap.setAttribute('aria-pressed', v === 'stay' ? 'true' : 'false');
+    const size = on && mapBig ? 'large' : 'small';
+    if (on === mapOn && mapBox.dataset.size === size) return;
+    mapOn = on;
+    mapBox.dataset.size = size;
+    mapIco.replaceChildren(ico(mapBig ? 'shrink' : 'grow'));
+    bSize.setAttribute('aria-label', mapBig ? t('Smaller map') : t('Larger map'));
     bSize.title = bSize.getAttribute('aria-label');
-    if (on && tour) map.show(); else map.hide();
+    clearTimeout(mapGone);
+    if (on) { mapBox.hidden = false; mapBox.classList.remove('is-away'); map.show(); } else {
+      mapBox.classList.add('is-away'); // (it fades, then it is gone)
+      mapGone = setTimeout(() => { mapBox.hidden = true; map.hide(); }, tour ? 420 : 0);
+    }
     app.shell?.updateFree();
   }
   /** a stop's place for the map: { X, Y, look, zone, name } */
@@ -210,7 +223,10 @@ export function createTours(app) {
   }
 
   // ---------------- the card ----------------
-  let mini = !!S.get('tourMini'), rate = 1; // the card is small; how fast time runs
+  // The card is a caption: the title, the hour and the words over one row of buttons, dark glass that the view shows through.
+  // Read, it folds into one line (folded) until the next stop; "More" opens the rest (tools, sources, all stops, End).
+  let mini = !!S.get('tourMini'), rate = 1; // the card is one line; how fast time runs
+  let folded = false, more = false, upFor = 0, held = false; // folded by itself; the rest is open; seconds the words were up; opened by hand at this stop
   const cName = h('span.mk-tour__name'), cStop = h('span.mk-tour__stop'), cDown = ico('down');
   const count = h('button.mk-tour__n', { type: 'button', 'aria-expanded': 'false', 'aria-controls': 'mk-tour-stops', on: { click: () => showStops(stopsBox.hidden) } }, cName, h('span.mk-tour__n2', cStop, cDown));
   const stopsBox = h('ol.mk-tour__stops', { id: 'mk-tour-stops', hidden: true });
@@ -231,9 +247,11 @@ export function createTours(app) {
   const bFast = btn('fwd', t('Faster'), () => faster());
   const bOn = btn('walk', t('Walk on'), () => go(tour.i, { walk: true }), '.mk-btn--primary');
   const bThere = btn('skip', t('Go straight there'), () => go(tour.i, { walk: false }), '.mk-tour__there');
-  const bEnd = h('button.mk-panel__btn.mk-tour__end', { type: 'button', on: { click: () => end() } }, h('span', t('End tour')), ico('close'));
+  const bEnd = h('button.mk-panel__btn.mk-tour__end', { type: 'button', 'aria-label': t('End tour'), title: t('End tour'), on: { click: () => end() } }, h('span', t('End tour')), ico('close'));
   const round = (cls, icon, label, run) => h(`button.mk-round${cls}`, { type: 'button', 'aria-label': label, title: label, on: { click: run } }, ico(icon));
-  const bMini = round('.mk-tour__min', 'mini', t('Make this small'), () => setMini(true));
+  const bMini = round('.mk-tour__min', 'down', t('Make this small'), () => setMini(true));
+  const moreIco = h('span.mk-ib'), moreTxt = h('span');
+  const bMore = h('button.mk-btn.mk-tour__more', { type: 'button', on: { click: () => setMore(!more) } }, moreIco, moreTxt);
   // (a narrow phone has the countdown on Next and the switch among the tools)
   const tAuto = h('button.mk-tool.mk-tour__tauto', { type: 'button', on: { click: () => setAuto(!tour?.auto) } }, ico('auto'), h('span.mk-tool__t', t('Auto-play')));
   // the row of tools: how it is seen, how fast, the map, the sound
@@ -242,7 +260,7 @@ export function createTours(app) {
   let soundWas = null;
   function paintSound() { const on = soundOn(ctx); if (on === soundWas) return; soundWas = on; sIco.replaceChildren(ico(on ? 'soundOn' : 'soundOff')); bSound.setAttribute('aria-pressed', on ? 'true' : 'false'); }
   paintSound();
-  const tools = h('div.mk-tour__tools', { role: 'group', 'aria-label': t('How to watch') }, bDrone, speed.btn, tAuto, bMap, bSound);
+  const tools = h('div.mk-tour__tools', { role: 'group', 'aria-label': t('How to watch') }, speed.btn, tAuto, bMap, bSound);
   // when it goes on by itself: a countdown, and a switch
   const left = h('span.mk-tour__left', { 'aria-hidden': 'true' });
   const bAuto = h('button.mk-switch.mk-tour__auto', { type: 'button', role: 'switch', 'aria-label': t('Go on by itself'), on: { click: () => setAuto(!tour?.auto) } });
@@ -251,25 +269,54 @@ export function createTours(app) {
   const mTitle = h('span.mk-tour__mt'), mLeft = h('span.mk-tour__ml'), mIco = h('span.mk-ib');
   const mPause = h('button.mk-round', { type: 'button', on: { click: () => toggle() } }, mIco);
   const mNext = round('', 'next', t('Next'), () => step(1));
-  const mFull = round('.mk-tour__full', 'full', t('Make this large again'), () => setMini(false));
-  const miniBar = h('div.mk-tour__mini', mPause, h('button.mk-tour__mb', { type: 'button', on: { click: () => setMini(false) } }, mTitle, mLeft), mNext, mFull);
+  const mFull = round('.mk-tour__full', 'up', t('Make this large again'), () => setMini(false));
+  const miniBar = h('div.mk-tour__mini', { tabindex: '-1' }, mPause, h('button.mk-tour__mb', { type: 'button', on: { click: () => setMini(false) } }, mTitle, mLeft), mNext, mFull);
   const acts = h('div.mk-tour__acts');
   // (nothing on the card uses the arrow keys: they go on walking)
   const el = h('section.mk-tour.mk-live', { hidden: true, 'aria-label': t('Guided tour'), 'data-arrows': 'walk' },
-    miniBar, mapBox, h('div.mk-tour__head', h('span.mk-tour__grip', { 'aria-hidden': 'true' }), count, h('span.mk-tour__headb', bMini, bEnd)),
-    h('div.mk-tour__body', title, hour, text, src), stopsBox, prog, goesOn, tools, speed.row, acts);
+    miniBar, h('div.mk-tour__head', h('span.mk-tour__grip', { 'aria-hidden': 'true' }), h('div.mk-tour__top', count, title, hour), h('span.mk-tour__headb', bMini, bEnd)),
+    h('div.mk-tour__body', text, src), stopsBox, prog, goesOn, tools, speed.row, acts);
   // moved by its head in a wide window; on a phone a stroke down makes it small, and up large again
+  el.classList.toggle('is-scholar', S.get('level') === 'scholar'); // (the sources always in sight)
   const moves = createCardMoves(app, el, { mini: () => mini, setMini: (v) => setMini(v), enabled: () => tour?.state !== 'end' });
-  function setMini(on, keep = true) {
-    if (keep) S.set('tourMini', on);
-    const had = el.contains(document.activeElement);
-    mini = on;
-    if (on) showStops(false);
-    el.classList.toggle('is-mini', on);
+  /** by the visitor's hand: one line at every stop (remembered), or the words, which then stay up at this stop */
+  function setMini(on) { S.set('tourMini', on); folded = false; held = !on; upFor = 0; if (!on && lowWide()) mapBig = false; shape(); }
+  /** a phone held sideways: no room for a large map and the words too */
+  const lowWide = () => app.layout.mode === 'sheet-landscape';
+  /** how the card stands now (the keyboard's place is kept on it) */
+  function shape() {
+    const on = tour?.state !== 'end' && (folded || !!S.get('tourMini') || (mapBig && lowWide()));
+    if (on) { more = false; showStops(false); speed.open(false); }
+    el.classList.toggle('is-more', more);
+    bMore.setAttribute('aria-expanded', more ? 'true' : 'false');
+    setText(moreTxt, more ? t('Less') : t('More'));
+    moreIco.replaceChildren(ico(more ? 'down' : 'dots'));
+    if (on !== mini || !el.dataset.up) {
+      const had = el.contains(document.activeElement);
+      mini = on;
+      el.dataset.up = '1';
+      el.classList.toggle('is-mini', on);
+      if (had) (on ? miniBar : title).focus({ preventScroll: true });
+      if (tour) paintGoes();
+    }
     moves.clamp();
     paintMap();
-    if (had) (on ? mFull : bMini).focus({ preventScroll: true });
+    app.shell?.updateFree();
     app.updateCaptionGap?.();
+  }
+  function setMore(on) { more = on; if (!on) { showStops(false); speed.open(false); } upFor = 0; shape(); }
+  /** the words come up again (a new stop, or something to choose) */
+  function unfold() { folded = held = false; upFor = 0; shape(); }
+  /** read, and nobody is at it: the words fold away and leave the view */
+  function mayFold(dt) {
+    const st = tour.state;
+    if (mini || more || held || !S.get('tourFold') || !stopsBox.hidden || !['on', 'held', 'walking'].includes(st)) return;
+    if (el.matches(':hover') && !app.coarse || acts.matches(':focus-within') && acts.querySelector(':focus-visible')) return; // (a mouse or the keyboard is on it)
+    upFor += dt * (st === 'walking' ? 1 : Math.min(rate, 2));
+    if (upFor < (st === 'walking' ? FOLD_WALK : tour.read - 1.5)) return;
+    if (st === 'on' && tour.auto && tour.left < 4) return; // (the next stop's words are about to come)
+    folded = true;
+    shape();
   }
   function setAuto(on) {
     S.set('tourAuto', on);
@@ -305,7 +352,7 @@ export function createTours(app) {
   function setActs(...b) {
     const had = acts.contains(document.activeElement);
     acts.replaceChildren(...b);
-    acts.dataset.n = String(b.filter((x) => !x.hidden).length);
+    acts.classList.toggle('is-words', !b.includes(bNext));
     if (had && !acts.contains(document.activeElement)) title.focus({ preventScroll: true });
   }
   /** does the tour go to this stop on foot when no one chooses? the visitor's last choice, or the stop's own */
@@ -323,6 +370,7 @@ export function createTours(app) {
     mTitle.title = title.textContent;
     paintGoes();
     el.dataset.state = st || '';
+    paintMap();
     bPause.disabled = st === 'moving';
     if (tour && !['walking', 'stray', 'end'].includes(st)) {
       const next = tour.stops[tour.i + 1], foot = !!tour.way && onFoot(next);
@@ -330,7 +378,6 @@ export function createTours(app) {
       bWalk.disabled = !tour.way;
       bWalk.classList.toggle('mk-btn--primary', foot);
       bNext.classList.toggle('mk-btn--primary', !foot);
-      acts.dataset.n = String([bBack, bPause, bWalk, bNext].filter((b) => !b.hidden).length);
     }
   }
   const srcLine = (list) => [t('From: '), ...(list || []).flatMap((r, i) => {
@@ -373,7 +420,7 @@ export function createTours(app) {
     bBack.hidden = tour.i === 0;
     setText(nTxt, tour.i === n - 1 ? t('Finish') : t('Next'));
     bar.style.transform = 'scaleX(0)';
-    setActs(bBack, bPause, bWalk, bNext);
+    setActs(bBack, bPause, bWalk, bDrone, bMore, bNext);
     paintState();
     el.querySelector('.mk-tour__body').scrollTop = 0;
     app.shell?.updateFree();
@@ -388,7 +435,9 @@ export function createTours(app) {
     setText(text, stray ? t('Look round as long as you like. The next place is {name}.', { name: to }) : '');
     if (!stray) paintLeft();
     bar.style.transform = 'scaleX(0)';
+    more = false;
     if (stray) setActs(bOn, bThere); else setActs(bStop, bFast, bThere);
+    if (stray) unfold(); else { upFor = 0; shape(); }
     bFast.disabled = tour.pace >= PACE_MAX;
     paintState();
     app.shell?.updateFree();
@@ -400,9 +449,9 @@ export function createTours(app) {
   }
   function paintEnd() {
     const moved = saved && saved.date !== ctx.time.dateString;
-    bDrone.hidden = tools.hidden = true;
+    more = false;
     speed.open(false);
-    if (mini) setMini(false, false);
+    unfold();
     showStops(false);
     setText(cName, L(tour.def.title));
     setText(cStop, '');
@@ -545,7 +594,9 @@ export function createTours(app) {
     }
     tour.state = 'moving';
     tour.way = undefined;
+    more = false;
     paintStop();
+    unfold();
     say(s, i);
     const pose = await placeAt(s, { my, date: tour.days.of.get(kindOf(s)) });
     if (my !== token || !tour) return;
@@ -560,9 +611,10 @@ export function createTours(app) {
     tour.readS = tour.stayS = tour.stood = 0;
     tour.left = leftOf();
     tour.state = 'on';
+    mapFor = SEE_MAP;
     ctx.time.setSpeed(rate);
     if (drone && wanted() !== flying) settleDrone(); // (after a walk; or he changed his mind while the stop was set up)
-    if (said) { setText(hour, hourLine(s, ctx.time)); paintState(); } else { paintStop(); say(s, tour.i); }
+    if (said) { setText(hour, hourLine(s, ctx.time)); paintState(); } else { paintStop(); unfold(); say(s, tour.i); }
   }
   /** a stop on (1) or back (-1). walk: on foot or not; left out: as the visitor did last */
   function step(d, walk = null) {
@@ -620,8 +672,9 @@ export function createTours(app) {
     ctx.time.pause(false);
     ctx.time.setSpeed(1);
     el.hidden = false;
-    setMini(!!S.get('tourMini'), false);
+    mapBig = more = false; mapFor = 0; mapOn = null;
     app.root.classList.add('mk-touring');
+    unfold();
     paintMap();
     land();
     app.onTour?.(true);
@@ -645,7 +698,8 @@ export function createTours(app) {
     if (saved) { ctx.time.setSpeed(rate !== rate0 ? rate : saved.speed); ctx.time.pause(saved.paused); saved = null; }
     ctx.player.cancel?.();
     app.fade(0, 200);
-    map.hide();
+    mapBig = false;
+    paintMap();
     el.hidden = true;
     app.root.classList.remove('mk-touring');
     app.onTour?.(false);
@@ -691,27 +745,30 @@ export function createTours(app) {
 
   let acc = 0;
   return {
-    el, start, end, moment, step, toggle, /** stand at a stop without its tour (the pictures' bake); def: the tour it belongs to, for its day */
+    el, mapEl: mapBox, start, end, moment, step, toggle, /** stand at a stop without its tour (the pictures' bake); def: the tour it belongs to, for its day */
     placeAt: (s, def = null) => { const k = s.day || (def && (def.day || 'weekday')); return placeAt(s, { my: ++token, date: k ? daysFor(ctx.time.dateString, k)?.date : null }); },
     get running() { return !!tour; },
     get drone() { return drone; },
     get pose() { return tour?.pose || null; },
-    get state() { return tour ? { id: tour.def.id, i: tour.i, n: tour.stops.length, state: tour.state, left: tour.left, auto: tour.auto, rate, way: tour.way?.distance ?? null, date: tour.days.date, keep: saved, map: map.stats } : null; },
+    get state() { return tour ? { id: tour.def.id, i: tour.i, n: tour.stops.length, state: tour.state, left: tour.left, auto: tour.auto, rate, way: tour.way?.distance ?? null, date: tour.days.date, keep: saved, map: map.stats, mapOn: !!mapOn, mini, folded, more } : null; },
     /** after a change of language: the same stop, said anew */
     resume(st) { if (st) { rate = st.rate || 1; start(st.id, { from: st.date, keep: st.keep && { ...st.keep, speed: rate }, i: st.i, auto: st.auto }); } },
     get rate() { return tour?.state === 'paused' ? 0 : rate; },
     setRate, toggleDrone,
     /** the card is small, and leaves the view to the scene */
     get mini() { return mini; },
+    get folded() { return folded; },
     /** the drone has the camera */
     get flying() { return flying; },
     toggleMini() { if (tour && tour.state !== 'end') setMini(!mini); },
-    /** show or hide the map (the M key) */
-    toggleMap() { if (tour) sizeMap(S.get('tourMap') === 'off' ? 'small' : 'off'); },
+    /** keep the map in view, or not (the M key) */
+    toggleMap() { if (tour) keepMap(); },
     retheme() { map.retheme(); },
     tick(dt) {
       if (!tour) return;
-      if (!mini) map.tick(dt);
+      if (mapOn) map.tick(dt);
+      if (mapFor > 0 && tour.state !== 'moving' && (mapFor -= dt) <= 0) paintMap();
+      mayFold(dt);
       paintSound();
       leftFlight();
       if (flying !== flew) { flew = flying; app.shell?.updateFree(); } // (the thumb stick is not in the drone's picture)

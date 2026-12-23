@@ -7,6 +7,7 @@ const S = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="fals
 export const ICONS = {
   compass: S('<circle cx="12" cy="12" r="8.6"/><path d="M15.6 8.4l-2.2 5-5 2.2 2.2-5z"/>'),
   more: S('<path d="M5 7h14M5 12h14M5 17h14"/>'),
+  dots: S('<g fill="currentColor" stroke="none"><circle cx="5.500" cy="12" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="18.500" cy="12" r="1.900"/></g>'),
   about: S('<circle cx="12" cy="12" r="8.6"/><path d="M12 11v5"/><circle cx="12" cy="7.9" r=".6" fill="currentColor"/>'),
   here: S('<path d="M4 11.5L12 5l8 6.5"/><path d="M6.5 10v9h11v-9"/><path d="M10 19v-5h4v5"/>'),
   happening: S('<path d="M12 3.5l1.9 5.4 5.6.3-4.4 3.5 1.5 5.5L12 15l-4.6 3.2 1.5-5.5-4.4-3.5 5.6-.3z"/>'),
