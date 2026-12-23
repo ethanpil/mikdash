@@ -2,7 +2,7 @@
 // flames and their smoke, the holy vessels, and the Holy of Holies.
 //
 //   createSight(ctx) -> {
-//     refresh(near, r)            read the doors, curtains and fires round a world point again (they move)
+//     refresh(near, r)            read the doors, curtains and fires round a world point (or several) again (they move)
 //     from(stand)                 where the visitor stands: a forbidden place he is in is open to the camera
 //     survey(center, r)           generator: what is drawn near by but is no wall (racks, jars, benches, the wheel)
 //     clear(ax, ay, az, bx, by, bz, slack = 0.12)   nothing solid between two world points (but the last `slack` metres)
@@ -55,9 +55,11 @@ export function createSight(ctx) {
   }
   /** the forbidden place the stop itself stands in, if any (Yom Kippur's incense): there, and only then, the camera may be too */
   function from(p) { guest = shut.find((b) => inBox(b, p.x, p.y + 1, p.z)) || null; }
+  const nearest = (list, x, z) => { let d = Infinity; for (const p of list) d = Math.min(d, Math.hypot(x - p.x, z - p.z)); return d; };
   function refresh(by, r = 45, set = false) { // set: the hour has just been set, and nothing is drawn yet
     if (!meshes?.length) gather();
     boxes = []; hinges = [];
+    const list = [].concat(by || []);
     for (const o of meshes) {
       if (!o.visible || !o.geometry) continue;
       if (set) o.updateWorldMatrix(true, false);
@@ -65,7 +67,7 @@ export function createSight(ctx) {
       for (let i = 0, n = o.isInstancedMesh ? o.count : 1; i < n; i++) {
         if (o.isInstancedMesh) { m.fromArray(o.instanceMatrix.array, 16 * i); m.premultiply(o.matrixWorld); } else m.copy(o.matrixWorld);
         const e = m.elements;
-        if (by && Math.hypot(e[12] - by.x, e[14] - by.z) > r) continue;
+        if (by && nearest(list, e[12], e[14]) > r) continue;
         if (Math.abs(m.determinant()) < 1e-9) continue;
         const inv = m.clone().invert().elements;
         for (const b of parts) boxes.push({ inv, a: b.min, b: b.max });
@@ -75,34 +77,43 @@ export function createSight(ctx) {
     }
     fires = [];
     for (const f of ctx.fx?.list?.() || []) {
-      if (!(f.intensity > 0.02) || (by && f.pos.distanceTo(by) > r + 20)) continue;
+      if (!(f.intensity > 0.02) || (by && nearest(list, f.pos.x, f.pos.z) > r + 20)) continue;
       const R = FIRE_R[f.kind] ?? 0.6;
       if (R > 0) fires.push({ x: f.pos.x, y: f.pos.y, z: f.pos.z, r: R, smoke: f.kind === 'pyre' });
     }
   }
   // Furniture is drawn but is no collider: its triangles near the subject in a small tree of their own
-  let near = null, nearAt = null, nearR = 0, things = null;
+  let near = null, nearAt = null, nearR = 0, nearDay = '', things = null;
+  const M = new Matrix4(); // (survey's own: it pauses in the middle of a mesh, and refresh() may run meanwhile)
+  const solid = (o) => o.isMesh && !o.isSkinnedMesh && !FLAT.test(o.name) && !/water|vine|flame/i.test(o.name) && !o.material?.transparent;
+  /** what stands only on some dates (festival/kit.js datedSet) hangs under the scene itself; one that men carry about is theirs */
+  const dated = () => ctx.scene.children.filter((g) => g.userData.dated && g.visible && !g.userData.moves);
+  const today = () => `${ctx.time.dateString}|${dated().map((g) => g.id)}`;
   function* survey(c, R) {
-    if (nearAt && Math.hypot(c.x - nearAt.x, c.y - nearAt.y, c.z - nearAt.z) < nearR - R + 3.5) return;
-    if (!things) { things = []; const w = ctx.scene.getObjectByName('world'); for (const g of w?.children || []) if (g.name !== 'terrain') g.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && !FLAT.test(o.name) && !/water|vine|flame/i.test(o.name) && !o.material?.transparent) things.push(o); }); }
+    if (nearAt && Math.hypot(c.x - nearAt.x, c.y - nearAt.y, c.z - nearAt.z) < nearR - R + 3.5 && nearDay === today()) return;
+    if (!things) { things = []; const w = ctx.scene.getObjectByName('world'); for (const g of w?.children || []) if (g.name !== 'terrain') g.traverse((o) => { if (solid(o)) things.push(o); }); }
+    const day = today(), sets = [];
+    for (const g of dated()) g.traverse((o) => { if (solid(o)) sets.push(o); });
     const out = [], a = new Vector3(), b = new Vector3(), d = new Vector3(), box = new Box3(), R2 = R * R;
     let done = 0;
-    for (const o of things) {
+    for (const o of [...sets, ...things]) {
+      const tall = sets.includes(o), most = tall ? Math.max(R, 45) : R; // (its posts and ladders are long triangles, and no collider: those that reach in count too)
       const g = o.geometry, p = g?.attributes.position, ix = g?.index;
       if (!p || !o.visible || !o.parent?.visible) continue;
       if (!g.boundingBox) g.computeBoundingBox();
       for (let i = 0, n = o.isInstancedMesh ? o.count : 1; i < n; i++) {
-        if (o.isInstancedMesh) { m.fromArray(o.instanceMatrix.array, 16 * i); m.premultiply(o.matrixWorld); } else m.copy(o.matrixWorld);
-        box.copy(g.boundingBox).applyMatrix4(m);
-        if (box.distanceToPoint(c) > R) continue;
+        if (o.isInstancedMesh) { M.fromArray(o.instanceMatrix.array, 16 * i); M.premultiply(o.matrixWorld); } else M.copy(o.matrixWorld);
+        box.copy(g.boundingBox).applyMatrix4(M);
+        if (box.distanceToPoint(c) > most) continue;
         const k = ix ? ix.count : p.count;
         for (let t = 0; t + 2 < k; t += 3) {
           if (!(++done % 3000)) yield;
-          a.fromBufferAttribute(p, ix ? ix.getX(t) : t).applyMatrix4(m);
-          if (a.distanceToSquared(c) > R2 * 2.2) continue;
-          b.fromBufferAttribute(p, ix ? ix.getX(t + 1) : t + 1).applyMatrix4(m);
-          d.fromBufferAttribute(p, ix ? ix.getX(t + 2) : t + 2).applyMatrix4(m);
-          const mx = (a.x + b.x + d.x) / 3 - c.x, my = (a.y + b.y + d.y) / 3 - c.y, mz = (a.z + b.z + d.z) / 3 - c.z;
+          a.fromBufferAttribute(p, ix ? ix.getX(t) : t).applyMatrix4(M);
+          if (!tall && a.distanceToSquared(c) > R2 * 2.2) continue;
+          b.fromBufferAttribute(p, ix ? ix.getX(t + 1) : t + 1).applyMatrix4(M);
+          d.fromBufferAttribute(p, ix ? ix.getX(t + 2) : t + 2).applyMatrix4(M);
+          if (tall) { box.makeEmpty().expandByPoint(a).expandByPoint(b).expandByPoint(d); if (box.distanceToPoint(c) > most) continue; }
+          const mx = tall ? 0 : (a.x + b.x + d.x) / 3 - c.x, my = tall ? 0 : (a.y + b.y + d.y) / 3 - c.y, mz = tall ? 0 : (a.z + b.z + d.z) / 3 - c.z;
           if (mx * mx + my * my + mz * mz > R2) continue;
           const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, wx = d.x - a.x, wy = d.y - a.y, wz = d.z - a.z;
           if (0.5 * Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) < CRUMB) continue;
@@ -113,7 +124,7 @@ export function createSight(ctx) {
     yield;
     near = null;
     if (out.length) { const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(out), 3)); near = new MeshBVH(g); }
-    nearAt = { x: c.x, y: c.y, z: c.z }; nearR = R;
+    nearAt = { x: c.x, y: c.y, z: c.z }; nearR = R; nearDay = day;
     yield;
   }
   /** does the segment cross one of the boxes? */
@@ -205,5 +216,5 @@ export function createSight(ctx) {
   }
   const at = { V: 1, vol: null, s: 0 }, q = new Vector3();
   const roomAt = (x, y, z) => { const I = ctx.env?.interiors; if (!I?.at) return null; I.at(q.set(x, y, z), at); return at.vol && at.s > 0.5 ? at.vol : null; };
-  return { refresh, from, survey, clear, gap, away, free, swept, inLeaf, smoke, roomAt, get boxes() { return boxes; }, get fires() { return fires; }, open: (id) => ctx.movables?.get?.(id)?.userData?.openAmount };
+  return { refresh, from, survey, /** what stands on this date only has come or gone since the survey */ get stale() { return !!nearAt && nearDay !== today(); }, clear, gap, away, free, swept, inLeaf, smoke, roomAt, get boxes() { return boxes; }, get fires() { return fires; }, open: (id) => ctx.movables?.get?.(id)?.userData?.openAmount };
 }

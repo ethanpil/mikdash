@@ -90,6 +90,7 @@ export function datedSet(ctx, name, build) {
   });
   const group = batch.build();
   group.visible = false;
+  group.userData.dated = true; // (tours/drone/sight.js: it stands in the camera's way like a wall, though it is no collider)
   group.matrixAutoUpdate = false;
   ctx.scene.add(group);
   // its materials are the world's, but a program may still be missing for this tier: made in the background, and the set
@@ -99,7 +100,7 @@ export function datedSet(ctx, name, build) {
   return {
     group,
     show(b = true) { want = !!b; const v = want && ready; if (group.visible !== v) group.visible = v; return this; },
-    moved() { group.updateMatrix(); group.updateMatrixWorld(true); return this; },
+    moved() { group.userData.moves = true; group.updateMatrix(); group.updateMatrixWorld(true); return this; },
     dispose() { group.removeFromParent(); group.traverse((o) => o.geometry?.dispose()); },
   };
 }
