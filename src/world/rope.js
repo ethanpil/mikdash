@@ -14,7 +14,7 @@ function tube(n, sides, r, step, at) {
     const { p, a, b } = at(i);
     for (let k = 0; k <= sides; k++) {
       const t = (k / sides) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), nx = a[0] * c + b[0] * s, ny = a[1] * c + b[1] * s, nz = a[2] * c + b[2] * s;
-      pos.push(p[0] + nx * r, p[1] + ny * r, p[2] + nz * r); nor.push(nx, ny, nz); uv.push((k / sides) * TILE, i * step);
+      pos.push(p[0] + nx * r, p[1] + ny * r, p[2] + nz * r); nor.push(nx, ny, nz); uv.push((k / sides) * TILE, typeof step === 'function' ? step(i) : i * step);
     }
     if (i < n) for (let k = 0; k < sides; k++) { const q = i * (sides + 1) + k, w = q + sides + 1; idx.push(q, w, q + 1, q + 1, w, w + 1); }
   }
@@ -23,6 +23,16 @@ function tube(n, sides, r, step, at) {
   g.setIndex(idx);
   g.computeBoundingSphere();
   return g;
+}
+
+/** a rope that lies still along points (metres) in a plane x = const: bent over a sheave, its strands going on over the bend */
+export function strand(pts, r, sides = 7) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
+  return tube(pts.length - 1, sides, r, (i) => cum[i], (i) => {
+    const p = pts[Math.max(0, i - 1)], q = pts[Math.min(pts.length - 1, i + 1)], ty = q[1] - p[1], tz = q[2] - p[2], l = Math.hypot(ty, tz) || 1;
+    return { p: pts[i], a: [1, 0, 0], b: [0, -tz / l, ty / l] };
+  });
 }
 
 export class Span {

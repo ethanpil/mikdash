@@ -34,6 +34,7 @@ import { HUMAN_CLIPS } from '../../people/clips.js';
 import { landing } from '../../people/contents.js';
 import { cueAt, crossed, CUE_LEAD } from '../lib/cue.js';
 import { rand } from '../lib/core.js';
+import { AMAH } from '../../core/units.js';
 import { followView, bearingTo } from '../lib/watch.js';
 import { terumatHadeshen as inspectHooks } from './describe/dawn.js';
 
@@ -120,6 +121,7 @@ export default {
     S.props.update(t);
     // the kiyor on the muchni: sunk overnight, raised at dawn (Yoma 37a; Tamid 1:4)
     movableCall(ctx, S, 'altar.kiyor', 'raise', kiyorQ(P, t));
+    taps(ctx, S, t);
     // the tapuach, higher by each shovelful as it lands (Tamid 2:2). The two piles' wood draws itself from the men's minutes,
     // which the plan has given it (world/altar/wood-live.js)
     movableCall(ctx, S, 'altar.tapuach', 'grow', Math.round(tapuachAt(P, t) * 1e4) / 1e4);
@@ -160,6 +162,22 @@ function windows(ctx, sim) {
     torch: sim.event('torch-inspection')?.pos || sim.event('lamp-inspection-shabbat')?.pos || [238.5, 319.5, 16],
     midnight: z?.midnight ?? 1400,
   };
+}
+
+/** the water of the kiyor runs from each spigot while a man stoops under it with his hands on his feet (Zevachim 19b) */
+function taps(ctx, S, t) {
+  const tap = ctx.movables?.get?.('altar.kiyor')?.userData?.tap, K = S.P.kiyor.c;
+  if (!tap) return;
+  let on = 0;
+  if (playerNear(ctx, K, 30)) for (const pool of [S.winner, S.brothers, S.carriers]) for (let i = 0; i < pool.count; i++) {
+    const sl = pool.slot(i);
+    if (sl._pose !== 'kiddush' || !sl.want) continue;
+    const k = ((Math.round((Math.atan2(-sl.pos.z / AMAH - K[1], sl.pos.x / AMAH - K[0]) * 57.29578 - 15) / 30) % 12) + 12) % 12;
+    on |= 1 << k;
+    tap(k, (t % 60) * 60);
+  }
+  for (let k = 0, off = (S.taps || 0) & ~on; off; k++, off >>= 1) if (off & 1) tap(k, null);
+  S.taps = on;
 }
 
 /** the kiyor's height as the movable is given it (quantised: the pose's phase is computed from the same value) */
