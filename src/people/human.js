@@ -12,7 +12,7 @@ import { getRig } from './rig.js';
 import { MeshBuilder, envelope, normW, CLS, PAT, lin, MANTLE_ARMS } from './builder.js';
 import { smooth, clamp, lerp } from './util.js';
 import { AMAH } from '../core/units.js';
-import { usePart, cornersOf, hemOf } from './prepared.js';
+import { usePart, hemOf } from './prepared.js';
 
 const V = (x, y, z) => new Vector3(x, y, z);
 const R = (rig, n) => rig.rest[rig.index[n]];
@@ -935,6 +935,7 @@ function underCloth(B, rig, [m0, m1, i0], [c0, c1, always], lod) {
     const i = Math.abs(P[u * 3 + 1] - P[v * 3 + 1]) < EASE ? n * (1 - far(u, v) / EASE) : 0;
     if (i > push[v - m0]) push[v - m0] = i;
   }
+  const veil = [...new Set(I.slice(c0, c1))];      // (before the triangles are thinned out below: the ranges move)
   // well inside the edge of a veil that is always worn the mantle is not drawn at all
   if (always) {
     const bare = [], deep = (v) => under[v - m0] && !bare.some((u) => far(u, v) < WIDE);
@@ -953,11 +954,204 @@ function underCloth(B, rig, [m0, m1, i0], [c0, c1, always], lod) {
     const l = towards(v), r = Math.max(l - push[v - m0], Math.min(l, reach(B, [0, i0], o, d) + 0.003));      // (not down into the tunic)
     P[v * 3] = d.x * r; P[v * 3 + 1] = o.y + d.y * r; P[v * 3 + 2] = d.z * r;
   }
+  // where the tunic is close under it the mantle has no room to give way: there the head cloth lies a little farther out over it
+  const lift = new Map(), Q = [], m2 = [];
+  for (let i = i0; i < I.length; i += 3) if (I[i] >= m0 && I[i] < m1) m2.push(I[i], I[i + 1], I[i + 2]);
+  for (const v of veil) {
+    if (P[v * 3 + 1] > yc + 0.3) continue;
+    const l = towards(v), r = reach({ pos: P, idx: m2 }, [0, m2.length], o, d) + gap;
+    lift.set(v, r > l && r - l < 0.035 ? r - l : 0);
+    if (lift.get(v)) Q.push(v);
+  }
+  const ease = new Map();
+  for (const v of lift.keys()) { let a = lift.get(v); for (const u of Q) { const f = far(u, v); if (f < 0.05) a = Math.max(a, lift.get(u) * (1 - f / 0.05)); } if (a) ease.set(v, a); }
+  for (const [v, a] of ease) { const l = towards(v) + a; P[v * 3] = d.x * l; P[v * 3 + 1] = o.y + d.y * l; P[v * 3 + 2] = d.z * l; }
+  // and it goes with the head cloth on it (what of that does not go with the head): or a raised arm brought the shoulder through
+  const S = B.si, W = B.sw, skip = new Set([rig.index.head, rig.index.neck]), cloth = veil.filter((v) => { let h = 0; for (let j = 0; j < 4; j++) if (skip.has(S[v * 4 + j])) h += W[v * 4 + j]; return h < 0.7; });
+  for (let v = m0; v < m1; v++) {
+    if (!under[v - m0] ) continue;
+    let q = -1, best = 0.0064;
+    for (const c of cloth) { const x = P[c * 3] - P[v * 3], y = P[c * 3 + 1] - P[v * 3 + 1], z = P[c * 3 + 2] - P[v * 3 + 2], e = x * x + y * y + z * z; if (e < best) { best = e; q = c; } }
+    if (q < 0) continue;
+    const m = new Map(); let sum = 0;
+    for (let j = 0; j < 4; j++) if (W[q * 4 + j] && !skip.has(S[q * 4 + j])) { m.set(S[q * 4 + j], W[q * 4 + j]); sum += W[q * 4 + j]; }
+    if (!sum) continue;
+    const w = normW([...m]);
+    for (let j = 0; j < 4; j++) { S[v * 4 + j] = w[j]?.[0] ?? 0; W[v * 4 + j] = w[j]?.[1] ?? 0; }
+  }
+}
+
+const armBones = (rig) => new Set(['uarm_l', 'uarm_r', 'farm_l', 'farm_r', 'hand_l', 'hand_r'].map((b) => rig.index[b]));
+
+/** The prepared mantle is a sheet with a second one, facing in, 0.4 mm behind it. Worked on apart they crossed: slits and specks of
+ *  the dark inner face over the cloth. Every point of the inner sheet is laid on its own of the outer one here (from vertex `v0`), so whatever is
+ *  done to the place does it to both; `setLining` puts it back behind when all is done. */
+function layLining(B, v0, i0) {
+  const P = B.pos, N = B.nset.find(([from]) => from === v0)[1], n = B.count - v0, by = Array.from({ length: n }, (_, v) => v).sort((a, b) => P[(a + v0) * 3 + 1] - P[(b + v0) * 3 + 1]), of = new Int32Array(n).fill(-1);
+  for (let i = 0; i < n; i++) {
+    const v = by[i], a = (v + v0) * 3;
+    let best = 9e-6, m = -1;
+    for (const dir of [-1, 1]) for (let j = i + dir; j >= 0 && j < n; j += dir) {
+      const u = by[j], b = (u + v0) * 3, x = P[a] - P[b], y = P[a + 1] - P[b + 1], z = P[a + 2] - P[b + 2], d = x * x + y * y + z * z;
+      if (y * y > best) break;
+      if (d < best && N[u * 3] * N[v * 3] + N[u * 3 + 1] * N[v * 3 + 1] + N[u * 3 + 2] * N[v * 3 + 2] < 0) { best = d; m = u; }
+    }
+    of[v] = m;
+  }
+  // which of the two is the outer: a connected sheet whose normals look, all in all, away from the body
+  const I = B.idx, up = Int32Array.from({ length: n }, (_, v) => v), root = (v) => { while (up[v] !== v) v = up[v] = up[up[v]]; return v; }, face = new Float64Array(n), same = new Map();
+  for (let v = 0; v < n; v++) { const a = (v + v0) * 3, c = [0, 1, 2].map((j) => Math.round(P[a + j] * 2e4)).join() + (N[v * 3] * P[a] + N[v * 3 + 2] * P[a + 2] > 0); if (same.has(c)) up[root(v)] = root(same.get(c)); else same.set(c, v); }
+  for (let i = i0; i < I.length; i += 3) {
+    const [a, b, c] = [I[i] - v0, I[i + 1] - v0, I[i + 2] - v0];
+    if (of[a] === b || of[b] === c || of[c] === a || of[b] === a || of[c] === b || of[a] === c) continue;      // (the rim between them)
+    up[root(a)] = root(b); up[root(b)] = root(c);
+  }
+  for (let v = 0; v < n; v++) { const a = (v + v0) * 3; face[root(v)] += N[v * 3] * P[a] + N[v * 3 + 2] * P[a + 2]; }
+  for (let v = 0; v < n; v++) up[v] = root(v);
+  for (let v = 0; v < n; v++) if (face[up[v]] >= 0) of[v] = -1;
+  for (let v = 0; v < n; v++) if (of[v] >= 0) for (let j = 0; j < 4; j++) {
+    if (j < 3) P[(v + v0) * 3 + j] = P[(of[v] + v0) * 3 + j];
+    B.si[(v + v0) * 4 + j] = B.si[(of[v] + v0) * 4 + j]; B.sw[(v + v0) * 4 + j] = B.sw[(of[v] + v0) * 4 + j];
+  }
+  B.lining = { v0, of };
+}
+function setLining(B) {
+  const { v0, of } = B.lining, P = B.pos, N = B.nset.find(([from]) => from === v0)[1];
+  for (let v = 0; v < of.length; v++) if (of[v] >= 0) for (let j = 0; j < 3; j++) { const c = N[of[v] * 3 + j]; P[(v + v0) * 3 + j] = P[(of[v] + v0) * 3 + j] - 0.0005 * c; N[v * 3 + j] = -c; }
+}
+
+/** The prepared mantle's front ends ran out into strips a hand wide and its back into the tip of a bag: on a moving man, torn points.
+ *  A mantle is a rectangle of cloth: each front end falls square to its two corners, the back hangs level from hip to hip, and
+ *  only over the arms the hem rises (less than it was). Each bearing's own hem is measured and the cloth above it drawn down to its place,
+ *  from the breast on. Vertices from `v0`, indices from `i0`; returns the four corners' vertices. */
+function squareHem(B, rig, v0, i0, hemY, lod) {
+  const { pos: P, idx: I } = B, k = rig.dims.H / 1.67, NB = 48, cz = 0.01, top = R(rig, 'uarm_r').y - 0.1 * k, low = [], NQ = lod ? 8 : 3;      // (samples along an edge: a coarse sheet's are long)
+  const phi = (x, z) => Math.atan2(Math.abs(x), z - cz) / Math.PI * NB;      // 0 the back … NB the front
+  for (const sd of [0, 1]) {
+    const h = new Float64Array(NB + 1).fill(Infinity);
+    for (let i = i0; i < I.length; i += 3) for (let j = 0; j < 3; j++) {
+      const a = I[i + j] * 3, b = I[i + (j + 1) % 3] * 3;
+      for (let q = 0; q <= NQ; q++) {
+        const u = q / NQ, x = lerp(P[a], P[b], u), y = lerp(P[a + 1], P[b + 1], u);
+        if ((x > 0 ? 1 : 0) !== sd) continue;
+        const f = Math.round(phi(x, lerp(P[a + 2], P[b + 2], u)));
+        if (y < h[f]) h[f] = y;
+      }
+    }
+    for (let f = 1; f <= NB; f++) if (h[f] === Infinity) h[f] = h[f - 1];
+    for (let f = NB - 1; f >= 0; f--) if (h[f] === Infinity) h[f] = h[f + 1];
+    low.push(h.map((y, f) => (h[Math.max(0, f - 1)] + 2 * y + h[Math.min(NB, f + 1)]) / 4));
+  }
+  const want = (f) => { const g = f / NB * 180; return hemY + 0.17 * k * smooth(52, 84, g) * (1 - smooth(92, 106, g)); };
+  // how far round to the front each end reaches at a height, and how far it should: as far as at the elbow, all the way down
+  const OUT = 100, ramp = (lod ? 0.2 : 0.1) * k, yE = R(rig, 'farm_r').y - 0.04 * k, D = 0.04, rows = Math.ceil(top / D) + 1, edge = [0, 1].map(() => new Float64Array(rows));
+  for (let i = i0; i < I.length; i += 3) for (let j = 0; j < 3; j++) {
+    const a = I[i + j] * 3, b = I[i + (j + 1) % 3] * 3;
+    for (let q = 0; q <= NQ; q++) {
+      const u = q / NQ, x = lerp(P[a], P[b], u), y = lerp(P[a + 1], P[b + 1], u), g = phi(x, lerp(P[a + 2], P[b + 2], u)) / NB * 180, e = edge[x > 0 ? 1 : 0], n = Math.round(y / D);
+      if (n < rows && g > e[n]) e[n] = g;
+    }
+  }
+  for (const e of edge) { for (let n = rows - 2; n >= 0; n--) if (e[n] < OUT + 10) e[n] = e[n + 1]; for (let q = 0; q < 2; q++) e.set(e.map((g, n) => (e[Math.max(0, n - 1)] + 2 * g + e[Math.min(rows - 1, n + 1)]) / 4)); }
+  // how far out the clothes under it stand (not the sleeves), by bearing and height
+  const NA = 36, DY = 0.05, NY = Math.ceil(top / DY) + 1, body = new Float64Array(NA * NY), bin = (x, z) => ((Math.atan2(x, z - cz) / Math.PI + 1) / 2) * NA;
+  const arm = armBones(rig);
+  for (let i = 0; i < i0; i += 3) {
+    let y = 0, a = 0;
+    for (let j = 0; j < 3; j++) { const v = I[i + j]; y = Math.max(y, P[v * 3 + 1]); for (let q = 0; q < 4; q++) if (arm.has(B.si[v * 4 + q])) a += B.sw[v * 4 + q]; }
+    if (y > top + DY || a > 0.6 || Math.round(B.mat[I[i] * 4 + 3]) >> 3) continue;
+    for (const [u, w] of [[1, 0], [0, 1], [0, 0], [0.5, 0.5], [0.5, 0], [0, 0.5], [0.34, 0.33]]) {
+      const at = (c) => P[I[i] * 3 + c] * u + P[I[i + 1] * 3 + c] * w + P[I[i + 2] * 3 + c] * (1 - u - w), x = at(0), z = at(2), r = Math.hypot(x, z - cz);
+      const m = Math.min(NY - 1, Math.max(0, Math.round(at(1) / DY))) * NA + Math.floor(bin(x, z)) % NA;
+      if (r > body[m]) body[m] = r;
+    }
+  }
+  const under = (x, y, z) => {
+    const f = bin(x, z) - 0.5, a = Math.floor(f), row = Math.min(NY - 1, Math.max(0, Math.round(y / DY))), g = (c) => { let m = 0; for (const j of [row - 1, row, row + 1]) if (j >= 0 && j < NY) m = Math.max(m, body[j * NA + ((c % NA) + NA) % NA]); return m; };
+    return lerp(g(a), g(a + 1), f - a);
+  };
+  for (let v = v0; v < B.count; v++) {
+    const y = P[v * 3 + 1];
+    if (y >= top) continue;
+    const x = P[v * 3], f = phi(x, P[v * 3 + 2]), a = Math.min(NB - 1, Math.floor(f)), L = low[x > 0 ? 1 : 0], h = lerp(L[a], L[a + 1], f - a);
+    let g = f / NB * 180, z = P[v * 3 + 2] - cz, r = Math.hypot(x, z), yn = y;
+    if (g < OUT + 18 && h <= top - 0.1 * k) yn = Math.max(top - (top - y) * (top - want(f)) / (top - h), want(f) - 0.012 * k);
+    if (g > OUT && y < yE + ramp) {                                      // a front end: opened out to its full breadth
+      const e = edge[x > 0 ? 1 : 0], n = Math.min(rows - 2, y / D), i = Math.floor(n), to = e[Math.round(yE / D)], now = Math.max(OUT + 8, lerp(e[i], e[i + 1], n - i)), w = smooth(yE + ramp, yE - 0.1 * k, y);
+      const g2 = OUT + (g - OUT) * lerp(1, Math.max(1, (to - OUT) / (now - OUT)), w), t = clamp((g2 - OUT) / (to - OUT)), s = Math.sin(g2 * Math.PI / 180), c = Math.cos(g2 * Math.PI / 180), sx = x < 0 ? -1 : 1;
+      r = lerp(r, Math.min(r, under(sx * s, y, cz + c) + 0.035 * k), (lod ? 0.3 : 0.85) * t * w);
+      P[v * 3] = sx * s * r; P[v * 3 + 2] = cz + c * r; z = c * r; g = g2;
+    }
+    const q = P[v * 3], need = under(q, yn, P[v * 3 + 2]) + (0.014 + 0.018 * Math.min(2, lod) + lerp(0.045 + 0.012 * Math.min(1, lod), 0.02, smooth(60, 110, g)) * smooth(top - 0.2 * k, hemY + 0.1 * k, yn)) * k;
+    P[v * 3 + 1] = yn;
+    // (a coarser sheet cuts across between its points: it lies a little farther out, or the arms and the tunic's folds came through)
+    if (r > 0.05) { const l = lerp(1, Math.max(need, r + 0.016 * k * Math.min(2, lod)) / r, smooth(top, top - 0.15 * k, yn)); P[v * 3] = q * l; P[v * 3 + 2] = cz + z * l; }
+  }
+  // drawn down, the sheet's points stood in heaps over the seat: they are spread evenly (the hem's along the hem), and kept off the tunic
+  const n = B.count - v0, id = new Int32Array(n), at = new Map(), one = [], tri = new Map();
+  for (let v = 0; v < n; v++) { const c = [0, 1, 2].map((j) => Math.round(P[(v + v0) * 3 + j] * 5e3)).join(); if (!at.has(c)) { at.set(c, one.length); one.push(v + v0); } id[v] = at.get(c); }
+  for (let i = i0; i < I.length; i += 3) if (B.lining.of[I[i] - v0] < 0) for (let j = 0; j < 3; j++) { const a = id[I[i + j] - v0], b = id[I[i + (j + 1) % 3] - v0]; if (a !== b) { const c = Math.min(a, b) * 65536 + Math.max(a, b); tri.set(c, (tri.get(c) || 0) + 1); } }
+  const near = one.map(() => []), rim = one.map(() => []);
+  for (const [c, m] of tri) { const a = Math.floor(c / 65536), b = c % 65536; near[a].push(b); near[b].push(a); if (m === 1) { rim[a].push(b); rim[b].push(a); } }
+  const X = Float64Array.from(one, (v) => P[v * 3]), Y = Float64Array.from(one, (v) => P[v * 3 + 1]), Z = Float64Array.from(one, (v) => P[v * 3 + 2]);
+  const ease = one.map((v, i) => 0.5 * smooth(top - 0.25 * k, top - 0.5 * k, Y[i]) * (1 - smooth(88, 108, phi(X[i], Z[i]) / NB * 180)));
+  for (let pass = 0; pass < (lod ? 4 : 12); pass++) for (let i = 0; i < one.length; i++) {
+    const q = rim[i].length ? rim[i] : near[i];
+    if (!ease[i] || q.length < 2) continue;
+    let x = 0, y = 0, z = 0;
+    for (const j of q) { x += X[j]; y += Y[j]; z += Z[j]; }
+    X[i] += (x / q.length - X[i]) * ease[i]; Y[i] += (y / q.length - Y[i]) * ease[i]; Z[i] += (z / q.length - Z[i]) * ease[i];
+    const r = Math.hypot(X[i], Z[i] - cz), need = under(X[i], Y[i], Z[i]) + (0.012 + (0.04 + 0.024 * Math.min(2, lod)) * smooth(top - 0.3 * k, top - 0.55 * k, Y[i])) * k;
+    if (r > 0.05 && r < need) { X[i] *= need / r; Z[i] = cz + (Z[i] - cz) * need / r; }
+  }
+  for (let v = 0; v < n; v++) if (ease[id[v]]) { P[(v + v0) * 3] = X[id[v]]; P[(v + v0) * 3 + 1] = Y[id[v]]; P[(v + v0) * 3 + 2] = Z[id[v]]; }
+  const out = [];
+  for (const sd of [-1, 1]) for (const inner of [true, false]) {
+    let at = -1, best = Infinity;
+    for (let v = v0; v < B.count; v++) {
+      const x = P[v * 3], f = phi(x, P[v * 3 + 2]) / NB * 180;
+      if (x * sd <= 0 || P[v * 3 + 1] > hemY + 0.04 * k) continue;
+      const c = (inner ? -f : Math.abs(f - 106)) + 150 * (P[v * 3 + 1] - hemY);
+      if (c < best) { best = c; at = v; }
+    }
+    if (at >= 0) out.push(at);
+  }
+  return out;
+}
+
+/** Below the seat the mantle goes with the tunic it hangs on: each of its points (from `v0`) takes the bones of the tunic
+ *  round it. With bones of its own a stride brought the tunic's folds out through its back. */
+function goWithTunic(B, v0, ySeat, k) {
+  if (!B.tunicAt) return;
+  const { pos: P, si: S, sw: W } = B, S2 = (0.045 * k) ** 2, list = [], arm = armBones(B.rig), sleeve = (v) => { for (let j = 0; j < 4; j++) if (W[v * 4 + j] > 0.02 && arm.has(S[v * 4 + j])) return true; return false; };
+  for (let v = B.tunicAt[0]; v < B.tunicAt[1]; v++) if (!sleeve(v) && P[v * 3 + 1] < ySeat + 0.15 * k && Math.abs(P[v * 3]) < 0.4 * k) list.push(v);
+  const a = (v) => Math.atan2(P[v * 3], P[v * 3 + 2] - 0.01), D = 0.14 * k;      // (3 σ)
+  list.sort((p, q) => P[p * 3 + 1] - P[q * 3 + 1]);
+  const A = list.map(a), Y = list.map((v) => P[v * 3 + 1]);
+  for (let v = v0; v < B.count; v++) {
+    const y = P[v * 3 + 1], t = smooth(ySeat + 0.06 * k, ySeat - 0.06 * k, y);
+    if (!t) continue;
+    const m = new Map(), f = a(v);
+    let sum = 0, lo = 0, hi = Y.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (Y[m] < y - D) lo = m + 1; else hi = m; }
+    for (let i = lo; i < Y.length && Y[i] < y + D; i++) {
+      const q = list[i], dy = Y[i] - y; let d = Math.abs(A[i] - f); if (d > Math.PI) d = 2 * Math.PI - d;
+      const e = (dy * dy + (d * 0.2 * k) ** 2) / S2;
+      if (e > 9) continue;
+      const w = Math.exp(-e) + 1e-5; sum += w;
+      for (let j = 0; j < 4; j++) if (W[q * 4 + j]) m.set(S[q * 4 + j], (m.get(S[q * 4 + j]) || 0) + w * W[q * 4 + j]);
+    }
+    if (!sum) continue;
+    for (const [b, w] of m) m.set(b, w / sum * t);
+    if (t < 1) for (let j = 0; j < 4; j++) if (W[v * 4 + j]) m.set(S[v * 4 + j], (m.get(S[v * 4 + j]) || 0) + (1 - t) * W[v * 4 + j]);
+    const w = normW([...m]);
+    for (let j = 0; j < 4; j++) { S[v * 4 + j] = w[j]?.[0] ?? 0; W[v * 4 + j] = w[j]?.[1] ?? 0; }
+  }
 }
 
 /** the prepared mantle has a groove down the spine, a centimetre wide and as deep, one triangle across: its flank faces the
  *  sky or away from the sun alone, a slit in the cloth of every man seen from behind. Filled, outward only,
- *  from the vertices round it; their normals are taken again from the faces. Vertices from `v0`, indices from `i0`. */
+ *  from the vertices round it; their normals are taken again from the faces (the outer sheet's). Vertices from `v0`, indices from `i0`. */
 function fillGrooves(B, v0, i0, yLow, wide) {
   const { pos: P, idx: I } = B, n = B.count - v0, id = new Int32Array(n), at = new Map(), near = [];
   for (let v = 0; v < n; v++) {
@@ -981,6 +1175,7 @@ function fillGrooves(B, v0, i0, yLow, wide) {
   const N = new Float64Array(near.length * 3), e = V(), f = V();
   for (let v = 0; v < n; v++) P[(v + v0) * 3 + 2] = z[id[v]];
   for (let i = i0; i < I.length; i += 3) {
+    if (B.lining.of[I[i] - v0] >= 0) continue;
     const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3];
     e.set(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]).cross(f.set(P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]));
     for (const q of [a, b, c]) { const g = id[q / 3 - v0] * 3; N[g] += e.x; N[g + 1] += e.y; N[g + 2] += e.z; }
@@ -993,7 +1188,7 @@ function fillGrooves(B, v0, i0, yLow, wide) {
   }
   const set = B.nset?.find(([from]) => from === v0)?.[1];
   if (set) for (let v = 0; v < n; v++) {
-    const g = id[v], w = k[g];
+    const g = id[v], w = Math.max(k[g], smooth(yLow + 0.3, yLow + 0.1, y[g]));      // (and where the cloth was drawn down)
     if (!w) continue;
     e.fromArray(N, g * 3).normalize(); f.fromArray(set, v * 3).lerp(e, w).normalize().toArray(set, v * 3);
   }
@@ -1269,8 +1464,8 @@ function armBody(B, rig, lod, s, o) {
   hand(B, rig, lod, s);
 }
 
-export function hand(B, rig, lod, s) {
-  if (usePart(B, 'hand', { side: s })) return;
+export function hand(B, rig, lod, s, top = Infinity) {
+  if (usePart(B, 'hand', { side: s, keep: top < Infinity ? (x, y) => y * rig.dims.H / 1.67 < top : null })) return;
   const sg = s === 'l' ? -1 : 1;
   const hs = rig.dims.handS;
   const w = R(rig, `hand_${s}`), kn = R(rig, `fing_${s}`), k2 = R(rig, `fing2_${s}`), ix = R(rig, `idx_${s}`), i2 = R(rig, `idx2_${s}`), th = R(rig, `thb_${s}`);
@@ -1626,7 +1821,7 @@ function torsoW(rig, armMul = 0.18) {
  * Skirt weights on the cage (cloth.js): pelvis at the seat → the upper cage bone toward the knee → the hem cage
  * bone below it; left/right by side with a soft blend across the middle (the cloth webs between the legs).
  */
-function skirtW(rig, yTop, yHem) {
+function skirtW(rig, yTop, yHem, mid = 0.05) {
   const I = rig.index;
   const kneeY = R(rig, 'skh_r').y;
   const tw = torsoW(rig);
@@ -1636,9 +1831,51 @@ function skirtW(rig, yTop, yHem) {
     const wPel = 1 - smooth(0, 0.6, u);
     const wHem = p.y < kneeY + 0.03 ? smooth(kneeY + 0.03, kneeY - 0.12, p.y) * (yHem < kneeY - 0.02 ? 1 : 0) : 0;
     const wUp = (1 - wPel) * (1 - wHem);
-    const fl = smooth(0.05, -0.05, p.x);
+    const fl = smooth(mid, -mid, p.x);
     return normW([[I.pelvis, wPel], [I.skt_l, wUp * fl], [I.skt_r, wUp * (1 - fl)], [I.skh_l, wHem * fl * (1 - wPel)], [I.skh_r, wHem * (1 - fl) * (1 - wPel)]]);
   };
+}
+
+const SIT_ROWS = [[0.035, -0.045, -0.12, 0.16], [0.035, -0.045, -0.12, 0.16], [0.02, -0.065]];      // by level, over the knee in m on a man of 1.67 m
+/** Rows where a sitting or kneeling man's skirt bends. A reduced garment keeps next to no points between the hip and the hem: seated,
+ *  its cloth ran straight from the lap to the shins and the knees and hands came through it. Long edges are cut at the hip's and
+ *  the knee's bend (an edge's own length decides, so two triangles never differ about it) and the new points take the skirt's weights.
+ *  Call it right after usePart (part from vertex `v0`, indices from `i0`); `rows`: their heights. */
+function bendRows(B, rig, v0, i0, W, rows, y0 = R(rig, 'skh_r').y, on = null) {
+  const { pos: P, idx: I } = B, k = rig.dims.H / 1.67, N = B.nset.find(([from]) => from === v0)[1], q = V(), e = V();
+  for (const dy of rows) {
+    const y = y0 + dy * k;
+    const cut = new Map(), end = I.length;
+    const at = (a, b) => {
+      const ya = P[a * 3 + 1] - y, yb = P[b * 3 + 1] - y;
+      if (ya * yb >= 0 || Math.min(Math.abs(ya), Math.abs(yb)) < 0.012 * k || Math.abs(ya - yb) < 0.07 * k || (on && !(on(a) && on(b)))) return -1;
+      const lo = Math.min(a, b), hi = Math.max(a, b), key = lo * 65536 + hi;
+      if (cut.has(key)) return cut.get(key);
+      const v = B.count, u = (y - P[lo * 3 + 1]) / (P[hi * 3 + 1] - P[lo * 3 + 1]), mix = (A, n) => { for (let j = 0; j < n; j++) A.push(lerp(A[lo * n + j], A[hi * n + j], u)); };
+      mix(B.uv, 2); mix(B.col, 3); mix(B.mat, 4); if (B.mo) mix(B.mo, 4);
+      e.set(...[0, 1, 2].map((j) => lerp(N[(lo - v0) * 3 + j], N[(hi - v0) * 3 + j], u))).normalize(); N.push(e.x, e.y, e.z);
+      mix(P, 3);
+      const w = W(q.fromArray(P, v * 3)).slice(0, B.maxInfluences || 4), t = w.reduce((m, c) => m + c[1], 0);
+      for (let j = 0; j < 4; j++) { B.si.push(w[j]?.[0] ?? 0); B.sw.push((w[j]?.[1] ?? 0) / t); }
+      cut.set(key, v);
+      return v;
+    };
+    for (let i = i0; i < end; i += 3) {
+      const t = [I[i], I[i + 1], I[i + 2]], c = [at(t[0], t[1]), at(t[1], t[2]), at(t[2], t[0])], n = c.filter((v) => v >= 0).length;
+      if (!n) continue;
+      if (n === 1) { const j = c.findIndex((v) => v >= 0), a = t[j], b = t[(j + 1) % 3], d = t[(j + 2) % 3]; I[i] = a; I[i + 1] = c[j]; I[i + 2] = d; I.push(c[j], b, d); continue; }
+      const j = c.findIndex((v) => v < 0), a = t[j], b = t[(j + 1) % 3], d = t[(j + 2) % 3], bd = c[(j + 1) % 3], da = c[(j + 2) % 3];      // (d stands alone on its side)
+      I[i] = d; I[i + 1] = da; I[i + 2] = bd; I.push(da, a, b, da, b, bd);
+    }
+  }
+}
+
+const ELBOW_ROWS = [[0.05, 0.015, -0.02, -0.055], [0.03, -0.035]];      // by level
+/** the same at the elbows of a reduced tunic, whose sleeves ran from the shoulder's bones to the wrist's without a point between */
+function elbowRows(B, rig, lod, v0, i0) {
+  const arm = armBones(rig), I = rig.index, k = rig.dims.H / 1.67, y0 = R(rig, 'farm_r').y;
+  const share = (v) => { let a = 0; for (let j = 0; j < 4; j++) if (arm.has(B.si[v * 4 + j])) a += B.sw[v * 4 + j]; return a > 0.6; };
+  bendRows(B, rig, v0, i0, (p) => { const w = smooth(y0 + 0.05 * k, y0 - 0.05 * k, p.y), s = p.x < 0 ? 'l' : 'r'; return [[I[`uarm_${s}`], 1 - w], [I[`farm_${s}`], w]]; }, ELBOW_ROWS[lod], y0, share);
 }
 
 /**
@@ -1735,12 +1972,71 @@ function garmentBody(B, rig, lod, hemY, o = {}) {
   return rings;
 }
 
+/** The prepared tunics hang from a deep armhole: a hand below the shoulder the sleeve and the side are one cloth, whose
+ *  points went wholly with the arm on one side of an edge and wholly with the trunk on the other. An arm raised over the
+ *  head tore it there: a fringe of spikes down the side, and the side drawn up from the hip. The side lets go of the arm within a
+ *  hand under the armhole; round it the weights are spread over the cloth, each point's with its neighbours', so that a gusset opens. Vertices from `v0`, indices from `i0`. */
+function easeArmholes(B, rig, v0, i0) {
+  const { pos: P, idx: I, si: S, sw: W } = B, k = rig.dims.H / 1.67, n = B.count - v0, sh = R(rig, 'uarm_r'), yp = sh.y - 0.25 * k, at = new Map(), id = new Int32Array(n), near = [], own = [], fade = [];
+  const arm = armBones(rig);
+  for (let v = 0; v < n; v++) {
+    const q = v + v0, x = P[q * 3], y = P[q * 3 + 1], z = P[q * 3 + 2], key = `${Math.round(x * 2e3)},${Math.round(y * 2e3)},${Math.round(z * 2e3)}`;
+    if (!at.has(key)) {
+      at.set(key, near.length); near.push(new Set());
+      fade.push(1 - smooth(0.08 * k, 0.22 * k, Math.hypot((Math.abs(x) - 0.93 * sh.x) * (Math.abs(x) > 0.93 * sh.x ? 5 : 1.7), (y - (sh.y - 0.2 * k)) * 0.8)));
+      const m = new Map(); own.push(m);
+      let a = 0;
+      for (let j = 0; j < 4; j++) { const b = S[q * 4 + j], w = W[q * 4 + j]; if (!w) continue; m.set(b, (m.get(b) || 0) + w); if (arm.has(b)) a += w; }
+      const keep = lerp(smooth(yp - 0.13 * k, yp + 0.04 * k, y), 1, smooth(0.55, 0.75, a));      // (more than that: the sleeve)
+      if (a > 0 && a < 1 && keep < 1) for (const [b, w] of m) m.set(b, arm.has(b) ? w * keep : w * (1 - a * keep) / (1 - a));
+    }
+    id[v] = at.get(key);
+  }
+  for (let i = i0; i < I.length; i += 3) for (let j = 0; j < 3; j++) { const a = id[I[i + j] - v0], b = id[I[i + (j + 1) % 3] - v0]; if (a !== b) { near[a].add(b); near[b].add(a); } }
+  // (dense rows over the few bones round an armhole, and only the points near one: a figure may be built on the page)
+  const on = [], bones = [], col = new Map(), row = new Int32Array(near.length).fill(-1), edge = [];
+  for (let i = 0; i < near.length; i++) if (fade[i] > 0) { row[i] = on.length; on.push(i); }
+  const inner = on.length;
+  for (let q = 0; q < inner; q++) for (const j of near[on[q]]) if (row[j] < 0) { row[j] = on.length; on.push(j); }
+  for (const i of on) for (const b of own[i].keys()) if (!col.has(b)) { col.set(b, bones.length); bones.push(b); }
+  const nb = bones.length, from = new Int32Array(inner + 1);
+  for (let q = 0; q < inner; q++) { from[q] = edge.length; for (const j of near[on[q]]) edge.push(row[j]); }
+  from[inner] = edge.length;
+  let now = new Float32Array(on.length * nb), next = now;
+  on.forEach((i, q) => { for (const [b, w] of own[i]) now[q * nb + col.get(b)] = w; });
+  next = now.slice();
+  for (let pass = 0; pass < 12; pass++) {
+    for (let q = 0; q < inner; q++) {
+      const f = 0.6 * fade[on[q]], g = f / Math.max(1, from[q + 1] - from[q]);
+      for (let b = 0; b < nb; b++) { let w = 0; for (let e = from[q]; e < from[q + 1]; e++) w += now[edge[e] * nb + b]; next[q * nb + b] = now[q * nb + b] * (1 - f) + w * g; }
+    }
+    const t = now; now = next; next = t;
+  }
+  for (let q = 0; q < inner; q++) { const m = own[on[q]]; m.clear(); for (let b = 0; b < nb; b++) if (now[q * nb + b] > 1e-4) m.set(bones[b], now[q * nb + b]); }
+  for (let v = 0; v < n; v++) {
+    const w = normW([...own[id[v]]]);
+    for (let j = 0; j < 4; j++) { S[(v + v0) * 4 + j] = w[j]?.[0] ?? 0; W[(v + v0) * 4 + j] = w[j]?.[1] ?? 0; }
+  }
+}
+
+/** where the arm begins under a prepared sleeve (from vertex `v0`): three fingers above its hem. What the cloth covers came through it where the arm bends */
+function sleeveEnd(B, rig, v0) {
+  const arm = armBones(rig);
+  let y = Infinity;
+  for (let v = v0; v < B.count; v++) if (arm.has(B.si[v * 4]) && B.sw[v * 4] > 0.6) y = Math.min(y, B.pos[v * 3 + 1]);
+  return y + 0.035 * rig.dims.H / 1.67;
+}
+
 /** the ketonet: fitted linen tunic to just above the heel, hand-wide sleeves to the wrist, boxed (meshubetzet)
  *  weave; it hangs low and straight (meshulshalim — Rambam KhM 8:4, 8:16–17) and blouses softly at the avnet */
 export function ketonet(B, rig, lod, o = {}) {
-  const hemY = R(rig, 'foot_r').y + 0.04 * rig.dims.H / 1.67;
+  const hemY = R(rig, 'foot_r').y + 0.04 * rig.dims.H / 1.67, v0 = B.count, i0 = B.idx.length;
   if (usePart(B, 'ketonet', { cls: o.cls, color: o.color && lin(o.color), keep: o.noBody ? (x, y, z, arm) => arm > 0.5 && Math.abs(x) > 0.14 : null })) {     // (under the me'il the sleeves alone, from a little inside its armholes)
-    for (const s of ['l', 'r']) hand(B, rig, lod, s);
+    if (!o.noBody && lod < 3) bendRows(B, rig, v0, i0, skirtW(rig, R(rig, 'thigh_r').y - 0.06 * rig.dims.H / 1.67, hemY), SIT_ROWS[lod]);
+    if (lod < 2) elbowRows(B, rig, lod, v0, i0);
+    easeArmholes(B, rig, v0, i0);
+    const top = sleeveEnd(B, rig, v0);
+    for (const s of ['l', 'r']) hand(B, rig, lod, s, top);
     return hemY;
   }
   B.set({ cls: o.cls ?? CLS.GA, pat: PAT.LINEN_BOX, rough: 0.82, metal: 0, color: o.color || [1, 1, 1], grp: 0 });
@@ -1811,9 +2107,14 @@ export function tunic(B, rig, lod, o = {}) {
   const d = rig.dims, k = d.H / 1.67;
   const hemY = o.hemY ?? R(rig, 'shin_r').y - 0.17 * k;
   const len = o.sleeve === 'wrist' ? 'long' : 'short';
+  const v0 = B.count, i0 = B.idx.length;
   if (!o.rent && usePart(B, `tunic_${len}`, { cls: o.cls, pat: o.pat === PAT.WOOL ? PAT.P_WOOL : undefined, hemY, girth: true })) {
-    B.prepTunic = len;
-    for (const s of ['l', 'r']) { hand(B, rig, lod, s); if (len === 'short') usePart(B, 'farm', { side: s }); }
+    if (lod < 3) bendRows(B, rig, v0, i0, skirtW(rig, R(rig, 'thigh_r').y - 0.06 * k, hemY), SIT_ROWS[lod]);
+    if (lod < 2 && len === 'long') elbowRows(B, rig, lod, v0, i0);
+    easeArmholes(B, rig, v0, i0);
+    B.prepTunic = len; B.tunicAt = [v0, B.count];
+    const top = sleeveEnd(B, rig, v0);
+    for (const s of ['l', 'r']) { hand(B, rig, lod, s, len === 'long' ? top : Infinity); if (len === 'short') usePart(B, 'farm', { side: s, keep: (x, y) => y * k < top }); }
     return hemY;
   }
   B.set({ cls: o.cls ?? CLS.GA, pat: o.pat ?? PAT.WOOL_CLAVI, rough: 0.9, metal: 0, color: [1, 1, 1], grp: 0 });
@@ -1914,7 +2215,7 @@ export function mantle(B, rig, lod, o = {}) {
   const a0 = -Math.PI / 2 + gap, a1 = Math.PI * 1.5 - gap;
   const sh = R(rig, 'uarm_r'), el = R(rig, 'farm_r'), nk = R(rig, 'neck'), ch = R(rig, 'chest');
   const ySeat = R(rig, 'thigh_r').y - 0.06 * k;
-  const SW = skirtW(rig, ySeat, hemLow);
+  const SW = skirtW(rig, ySeat, hemLow, 0.09 * k);
   // body section under the mantle at a height (torso rings, then the skirt below the seat), plus clearance
   // (gate-people-r2: from the collar ring — the top edge lies round the neck on the trapezius; from the 'trap' ring it stood
   // ~5 cm off the neck as a wide yoke, the dark lining showing across the shoulders)
@@ -1992,10 +2293,10 @@ export function mantle(B, rig, lod, o = {}) {
   const nu = lod === 0 ? 56 : lod === 1 ? 40 : lod === 2 ? 14 : 5, nv = lod === 0 ? 15 : lod === 1 ? 12 : lod === 2 ? 6 : 3;
   const angleOf = (p) => { const a = Math.atan2((p.z - bodyAt(p.y).cz), p.x); return a < -Math.PI / 2 ? a + 2 * Math.PI : a; };
   // the tzitzit of one corner, hung from `base`
-  const fringe = (base, th) => {
+  const fringe = (base, th, own = null, hang = hangAt(th)) => {
     const tang = V(-Math.sin(th), 0, Math.cos(th));
     const out = V(Math.cos(th), 0, Math.sin(th));
-    const wts = (p) => W(p, 0);
+    const wts = own || ((p) => W(p, 0));
     const gl = 0.045 * k;
     const v0 = B.count;
     B.set({ cls: CLS.FIX, pat: PAT.CORD, rough: 0.85, metal: 0, color: COL.techelet, grp });
@@ -2015,7 +2316,7 @@ export function mantle(B, rig, lod, o = {}) {
     // plumb: each vertex carries its height h below the knot (material.js VERT_BEGIN) — the strings hang from the
     // corner straight down in any pose and lie on the floor where they reach it — and the corner's hang share q/20 (so
     // the knot stays on the corner): metalness channel = −1 − q − h
-    const q = Math.round(hangAt(th) * 20);
+    const q = Math.round(hang * 20);
     for (let i = v0; i < B.count; i++) B.mat[i * 4 + 1] = -1 - q - Math.min(0.95, Math.max(0, base.y - B.pos[i * 3 + 1]));
   };
   const cols = [];
@@ -2025,23 +2326,33 @@ export function mantle(B, rig, lod, o = {}) {
     const base = p.y > ySeat ? envelope(rig, p, { pelvis: 0.6, spine: 1, chest: 1, neck: 0.3, clav_l: 0.6, clav_r: 0.6 }, 4) : SW(p);
     if (side < 0.02) return base;
     const s = p.x < 0 ? 'l' : 'r';
-    const arm = envelope(rig, p, { [`clav_${s}`]: 0.5, [`uarm_${s}`]: 1, [`farm_${s}`]: 0.6 }, 4);
+    const arm = envelope(rig, p, { [`clav_${s}`]: 0.5, [`uarm_${s}`]: 1, [`farm_${s}`]: 0.02 }, 4);
     return normW([...base.map(([b, w]) => [b, w * (1 - side)]), ...arm.map(([b, w]) => [b, w * side])]);
   };
-  const sideAt = (p, th) => smooth(0.62, 0.95, Math.abs(Math.cos(th))) * smooth(el.y + 0.02 * k, el.y + 0.16 * k, p.y) * 0.42;
+  const sideAt = (p, th) => smooth(0.62, 0.95, Math.abs(Math.cos(th))) * smooth(el.y + 0.02 * k, el.y + 0.16 * k, p.y) * 0.2;
   const s1 = B.count, i1 = B.idx.length;
   if (!o.plain && usePart(B, 'mantle', { cls: CLS.GB, grp, girth: true, hemY: hemLow, weigh: (p) => W(p, sideAt(p, angleOf(p))) })) {
     // the draped cloth (prepared.js): the same place, weights, hang and arm clearance as the sheet below, with real folds
+    if (lod < 2) bendRows(B, rig, s1, i1, (p) => W(p, 0), [0.035, -0.12]);
     const q = V(0, 0, 0), end = B.count;
     B.mantleAt = [s1, end, i1];
+    layLining(B, s1, i1);
+    const corners = squareHem(B, rig, s1, i1, hemLow, lod);
+    goWithTunic(B, s1, ySeat, k);
     fillGrooves(B, s1, i1, ySeat, lod ? 0.17 : 0.1);
     for (let v = s1; v < end; v++) {
       q.fromArray(B.pos, v * 3);
-      const th = angleOf(q), hang = q.y <= ySeat ? hangAt(th) : 0;
+      const th = angleOf(q), ph = Math.atan2(Math.abs(q.x), q.z - 0.01) * 180 / Math.PI;
+      // (the front ends lie on the thighs: hung from the pelvis, a knee lifted in a dance or a stride went through them)
+      const hang = q.y <= ySeat ? hangAt(th) * (1 - 0.8 * smooth(98, 124, ph)) : 0;
       if (hang > 0.01) B.mat[v * 4 + 1] = -0.98 * hang;
       if (lod <= 2) B.mat[v * 4 + 2] += MANTLE_ARMS;
     }
-    if (lod < 2 && o.tzitzit !== false) for (const c of cornersOf(B, 'mantle', s1)) fringe(c.add(V(0, 0.01, 0)), angleOf(c));
+    if (lod < 2 && o.tzitzit !== false) for (const v of corners) {
+      const c = V(B.pos[v * 3], B.pos[v * 3 + 1], B.pos[v * 3 + 2]), w = [0, 1, 2, 3].map((j) => [B.si[v * 4 + j], B.sw[v * 4 + j]]).filter((q) => q[1]);
+      const hang = Math.max(0, -B.mat[v * 4 + 1] / 0.98);
+      fringe(c.add(V(0, 0.01, 0)), angleOf(c), () => w, hang < 1.01 ? hang : 0);      // (with the bones of the corner it hangs from)
+    }
     return;
   }
   const sheet = (inner) => B.grid(nu, nv, (i, j) => {
@@ -3006,5 +3317,6 @@ export function buildHumanGeometry(key, rig, lod, lib = null) {
   if (!recipe) throw new Error(`[people] no recipe ${key}`);
   recipe(B, rig, lod);
   if (B.mantleAt && B.clothAt) underCloth(B, rig, B.mantleAt, B.clothAt, lod);
+  if (B.lining) setLining(B);
   return B.build();
 }

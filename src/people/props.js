@@ -2334,6 +2334,8 @@ function clayPotBroken(B, lod) {
   }
 }
 
+/** seal: the token a buyer of libations gets for his money (Shekalim 5:3–4) — a button of clay stamped on its upper face ⚙ (what it
+ *  was made of is not recorded; stamped clay buttons of the time are known from beside the Mount). Lies flat */
 /** coins: silver shekels and half-shekels of Tyre (the sanctuary's reckoning is "in the Tyrian maneh", Bekhorot 8:7) and small
  *  bronze prutot — for the chests (Shekalim 6:5) or the seals (Shekalim 5:4). Natural frame: lying flat, a small spread */
 function coins(B, lod) {
@@ -2408,6 +2410,7 @@ export const PEOPLE4_PROPS = {
   clay_pot: { build(B, lod) { clayPot(B, lod); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, fist: { grip: [0.11, 0.16, 0], rot: eul(0, -90, 0) }, pour: { grip: [0, 0.17, 0.11], rot: PAN_FIST }, free: { rot: ID(), pos: [0, 0, 0] } } },
   clay_pot_broken: { build(B, lod) { clayPotBroken(B, lod); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
   coins: { build(B, lod) { coins(B, lod); }, grips: { palm: { grip: [0, -0.003, 0], rot: PALM }, fist: { grip: [0, 0, 0], rot: eul(0, 0, 90) }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  seal: { build(B, lod) { S(B, 'clay', { color: '#a9795a' }); lathe(B, [[0.001, 0], [0.0125, 0.0006], [0.0145, 0.003], [0.012, 0.0062], [0.0102, 0.0056], [0.001, 0.0054]], sg(lod, 14, 7), { capA: 'flat', capB: 'flat' }); }, grips: { palm: { grip: [0, -0.002, 0], rot: PALM }, fist: { grip: [0, 0, 0], rot: eul(0, 0, 90) }, free: { rot: ID(), pos: [0, 0, 0] } } },
   dough: { build(B, lod) { dough(B, lod); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
   measure: { build(B, lod) { measure(B, lod); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, palm: { grip: [0, 0, 0], rot: PALM }, pour: { grip: [0, ISARON.h * 0.85, ISARON.r + 0.006], rot: PAN_FIST }, free: { rot: ID(), pos: [0, 0, 0] } } },
 };
@@ -2928,7 +2931,7 @@ for (const [poses, names] of [
   [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'shofar_gold', 'taper', 'taper_out', 'reed_pen', 'sudar', 'cymbal', 'lot']],
   [held('hold_over'), ['magrefah', 'fork']],
   [held('hold_tool'), ['keys', 'migbaat', 'bird_cage', 'bird_cage_pigeons']],
-  [held('hold_palm'), ['salt', 'coins', 'bread_piece', 'wipe_cloth', 'palm_oil', 'palm_blood']],
+  [held('hold_palm'), ['salt', 'coins', 'seal', 'bread_piece', 'wipe_cloth', 'palm_oil', 'palm_blood']],
   [held('torch'), ['torch', 'torch_out']],
   [held('carry_limb'), ['dove_held', 'measure']],
   [held('carry'), ['scroll', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'lamb_carcass', 'lamb_dead', 'sal_matzot']],

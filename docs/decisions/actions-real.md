@@ -46,6 +46,15 @@ hand lets go of leaves it at `RELEASE[clip]`; from a dipped finger the drops lea
 (`flicked`). Limbs leave the hand to the altar's own fire (`ctx.altarFire.lay`), which
 draws the flight, the landing and the burning.
 
+**A small thing** (coins, the seal): the one holds it out on his open palm (`give_palm`, up by 0.15 of the clip, down from 0.85), the
+other's hand comes over that palm (`give_on_palm`, `_l` for the left) and is on it at 0.5: there the prop changes. Both stand
+`GIVE.apart`, face to face. Give both men's steps the same minutes (`chambers-daily.js` `palm` / `onPalm` / `passJugs`). The seal is a
+stamped button of clay (reconstruction: its material is not recorded).
+
+**The Golah wheel** (`crank`): the phase comes from the wheel's angle (`CRANK.phaseAt`). One spoke comes down in half a cycle; the hands take
+turns to take it at the top, and the free one goes up at once to the spoke the other is pulling and helps. One hand is always closed on
+a spoke, for more than half of the turn both.
+
 **The incense**: `reach_down_kaf`, `give_out` / `give`, `cup_hands` + `handful:incense/…`, `pour_pan`, `spread_coals`,
 `lay_incense`, `scoop_ash` (`g3/morning.js`, `g3/afternoon.js`), beds on the golden altar: `coal_bed`, `incense_bed`.
 

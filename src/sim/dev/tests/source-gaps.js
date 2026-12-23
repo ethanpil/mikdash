@@ -132,21 +132,21 @@ if (out.duchan !== 13) fails.push(`${out.duchan} Levites on the duchan during th
     const b = SD.buyers[Math.floor(SD.buyers.length / 2)];
     const buyer = () => shown('chambers-daily', 'seal-buyers').find((s) => { const [X, Y] = siteOf(s); return X > 203 && X < 216 && Y > 400 && Y < 411; });
     const steps = {};
-    for (let t = b.mark - 1.6; t <= b.mark + 0.1; t += 0.04) {
+    for (let t = b.mark - 2.2; t <= b.mark + 0.1; t += 0.04) {
       await at(t);
       const s = buyer();
       if (!s) continue;
-      if (s._pose === 'carry_limbs' && s._prop === 'coins') steps.money = steps.money || time.format(t);
-      if (s._pose === 'point') steps.seal = steps.seal || time.format(t);
-      if (/^carry/.test(s._pose) && s._prop?.split(':')[0] === 'wine_jug') steps.wine = steps.wine || time.format(t);
+      if (s._pose === 'give_palm' && s._prop === 'coins') steps.money = steps.money || time.format(t);
+      if (s._pose === 'give_palm' && s._prop === 'seal' && t > b.give) steps.seal = steps.seal || time.format(t);
+      if (/^(carry|give$)/.test(s._pose) && s._prop?.split(':')[0] === 'wine_jug') steps.wine = steps.wine || time.format(t);
       const off = shown('chambers-daily', 'seals');
-      if (off.some((o) => o._pose === 'carry_limbs' && o._prop === 'coins')) steps.yochanan = steps.yochanan || time.format(t);
-      if (off.some((o) => /^carry/.test(o._pose) && o._prop?.split(':')[0] === 'wine_jug')) steps.achiyah = steps.achiyah || time.format(t);
+      if (off.some((o) => /^give_on_palm/.test(o._pose) && o._prop === 'coins')) steps.yochanan = steps.yochanan || time.format(t);
+      if (off.some((o) => /^(carry|give$)/.test(o._pose) && o._prop?.split(':')[0] === 'wine_jug')) steps.achiyah = steps.achiyah || time.format(t);
       if (Math.round(t / 0.04) % 6 === 0) sweep(`seals ${time.format(t)}`);
     }
     out.seals.desk = steps;
     for (const k of ['money', 'seal', 'wine', 'yochanan', 'achiyah']) if (!steps[k]) fails.push(`seals: no "${k}" at the desk (${JSON.stringify(steps)})`);
-    await at(b.mark + 0.2);
+    await at(b.mark + 0.35);
     const kh = shown('chambers-daily', 'seal-kohanim').filter((s) => s._prop?.split(':')[0] === 'wine_jug');
     if (!kh.length) fails.push('seals: no kohen with the wine after the hand-over');
     await at(b.tSet - 0.05);

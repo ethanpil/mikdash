@@ -14,7 +14,7 @@ pooling, batches, LOD thresholds, setters, grips.
   figures' heights (`trunk` widens cloth to a rig's chest, waist and hips; `hemY` fits the hem). Right hands and feet are the left
   ones mirrored. The ram is the lamb's shape on the ram's rig with its own horns; the ewe lamb is the lamb without horns.
 - The loose cloths (mantle, veil, head-cloth) are single sheets draped over the dressed body. They keep the procedural cloths' weights,
-  so the mantle still rises with the arm and swings with the stride, and its corners tell where the tzitzit hang.
+  so the mantle swings with the stride, and the corners of its ends are where the tzitzit hang (see "The mantle and a raised arm").
 - Same vertex layout and the same programs: patterns 41…48 in `material.js` read two atlases (`uPCol` colour ratio + hair cover,
   `uPCloth` fold normal + shade + woven-stripe mask; from medium up also `uPNrm`, skin and fleece relief, define `P_SKN`), then cloth
   goes through the existing weave, slub and translucency code. No new batch, no new program per figure.
@@ -127,3 +127,34 @@ node images.mjs <stage> public/assets/people                      # SHARP=<dir w
   bird's body was). `pack.mjs` marks the closed parts (`shut`), and `layercheck` pairs their edges at every level.
 - Hair and beard are one repeating tile of drawn strands (`hair.py strands`): the skin atlas had too few pixels for them and smeared
   like carved wood. A second, jagged card with free ends hangs below the beard's edge (`parts.py fringe`), so it never ends in a line.
+
+## The mantle and a raised arm
+The men who dance at Beit HaShoeva, and every other mantled man with an arm over his head, had a torn mantle. There were five causes; nothing
+was added per frame, and no program:
+- `pExit` (material.js) drapes the mantle over an arm that hangs. It asked how plumb the forearm was, not which way it pointed: a forearm held
+  UP took the cloth at the shoulder up with it into a box. It now asks for the hand to be down.
+- The mantle's sides went 42 % with the arm, the forearm too. Now a fifth, and the upper arm alone: the cloth stays on the shoulder and the
+  arm comes out of it.
+- The prepared tunics have a deep armhole. Points of the side went with the arm down to the hip, next to points that did not: spikes, and the
+  cloth drawn over the belt (the kohanim in the blessing too). `easeArmholes` lets the side go within a hand and spreads the weights round
+  the armhole.
+- The mantle's front ends ran out into strips, its back into the tip of a bag. `squareHem` opens the ends to their full breadth and levels
+  the back; `goWithTunic` gives the cloth below the seat the bones of the tunic under it, so a stride or a lifted knee does not come through.
+- The prepared mantle is two sheets, 0.4 mm apart, back to back. Anything that moved points by their place moved the two apart and they
+  crossed: dark slits down the back. `layLining` lays the inner one on the outer before the work and `setLining` puts it behind again after it:
+  new work on the mantle's shape belongs between the two.
+A mantle is a four-cornered cloth (Devarim 22:12): the two corners of each front end carry the tzitzit. How it was laid is reconstruction.
+Figures are built in the worker (`build.worker.js`), about as fast as before for a mantled man. Under a head cloth the mantle takes that
+cloth's bones, and where it cannot give way the head cloth lies a little farther out (`underCloth`). A head cloth never went with the arms: where a face
+seemed covered, it was the raised sleeve before it. The second dark shaft in the dance is the juggler's bundle of torches behind.
+
+Joints under a reduced garment. The prepared garments are reduced by shape, standing: between the hip and the hem, and between the
+shoulder and the wrist, next to no points were left. Seated, the cloth ran straight from the lap to the shins, and the knees and the hands
+in the lap came through (the judges in the Gazit); a folded elbow broke into slats. `bendRows` cuts the long edges where the body bends
+(hip and knee: `SIT_ROWS`, elbow: `ELBOW_ROWS`), at build time, and gives the new points the joint's weights. An edge is cut by its own
+length, so its two triangles never differ. The cost for a mantled elder, in triangles: low 8495 → 10319 near and 3655 → 4901 on the second
+level, medium 15104 → 16926 and 8303 → 9889, high 24267 → 25573; the third level + 326, the far one nothing. The hand and the bare forearm now
+begin three fingers above the sleeve's hem (`sleeveEnd`): what the cloth covers cannot come through it.
+
+Left: men who sit on the floor show a small gap at the hem on the third level. On the coarse second level a long stride still shows a little of the tunic at the hem, and small patches of the mantle can show at the
+edge of a head cloth.

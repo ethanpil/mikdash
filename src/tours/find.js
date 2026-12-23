@@ -17,7 +17,7 @@
 // A module that plans captions but no open tracks (g4's chambers) is asked for one of those by the start of its key:
 //   find: { in: 'chambers-daily', cue: 'naz-hair', lead?: 20, maybe?: true (on some dates there is none) }
 // or for a moment of a list in its plan (the buyers of the libations):
-//   find: { in: 'chambers-daily', moment: 'sealsDay.buyers.mark', lead: 80 }
+//   find: { in: 'chambers-daily', moment: 'sealsDay.buyers.pay', lead: 4 }
 //   (of: 'woman' takes only the entries that have this; legs: 'mourners' finds the place in the walks of that list)
 // The moon stands elsewhere every month:   find: { sky: 'moon' }     → `look` towards it at the stop's own hour;
 //   wait: 18, high: 8 lets the sky darken up to 18 minutes more while the moon keeps 8° of height

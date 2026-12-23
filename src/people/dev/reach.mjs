@@ -47,7 +47,7 @@ for (let i = 0; i < 16; i++) {
   let extra = '';
   if (clip === 'crank') {
     const W = CRANK, [a0, a1] = W.stroke.map((x) => x * Math.PI / 180);
-    const tgt = (s, off) => { const u = (ph + off) % 1; if (u >= 0.5) return null; const a = a0 + (a1 - a0) * (u / 0.5); return new Vector3(W.hub[0] - Math.sin(a) * W.radius, W.hub[1] + Math.cos(a) * W.radius, W.hub[2] + 0.045); };
+    const tgt = (s, off) => { const u = (ph + off) % 1, R = W.grips[s === 'l' ? 0 : 1]; if (u >= 0.475) return null; const a = a0 + (a1 - a0) * (u / 0.5); return new Vector3(W.hub[0] - Math.sin(a) * R, W.hub[1] + Math.cos(a) * R, W.hub[2]); };
     const tl = tgt('l', 0), tr = tgt('r', 0.5);
     extra = ` errL ${tl ? tl.distanceTo(L).toFixed(3) : '-'} errR ${tr ? tr.distanceTo(R).toFixed(3) : '-'}`;
   }

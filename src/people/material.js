@@ -114,8 +114,8 @@ mat4 pSkin() {
 }
 #if defined(P_G_FIG) && !defined(P_PROP) && !defined(P_DEPTH)
 ${ARM_TABLE.glsl}
-// Keep p clear of an arm segment a → b (radius r.x at a … r.y at b) that hangs within ~35° of plumb (|axis.y| from 0.70,
-// fully from 0.82: a man standing or walking, his arms swinging under the mantle; from 0.82 to 0.94 the swinging arm cut half through it in tatters). A raised arm (semichah, carrying, a hand held
+// Keep p clear of an arm segment a → b (radius r.x at a … r.y at b) that hangs within ~35° of plumb, hand down (axis.y from −0.70,
+// fully from −0.82: a man standing or walking, his arms swinging under the mantle; from 0.82 to 0.94 the swinging arm cut half through it in tatters). A raised arm (semichah, carrying, a hand held
 // out) is out in front of the cloth, which falls behind it as it did before (pushed, the panels were lifted into a box).
 // The cloth DRAPES over the arm as over a cylinder — in the plane across the arm, with s the depth along the cloth's
 // outward direction (perpendicular to the axis) and d the offset sideways, the cloth must lie at s ≥ h(d), a half-ellipse
@@ -127,7 +127,7 @@ vec3 pExit(vec3 p, vec3 o, vec3 a, vec3 b, vec2 r, inout vec3 rad) {
   vec3 ab = b - a;
   float L = max(length(ab), 1e-4);
   vec3 u = ab / L;
-  float hang = smoothstep(0.70, 0.82, abs(u.y));
+  float hang = smoothstep(0.70, 0.82, -u.y);         // (down only: a forearm held up over the head took the cloth up with it into a torn box)
   float t0 = dot(p - a, u), t = clamp(t0, 0.0, L);
   float R = mix(r.x, r.y, t / L);
   vec3 q = p - a - u * t;

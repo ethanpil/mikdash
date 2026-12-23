@@ -101,16 +101,6 @@ function texture(name, srgb) {
   return p;
 }
 
-/** where the marked places of part `name` lie once usePart has appended it from vertex `from` on (their nearest vertices) */
-export function cornersOf(B, name, from) {
-  const P = B.lib[name];
-  return (P.corners || []).map(([x, y, z]) => {
-    let at = 0, d = Infinity;
-    for (let i = 0; i < P.n; i++) { const q = (P.p[i * 3] - x) ** 2 + (P.p[i * 3 + 1] - y) ** 2 + (P.p[i * 3 + 2] - z) ** 2; if (q < d) { d = q; at = i; } }
-    return new Vector3().fromArray(B.pos, (from + at) * 3);
-  });
-}
-
 /** the marked places along the hem of part `name`, on this rig */
 export function hemOf(B, name) {
   const P = B.lib[name], src = getRig(P.rig), k = B.rig.dims.H / src.dims.H, a = src.rest[src.index.pelvis], q = B.rig.rest[B.rig.index.pelvis];
