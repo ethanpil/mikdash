@@ -94,6 +94,10 @@ export function createProbe(ctx, { m2w }) {
     }
     const crowds = [];
     for (const c of e.crowds) { crowds.push(c, { ...c }); c.crowd = c.crowd ? ghost(c.crowd) : NOCROWD; c.want = false; }
+    // (what stands only on some dates is shown and put away by the module itself: put back too, or the plan takes a coming
+    // minute's things for this one's)
+    const sets = [];
+    for (const g of ctx.scene.children) if (g.userData.dated) sets.push(g, g.visible, g.userData.moves);
     const forced = e.forced, fx = ctx.fx, audio = ctx.audio;
     e.forced = true;
     // (what was made at the choreography's start holds the real ctx: no fire is lit and no sound made through that either)
@@ -110,6 +114,7 @@ export function createProbe(ctx, { m2w }) {
       }
     } catch (err) { ok = false; if (!e._probeWarned) { e._probeWarned = true; console.warn(`[drone] ${e.id}: cannot look ahead`, err); } }
     e.forced = forced; ctx.fx = fx; ctx.audio = audio;
+    for (let i = 0; i < sets.length; i += 3) { sets[i].visible = sets[i + 1]; sets[i].userData.moves = sets[i + 2]; }
     for (let i = 0; i < kept.length; i += 3) {
       const s = kept[i], was = kept[i + 1], vecs = kept[i + 2];
       if (!was.actor && s.actor) was.actor = s.actor;

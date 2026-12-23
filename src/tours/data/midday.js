@@ -48,7 +48,7 @@ export default [
     title: { en: 'A meal on their feet', he: 'סעודה בעמידה' },
     text: { en: 'Eating is part of the service too. The priests may have the meat roasted or boiled, with any spice they like, but they eat it here, today, and standing: nobody sits down in this court.', he: 'גם האכילה היא חלק מן העבודה. הכהנים רשאים לאכול את הבשר צלוי, שלוק או מבושל, עם כל תבלין. אבל הם אוכלים אותו כאן, היום ובעמידה: אין יושבים בעזרה.' },
     sources: ['Zevachim 5:3', 'Zevachim 10:7', 'Yoma 25a'] },
-  { event: 'golah-wheel', t: 'd6.83', stay: 22, act: 'pose:crank', at: [90.8, 387.1, 16], look: [95.7, 384.4, 18.4],
+  { event: 'golah-wheel', t: 'd6.83', stay: 22, act: 'pose:crank', at: [89.8, 386.9, 16], look: [95.6, 384.8, 18.3],
     find: { event: 'golah-wheel', min: 345.3, lead: 8 },
     title: { en: 'The water wheel', he: 'גלגל המים' },
     text: { en: 'So much washing needs water. A wheel stands over the cistern in this chamber, and from here the whole court is supplied. The Sages let it be turned even on Shabbat.', he: 'כל הרחיצה הזאת צריכה מים. גלגל נתון על הבור שבלשכה הזאת, ומכאן מספיקים מים לכל העזרה. חכמים התירו לגלגל בו אפילו בשבת.' },

@@ -13,16 +13,16 @@
 //   minutes: the time it takes to read and see (dev/tourcheck.mjs says what it should be)
 //   cover: the stop that is the tour's picture (tools/bake/ui-pictures.mjs; the first when missing)
 export const TOURS = [
-  { id: 'full-day', group: 'day', minutes: 11, stops: 26, cover: 0, load: () => import('./data/full-day.js'),
+  { id: 'full-day', group: 'day', minutes: 11, stops: 26, cover: 8, load: () => import('./data/full-day.js'),
     title: { en: 'A whole day in the Temple', he: 'יום שלם במקדש' },
     lead: { en: 'One weekday from before dawn until the fire burns low at night, with the people as well as the priests.', he: 'יום חול אחד, מלפני עלות השחר ועד עומק הלילה, עם הכהנים ועם כל העם.' } },
-  { id: 'morning', group: 'day', minutes: 6, stops: 15, cover: 8, load: () => import('./data/morning.js'),
+  { id: 'morning', group: 'day', minutes: 6, stops: 15, cover: 12, load: () => import('./data/morning.js'),
     title: { en: 'The morning offering', he: 'קרבן התמיד של שחר' },
     lead: { en: 'From the lottery before dawn to the song of the Levites: how every day began.', he: 'מן הפיס שלפני עלות השחר ועד שירת הלויים: כך התחיל כל יום.' } },
   { id: 'midday', group: 'day', minutes: 5, stops: 12, cover: 6, load: () => import('./data/midday.js'),
     title: { en: 'Midday in the courts', he: 'צהריים בעזרות' },
     lead: { en: 'Between the two daily offerings the Temple is full of people: visitors, mothers, judges, and a man with a handful of flour.', he: 'בין שני התמידים מלא המקדש באנשים: עולים, יולדות, דיינים, ועני עם קומץ סולת.' } },
-  { id: 'afternoon', group: 'day', minutes: 4, stops: 9, cover: 8, load: () => import('./data/afternoon.js'),
+  { id: 'afternoon', group: 'day', minutes: 4, stops: 9, cover: 5, load: () => import('./data/afternoon.js'),
     title: { en: 'The afternoon offering', he: 'תמיד של בין הערביים' },
     lead: { en: 'The last private offerings, a voice that calls everyone to his place, and the second lamb of the day.', he: 'אחרוני קרבנות היחידים, קול שקורא לכולם למקומם, והכבש השני של היום.' } },
   { id: 'evening', group: 'day', minutes: 4, stops: 10, cover: 5, load: () => import('./data/evening.js'),
@@ -40,7 +40,7 @@ export const TOURS = [
   { id: 'rosh-hashana', group: 'special', day: 'rosh-hashana', minutes: 5, stops: 11, cover: 7, load: () => import('./data/rosh-hashana.js'),
     title: { en: 'Rosh Hashana', he: 'ראש השנה' },
     lead: { en: 'Two witnesses, one word from the court, and a shofar with a golden mouth between two trumpets.', he: 'שני עדים, מילה אחת של בית הדין, ושופר שפיו מצופה זהב בין שתי חצוצרות.' } },
-  { id: 'yom-kippur', group: 'special', day: 'yom-kippur', minutes: 7, stops: 14, cover: 5, load: () => import('./data/yom-kippur.js'),
+  { id: 'yom-kippur', group: 'special', day: 'yom-kippur', minutes: 7, stops: 14, cover: 4, load: () => import('./data/yom-kippur.js'),
     title: { en: 'Yom Kippur', he: 'יום הכיפורים' },
     lead: { en: 'One man, one day: a night without sleep, the lots, the incense in the Holy of Holies, and the way home.', he: 'איש אחד ויום אחד: לילה בלי שינה, הגורלות, הקטורת לפני ולפנים, והדרך הביתה.' } },
   { id: 'erev-pesach', group: 'special', day: 'erev-pesach', minutes: 5, stops: 13, cover: 4, load: () => import('./data/erev-pesach.js'),
@@ -73,7 +73,7 @@ export const TOURS = [
   { id: 'menorah', group: 'topic', minutes: 2, stops: 6, cover: 4, load: () => import('./data/menorah.js'),
     title: { en: 'The Menorah and the incense', he: 'המנורה והקטורת' },
     lead: { en: 'How the incense was made and burned, and how the lamps were lit for the night.', he: 'איך הוכנה הקטורת ואיך הוקטרה, ואיך הודלקו הנרות לקראת הלילה.' } },
-  { id: 'offering', group: 'topic', minutes: 3, stops: 7, cover: 2, load: () => import('./data/offering.js'),
+  { id: 'offering', group: 'topic', minutes: 3, stops: 7, cover: 4, load: () => import('./data/offering.js'),
     title: { en: 'A person brings an offering', he: 'אדם מביא קרבן' },
     lead: { en: 'What it was like to come up with an offering of thanks or of peace.', he: 'איך היה לעלות אל המקדש עם קרבן תודה או שלמים.' } },
 ];

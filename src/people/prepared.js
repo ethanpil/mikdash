@@ -152,6 +152,7 @@ function strip(renderer, t) {
  * rig it was made on to this rig's (each bone moved to its joint and scaled by the figures' heights), so one hand serves all.
  *   o.side 'l' | 'r': the parts are made for the left side; 'r' mirrors them.   o.grp: mask group.   o.cls / o.color / o.pat / o.rough
  *   o.keep(x, y, z, arm): only the triangles that pass (their centres, in the part's own rest space; arm 0…1 how far the arms carry them)    o.scale: extra scale
+ *   o.below: only the triangles under that height on this rig
  *   o.shade(x, y, z)    o.girth: cloth over the trunk is widened or narrowed to this rig's chest, waist and hips
  *   o.weigh(p) → [[bone, weight], …]: its own weights, from the place
  *   o.hemY: the skirt (below the hips) is lengthened or shortened to end there
@@ -167,14 +168,21 @@ export function usePart(B, name, o = {}) {
     map[b] = rig.index[mir ? nm.replace(/_l$/, '_#').replace(/_r$/, '_l').replace(/_#$/, '_r') : nm] ?? 0;
     ks[b] = b === hb || nm === 'jaw' ? kh : k;
   }
-  // o.keep: the triangles whose centre passes, and their vertices
+  // o.keep: the triangles whose centre passes, and their vertices. o.below: those whose centre, on this rig, is under that height
+  // (a child's elbow is lower than an adult's scaled down)
   let use = null, ix = P.ix;
-  if (o.keep) {
+  const fitY = (i) => {
+    if (same) return P.p[i * 3 + 1];
+    let Y = 0;
+    for (let j = 0; j < 4; j++) { const w = P.bw[i * 4 + j] / 255, b = P.bi[i * 4 + j]; if (w) Y += w * (rig.rest[map[b]].y + (P.p[i * 3 + 1] - src.rest[b].y) * ks[b]); }
+    return Y;
+  };
+  if (o.keep || o.below < Infinity) {
     use = new Int32Array(P.n).fill(-1);
     const t = [];
     for (let i = 0; i < P.ix.length; i += 3) {
       const a = P.ix[i], b = P.ix[i + 1], d = P.ix[i + 2], m = (j) => (P.p[a * 3 + j] + P.p[b * 3 + j] + P.p[d * 3 + j]) / 3;
-      if (o.keep(m(0), m(1), m(2), armShare(P, src, a))) { t.push(a, b, d); use[a] = use[b] = use[d] = 0; }
+      if (o.below < Infinity ? (fitY(a) + fitY(b) + fitY(d)) / 3 < o.below : o.keep(m(0), m(1), m(2), armShare(P, src, a))) { t.push(a, b, d); use[a] = use[b] = use[d] = 0; }
     }
     ix = t;
   }

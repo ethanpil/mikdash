@@ -447,7 +447,7 @@ export function createTours(app) {
     tour.pose = pose;
     tour.total = tour.left = secondsFor(s);
     tour.state = 'on';
-    if (S.get('tourDrone') && !flying) settleDrone(); // (after a walk; else it is in the air already)
+    if (drone && wanted() !== flying) settleDrone(); // (after a walk; or he changed his mind while the stop was set up)
     if (said) { setText(hour, hourLine(s, ctx.time)); paintState(); } else { paintStop(); say(s, tour.i); }
   }
   /** a stop on (1) or back (-1). walk: on foot or not; left out: as the visitor did last */

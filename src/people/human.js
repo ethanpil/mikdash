@@ -1465,7 +1465,7 @@ function armBody(B, rig, lod, s, o) {
 }
 
 export function hand(B, rig, lod, s, top = Infinity) {
-  if (usePart(B, 'hand', { side: s, keep: top < Infinity ? (x, y) => y * rig.dims.H / 1.67 < top : null })) return;
+  if (usePart(B, 'hand', { side: s, below: top })) return;
   const sg = s === 'l' ? -1 : 1;
   const hs = rig.dims.handS;
   const w = R(rig, `hand_${s}`), kn = R(rig, `fing_${s}`), k2 = R(rig, `fing2_${s}`), ix = R(rig, `idx_${s}`), i2 = R(rig, `idx2_${s}`), th = R(rig, `thb_${s}`);
@@ -2114,7 +2114,7 @@ export function tunic(B, rig, lod, o = {}) {
     easeArmholes(B, rig, v0, i0);
     B.prepTunic = len; B.tunicAt = [v0, B.count];
     const top = sleeveEnd(B, rig, v0);
-    for (const s of ['l', 'r']) { hand(B, rig, lod, s, len === 'long' ? top : Infinity); if (len === 'short') usePart(B, 'farm', { side: s, keep: (x, y) => y * k < top }); }
+    for (const s of ['l', 'r']) { hand(B, rig, lod, s, len === 'long' ? top : Infinity); if (len === 'short') usePart(B, 'farm', { side: s, below: top }); }
     return hemY;
   }
   B.set({ cls: o.cls ?? CLS.GA, pat: o.pat ?? PAT.WOOL_CLAVI, rough: 0.9, metal: 0, color: [1, 1, 1], grp: 0 });

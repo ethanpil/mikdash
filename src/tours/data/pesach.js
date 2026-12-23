@@ -22,7 +22,7 @@ export default [
     title: { en: 'Eleven for the day', he: 'אחד עשר למוסף' },
     text: { en: 'Now comes the musaf, the added offering of the festival: two bulls, a ram, seven lambs and a goat. The same eleven are brought on every one of the seven days of Pesach.', he: 'עכשיו קרב המוסף, קרבנו הנוסף של החג: שני פרים, איל, שבעה כבשים ושעיר. אותם אחד עשר קרבים בכל אחד משבעת ימי הפסח.' },
     sources: ['Bamidbar 28:19–24', 'Rambam Temidin uMusafin 7:3'] },
-  { event: 'fest-musaf-goat', t: 'sunrise+133.62', stay: 40, act: 'pose:daub_horn', at: [239.5, 309.5, 16], look: [231.6, 307.2, 24],
+  { event: 'fest-musaf-goat', t: 'sunrise+133.62', stay: 40, act: 'pose:daub_horn', at: [225.9, 303.8, 22.9], look: [231.4, 307.1, 24.1],
     title: { en: 'A finger on each horn', he: 'באצבעו על ארבע הקרנות' },
     text: { en: 'The goat is brought to atone for the people. The priest goes up to the ledge that runs round the altar and walks along it, and with his finger he puts the blood on each of the four corners.', he: 'השעיר בא לכפר על העם. הכהן עולה אל הסובב שמסביב למזבח ומהלך עליו, ובאצבעו הוא נותן מן הדם על כל אחת מארבע הקרנות.' },
     sources: ['Bamidbar 28:22', 'Zevachim 5:3'] },
