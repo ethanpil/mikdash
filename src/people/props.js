@@ -2173,7 +2173,7 @@ function hideKind(B, lod, kind) {
 function eimurim(B, lod, o = {}) {
   S(B, 'silver');
   const prof = [[0.11, 0], [0.145, 0.025], [0.162, 0.05], [0.165, 0.056]];
-  vessel(B, [[0.001, 0], ...prof], sg(lod, 24, 12), 0.003);
+  if (o.dish !== false) vessel(B, [[0.001, 0], ...prof], sg(lod, 24, 12), 0.003);
   const sheep = o.alyah !== false;
   const y0 = 0.006;
   // raw fat is waxy and opaque, not the carcass's thin fell (no red showing through): plain, with a soft mottle; the
@@ -3067,6 +3067,8 @@ function placementMatrix(name, cls, side) {
 /** the same matrix, kept: the prop's own frame → the attach bone's (contents.js places what a vessel holds with it) */
 export function propPlacement(name, cls, side) { return cached3(_placements, name, cls, side, () => placementMatrix(name, cls, side)); }
 const _placements = new Map();
+// the same fats without the dish: as he who takes them out of the lamb has them in his hands
+PROPS.eimurim_held = { ...PROPS.eimurim, build(B, lod) { eimurim(B, lod, { dish: false }); } };
 // the vessels as they are once their contents have been cast on the fire (sim/lib/throw.js emptied)
 for (const n of ['solet', 'eimurim', 'eimurim_goat', 'entrails_bazach', 'chavitin']) {
   const o = PROPS[n];

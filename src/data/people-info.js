@@ -421,6 +421,7 @@ export const PROPS_INFO = {
   eimurim: { title: { en: 'Eimurim (the fats)', he: 'אימורים' }, glossary: 'eimurim', what: { en: "The parts burned on the altar: the fat over the innards, the kidneys and their fat, the lobe of the liver — and of a sheep the whole fat tail.", sources: ['Vayikra 3:9–11', 'Vayikra 4:8–10'] } },
   eimurim_goat: { title: { en: 'Eimurim (the fats)', he: 'אימורים' }, glossary: 'eimurim', what: { en: "The parts burned on the altar: the fat over the innards, the kidneys and their fat, and the lobe of the liver.", sources: ['Vayikra 3:14–15', 'Vayikra 4:8–10'] } },
   solet_empty: { title: { en: 'An empty dish', he: 'כלי ריק' }, what: null },
+  eimurim_held: { title: { en: 'The fats of the lamb', he: 'אימורי הפסח' }, what: { en: 'The fats on the innards, the kidneys, the lobe of the liver and the fat tail are taken out, put in a vessel, salted and burned on the altar.', sources: ['Vayikra 3:9–10', 'Pesachim 5:10'] } },
   eimurim_empty: { title: { en: 'An empty dish', he: 'כלי ריק' }, what: null },
   eimurim_goat_empty: { title: { en: 'An empty dish', he: 'כלי ריק' }, what: null },
   entrails_bazach_empty: { title: { en: 'An empty dish', he: 'כלי ריק' }, what: null },

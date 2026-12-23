@@ -169,8 +169,9 @@ function visit(P, s, k, T, t0, tEnd) {
     H.walk([dAt], { speed: 0.7, pose: 'carry_walk', props: DE });
     const toDish = (Math.atan2(dAt[0] - 0.7 - at[0], dAt[1] - at[1]) * 180) / Math.PI;
     O.act(DN, { pose: 'reach_table', phase: [0, BEND], heading: 0 });
-    O.act(UP, { pose: 'reach_table', phase: [BEND, 1], heading: 0 });
-    O.act(DN, { pose: 'reach_table', phase: [0, BEND], heading: toDish });
+    const FAT = { props: ['eimurim_held', null] };
+    O.act(UP, { pose: 'reach_table', phase: [BEND, 1], heading: 0, ...FAT });
+    O.act(DN, { pose: 'reach_table', phase: [0, BEND], heading: toDish, ...FAT });
     H.until(O.now(), { pose: 'carry', heading: 270, props: DE });
     H.act(0.03, { pose: 'carry', heading: 270, props: ['eimurim', null] });
     O.act(UP, { pose: 'reach_table', phase: [BEND, 1], heading: toDish });
@@ -219,12 +220,11 @@ function visit(P, s, k, T, t0, tEnd) {
     H.act(UP, { pose: 'reach_down', phase: [BEND, 1], heading: 180, props: KF });
     knives.push(floor(H, 270, KF, null));
     // the companion takes out its fats into the dish that stands by, the owner ties it in its hide
-    const DE = ['eimurim_empty', null];
     H.walk([standFor('eimurim', mid, 180, Z)], { speed: 0.5 });
     H.act(DN, { pose: 'reach_down', phase: [0, BEND], heading: 180 });
-    H.act(UP, { pose: 'reach_down', phase: [BEND, 1], heading: 180 });
+    H.act(UP, { pose: 'reach_down', phase: [BEND, 1], heading: 180, props: ['eimurim_held', null] });
     dishAt = [H.cur.slice(), 90]; dishKey = `s${s}`;
-    dish = floor(H, 90, null, ['eimurim', null]); void DE;
+    dish = floor(H, 90, ['eimurim_held', null], ['eimurim', null]);
     O.until(H.now() - 0.05, { pose: 'stand', heading: 0 });
     O.walk([[cx, cy - 0.5 / AMAH, Z]], { speed: 0.5 });
     O.until(T + 2.26, { pose: 'spread_grain', heading: 0 });
