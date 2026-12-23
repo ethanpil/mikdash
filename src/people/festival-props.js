@@ -148,7 +148,7 @@ export function festivalProps({ S, vessel, rod, rodY, curve, sg, eul, ID, PROPS,
         flat(B, '#160e0a');
         if (!lod) for (let i = 0; i < 60; i++) { const row = Math.floor(i / 12), a = ((i % 12) / 12) * TAU + (row % 2) * 0.26; B.ellipsoid(V(-0.15 + row * 0.075, Math.cos(a) * R, Math.sin(a) * R), [0.007, 0.003, 0.007], { nu: 6, nv: 3, bone: 0, xf: new Matrix4().makeRotationX(a) }); }
       } },
-    abuv_stand: { grips: { free: FREE }, build(B) { S(B, 'iron'); for (const x of [-0.25, 0.25]) for (const z of [-0.12, 0.12]) rod(B, V(x, 0, z), V(x, 0.43, -z * 0.06), 0.007, 6); } },
+    abuv_stand: { grips: { free: FREE }, build(B) { S(B, 'iron'); for (const x of [-0.25, 0.25]) for (const z of [-0.12, 0.12]) rod(B, V(x, 0, z), V(x, 0.43, -z * 0.06), 0.012, 6); } },
     mill_base: { grips: { free: FREE }, build(B, lod) { // the men's mill, the hand's: a lower stone in its flour trough
       S(B, 'wood'); vessel(B, [[0.001, 0], [0.29, 0], [0.31, 0.07], [0.312, 0.075]], sg(lod, 28, 14), 0.014);
       S(B, 'clay', { color: '#5f5a55' }); curve(B, [V(0, 0.01, 0), V(0, 0.2, 0)], [0.2, 0.195], sg(lod, 28, 14), { capB: 'flat' });
@@ -171,13 +171,28 @@ export function festivalProps({ S, vessel, rod, rodY, curve, sg, eul, ID, PROPS,
       S(B, 'flour', { color: '#c4a05a', rough: 0.92 });
       B.grid(nu, nv, (i, j) => { const a = (i / nu) * TAU, q = j / nv, r = q * 0.62 * (1 + 0.07 * Math.sin(3 * a) + 0.05 * Math.sin(5 * a + 1)); return { p: V(Math.cos(a) * r * 1.25, j === nv ? -0.004 : 0.016 + 0.012 * (1 - q) + 0.004 * Math.sin(9 * a + 14 * q), Math.sin(a) * r), u: Math.cos(a) * r, v: Math.sin(a) * r, w: 0 }; }, { wrap: true, inside: V(0, -9, 0) });
     } },
+    barley_heap: { grips: { free: FREE }, build(B, lod) { // the grain that has come out of one heap of ears, or that is gathered from the floor
+      const nu = sg(lod, 34, 16), nv = sg(lod, 8, 4);
+      S(B, 'flour', { color: '#c4a05a', rough: 0.92 });
+      B.grid(nu, nv, (i, j) => { const a = (i / nu) * TAU, q = j / nv, r = q * 0.24 * (1 + 0.07 * Math.sin(3 * a) + 0.05 * Math.sin(5 * a + 1)); return { p: V(Math.cos(a) * r * 1.1, j === nv ? -0.004 : 0.016 + 0.012 * (1 - q) + 0.004 * Math.sin(9 * a + 14 * q), Math.sin(a) * r), u: Math.cos(a) * r, v: Math.sin(a) * r, w: 0 }; }, { wrap: true, inside: V(0, -9, 0) });
+    } },
     omer_vessel: { // the service vessel of the tenth, on both palms
       poses: twoPose, grips: { palm: TWO, fist: rimFist(0.133, 0.09), tray: { grip: [0, 0, 0], rot: ID() }, free: FREE },
       build(B, lod) { S(B, 'gold'); vessel(B, [[0.001, 0], [0.07, 0], [0.118, 0.035], [0.134, 0.085], [0.139, 0.098]], sg(lod, 28, 13), 0.004); } },
+    sluice_board: { // the board that stops the channel's outlet on the eve of Pesach ⚙ (Pesachim 64a: "they stop it up")
+      big: true, grips: { tray: { grip: [0, 0.2, 0], rot: eul(90, 0, 0) }, free: FREE },
+      build(B, lod) {
+        S(B, 'wood', { color: '#6b4c30' });
+        for (let i = 0; i < 3; i++) B.box(V(0, 0.08 + i * 0.158, 0), [0.46, 0.155, 0.028], { bone: 0 });
+        S(B, 'wood', { color: '#553a24' });
+        for (const x of [-0.13, 0.13]) B.box(V(x, 0.24, 0.021), [0.05, 0.44, 0.016], { bone: 0 });
+      } },
     // ---- Shavuot
     shtei_halechem: { // 7 × 4 handbreadths, horns of 4 fingers, leavened (Menachot 11:4; Rambam TuM 8:10)
       big: true, poses: twoPose, grips: { palm: TWO, tray: { grip: [0, 0, 0], rot: ID() }, free: FREE },
       build(B, lod) { twoLoaf(B, lod, S, sg); } },
+    // … and what is left of it as it is given out, three quarters, a half and a quarter
+    ...Object.fromEntries([1, 2, 3].map((k) => [`shtei_halechem_${k}`, { big: true, poses: twoPose, grips: { palm: TWO, tray: { grip: [0, 0, 0], rot: ID() }, free: FREE }, build(B, lod) { twoLoaf(B, lod, S, sg, k / 4); } }])),
     // ---- the first fruits: the rich in vessels of silver and gold, the poor in baskets of peeled willow (Bikkurim 3:8)
     bikkurim_willow: basket('reed', 1, true),
     bikkurim_silver: basket('silver', 3, false),
@@ -185,15 +200,19 @@ export function festivalProps({ S, vessel, rod, rodY, curve, sg, eul, ID, PROPS,
   };
 }
 
-/** one of the two loaves: a slab a little domed and browned, its four corners drawn up into horns; along x */
-export function twoLoaf(B, lod, S, sg) {
+/** one of the two loaves: a slab a little domed and browned, its four corners drawn up into horns; along x.
+ *  left: how much of its length is left, the broken end toward +x */
+export function twoLoaf(B, lod, S, sg, left = 1) {
+  const X = (q) => -1 + (q + 1) * left, mid = left < 1 ? 1 - left + (left < 0.5 ? -0.36 : 0) : 0;      // what is left lies before him; the last quarter on his left palm
   const L = 7 * TEFACH, W = 4 * TEFACH, h = 4 * ETZBA, nu = sg(lod, 28, 14), nv = sg(lod, 18, 9);
   const ramp = (q, a) => Math.pow(Math.max(0, Math.abs(q) - a) / (1 - a), 1.4);
   const top = (x, z) => h * (0.62 + 0.14 * Math.cos(x * 1.4) * Math.cos(z * 1.4) - 0.2 * Math.pow(Math.max(Math.abs(x), Math.abs(z)), 10)) + h * 0.95 * ramp(x, 0.62) * ramp(z, 0.4) + 0.003 * Math.sin(x * 9 + z * 5);
-  S(B, 'bread', { color: '#b9803f' });
-  B.grid(nu, nv, (i, j) => { const x = (i / nu) * 2 - 1, z = (j / nv) * 2 - 1; return { p: V((x * L) / 2, top(x, z), (z * W) / 2), u: (x * L) / 2, v: (z * W) / 2, w: 0, shade: 1 - 0.18 * Math.pow(Math.max(Math.abs(x), Math.abs(z)), 6) }; }, { inside: V(0, -9, 0) });
-  S(B, 'bread', { color: '#c79555' });
-  const side = (n, at) => B.grid(n, 3, (i, j) => { const [x, z] = at((i / n) * 2 - 1), y = top(x, z) * (j / 3), o = 1 + 0.018 * Math.sin((j / 3) * Math.PI); return { p: V((x * L * o) / 2, y, (z * W * o) / 2), u: (i / n) * 0.5, v: y, w: 0 }; }, { inside: V(0, 0.03, 0) });
-  side(nu, (q) => [q, -1]); side(nu, (q) => [q, 1]); side(nv, (q) => [-1, q]); side(nv, (q) => [1, q]);
-  B.grid(1, 1, (i, j) => ({ p: V(((i * 2 - 1) * L) / 2, 0, ((j * 2 - 1) * W) / 2), u: i * L, v: j * W, w: 0 }), { inside: V(0, 9, 0) });
+  S(B, 'bread', { color: '#9c7343' });
+  B.grid(nu, nv, (i, j) => { const x = X((i / nu) * 2 - 1), z = (j / nv) * 2 - 1; return { p: V(((x + mid) * L) / 2, top(x, z), (z * W) / 2), u: (x * L) / 2, v: (z * W) / 2, w: 0, shade: 1 - 0.18 * Math.pow(Math.max(Math.abs(x), Math.abs(z)), 6) }; }, { inside: V(0, -9, 0) });
+  S(B, 'bread', { color: '#b38d5a' });
+  const side = (n, at) => B.grid(n, 3, (i, j) => { const [x, z] = at((i / n) * 2 - 1), y = top(x, z) * (j / 3), o = 1 + 0.018 * Math.sin((j / 3) * Math.PI); return { p: V(((x * o + mid) * L) / 2, y, (z * W * o) / 2), u: (i / n) * 0.5, v: y, w: 0 }; }, { inside: V(0, 0.03, 0) });
+  side(nu, (q) => [X(q), -1]); side(nu, (q) => [X(q), 1]); side(nv, (q) => [-1, q]);
+  if (left < 1) S(B, 'bread', { color: '#ecd6ab' });               // the crumb where it was broken
+  side(nv, (q) => [X(1) + (left < 1 ? 0.03 * Math.sin(q * 9) + 0.02 * Math.sin(q * 23) : 0), q]);
+  B.grid(1, 1, (i, j) => ({ p: V(((X(i * 2 - 1) + mid) * L) / 2, 0, ((j * 2 - 1) * W) / 2), u: i * L, v: j * W, w: 0 }), { inside: V(0, 9, 0) });
 }
