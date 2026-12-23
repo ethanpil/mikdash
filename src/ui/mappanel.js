@@ -842,6 +842,8 @@ export function createMapPanel(app) {
       if (!model) build();
       freeze(covering());
       resize();
+      // (the bar under the panel takes its open height after this; back at the size it had last, the observer says nothing)
+      requestAnimationFrame(() => { if (isOpen) resize(); });
       paintWay();
       stale = true;
       lastChange = 0;
