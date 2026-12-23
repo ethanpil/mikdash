@@ -2,14 +2,15 @@
 // instead of drawn. For checks that go through every rite of a day (actions-check.mjs) and for a quick look (at.mjs).
 //   const S = await openSim({ date: '2026-12-22' });  S.at(minute);  S.figures() → [{ owner, pool, i, role, arch, pose, clip,
 //   phase, prop, prop2, X, Y, Z (site amot), x, y, z (m), h (deg), scale, … }], S.props() (standing free), S.close()
-// The floor is the height the scripts state (no collision world): stairs are where the scripts put them.
+// The floor is the height the scripts state (no collision world): stairs are where the scripts put them. openSim({ world: true })
+// also builds the real buildings with their moving parts (S.world; world-node.mjs).
 import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { Object3D, Vector3 } from 'three';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
-export async function openSim({ date = '2026-12-22', q = 'medium' } = {}) {
+export async function openSim({ date = '2026-12-22', q = 'medium', world = false } = {}) {
   const server = await createServer({ root: ROOT, configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true, include: [] } });
   const load = (p) => server.ssrLoadModule(p);
   const { createContext } = await load('/src/core/context.js');
@@ -28,7 +29,9 @@ export async function openSim({ date = '2026-12-22', q = 'medium' } = {}) {
   engine.camera.position.set(100, 10, -160);
   ctx.movables.set = Map.prototype.set.bind(ctx.movables);
   const door = () => { const ud = { openAmount: 0, open(f) { ud.openAmount = f; }, openGroup(g, f) { ud.openAmount = Math.max(ud.openAmount, f); } }; const o = new Object3D(); o.userData = ud; return o; };
-  for (const id of Object.keys(ctx.site.elements)) if (/gate|door|wicket/.test(id)) ctx.movables.set(`door:${id}`, door());
+  // the real buildings, tables, altar, laver, Menorah with their moving parts (world-node.mjs), or doors that only count
+  const built = world ? await (await import('./world-node.mjs')).buildWorldNode(ctx, load) : null;
+  for (const id of Object.keys(ctx.site.elements)) if (/gate|door|wicket/.test(id) && !ctx.movables.has(`door:${id}`)) ctx.movables.set(`door:${id}`, door());
   const actors = new Set(), props = [];
   const clipOf = (a) => {
     const set = a.animal ? (QUAD_CLIPS[a.pose] ? QUAD_CLIPS : BIRD_CLIPS) : HUMAN_CLIPS, pick = (n) => (n && set[n] ? n : null), pose = a.pose || 'stand';
@@ -47,7 +50,7 @@ export async function openSim({ date = '2026-12-22', q = 'medium' } = {}) {
       setVisible(v) { a.visible = v; return a; }, setHeading(h) { a.heading = h; return a; }, setPose(p, ph) { a.pose = p; a.phase = ph == null ? NaN : ph; return a; },
       setProp(n, hand = 'right') { a.prop = n ? { ...parseProp(n), raw: n, side: /^l/i.test(hand) ? 'l' : 'r' } : null; a.prop2 = null; return a; },
       setProps(r, l) { a.prop = r ? { ...parseProp(r), raw: r, side: 'r' } : null; a.prop2 = l ? { ...parseProp(l), raw: l, side: 'l' } : null; return a; },
-      setLaid() { return a; }, setHeadgear() { return a; }, setShaven() { return a; }, setGarb() { return a; }, setLead(h) { a.lead = h; return a; }, setSpeed() { return a; }, setScale(v) { a.scale = v ?? a.scale0; return a; },
+      setLaid(l) { a.laid = l || null; return a; }, setHeadgear() { return a; }, setShaven() { return a; }, setGarb() { return a; }, setLead(h) { a.lead = h; return a; }, setSpeed() { return a; }, setScale(v) { a.scale = v ?? a.scale0; return a; },
       setSite(X, Y, Z) { a.x = X * AMAH; a.z = -Y * AMAH; a.y = (Number.isFinite(Z) ? Z : 16) * AMAH; a.object3D.position.set(a.x, a.y, a.z); return a; },
       setPosition(v) { a.x = v.x; a.y = v.y; a.z = v.z; a.object3D.position.copy(v); return a; }, dispose() { actors.delete(a); },
     });
@@ -73,7 +76,7 @@ export async function openSim({ date = '2026-12-22', q = 'medium' } = {}) {
   const fires = new Map();
   ctx.fx = { fires, add: (s) => { fires.set(s.id, { spec: s, target: 0 }); return fires.get(s.id); }, setFire: (id, v) => { const f = fires.get(id); if (f) f.target = v; }, remove: (id) => fires.delete(id?.spec?.id ?? id), snap: noop };
   // what the rites hand to the altar's fire (world/altar/burning.js), by owner
-  ctx.altarFire = { items: new Map(), lay(owner, items) { this.items.set(owner, items); }, aim: () => null, aside: () => {}, top: () => 27, list: () => [] };
+  if (!built) ctx.altarFire = { items: new Map(), lay(owner, items) { this.items.set(owner, items); }, aim: () => null, aside: () => {}, top: () => 27, list: () => [] };
   ctx.player = { position: engine.camera.position, mode: 'walk', heading: 0, pitch: 0, eye: engine.camera.position };
   const err = console.error, errors = []; console.error = (...a) => { errors.push(a.map((x) => x?.stack || String(x)).join(' ')); };
   await (await load('/src/time/index.js')).init(ctx);
@@ -83,7 +86,7 @@ export async function openSim({ date = '2026-12-22', q = 'medium' } = {}) {
   console.error = err;
   const rt = ctx.schedule.runtime;
   const S = {
-    ctx, rt, errors, AMAH, HUMAN_CLIPS, QUAD_CLIPS, PROPS, clipOf, strideOf, server, load,
+    ctx, rt, errors, AMAH, world: built, HUMAN_CLIPS, QUAD_CLIPS, PROPS, clipOf, strideOf, server, load,
     at(t) { ctx.time.t = ((t % 1440) + 1440) % 1440; ctx.time.frameDelta = 0; ctx.bus.emit('time:jump', ctx.time.t); rt.update(); return S; },
     date(d) { ctx.time.setDate(d); return S; },
     figures() {
