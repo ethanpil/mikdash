@@ -51,6 +51,24 @@ other's hand comes over that palm (`give_on_palm`, `_l` for the left) and is on 
 `GIVE.apart`, face to face. Give both men's steps the same minutes (`chambers-daily.js` `palm` / `onPalm` / `passJugs`). The seal is a
 stamped button of clay (reconstruction: its material is not recorded).
 
+**The chambers' own poses and things** (`people/chamber-clips.js`, `people/chamber-props.js`) join the people system after the first
+view: a choreography that uses them calls `addChamberPeople(ctx)` when it plans, or its figures stand with idle hands. What lies on a
+table, a floor or a hearth is a `Bench` item (`g4/bench.js`): `lie(name, X, Y, Z, heading, from, to)`; `reachStep(it, clip, …)` returns the
+minute the hand lets go, which is the `from` of what it puts down and the `to` of what it takes. `atHand(at, h, side, ahead)` is where the
+hand comes down; `liftFor(height)` the lift for a stack. A man sits by `stand(…, { pose: 'sit', at: seat, ease: 0.045 })`.
+
+**The well and the laver's wheel** (`world/rope.js`, `world/courts/well-plan.js`): the rope winds on the drum as it leaves the well (`Coil` on the wheel,
+`Span` to the load), the pail rises by the wheel's angle, a Levite takes it at the mouth and empties it. The length drawn, the turns and the
+minutes follow from the depth and the drum; nothing is played for longer than it takes.
+
+**Gates** (`sim/lib/leaf.js`): a leaf is as far open as the man at its ring has drawn it. The gates and the men read one plan:
+`openTwo` / `shutTwo` for one man at two leaves, `ringPhase` for his clip, `lockStep` for the key. The northern gates are opened and
+locked from within by a kohen with the keys (Middot 1:9), the others by their Levite; the bars are not shown. The small doors
+(the wicket, the chambers') still open to whoever passes, without a hand on them.
+
+**A knife in the left hand** while the right lays something down: the `_2` of a pose (`lift_5_2`, `carry_hide_2`). A hide over the
+shoulder is its own shape (props.js `hideOver`), the right hand on what hangs before him.
+
 **The Golah wheel** (`crank`): the phase comes from the wheel's angle (`CRANK.phaseAt`). One spoke comes down in half a cycle; the hands take
 turns to take it at the top, and the free one goes up at once to the spoke the other is pulling and helps. One hand is always closed on
 a spoke, for more than half of the turn both.
@@ -164,7 +182,8 @@ place, or the other way round); it must be 0.
 - One todah party more than before finds no free place on 22 December, because the handling now takes its time.
 - For a moment (09:16 on 15 June 2026) two parties stand at one marble table's place; on Rosh Chodesh at 08:35 one of the
   bull's bearers passes 0.3 m from another (so before this work too).
-- The hide on the shoulder is a stiff folded piece, not a fell that hangs.
+- The hide on the shoulder hangs, but does not sway with the step.
+- Israelites and kohanim pass the small doors of Beit HaMoked without touching them; the wicket stays open between men less than a minute apart.
 - The limbs' and vessels' weight is not acted: arms do not tire or give.
 - The first pictures of the incense and of Yom Kippur inside the Kodesh were almost black: a fault of the pictures, not of the
   hall. A test must place the VISITOR (`ctx.player.setMode('fly')`, `teleport`, `setLook`), not the camera alone, or the

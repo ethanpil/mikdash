@@ -198,6 +198,8 @@ export const gates = describeWith({
       phrase: 'the kohen who won the clearing of the inner altar — he opens the gate',
       doing: { 'great-gate': 'Opening the great gate from within: the bolt drawn back, the locks opened — the slaughterer waits for its sound, heard as far as Yericho' },
     },
+    'great-gate-closer': { phrase: 'the kohen who shuts the great gate', events: ['locking-up'], doing: { _: 'Shutting the great gate of the Heichal from within, leaf after leaf; he comes out by the north wicket' } },
+    'north-gates': { phrase: 'the kohen with the keys', events: ['gates-opened'], doing: { _: 'Opening the northern gates of the court from within, as they were locked from within (Middot 1:9)' } },
   },
 });
 
@@ -206,8 +208,8 @@ const NW = ['night-watch', 'watch-upper-chambers', 'ish-har-habayit', 'sleeping-
 // the gatekeeper's own gate (night-watch.js GATE_OF: the posts at the Mount's and the Azarah's gates; not Tadi)
 const atGate = (state, who) => { const id = state?.levites?.[who.index]?.id || ''; return id.startsWith('gate-') && id !== 'gate-tadi'; };
 const GATE_TEXT = (open) => (ctx, state, who) => (atGate(state, who)
-  ? (open ? 'Drawing the bar of his gate and standing aside as its leaves swing open with the trumpets — Levites are the gatekeepers "to open the gates of the Mikdash and to shut its doors" (Rambam KhM 3:2), at the word of the officer over the locking (KhM 7:3)'
-    : 'Standing aside as his gate\'s leaves swing shut, then barring them — the Levites shut the doors of the Mikdash (Rambam KhM 3:2)')
+  ? (open ? 'Swinging the leaves of his gate open by their rings, one after the other, as the trumpets sound — Levites are the gatekeepers "to open the gates of the Mikdash and to shut its doors" (Rambam KhM 3:2), at the word of the officer over the locking (KhM 7:3)'
+    : 'Swinging the leaves of his gate shut by their rings, one after the other — the Levites shut the doors of the Mikdash (Rambam KhM 3:2)')
   : (state?.levites?.[who.index]?.id === 'gate-tadi' ? 'At Tadi, the northern gate of the Mount, which is not opened: it "served for nothing" (Middot 1:3)' : 'Standing at his post'));
 export const nightWatch = describeWith({
   id: 'night-watch',

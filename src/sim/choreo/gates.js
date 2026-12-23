@@ -170,6 +170,8 @@ export default {
     nivreshet(ctx, state, sim, t, P);
   },
 
+  dispose(ctx, state) { state.bench.dispose(); },
+
   debug(s) {
     const P = s.plan, f = s.fmt;
     const open = s.doors.filter((d) => d.h.amount > 0.5).length;

@@ -2303,4 +2303,4 @@ export const LOAD_AT = 0.54;
 export const SERVICE_ANY = new Set(['sit_floor', 'warm', 'eat', 'reach_down', 'reach_table']);
 export { handQ, fist };
 /** what festival-clips.js builds its poses from */
-export const CLIP_KIT = { stance, armHang, fist, openHand, walkBody, breathe, glance, keyKneel, palmUp, feetCycle, keySitFloor, keySit, kneadAt };
+export const CLIP_KIT = { bladeL: (P, r) => HOLD_ARMS.hold_blade(P, r, 'l', -1, 0), stance, armHang, fist, openHand, walkBody, breathe, glance, keyKneel, palmUp, feetCycle, keySitFloor, keySit, kneadAt };

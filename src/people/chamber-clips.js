@@ -59,7 +59,7 @@ export const SLAB = { kneel: 0.65, pivot: 0.542, ring: 0.375, edge: 0.461, keys:
  */
 export const LEAF_HOLD = { ahead: 0.42, lat: 0.17, y: [0.8, 1.5], palm: [-0.03, 0.2], one: 0.06, wide: 0.3 };
 
-export function chamberClips({ stance, fist, openHand, palmUp, breathe, keySit, keyKneel, armHang, walkBody, kneadAt }) {
+export function chamberClips({ bladeL, stance, fist, openHand, palmUp, breathe, keySit, keyKneel, armHang, walkBody, kneadAt }) {
   // a thing set down or taken up at the height y (m; as people's reach_down: down by 0.38, it changes hands at 0.55, up from 0.68)
   const reachClip = (y, dy, pp, ln, ch, pz, z) => ({
     frames: 32, loop: false, rate: 1 / 4, grip: 'fist', hand: 'r',
@@ -366,7 +366,8 @@ export function chamberClips({ stance, fist, openHand, palmUp, breathe, keySit, 
       for (const [s, g] of [['l', -1], ['r', 1]]) openHand(P, s, V(g * 0.225 * k, 0.47 * d.H, pz - 0.05 * k).lerp(V(g * 0.13 * k, y + 0.06, pz - 0.24 * k), smooth(0.1, 0.8, ph)), V(g * -0.25 * (1 - down), 0.15 * down, -1), V(0, -1, -0.12 - 0.38 * down), { curl: 26, elbow: [0.5, -0.6, 1] });
     },
   };
-  const basic = { ...torches, ...nazir, sit_down: sitDown, knead_high: kneadAt(LAY.top + 0.012), knead_hide: kneadAt(LAY.top + 0.06), reach_table_high: reachClip(0.94, -0.02, -10, -13, -6, 0.05, -0.55), leaf_one: leafOne, leaf_r: leaf(1), leaf_l: leaf(-1), leaf_wide_r: leaf(1, true), leaf_wide_l: leaf(-1, true), slab_lift: slabLift, slab_keys: slabKeys, spread, scoop_heap: scoop, ...Object.fromEntries(LIFT.y.map((y, i) => [`lift_${i}`, lift(y)])), reach_near: lay(false), reach_fore: lay(true), reach_two: layTwo, reach_over: over, break_bread: breakBread, pat, ...logs };
+  const lift5 = lift(LIFT.y[5]);      // (_2: a knife in his left hand, the thing on the right palm alone)
+  const basic = { ...torches, ...nazir, sit_down: sitDown, knead_high: kneadAt(LAY.top + 0.012), knead_hide: kneadAt(LAY.top + 0.06), reach_table_high: reachClip(0.94, -0.02, -10, -13, -6, 0.05, -0.55), leaf_one: leafOne, leaf_r: leaf(1), leaf_l: leaf(-1), leaf_wide_r: leaf(1, true), leaf_wide_l: leaf(-1, true), slab_lift: slabLift, slab_keys: slabKeys, spread, scoop_heap: scoop, ...Object.fromEntries(LIFT.y.map((y, i) => [`lift_${i}`, lift(y)])), lift_5_2: { ...lift(LIFT.y[5]), fn(P, r, ph) { lift5.fn(P, r, ph); bladeL(P, r); } }, reach_near: lay(false), reach_fore: lay(true), reach_two: layTwo, reach_over: over, break_bread: breakBread, pat, ...logs };
   const o = wellState(), P0 = V(), N = V(), E = V();
   toMan([0, 1, 0], N, true); toMan([1, 0, 0], E, true);
   const side = (s) => V((s === 'r' ? 1 : -1) * 0.215, 0.83, -0.06);

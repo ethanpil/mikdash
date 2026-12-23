@@ -4,7 +4,7 @@
 //   In their upper room over the Water Gate (Tamid 1:1; report lock #20) the house of Avtinas grinds and blends the
 //   spices; as the grinder pounds he says "Grind it fine — fine, grind it", for the voice is good for the spices
 //   (Keritot 6b). They come up the gatehouse's winding stair to the roof terrace and along it to the room's door.
-import { rand, smooth } from '../lib/core.js';
+import { rand } from '../lib/core.js';
 import { crossed } from '../lib/cue.js';
 import { Itin, Troupe, daySeed, win, hm, observerNear } from './g4/lib.js';
 import { addChamberPeople } from '../../people/chamber.js';

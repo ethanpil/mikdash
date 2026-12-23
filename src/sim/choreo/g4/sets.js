@@ -461,8 +461,8 @@ function animal(B, G, t, o) {
     K2.step(H.flayer, { pose: 'walk', speed: 0.8, prop: 'knife' });
     K2.holdFor(0.12, { pose: 'flay', h: H.fh, prop: 'knife' });
     K2.walk(G, o.hideSpot, { speed: SPEED.carry, pose: 'carry_shoulder_walk', prop: CC.hide, prop2: 'knife' });
-    K2.holdFor(0.05, { pose: 'lift_5', ph: part(0, 0.55), h: 180, prop: CC.hide, prop2: 'knife' });
-    K2.holdFor(0.04, { pose: 'lift_5', ph: part(0.55, 1), h: 180, prop2: 'knife' });
+    K2.holdFor(0.05, { pose: 'lift_5_2', ph: part(0, 0.55), h: 180, prop: CC.hide, prop2: 'knife' });
+    K2.holdFor(0.04, { pose: 'lift_5_2', ph: part(0.55, 1), h: 180, prop2: 'knife' });
     K2.holdFor(0.2, { pose: 'stand', h: 180, prop2: 'knife' });
     mark(B, 'or', tO, K2.t, { type, zone: 'parvah', view: view(G.V.south), label: `${o.title}: its hide to the Parvah, to be salted` });
     o.out.orEnd = K2.t - 0.6;

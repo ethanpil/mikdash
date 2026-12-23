@@ -38,12 +38,12 @@ import { smooth, rand, within, since, wrap } from '../lib/core.js';
 import { GIVE } from '../../people/clips.js';
 import { landing } from '../../people/contents.js';
 import { crossed } from '../lib/cue.js';
-import { Itin, Troupe, Follower, daySeed, dayQuantile, tierCount, win, hm, observerNear, norm } from './g4/lib.js';
+import { Itin, Troupe, Follower, daySeed, dayQuantile, win, hm, observerNear, norm } from './g4/lib.js';
 import { visit, arrive, leave, fitAt, mpOf, release, bestEntry, SPURS } from './g4/mount.js';
 import { g4Book, planBefore } from './g4/book.js';
 import { geoOf, scriptNazir, scriptWaving, placeSet, bookSet, SetCast, g5PlanOf, setsSource, entryBack, NAZIR_COMBOS } from './g4/sets.js';
 import { OFFERING_TYPES } from '../../data/offerings.js';
-import { w2m, AMAH } from '../../core/units.js';
+import { AMAH } from '../../core/units.js';
 import { WELL, DRAW, TAKE, wellAt, wellState } from '../../world/courts/well-plan.js';
 import { Bench, atHand, reachStep, standFrom } from './g4/bench.js';
 import { NAZIR, SIT, TORCH } from '../../people/chamber-clips.js';
@@ -66,10 +66,9 @@ const NAZ_FIRE = 'courts.en.nazirites.hearth';
 const CHAV_FIRE = 'courts.chavitin.hearth';
 const LAMPS = { chav: 'courts.chavitin.lamp', golah: 'courts.golah.lamp', parvah: 'courts.parvah.lamp', garmu: 'courts.moked.showbread.lamp' };
 const WHEEL = 'wheel:azarah.chamber.golah', WELL_AT = [WELL.cx, WELL.cy, WELL.Z];
-// people's stations (src/people/clips.js, figure frame at scale 1): the Golah wheel's operator (CRANK) and a kneading
-// surface (KNEAD); fallbacks repeat people's numbers when the people module is absent
+// people's stations (src/people/clips.js, figure frame at scale 1): the Golah wheel's operator (CRANK);
+// the fallback repeats people's numbers when the people module is absent
 const CRANK_FALLBACK = { spin0: (44 * Math.PI) / 180, stand: { eastOfWheel: 0.79, fromAxle: -1.6, heading: 270 }, phaseAt(a) { const s0 = (44 * Math.PI) / 180, p = (a - s0) / (Math.PI / 2); return p - Math.floor(p); } };
-const KNEAD_FALLBACK = { surface: 0.78, reach: 0.42 };
 const DOOR_CHEL = 'azarah.moked.door-chel';
 // Pinchas' chamber door to Ezrat Yisrael (kohanim dressed by Pinchas haMalbish come out of it — Shekalim 5:1) ⚙
 const PINCHAS = [[251.5, 341.5, 13.5], [246.6, 341.5, 13.5], [246.0, 337.0, 13.5]];
@@ -348,26 +347,6 @@ const bookedAbs = (book, target, build) => {
   return { t0: r.t0, T: r.it.T, it: r.it };
 };
 
-/** alternating work poses at a place until `min` is filled (seeded); poses: [[pose, prop, weight, phase?]] */
-function workAt(it, min, at, face, poses, seed, key) {
-  let left = min, n = 0;
-  const wsum = poses.reduce((s, p) => s + p[2], 0);
-  while (left > 0.05 && n < 2000) {
-    let x = rand(seed, key, n) * wsum, p = poses[0];
-    for (const q of poses) { x -= q[2]; if (x <= 0) { p = q; break; } }
-    const d = Math.min(left, 0.7 + 2.6 * rand(seed, key, n, 'd'));
-    const ph = p[3] && p[3].cycle ? ((c) => (q, u) => { const x = (u * 60) / c; return x - Math.floor(x); })(p[3].cycle) : p[3] ?? null;
-    const h = face + (rand(seed, key, n, 'h') - 0.5) * 16;
-    if (p[0] === 'pour' && d > 0.3) {
-      // one pouring at a man's pace, then he stands with it
-      const [name, what] = p[1].split(':');
-      it.stand(0.1, h, { at, pose: 'pour', prop: p[4] ? landing(`${name}:${what}/0.8>0.65`, ...p[4]) : `${name}:${what}/0.8>0.65`, phase: (q) => q, turn: n === 0 });
-      it.stand(d - 0.1, h, { at, pose: 'stand', prop: `${name}:${what}/0.65`, turn: false });
-    } else it.stand(d, h, { at, pose: p[0], prop: p[1], phase: ph, turn: n === 0 });
-    left -= d; n++;
-  }
-}
-
 /** a route of G5's walking graph as Itin points */
 const graphPts = (G, a, b, o) => G.route(a, b, o).path.points.map((p) => [p.X, p.Y, p.Z]);
 
@@ -577,7 +556,7 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
   const tCut = at2();
   c2.stand(Math.max(0.5, tShaved - 0.4 - tCut), hShave, { pose: 'shave', prop: 'razor' });
   c2.stand(0.05, 180, { pose: 'stand', prop: 'razor' });
-  const tRazor1 = oc2 + reachStep(c2, 'reach_bench', 180, 'razor', null);
+  reachStep(c2, 'reach_bench', 180, 'razor', null);
   c2.walkTo([...toShave].reverse(), 0.8);
   lie('razor', razorAt, BZ, 180, tA - 30, tRazor);
   // the shaven man: the hair and some broth under the pot once the pot has cooked a while (Nazir 6:8; Rambam Nezirut 8:2)

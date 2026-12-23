@@ -937,12 +937,6 @@ const slabUp = (tr, prop = null) => { const t = tr.now(); tr.hold(RAISE, { h: 0,
 const slabKeys = (tr, a, b) => { tr.hold(KEYS / 2, { h: 0, pose: 'slab_keys', phase: ramp(0, 0.5), prop: a }); const t = tr.now(); tr.hold(KEYS / 2, { h: 0, pose: 'slab_keys', phase: ramp(0.5, 1), prop: b }); return t; };
 const slabDown = (P, tr, up, prop = null) => { const t = tr.now(); tr.hold(RAISE, { h: 0, pose: 'slab_lift', phase: ramp(1, 0), prop }); P.slab.push([...up, t, t + (1 - SLAB.grip) * RAISE]); };
 
-/** the Korban gate's leaves when shut (courts' door: hinged at its outer face, swinging into the court): where they
- *  meet, and the inner (court) face — site.js azarah.gate.korban; the leaves 0.25 amah inside its outer face ⚙ */
-function korbanLeaf(ctx) {
-  const b = ctx.elOpt('azarah.gate.korban')?.box || { min: [156.5, 398, 16], max: [166.5, 403, 36] };
-  return { x: (b.min[0] + b.max[0]) / 2, y: b.max[1] - 0.51 };
-}
 /** the Moked gate's leaves when shut (hinged 0.25 inside its court face, swinging into the hall): their meeting, and
  *  the hall face (courts/moked.js gates) */
 function mokedLeaf(ctx) {

@@ -19,7 +19,7 @@ const RECEIVE = [128.89, 131.61].map((x) => [x, 270.7]);
 export function hidesBrought(bench, tracks) {
   const B = bench.place([130.25, 271, Z]), n = new Map(), come = [];
   for (const c of RECEIVE) B.lie('work_table', c[0], c[1], Z, 0, 0, 25 * 60);
-  for (const tr of tracks) for (const s of tr.segs) if (s.pose === 'lift_5' && /^hide/.test(s.prop || '')) come.push([s.t1, s.X, s.prop]);
+  for (const tr of tracks) for (const s of tr.segs) if (s.pose === 'lift_5_2' && /^hide/.test(s.prop || '')) come.push([s.t1, s.X, s.prop]);
   come.sort((a, b) => a[0] - b[0]);
   for (const [t, x, name] of come) { const k = n.get(x) || 0; n.set(x, k + 1); B.lie(name, x, 271.75 - LIFT.z / A, TOP - 0.042 + k * HIDE / A, 180 + 6 * Math.sin(k * 2.3 + x), t, 25 * 60); }
 }
@@ -47,7 +47,7 @@ export function saltHides(bench, a, b) {
     const s = S[k], now = () => tIn + it.T, L = 0.05, H0 = 0;
     const till = (t, h = H0) => { if (t > now() + 1e-3) it.stand(t - now(), h); };
     for (let i = 0; i < N; i++) {
-      const T = a + 1.5 + i * each;
+      const T = a + 1.5 + i * each + 0.63 * k;            // (the two do not keep step with each other)
       if (T < now() - 0.3) continue;
       till(T);
       // from the top of the fresh ones

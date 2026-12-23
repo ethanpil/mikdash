@@ -80,7 +80,7 @@ export function bakeChavitin(bench, seed, w0, tPick) {
         it.stand(Math.max(0.5, 1.15 * f), 0, { pose: 'pat', phase: (k, u) => { const x = u * 60 * 0.8; return x - Math.floor(x); }, turn: false });
         const t3 = tIn + reachStep(it, 'reach_near', 0, null, 'cake_raw');
         lie('dough_lump', ROUND, TOP, 0, t2, flat); lie('cake_raw', ROUND, TOP, 0, flat, t3);
-        it.stand(0.05, 315, { pose: 'stand', prop: 'cake_raw' });
+        it.stand(0.05, 315, { pose: 'carry', prop: 'cake_raw' });
         rawAt[raw++] = tIn + reachStep(it, 'reach_fore', 315, 'cake_raw', null);
       }
     });

@@ -15,7 +15,7 @@
 //           (userData.spin(rad) about its E–W axle).
 // Collider: a static cylinder 'altar:kiyor' round the raised laver (it also fences the open shaft at night).
 import { Group, Mesh, CylinderGeometry, CircleGeometry, TorusGeometry, CatmullRomCurve3, TubeGeometry, Vector3, BoxGeometry, Matrix4 } from 'three';
-import { Mesher, latheLocal, torusUV } from './lib.js';
+import { latheLocal, torusUV } from './lib.js';
 import { applyWorldUV, mergeGeometries } from '../geom.js';
 import { AMAH } from '../../core/units.js';
 import { Coil, Span, strand } from '../rope.js';

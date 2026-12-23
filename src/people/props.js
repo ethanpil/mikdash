@@ -3175,6 +3175,10 @@ export const PROP_KIT = { BOWL_POSES, S, vessel, rod, rodY, curve, sg, eul, PALM
 export function inHands(clip, a, b, out) {
   const grip = clip.grip || 'fist';
   let n = 0;
+  if (a && b && clip.hand === 'l' && grip !== 'pair') {      // his left hand's own pose with something in the other as well
+    out[n++] = a; out[n++] = 'r'; out[n++] = 'fist'; out[n++] = b; out[n++] = 'l'; out[n++] = grip;
+    return n;
+  }
   if (grip === 'pair') {
     const pg = clip.pairGrip || 'fist';
     if (a) { out[n++] = a; out[n++] = pg === 'palm' ? a.side : 'r'; out[n++] = pg; }
