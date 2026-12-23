@@ -359,7 +359,7 @@ function immSpot(P, M, key) {
   const K = M.mikveh, j = P.imm.slot[key];
   const X = K.deep[0] + 0.15 + 1.25 * j, Y = M.bht.min[1] + 0.95;
   const f = M.medurah, ang = [220, 250, 195][j] * Math.PI / 180;
-  return { spot: [X, Y, M.zF], laid: [X + 0.1, M.bht.min[1] + 1.75, M.zF], fire: [f[0] + Math.sin(ang) * 2.15, f[1] + Math.cos(ang) * 2.15, M.zF],
+  return { spot: [X, Y, M.zF], laid: [X + 0.1, M.bht.min[1] + 1.6, M.zF], fire: [f[0] + Math.sin(ang) * 2.15, f[1] + Math.cos(ang) * 2.15, M.zF],
     exit: [K.edge[0] + 0.25, Y + 0.35, M.zF] };
 }
 

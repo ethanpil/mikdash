@@ -602,7 +602,7 @@ function plan(ctx, sim, state) {
     wood: [wrap(greatPile.lays[0]?.t), wrap(figPile.lays.at(-1)?.t)], base: b, shabbat,
     tWheel: wrap(tWheel), tLower: wrap(L0), tPour: wrap(tPour), tRun: wrap(tRun), tLight: wrap(tLight), tGo: wrap(tGo),
     panOut: [wrap(tPanUp), wrap(tPanBack)],
-    wicket: wicketPass.map(([a, b]) => [wrap(a), wrap(b)]),
+    wicket: joined(wicketPass).map(([a, b]) => [wrap(a), wrap(b)]),
     twoLogs: boards,
     coals: [wrap(tPour), wrap(tPour + COALS_GLOW)],
     fireWin: [wrap(MU[0] - 0.5), wrap(SP[1] + 0.5)],
@@ -780,4 +780,11 @@ function cues(ctx, S, P, sim) {
     ? { en: 'Both piles are lit, with eight se\'ah of coals in the incense pile for the two bowls of frankincense (Tamid 2:5). Friday\'s leftover limb stays at the side of the altar: the end of a weekday\'s tamid does not override Shabbat (Rambam TuM 1:7)', he: 'הִצִּיתוּ שְׁתֵּי הַמַּעֲרָכוֹת בָּאֵשׁ' }
     : { en: 'Both piles are lit; the evening\'s limbs are back in the fire — then they go down to Lishkat HaGazit (Tamid 2:5)', he: 'הִצִּיתוּ שְׁתֵּי הַמַּעֲרָכוֹת בָּאֵשׁ' },
   A.tap.center, 70, 'second-pile', P.shabbat ? 8 : 6);
+}
+
+/** a door's minutes, sorted: held open between men who come within a minute of each other */
+function joined(ws, gap = 1) {
+  const out = [];
+  for (const [a, b] of [...ws].sort((p, q) => p[0] - q[0])) { const l = out[out.length - 1]; if (l && a - l[1] < gap) l[1] = Math.max(l[1], b); else out.push([a, b]); }
+  return out;
 }

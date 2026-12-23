@@ -12,9 +12,10 @@ const Z = 16, TOP = Z + 1.7, KT = Z + KNEAD.surface / 0.48, A = 0.48, H = 180;
 export const HALL_TABLE = [214.0, 404.55];
 /** the hours it stands there: the sleepers' mats lie in its place at night ⚙ */
 export const BY_DAY = [5 * 60, 16.6 * 60];
-const TABS = [{ c: HALL_TABLE }, { c: [217.95, 404.2] }];
+// (the second a shorter one, clear of the ledge along the east wall)
+const TABS = [{ c: HALL_TABLE }, { c: [216.5, 404.2] }];
 for (const t of TABS) {
-  t.bh = t.c === HALL_TABLE ? 272 : 88;           // the bin at the outer side of each
+  t.bh = t.c === HALL_TABLE ? 272 : 22;           // the bin at the west of the one, behind the other's kneader
   t.at = [t.c[0], t.c[1] + 0.69 + 0.42, Z];
   t.dough = atHand(t.at, 207, 0, KNEAD.reach); t.mould = atHand(t.at, 144, 0, LIFT.z - 0.02);
   t.bin = atHand(t.at, t.bh, 0, 0.62); t.jug = atHand(t.at, 236, 0, 0.5);
@@ -33,7 +34,7 @@ export function bakeShowbread(bench, seed, a, b) {
   const B = bench.place([216, 400, Z]), lie = (n, p, z, h, t0, t1) => B.lie(n, p[0], p[1], z, h, t0, t1);
   const N = 6, P = (b - a - 48) / (N - 1), T = (i) => a + 1.5 + i * P, end = b + 1;
   const READY = 20, BAKE = 17;
-  lie('work_table', TABS[1].c, Z, 0, ...BY_DAY); for (const t of TABS) lie('flour_bin', t.bin, Z, 0, ...BY_DAY);
+  lie('short_table', TABS[1].c, Z, 0, ...BY_DAY); for (const t of TABS) lie('flour_bin', t.bin, Z, 0, ...BY_DAY);
   lie('loaf_stand', STAND, Z, 0, BY_DAY[0], 26 * 60);
   const ev = { up: [[], []], in: [[], []], back: [[], []], took: [[], []] };
   // (planned in this order: the carrier, whose minutes the others keep; then the kneaders and the baker)

@@ -489,7 +489,7 @@ function underground(C) {
   subs.push(B(mk.min[0], mk.min[1], bot, mk.max[0] - 3, mk.max[1], zF + 0.01, { room: 'plaster', floor: 'plaster' }));
   adds.push({ ...B(mk.min[0] - 0.6, mk.min[1] - 0.6, bot - 0.6, mk.max[0] + 0.6, mk.max[1] + 0.6, zF), top: 'paving_mount', side: 'plaster' });
   C.kit.solid(gridSolid(adds, subs, classify), true, true);
-  C.kit.m('water', false, false).box([mk.min[0], mk.min[1], water], [mk.max[0], mk.max[1], water], 'Z');
+  C.kit.m('water_pool', false, false).box([mk.min[0], mk.min[1], water], [mk.max[0], mk.max[1], water], 'Z');
   // the passage vault (barrel, springing at the walls' head) — overhead, not a collider
   const vm = C.kit.m('ashlar_plain', false, false);
   const rv = (pa.max[0] - pa.min[0]) / 2, cxv = (pa.min[0] + pa.max[0]) / 2, nv = [6, 10, 14, 18][C.d] || 10;

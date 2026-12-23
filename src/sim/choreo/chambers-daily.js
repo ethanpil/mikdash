@@ -594,9 +594,9 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
   for (let q = 1; q <= nH; q++) lie(`${HAIR}${(0.1 * q).toFixed(1)}`, hairAt, BZ, 0, tCut + q * dH, q < nH ? tCut + (q + 1) * dH : tBowl);
   sh.walkTo([hairPick, [benchAt[0] - 1.9, 266.6, 6], [atTable[0] - 2.0, 270.6, 6], [NAZ.tend - 2.4, py + 1.9, 6], sideN], 0.9, { pose: 'walk', prop: `${HAIR}0.8` });
   sh.stand(0.05, 98, { pose: 'stand', prop: `${HAIR}0.8` });
-  const down = osh + reachStep(sh, 'reach_low', 98, `${HAIR}0.8`, null);
+  const down = osh + reachStep(sh, 'reach_hearth', 98, `${HAIR}0.8`, null);
   sh.stand(0.03, 66);
-  lie('cup_clay', cupAt, HZ, 66, tA - 30, osh + reachStep(sh, 'reach_low', 66, null, 'cup_clay'));
+  lie('cup_clay', cupAt, HZ, 66, tA - 30, osh + reachStep(sh, 'reach_hearth', 66, null, 'cup_clay'));
   sh.walkTo([sideN, front], 0.6, { pose: 'walk', prop: 'cup_clay' });
   sh.stand(0.045, 90, { pose: 'stand', prop: 'cup_clay' });
   reachStep(sh, 'pot_dip', 90, 'cup_clay', 'cup_clay:broth/0.8', { min: 0.08 });
@@ -604,9 +604,9 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
   sh.stand(0.045, 98, { pose: 'stand', prop: 'cup_clay:broth/0.8' });
   sh.stand(0.1, 98, { pose: 'pour_low', phase: (q) => q, prop: landing('cup_clay:broth/0.8>0', bowlAt[0], bowlAt[1], HZ + 0.1) });
   sh.stand(0.03, 66, { pose: 'stand', prop: 'cup_clay' });
-  lie('cup_clay', cupAt, HZ, 66, osh + reachStep(sh, 'reach_low', 66, 'cup_clay', null), tA + 1300);
+  lie('cup_clay', cupAt, HZ, 66, osh + reachStep(sh, 'reach_hearth', 66, 'cup_clay', null), tA + 1300);
   sh.stand(0.03, 98);
-  const up0 = osh + reachStep(sh, 'reach_low', 98, null, `${HAIR}0.8`);
+  const up0 = osh + reachStep(sh, 'reach_hearth', 98, null, `${HAIR}0.8`);
   lie(`${HAIR}0.8`, bowlAt, HZ, 98, down, up0);
   sh.walkTo([sideN, front], 0.6, { pose: 'walk', prop: `${HAIR}0.8` });
   sh.stand(0.045, 90, { pose: 'stand', prop: `${HAIR}0.8` });
@@ -616,7 +616,7 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
     text: { en: 'The nazir takes some of the broth, puts it on his hair, and casts the hair into the fire under the pot of his peace-offering (Nazir 6:8; Rambam Nezirut 8:2)', he: 'וְנוֹטֵל מִן הָרֹטֶב וְנוֹתֵן עַל הַשֵּׂעָר וּמְשַׁלֵּחַ תַּחַת הַדּוּד' } });
   sh.walkTo([front, sideN], 0.6, { pose: 'walk', prop: 'bowl_clay' });
   sh.stand(0.045, 98, { pose: 'stand', prop: 'bowl_clay' });
-  lie('bowl_clay', bowlAt, HZ, 98, osh + reachStep(sh, 'reach_low', 98, 'bowl_clay', null), tA + 1300);
+  lie('bowl_clay', bowlAt, HZ, 98, osh + reachStep(sh, 'reach_hearth', 98, 'bowl_clay', null), tA + 1300);
   sh.walkTo([sideN, waitN], 0.7);
   // C1 meanwhile at his side of the pot
   c1.walkTo([front, waitC1], 0.7);
@@ -629,7 +629,7 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
     wave = wPl.B;
     bookSet(wave, book, P5, wPl.hot, WHO, wPl.H, wPl.own);
     state.cast.assign(wave, new Map());
-    const sw = wave.sync, tG = wave.s + sw.tGive;
+    const sw = wave.sync, tG = wave.s + sw.tLeg;
     tUp = wave.s + sw.tTake;                       // the kohen has the foreleg and the loaves: they go up
     tW = wave.s + sw.tW;
     // C1 takes the foreleg out of the pot and gives it from palm to palm
@@ -680,10 +680,10 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
       reachStep(it, 'pot_take', 90, null, 'meat_cut', { min: 0.085 });
       it.walkTo([front, byPot], 0.6, { pose: 'carry_limb_walk', prop: 'meat_cut' });
       it.stand(0.045, 82, { pose: 'carry_limb', prop: 'meat_cut' });
-      reachStep(it, 'reach_low_limb', 82, 'meat_cut', null, { min: 0.07 });
+      reachStep(it, 'reach_hearth_limb', 82, 'meat_cut', null, { min: 0.07 });
       if (!q) it.walkTo([byPot, front], 0.6);
     }
-    return reachStep(it, 'reach_low', 82, null, 'clay_pot');
+    return reachStep(it, 'reach_hearth', 82, null, 'clay_pot');
   };
   filling.stand(0.01, 70, { at: [c1.end.X, c1.end.Y, 6] }); fill(filling);
   c1.stand(Math.max(0.05, tHome - filling.T - at1()), 70, { pose: 'stand' });

@@ -59,7 +59,18 @@ export const SLAB = { kneel: 0.65, pivot: 0.542, ring: 0.375, edge: 0.461, keys:
  */
 export const LEAF_HOLD = { ahead: 0.42, lat: 0.17, y: [0.8, 1.5], palm: [-0.03, 0.2], one: 0.06, wide: 0.3 };
 
-export function chamberClips({ stance, fist, openHand, palmUp, breathe, keySit, keyKneel, armHang, walkBody, reachClip, kneadAt }) {
+export function chamberClips({ stance, fist, openHand, palmUp, breathe, keySit, keyKneel, armHang, walkBody, kneadAt }) {
+  // a thing set down or taken up at the height y (m; as people's reach_down: down by 0.38, it changes hands at 0.55, up from 0.68)
+  const reachClip = (y, dy, pp, ln, ch, pz, z) => ({
+    frames: 32, loop: false, rate: 1 / 4, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, e = smooth(0, 0.38, ph) * (1 - smooth(0.68, 0.98, ph));
+      stance(P, r, { noLegs: true, dy: dy * k * e, pz: pz * k * e, pp: pp * e, lean: ln * e, chest: ch * e, cy: 6 * e, neck: 8 * e, head: -6 * e });
+      for (const [s, g] of [['r', 1], ['l', -1]]) { const w = r.dims.hipX * 1.02 + 0.012; P.leg(s, V(g * (w + 0.05 * e * (dy < -0.2) * k), r.dims.ankleY, -0.03 * e * k), { yaw: 7, knee: [g * 0.35 * e, 0.3 * e, -1] }); }
+      fist(P, r, 'r', V(0.2 * k, 0.8 * k, -0.12 * k).lerp(V(0.1 * k, y * k, z * k), e), V(0, 1, -0.04), V(-0.25, 0, -1), { curl: 70, icurl: 66, thumb: 34, elbow: [0.6, -0.6, 0.5] });
+      armHang(P, 'l', { flex: 6 + 34 * e, elbow: 16 + 26 * e });
+    },
+  });
   const down = (ph, a = 0.38, b = 0.68) => smooth(0, a, ph) * (1 - smooth(b, 0.98, ph));
   // ---- a flat thing under the right palm: 'near' / 'fore' = how far before him it lies
   const lay = (far) => ({
@@ -302,9 +313,9 @@ export function chamberClips({ stance, fist, openHand, palmUp, breathe, keySit, 
       },
     },
     // what lies on a bench or a low hearth before him: a small thing between the fingers and thumb, a bowl by its rim
-    reach_bench: reachClip(0.56, -0.2, -24, -24, -13, 0.12, -0.5), reach_low: reachClip(0.305, -0.4, -31, -28, -17, 0.17, -0.5),
+    reach_bench: reachClip(0.56, -0.2, -24, -24, -13, 0.12, -0.5), reach_hearth: reachClip(0.305, -0.4, -31, -28, -17, 0.17, -0.5),
     // a piece let down off the right palm at that height
-    reach_low_limb: {
+    reach_hearth_limb: {
       frames: 32, loop: false, rate: 1 / 4, grip: 'palm', hand: 'r',
       fn(P, r, ph) {
         const e = smooth(0, 0.38, ph) * (1 - smooth(0.68, 0.98, ph)), c = V(0.1, 1.0, -0.26).lerp(V(0.22, 0.8, -0.08), smooth(0.6, 0.9, ph)).lerp(V(0.1, 0.46, -0.47), e);

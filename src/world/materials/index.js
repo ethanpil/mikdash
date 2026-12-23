@@ -396,6 +396,12 @@ export const SPEC = {
     set: 'water', color: '#1f3438', rough: 0.05, physical: true, macro: MAC.none, flat: ['#3e5b66', 0.05, 0],
     info: { en: 'Still water (kiyor, mikvaot, the amah channel)', sources: [], confidence: 'derived' },
   },
+  // a white-plastered pool by lamplight: the plaster seen through three amot of water. ('water' alone, dark but for the sky in it, is black
+  // in a room under the ground)
+  water_pool: {
+    set: 'water', color: '#b4c0b0', rough: 0.05, physical: true, macro: MAC.none, flat: ['#b4c0b0', 0.05, 0],
+    info: { en: 'The water of the mikveh in the Beit HaTevilah', sources: [], confidence: 'derived' },
+  },
   glass_dark: { set: null, flat: ['#111111', 0.3, 0], info: { en: 'Dark glossy surface (utility)', sources: [], confidence: 'reconstruction' } },
   roof_tile: {
     set: 'roof', macro: MAC.lime, detail: DET.lime, flat: ['#c9c0ae', 0.9, 0],
@@ -906,7 +912,7 @@ export function createMaterialLibrary(ctx) {
       m.sheenColor.set(s.sheen[0]);
       m.sheenRoughness = s.sheen[1];
     }
-    if (s.physical && key === 'water') {
+    if (s.physical && s.set === 'water') {
       m.ior = 1.333;
       m.specularIntensity = 1;
       if (set?.normal && ctx.engine?.onUpdate) {

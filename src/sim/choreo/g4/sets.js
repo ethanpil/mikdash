@@ -27,6 +27,7 @@ import { OFFERING_TYPES, NESACHIM } from '../../../data/offerings.js';
 import { SitePath, angleDiff } from '../../lib/path.js';
 import { restOf } from '../../lib/hands.js';
 import { GIVE } from '../../../people/clips.js';
+import { fetchForeleg } from './nazir-fetch.js';
 import { rng, hashStr, smooth, upperBound } from '../../lib/core.js';
 
 const AM = 0.48;
@@ -763,7 +764,7 @@ export function scriptWaving(G, k, seed, sy, place, F = null) {
   const W = G.g4.wave;
   const K1 = new Track(null, 'KW', 'kohen'), K2 = new Track(null, `w${k}K3`, 'kohen');
   B.tracks.push(K1, K2);
-  const { giveK, atTable } = place;       // before the man at the pot who gives him the foreleg; at the table with the loaves
+  const { giveK, atTable } = place;        // before the man at the pot who gives him the foreleg; at the table with the loaves
   const foot = [G.N.STEP_FOOT.X, G.N.STEP_FOOT.Y, G.N.STEP_FOOT.Z];
   const chamberIn = [foot, [300, 324.5, 6], [360, 321, 6], [375, 309, 6], [375, 302, 6]];
   // down to the chamber
@@ -774,18 +775,7 @@ export function scriptWaving(G, k, seed, sy, place, F = null) {
   const dDown = down.length / SPEED.kohen / 60;
   K1.at(-dDown, [G.N.MOK_X.X, G.N.MOK_X.Y, G.N.MOK_X.Z], 180);
   K1.walkRoute(down, { speed: SPEED.kohen });
-  // the cooked foreleg from palm to palm (chambers-daily.js: the companion has it out of the pot by tGive), a loaf and a wafer from the
-  // basket on the table onto the other
-  const LEG = { prop: 'limb_foreleg' }, BOTH = { prop: 'limb_foreleg', prop2: 'chavitin' };
-  K1.holdFor(0.12, { pose: 'stand', h: 90 });
-  const tGive = K1.t;
-  K1.holdFor(0.045, { pose: 'give_limb', ph: part(0, GIVE.at), h: 90 });
-  K1.holdFor(0.035, { pose: 'give_limb', ph: part(GIVE.at, 1), h: 90, ...LEG });
-  K1.walkRoute({ path: new SitePath([giveK, [giveK[0] - 0.6, atTable[1] + 1.6, 6], atTable]), near: new Uint8Array(3), length: 0 }, { speed: 0.8, pose: 'carry_limb_walk', ...LEG });
-  K1.holdFor(0.05, { pose: 'carry_limb', h: 180, ...LEG });
-  K1.holdFor(0.03, { pose: 'reach_table', ph: part(0, 0.55), h: 180, ...LEG });
-  K1.holdFor(0.025, { pose: 'reach_table', ph: part(0.55, 1), h: 180, ...BOTH });
-  K1.holdFor(0.05, { pose: 'carry_limbs', h: 180, ...BOTH });
+  const BOTH = { prop: 'limb_foreleg', prop2: 'chavitin' }, tLeg = fetchForeleg(K1, place);
   const tTake = K1.t;
   mark(B, 'nikanor', 0, tTake, { type: 'nazir', zone: 'en-chamber-nazirites', view: { at: [380, 283, 6], heading: 170 }, label: 'A kohen takes the cooked foreleg from the pot, and a loaf and a wafer from the basket (Nazir 6:9)' });
   // up with the nazir behind him to the waving place (his own side: from the west)
@@ -847,7 +837,7 @@ export function scriptWaving(G, k, seed, sy, place, F = null) {
   uses(B, `${sy.hook.table.id}:${sy.hook.id}`, tW - 2.7, tW - 2.0);
   B.tracks = B.tracks.filter((tr) => tr.segs.length);
   B.title = { en: 'The nazir\'s waving', he: 'תְּנוּפַת הַנָּזִיר' };
-  B.sync = { tGive, tTake, tW, dur, owner: W.owner, ownerIn: W.ownerIn };
+  B.sync = { tLeg, tTake, tW, dur, owner: W.owner, ownerIn: W.ownerIn };
   return B;
 }
 
