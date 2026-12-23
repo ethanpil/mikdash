@@ -208,12 +208,12 @@ export function buildMusaf(ctx, sim, spec) {
     const h = HALF[a.kind];
     const spot = [a.ring[0] + 0.15, a.ring[1] + h, Z];
     // the binding: one holds its legs, the others lay their palms on it from the west (Tamid 4:1 as G2 ⚙; g2/carcass.js)
-    const H = holders(a.kind, spot), more = a.kind === 'bull' ? [[H[1][0] + 0.55, H[1][1] + 1.2, 100, 'hold_legs'], [spot[0] + 2.4, spot[1] + 2.4, 235, 'stand']] : a.kind === 'ram' ? [[spot[0] - 1.6, spot[1] + 1.9, 140, 'stand']] : [];
+    const H = holders(a.kind, spot), more = a.kind === 'bull' ? [[spot[0] - 2.12, spot[1] + 1.6, 95, 'hold_legs'], [spot[0] + 2.4, spot[1] + 2.4, 235, 'stand']] : a.kind === 'ram' ? [[spot[0] - 1.6, spot[1] + 1.9, 140, 'stand']] : [];
     const tb = hook ? P.slaughter.tables[a.pillar] : null;
     return {
       ...a, hook, spot,
       SL: slayStand(a.kind, spot, Z), RS: receiveStand(a.kind, spot, Z),
-      hold: [H[0], a.kind === 'bull' ? [H[1][0] + 0.55, ...H[1].slice(1)] : H[1], ...more],
+      hold: [H[0], a.kind === 'bull' ? [spot[0] - 2.12, spot[1] + 0.4, ...H[1].slice(2)] : H[1], ...more],
       sStand: slayStand(a.kind, spot, Z).p,                          // the slaughterer east of the neck, facing west
       rStand: receiveStand(a.kind, spot, Z).p,                       // the receiver at its throat
       hookStand: hook ? flayStand(hook, Z) : null,
@@ -363,16 +363,16 @@ export function buildMusaf(ctx, sim, spec) {
         s.walk([...north, [a.lane + (j % 2 ? -0.6 : 0.6), NP - 0.6, Z], [a.lane + (j % 2 ? -0.6 : 0.6), 376, Z], [a.lane + (j % 2 ? -0.6 : 0.6), h[1] + 1.4, Z], [h[0], h[1], Z]], { speed: SPEED.walk });
         setCrew(a, c, s);
       } else s.walk([[h[0], h[1], Z]], { speed: SPEED.slow, pose: 'lead_walk' });
-      s.until(a.bind, { pose: c === 0 ? 'lead' : 'stand', face: a.spot, sway: 6, seed: 0x7a20 + c });
-      s.act(0.35, { pose: h[3], heading: h[2] });
+      s.until(a.bind + 0.06, { pose: c === 0 ? 'lead' : 'stand', face: a.spot, sway: 6, seed: 0x7a20 + c });   // (down on it as it is laid)
+      s.act(0.29, { pose: h[3], heading: h[2] });
       s.until(t.cut[a.key] + 0.6, { pose: h[3], heading: h[2] });
       s.act(0.15, { pose: 'stand', heading: h[2] });
     }
     // the goat's holder is not a carrier: back in ⚙
     if (a.kind === 'goat') crewOf(a, 1).walk([[a.lane + 0.6, a.hold[1][1], Z], [a.lane + 0.6, 376, Z], [a.lane + 0.6, NP + 2.2, Z], [200, NP + 2.2, Z], ...backN], { speed: SPEED.walk });
     const lb = animalScript[a.key];
-    lb.until(a.bind + 0.25, { pose: 'stand_led', heading: 180, sway: 10, seed: 0x7a40 + a.slot });
-    lb.act(0.1, { pose: 'struggle', heading: 180 });
+    lb.until(a.bind + 0.02, { pose: 'stand_led', heading: 180, sway: 10, seed: 0x7a40 + a.slot });
+    lb.act(0.13, { pose: 'struggle', heading: 180 });
     lb.until(t.cut[a.key] - 0.2, { pose: 'bound', heading: 180 });
     lb.until(t.cut[a.key] + 0.35, { pose: 'struggle', heading: 180 });
   }

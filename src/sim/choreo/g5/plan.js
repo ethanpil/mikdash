@@ -642,7 +642,6 @@ function scriptAnimal(P, job, lane) {
   // ---- shechitah: laid down and held as an akedah, head south and face west, the shochet east of it (Tamid 4:1), the
   // blood received in a silver mizrak (Zevachim 5:1–7)
   const tBind = t;
-  A.step(bound, { pose: 'struggle', speed: 0.5, minDur: 0.18, ph: null });
   // the knife from the kohen who brought it, from hand to hand ⚙
   const pGive = ST.give;
   K2.step(pGive, { pose: 'walk', speed: 0.7, prop: 'knife' });
@@ -651,6 +650,9 @@ function scriptAnimal(P, job, lane) {
   slayer.step(pSlay, { pose: 'walk', speed: 0.7 });
   handOver(K2, slayer, 'knife');
   K2.step(pHold, { pose: 'walk', speed: 0.7 });
+  // (it is laid down when he is there to hold it)
+  A.hold(Math.max(A.t, K2.t - 0.03), { pose: 'stand_halter', h: 270 });
+  A.step(bound, { pose: 'struggle', speed: 0.5, minDur: 0.18, ph: null });
   t = Math.max(A.t, K2.t, K1.t, slayer.t);
   const dSh = minutes(type, 'shechitah', r, [0.5, 1.5]);
   const tShEnd = shechitah(ST, { A, K1, K2, slayer, t, min: dSh });

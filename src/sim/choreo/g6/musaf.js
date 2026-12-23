@@ -160,8 +160,8 @@ export function buildMusaf(ctx, sim, opts = {}) {
   t.bind = [m(2.2), m(5.5)];
   t.cut = [m(2.75), m(6.2)];
   const binding = (s, h, i, seed) => {
-    s.until(t.bind[i], { pose: 'stand', face: L[i].spot, sway: 8, seed });
-    s.act(0.4, { pose: h[3], heading: h[2] });
+    s.until(t.bind[i] + 0.06, { pose: 'stand', face: L[i].spot, sway: 8, seed });   // (down on it as it is laid)
+    s.act(0.34, { pose: h[3], heading: h[2] });
     s.until(t.cut[i] + 0.6, { pose: h[3], heading: h[2] });
     s.act(0.15, { pose: 'stand', heading: h[2] });
   };
@@ -170,10 +170,10 @@ export function buildMusaf(ctx, sim, opts = {}) {
   // L1 leads lamb B in and waits with it by its ring, then binds it with the fifth and sixth bearers and L2 (from A)
   {
     const s = L1;
-    s.until(t.bind[1] - 0.1, { pose: 'lead', face: L[1].spot, sway: 6, seed: 0x6d10 });
+    s.until(t.bind[1] + 0.04, { pose: 'lead', face: L[1].spot, sway: 6, seed: 0x6d10 });
     leads[3][1] = t.bind[1] + 0.15;
     const h = L[1].hold[0];
-    s.act(0.4, { pose: h[3], heading: h[2] });
+    s.act(0.36, { pose: h[3], heading: h[2] });
     s.until(t.cut[1] + 0.6, { pose: h[3], heading: h[2] });
     s.act(0.15, { pose: 'stand', heading: h[2] });
   }
@@ -256,8 +256,8 @@ export function buildMusaf(ctx, sim, opts = {}) {
   // the lambs: led, bound, slaughtered, carried to the hooks
   for (let i = 0; i < 2; i++) {
     const lb = lambs[i], Li = L[i];
-    lb.until(t.bind[i] + 0.25, { pose: 'stand_led', heading: 200, sway: 10, seed: 0x6c70 + i });
-    lb.act(0.1, { pose: 'struggle', heading: 180 });
+    lb.until(t.bind[i] + 0.02, { pose: 'stand_led', heading: 200, sway: 10, seed: 0x6c70 + i });
+    lb.act(0.13, { pose: 'struggle', heading: 180 });
     lb.until(t.cut[i] - 0.2, { pose: 'bound', heading: 180 });
     lb.until(t.cut[i] + 0.35, { pose: 'struggle', heading: 180 });
     lb.until(t[`lift${i}`], { pose: 'bound', phase: 0, heading: 180 });         // (then in his arms, then on the hook)

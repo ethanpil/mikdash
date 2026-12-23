@@ -877,11 +877,11 @@ export const OFFERING_CLIPS = {
     fn(P, r, ph) {
       const d = r.dims, k = d.H / 1.67;
       const s = sin(ph * TAU);
-      stance(P, r, { lean: -4 - 3 * s, chest: -2, cy: 6, py: 4, head: -8, lz: -0.14, rz: 0.12 });
+      stance(P, r, { lean: -7 - 3 * s, chest: -4, cy: 10, py: 4, head: -8, lz: -0.14, rz: 0.12 });
       const ax = V(-0.12, -0.32, -0.94).normalize();
-      const top = V(0.14 * k, d.H * (0.62 + 0.02 * s), (-0.06 - 0.12 * s) * k);
+      const top = V(0.14 * k, d.H * (0.62 + 0.02 * s), (-0.115 - 0.085 * s) * k);
       fist(P, r, 'r', top, ax.clone().negate(), V(-1, 0, 0.2), { elbow: [0.6, -1, 0.3] });
-      fist(P, r, 'l', top.clone().addScaledVector(ax, 0.4 * k), ax.clone().negate(), V(1, 0, -0.2), { elbow: [0.6, -1, 0.3] });
+      fist(P, r, 'l', top.clone().addScaledVector(ax, 0.27 * k), ax.clone().negate(), V(1, 0.1, -0.1), { elbow: [0.6, -1, 0.3] });
     },
   },
   carry_limb: { // one part on the right palm before him, its far end on the left hand (the innards' dish, a quarter alone)
@@ -2327,7 +2327,7 @@ Object.assign(SERVICE_CLIPS, {
     frames: 40, loop: false, rate: 1 / 2.4, grip: 'fist', hand: 'r',
     fn(P, r, ph) {
       const k = r.dims.H / 1.67, e = smooth(0, 0.26, ph) * (1 - smooth(0.52, 0.94, ph)), f = smooth(0.26, 0.46, ph) * (1 - smooth(0.5, 0.86, ph));
-      stance(P, r, { noLegs: true, dy: -0.14 * k * e, pz: (0.1 * e - 0.1 * f) * k, pp: -12 * e, lean: -3 - 11 * e, chest: -6 * e, cy: 9 + 2 * e, head: -6 * e, neck: 4 * e });
+      stance(P, r, { noLegs: true, dy: -0.2 * k * e, pz: (0.13 * e - 0.1 * f) * k, pp: -18 * e, lean: -3 - 17 * e, chest: -11 * e, cy: 9 + 7 * e, head: -4 * e, neck: 8 * e });
       for (const [s, sg] of [['r', 1], ['l', -1]]) { const w = r.dims.hipX * 1.02 + 0.012; P.leg(s, V(sg * (w + 0.03 * e * k), r.dims.ankleY, (s === 'l' ? -0.2 : 0.14) * e * k), { yaw: 7, knee: [sg * 0.25, 0.2 * e, -1] }); }
       shovelArms(P, r, V(0.15 * k, (1.05 - 0.31 * e) * k, (0.04 - 0.07 * e - 0.2 * f) * k), 30 + 1.5 * e);
     },

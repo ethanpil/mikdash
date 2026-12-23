@@ -523,7 +523,7 @@ function plan(ctx, sim, state) {
     s.act(0.03, { pose: 'stand', heading: 90, props: [null, tool.name] });
     s.once('reach_low', { phase: [0, 0.55], heading: 90, props: [null, tool.name] });
     s.once('reach_low', { phase: [0.55, 1], heading: 90, props: ['torch', tool.name] });
-    const kA = [A.incense.max[0] + (0.86 / AMAH) * Math.SQRT1_2, A.incense.max[1] + (0.86 / AMAH) * Math.SQRT1_2, ZT];
+    const kA = [A.incense.max[0] + (0.73 / AMAH) * Math.SQRT1_2, A.incense.max[1] + (0.73 / AMAH) * Math.SQRT1_2, ZT];
     s.walk([kA], { speed: SPEED.slow, pose: 'torch_walk', props: ['torch', tool.name] });
     s.until(tLight, { pose: 'torch', heading: 225, props: ['torch', tool.name] });
     s.once('kindle_low', { heading: 225, props: ['torch', tool.name] });
