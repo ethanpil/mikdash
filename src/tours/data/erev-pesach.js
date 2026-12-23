@@ -38,7 +38,7 @@ export default [
     title: { en: 'Room for the next', he: 'יצאה כת ראשונה' },
     text: { en: 'The gates open and the first group goes out with its offerings. The second is already waiting to come in. Once King Agrippa wanted to know how many people there were. A kidney was set aside from each lamb, and they counted six hundred thousand pairs, with more than ten people to every lamb.', he: 'הדלתות נפתחות והכת הראשונה יוצאת עם פסחיה. השנייה כבר מחכה להיכנס. פעם ביקש אגריפס המלך לדעת כמה הם ישראל. נטלו כוליה מכל כבש, ונמצאו שישים ריבוא זוגות כליות, ועל כל פסח נמנו יותר מעשרה אנשים.' },
     sources: ['Pesachim 5:7', 'Pesachim 64b'] },
-  { event: 'ep-group-3', t: 'd10.06', stay: 26, at: [240.5, 344, 16], look: [226, 362, 17],
+  { event: 'ep-group-3', t: 'd10.06', stay: 26, drone: { subject: 'pose:receive' }, at: [240.5, 344, 16], look: [226, 362, 17],
     title: { en: 'The lazy ones', he: 'כת עצלנית' },
     text: { en: 'The third group is small. In its days the Levites never got beyond “I love the Lord, for He hears”, the third psalm of the six. People called it “the lazy group”, though someone had to come last, for the Torah wants three.', he: 'הכת השלישית קטנה. מימיהם לא הגיעו בה הלויים אלא עד ״אהבתי כי ישמע ה׳״, מפני שעמה מועט. קראו לה ״כת עצלנית״, אף שמישהו חייב להיות אחרון, שהרי הכתוב אמר שלוש.' },
     sources: ['Pesachim 5:7', 'Pesachim 65a'] },

@@ -57,6 +57,7 @@ reading level is Simple (plain words) or Scholar (the Hebrew terms, measures, so
 | On the map | drag, wheel or pinch; a double click or `+` `−` zooms, `0` shows all; the nearer, the more it shows |
 | `?` | help |
 | `Space` · `N` · `B` · `M` | on a tour: pause · next · back · its map |
+| **Drone**, on a tour's card | the view follows the action from the air; the wheel or two fingers bring it nearer |
 
 **Touch:** tap the ground to walk, drag to look; a thumb stick is in Settings. **Gamepad:** sticks walk and look, LT
 runs, Y is the bird's-eye view, Start opens the panel, View the map, X tells about what you face; in the panel the D-pad

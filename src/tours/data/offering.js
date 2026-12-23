@@ -4,7 +4,7 @@ export default [
   { event: 'entry-circuit', t: 'sunrise+95.5', stay: 26, act: 'pose:stand',
     find: { in: 'courts-daily', moment: 'greets.at', legs: 'mourners', lead: 6, view: [75, 5.6], up: 1.9 },
     title: { en: 'Coming up', he: 'העלייה למקדש' },
-    text: { en: 'People come in on the right, go round, and leave on the left. Someone who is in mourning goes the other way, so that everyone who meets him can comfort him.', he: 'הבאים נכנסים דרך ימין, מקיפים ויוצאים דרך שמאל. אבל הולך בכיוון ההפוך, כדי שכל הפוגש אותו ינחם אותו.' },
+    text: { en: 'People come in on the right, go round, and leave on the left. Only a mourner, or a man the court has shut out, goes the other way. Those who meet him ask him why, and they comfort him.', he: 'הבאים נכנסים דרך ימין, מקיפים ויוצאים דרך שמאל. רק אבל, או מי שנידו אותו, הולך בכיוון ההפוך. מי שפוגש אותו שואל מה לו ומנחם אותו.' },
     sources: ['Middot 2:2'] },
   { event: 'seals-sale', t: 'd3.1', stay: 40, act: 'pose:give_palm', at: [209, 399.8, 16], look: [206.3, 405.4, 17.8],
     find: { in: 'chambers-daily', moment: 'sealsDay.buyers.pay', lead: 5 },

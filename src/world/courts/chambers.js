@@ -298,21 +298,46 @@ function hides(C, r) {
   // racks with the hides of kodashim being salted (Middot 5:3): each hide hangs over a pole in two flaps, its outline a
   // flayed hide with leg flaps ⚙
   const z = r.min[2], wood = C.kit.m('cedar', false, true), hide = C.kit.m(C.kit.mat('leather', 'olive_wood'), false, true);
-  const outline = [[0, 0], [2.0, 0], [2.15, -0.3], [1.95, -0.85], [2.2, -1.5], [1.85, -2.0], [1.05, -2.2], [0.2, -2.05], [-0.15, -1.5], [0.08, -0.85], [-0.12, -0.3]];
   let s = 5;
-  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647), bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
+  const nu = C.d >= 2 ? 34 : 22, nv = C.d >= 2 ? 12 : 7;
+  // hung by its backbone: along the pole from the neck to the tail's stub; down each side the belly's edge with the flaps
+  // of a foreleg and a hind leg; slack folds that open downward, the drying edge curling out. A sheet with two faces.
+  const flap = (x0, y, zr, side, sc, long) => {
+    const k = [rnd(), rnd(), rnd(), rnd()], W = 2.15 * sc, P = [];
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const u = i / nu, v = j / nv, edge = 0.035 * Math.sin(u * 17 + k[0] * 9) + 0.02 * Math.sin(u * 37 + k[1] * 7);
+      const len = sc * long * (1.5 + edge + 0.42 * bump(Math.abs(u - 0.2 - 0.04 * k[2]) ** 1.6, 0, 0.045) + 0.5 * bump(Math.abs(u - 0.8 - 0.04 * k[3]) ** 1.6, 0, 0.05) - 0.3 * bump(u, 0, 0.07) - 0.34 * bump(u, 1, 0.06));
+      const waist = 1 - 0.13 * Math.sin(Math.PI * Math.min(1, v * 1.25)) + 0.1 * v * v;      // drawn in under the pole, wider at the legs
+      const fold = v * (0.09 * Math.sin(u * 7.5 + k[0] * 6.3) + 0.03 * Math.sin(u * 19 + k[2] * 6.3));
+      const round = 0.115 * Math.min(1, v * 9), curl = 0.2 * Math.max(0, v - 0.82) * (1 + Math.sin(u * 15 + k[1] * 6));
+      P.push([x0 + W * (0.5 + (u - 0.5) * waist), y + side * (round + fold * 0.8 + 0.04 * v + curl), zr + 0.012 - 0.03 * Math.min(1, v * 9) - v * len]);
+    }
+    const at = (i, j) => P[Math.min(nv, Math.max(0, j)) * (nu + 1) + Math.min(nu, Math.max(0, i))];
+    const N = P.map((_, q) => {
+      const i = q % (nu + 1), j = Math.floor(q / (nu + 1)), a = at(i - 1, j), b = at(i + 1, j), c = at(i, j - 1), d = at(i, j + 1);
+      const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [d[0] - c[0], d[1] - c[1], d[2] - c[2]];
+      const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = (Math.hypot(...n) || 1) * (n[1] * side < 0 ? -1 : 1);
+      return n.map((x) => x / l);
+    });
+    const neg = (n) => [-n[0], -n[1], -n[2]], inn = (p, n) => [p[0] - n[0] * 0.012, p[1] - n[1] * 0.012, p[2] - n[2] * 0.012];
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const q = [j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i];
+      const T = side < 0 ? [[0, 2, 1], [0, 3, 2]] : [[0, 1, 2], [0, 2, 3]];
+      for (const [a, b, c] of T) {
+        const [A, B2, D] = [q[a], q[b], q[c]];
+        hide.triN(P[A], P[B2], P[D], N[A], N[B2], N[D]);
+        hide.triN(inn(P[A], N[A]), inn(P[D], N[D]), inn(P[B2], N[B2]), neg(N[A]), neg(N[D]), neg(N[B2]));
+      }
+    }
+  };
   for (let i = 0; i < 3; i++) {
     const y = r.min[1] + 1.5 + i * 3, zr = z + 3.4;
     wood.box([r.min[0] + 1, y - 0.1, z + 3.2], [r.max[0] - 1, y + 0.1, zr]);
     for (const x of [r.min[0] + 1, r.max[0] - 1.2]) wood.box([x, y - 0.1, z], [x + 0.2, y + 0.1, zr]);
     for (let k = 0; k < 6; k++) {
       const x0 = r.min[0] + 2 + k * 2.6, sc = 0.85 + rnd() * 0.25;
-      for (const [side, len] of [[1, 1], [-1, 0.75 + rnd() * 0.15]]) {
-        // a flap falls from the pole, hanging a little out from it
-        const pts = outline.map(([u, v]) => [x0 + u * sc, y + side * (0.1 + -v * 0.12), zr + v * sc * len]);
-        hide.poly(pts, [0, side, 0.2]);
-        hide.poly(pts.map(([px, py, pz]) => [px, py - side * 0.02, pz]), [0, -side, -0.2]);
-      }
+      flap(x0, y, zr, 1, sc, 1); flap(x0, y, zr, -1, sc, 0.8 + rnd() * 0.15);
     }
   }
 }

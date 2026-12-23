@@ -72,6 +72,7 @@ const VIEWS = {
   rite: () => __mikdash.ui.card('event:ketoret-morning'),
   search: () => __mikdash.ui.search('menorah'),
   tour: async () => { __mikdash.settings.set('tourMap', 'small'); await __mikdash.ui.tour('morning'); },
+  tourdrone: async () => { __mikdash.settings.set('tourMap', 'small'); __mikdash.settings.set('tourDrone', true); await __mikdash.ui.tour('morning'); __mikdash.settings.set('tourDrone', false); },
   tourmap: () => { document.querySelector('.mk-tmap__size').click(); },
   // (on foot, stopped on the way: the walk's own card shows for a moment before)
   tourwalk: async () => { __mikdash.settings.set('tourMap', 'small'); await __mikdash.ui.tour('morning'); for (let i = 0; i < 80 && document.querySelector('.mk-tour__walk').disabled; i++) await new Promise((r) => { setTimeout(r, 100); }); document.querySelector('.mk-tour__walk').click(); __mikdash.settings.set('tourWay', 'auto'); },
@@ -324,6 +325,21 @@ async function behave(page, touch) {
   for (let i = 0; i < 4; i++) await run(page, () => document.querySelector('.mk-tour__acts .mk-btn:nth-child(2)').click());
   ok('it arrives', await tourIs('on', 90000), JSON.stringify((await st(page)).tour));
   ok('at the stop\'s own hour', await run(page, async () => { const s = (await (await import('/src/tours/index.js')).TOURS.find((x) => x.id === 'morning').load()).default[1]; const { settle } = await import('/src/tours/find.js'); const d = __mikdash.time.t - __mikdash.time.resolve(settle(__mikdash, s).t); return Math.abs(d) < 0.6 ? '' : d; }) === '');
+  // the drone: into the air and after the action, held by a look round, on again from there, and down
+  const flying = (yes, ms) => until((y) => (__mikdash.player.mode === 'fly' && !!__mikdash.ui.console.tours?.drone?.debug.cur) === y && !+getComputedStyle(document.querySelector('.mk-veil')).opacity, yes, ms);
+  await press('.mk-tour__drone');
+  ok('"Drone" takes off and finds what to follow', await flying(true), JSON.stringify((await st(page)).tour));
+  ok('it is remembered, and the button says so', await run(page, () => __mikdash.settings.get('tourDrone') === true && document.querySelector('.mk-tour__drone').getAttribute('aria-pressed') === 'true'));
+  ok('the lens is above the ground and in the open', await run(page, () => { const c = __mikdash.camera.position; return !__mikdash.physics.insideAt(c.x, c.y, c.z); }));
+  const z0 = await run(page, () => __mikdash.ui.console.tours.drone.zoom);
+  await run(page, () => __mikdash.renderer.domElement.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, cancelable: true })));
+  ok('the wheel brings it nearer', await run(page, () => __mikdash.ui.console.tours.drone.zoom) < z0);
+  await run(page, () => __mikdash.bus.emit('player:intent', { kind: 'look' }));
+  ok('a look round holds it where it is', await tourIs('held', 4000) && await run(page, () => __mikdash.player.mode === 'fly' && !__mikdash.ui.console.tours.drone.running));
+  await press('.mk-tour__acts .mk-btn:nth-child(2)');
+  ok('"Go on" takes it up again', await tourIs('on', 8000) && await flying(true) && (await st(page)).tour.i === 1);
+  await press('.mk-tour__drone');
+  ok('pressed again it sets the visitor down at the stop', await flying(false) && await run(page, () => __mikdash.player.mode === 'walk' && __mikdash.settings.get('tourDrone') === false && Math.abs(__mikdash.camera.fov - __mikdash.settings.get('fov')) < 0.1), await run(page, () => `${__mikdash.player.mode} ${__mikdash.camera.fov}`));
   await run(page, () => { __mikdash.settings.set('tourWay', 'auto'); });
   await press('.mk-tour__acts .mk-btn:nth-child(1)');
   await tourIs('on');

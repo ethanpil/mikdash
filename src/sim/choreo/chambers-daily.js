@@ -426,7 +426,7 @@ function wood(state, P, seed, sim, book) {
           it.mark = it.T;
           // sits on the low pile turning a log over, looking for worms (Middot 2:5) ⚙
           it.stand(0.05, 180);
-          it.stand(Math.max(1, tL - tA - 0.2), WOOD.sit.face, { pose: 'sit', prop: 'log', at: [WOOD.sit.at[0], WOOD.sit.at[1], WOOD.sit.at[2] - 1.0 + 1.2], ease: 0.012 });
+          it.stand(Math.max(1, tL - tA - 0.2), WOOD.sit.face, { pose: 'sit', prop: 'gizrin_branch', at: [WOOD.sit.at[0], WOOD.sit.at[1], WOOD.sit.at[2] - 1.0 + 1.2], ease: 0.012 });
           it.stand(0.1, 180, { at: [369.4, 372.4, 6], ease: 0.012 });
           it.walkTo([[369.4, 372.4, 6], ...[...inWay].reverse().slice(0, -1), [393, 329, 6]], 1.1);
         } else if (k === 1) {
@@ -436,11 +436,11 @@ function wood(state, P, seed, sim, book) {
           let left = tL - tA, m = 0;
           while (left > 0.3 && m < 400) {
             const d = Math.min(left, 2 + 3 * rand(seed, 'wk', m));
-            it.stand(d, WOOD.kneel.face, { pose: 'kneel', prop: 'log', at, phase: (q, u) => (u < 0.12 ? (u / 0.12) * 0.5 : u > d - 0.12 ? 0.5 + ((u - d + 0.12) / 0.12) * 0.5 : 0.5), turn: m === 0 });
+            it.stand(d, WOOD.kneel.face, { pose: 'kneel', prop: 'gizrin_branch', at, phase: (q, u) => (u < 0.12 ? (u / 0.12) * 0.5 : u > d - 0.12 ? 0.5 + ((u - d + 0.12) / 0.12) * 0.5 : 0.5), turn: m === 0 });
             left -= d;
             if (left > 0.4 && rand(seed, 'wt', m) < 0.25) {
               // a wormy log: unfit for the altar — thrown aside onto the reject heap
-              it.stand(0.25, 220, { pose: 'toss', phase: (q) => q, prop: 'log', at });
+              it.stand(0.25, 220, { pose: 'toss', phase: (q) => q, prop: 'gizrin_branch', at });
               left -= 0.25;
             } else if (left > 0.2) { it.stand(0.15, WOOD.kneel.face, { at }); left -= 0.15; }
             m++;
@@ -456,8 +456,8 @@ function wood(state, P, seed, sim, book) {
           while (left > 0.6 && m < 400) {
             const t0 = it.T;
             it.stand(0.18, 0, { pose: 'kneel', phase: (q) => q, at: from });
-            it.walkTo([from, to], 0.9, { pose: 'carry_shoulder_walk', prop: 'log' });
-            it.stand(0.18, 0, { pose: 'kneel', phase: (q) => q, prop: 'log', at: to });
+            it.walkTo([from, to], 0.9, { pose: 'carry_shoulder_walk', prop: 'gizrin_branch' });
+            it.stand(0.18, 0, { pose: 'kneel', phase: (q) => q, prop: 'gizrin_branch', at: to });
             it.walkTo([to, from], 1.0);
             it.stand(0.3 + rand(seed, 'wc', k, m) * 1.5, 0, { at: from });
             left -= it.T - t0; m++;
