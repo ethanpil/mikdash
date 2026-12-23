@@ -10,7 +10,7 @@ export default [
     title: { en: 'Everyone to his place', he: 'איש איש למקומו' },
     text: { en: 'A Levite calls out from the head of the fifteen steps: “Arise, priests, to the service; Levites, to the platform; Israel, to your places!” When they hear the voice, each one goes to his work.', he: 'לוי מכריז מראש חמש עשרה המעלות: ״עמדו כהנים לעבודה, ולוויים לדוכן, וישראל למעמד!״ כשנשמע קולו בא כל אחד למלאכתו.' },
     sources: ['Rambam Klei HaMikdash 7:2', 'Shekalim 5:1'] },
-  { event: 'afternoon-lottery', t: 'd8.21', stay: 22, act: 'pose:circle_lot', wide: true, at: [78.5, 380.4, 16], look: [83.5, 379.8, 18],
+  { event: 'afternoon-lottery', t: 'd8.21', stay: 22, act: 'pose:circle_lot', wide: true, drone: { subject: 'place' }, at: [78.5, 380.4, 16], look: [83.5, 379.8, 18],
     find: { event: 'afternoon-lottery', min: 0.75, lead: 6 },
     title: { en: 'Only one lot this time', he: 'הפעם רק פיס אחד' },
     text: { en: 'Whoever won a task this morning keeps it in the afternoon. Only for the incense do they count fingers again, so that one more priest may have it once in his life.', he: 'מי שזכה בעבודה בשחר זוכה בה גם בין הערביים. רק לקטורת מפיסים שוב, כדי שעוד כהן אחד יזכה בה פעם בחייו.' },
