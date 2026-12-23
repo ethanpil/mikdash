@@ -93,9 +93,11 @@ export function createProbe(ctx, { m2w }) {
       }
     }
     const crowds = [];
-    for (const c of e.crowds) { crowds.push(c, c.crowd, c.want, c._pose, c._phase); c.crowd = c.crowd ? ghost(c.crowd) : NOCROWD; c.want = false; }
-    const forced = e.forced;
+    for (const c of e.crowds) { crowds.push(c, { ...c }); c.crowd = c.crowd ? ghost(c.crowd) : NOCROWD; c.want = false; }
+    const forced = e.forced, fx = ctx.fx, audio = ctx.audio;
     e.forced = true;
+    // (what was made at the choreography's start holds the real ctx: no fire is lit and no sound made through that either)
+    ctx.fx = ctx.audio = null;
     let ok = true;
     try {
       e.mod.update(dark, e.state, t, 0, simOf(e));
@@ -107,7 +109,7 @@ export function createProbe(ctx, { m2w }) {
         n++;
       }
     } catch (err) { ok = false; if (!e._probeWarned) { e._probeWarned = true; console.warn(`[drone] ${e.id}: cannot look ahead`, err); } }
-    e.forced = forced;
+    e.forced = forced; ctx.fx = fx; ctx.audio = audio;
     for (let i = 0; i < kept.length; i += 3) {
       const s = kept[i], was = kept[i + 1], vecs = kept[i + 2];
       if (!was.actor && s.actor) was.actor = s.actor;
@@ -115,7 +117,7 @@ export function createProbe(ctx, { m2w }) {
       Object.assign(s, was);
       for (let j = 0; j < vecs.length; j += 2) { const v = vecs[j], o = vecs[j + 1]; if (Array.isArray(v)) { v.length = o.length; for (let q = 0; q < o.length; q++) v[q] = o[q]; } else v.copy(o); }
     }
-    for (let i = 0; i < crowds.length; i += 5) { const c = crowds[i]; c.crowd = crowds[i + 1]; c.want = crowds[i + 2]; c._pose = crowds[i + 3]; c._phase = crowds[i + 4]; }
+    for (let i = 0; i < crowds.length; i += 2) { const c = crowds[i], was = crowds[i + 1]; for (const k of Object.keys(c)) if (!(k in was)) c[k] = undefined; Object.assign(c, was); }
     e.nextAt = 0; // (the present minute again before anything is drawn)
     return ok;
   }
@@ -164,4 +166,4 @@ export function createProbe(ctx, { m2w }) {
   }
   return { read, points };
 }
-const NOCROWD = { setPose() {}, setVisible() {}, setCount() {} };
+const NOCROWD = { setPose() {}, setVisible() {}, setCount() {}, setProps() {} };
