@@ -99,7 +99,6 @@ export function createTours(app) {
     // (the drone takes off behind the veil, so that nobody is stood on the ground first and then thrown into the air)
     if (tour && drone && S.get('tourDrone')) {
       tour.pose = pose;
-      flying = true;
       await takeOff(s, now);
       if (my !== token) { lift(my); return null; }
     }
@@ -114,37 +113,62 @@ export function createTours(app) {
   const bSize = h('button.mk-tmap__size', { type: 'button', on: { click: () => sizeMap(S.get('tourMap') === 'large' ? 'small' : 'large') } }, mapIco);
   const bMap = h('button.mk-panel__btn.mk-tour__map', { type: 'button', 'aria-label': t('Map'), on: { click: () => sizeMap(S.get('tourMap') === 'off' ? 'small' : 'off') } }, ico('map'), h('span', t('Map')));
   const drone = createDrone(app);
-  const bDrone = h('button.mk-panel__btn.mk-tour__drone', { type: 'button', hidden: !drone, on: { click: () => { S.set('tourDrone', !S.get('tourDrone')); veiledFly(S.get('tourDrone')); } } }, ico('fly'), h('span', t('Drone')));
+  const bDrone = h('button.mk-panel__btn.mk-tour__drone', { type: 'button', hidden: !drone, on: { click: () => { S.set('tourDrone', !S.get('tourDrone')); own = false; settleDrone(); } } }, ico('fly'), h('span', t('Drone')));
   bDrone.title = t('Follow the action from the air. The wheel or two fingers bring you nearer.');
-  let flying = false;
+  let flying = false;   // the drone has the camera
+  let aloft = false;    // it brought the visitor up, and he has not been down since (he may have taken the view over from it)
+  let own = false;      // he came down by himself at this stop (F, or the pad's button)
+  let turning = false;  // on the way up or down behind the veil
+  const inAir = () => flying || (aloft && ctx.player.mode === 'fly');
   /** the drone's first picture of a stop: soon, or without waiting for it any longer */
-  const takeOff = (s, now) => Promise.race([drone.start(s, now, { veiled: true }), new Promise((r) => { setTimeout(r, 2500); })]);
+  const takeOff = (s, now) => { flying = aloft = true; return Promise.race([drone.start(s, now, { veiled: true }), new Promise((r) => { setTimeout(r, 2500); })]); };
   /** take the view back from the drone, at once: the visitor stands at the stop again (whoever calls it veils it, or moves him) */
   function land() {
     bDrone.setAttribute('aria-pressed', S.get('tourDrone') ? 'true' : 'false');
-    if (!drone || !flying) return;
-    flying = false;
+    if (!drone || !inAir()) return;
+    flying = aloft = false;
     drone.stop();
     if (ctx.player.mode === 'fly') ctx.player.setMode('walk');
     if (tour?.pose?.target) { ctx.player.teleport(tour.pose.target); turn(tour.pose); }
   }
-  /** at a stop: into the air or back to one's feet, behind a short veil */
-  async function veiledFly(on) {
+  const wanted = () => S.get('tourDrone') && !own && tour?.state !== 'end';
+  /**
+   * At a stop: into the air or back to one's feet, as the button says, behind a short veil. Only one of these runs at a time;
+   * at its end it looks again, so that a second press (or a new stop) in the meantime is not lost.
+   */
+  async function settleDrone() {
     bDrone.setAttribute('aria-pressed', S.get('tourDrone') ? 'true' : 'false');
-    if (!drone || !tour?.pose || !['on', 'paused', 'held'].includes(tour.state)) return;
-    const up = ctx.player.mode === 'fly';
-    if (on ? flying : !flying && !up) return;
-    const my = token, held = tour.state === 'held';
-    veil = my;
-    await app.fade(1, 160);
-    if (my !== token || !tour) { lift(my); return; }
-    if (held) { tour.state = 'on'; paintState(); }
-    // (back on his feet first: the drone starts from where the stop is looked at, wherever he has strayed)
-    flying = true;
-    land();
-    if (on) { flying = true; await takeOff(tour.stops[tour.i], settled); }
-    if (my !== token) { lift(my); return; }
-    await app.fade(0, 300);
+    if (!drone || turning) return;
+    turning = true;
+    try {
+      for (;;) {
+        if (!tour?.pose || !['on', 'paused', 'held', 'end'].includes(tour.state)) return;
+        const my = token, on = wanted();
+        if (on ? flying : !flying && ctx.player.mode !== 'fly') return;
+        veil = my;
+        await app.fade(1, 160);
+        if (my === token && tour) {
+          if (tour.state === 'held' && !own) { tour.state = 'on'; paintState(); }
+          // (back on his feet first: the drone starts from where the stop is looked at, wherever he has strayed)
+          flying = true;
+          land();
+          if (on && wanted()) await takeOff(tour.stops[tour.i], settled);
+        }
+        if (my !== token) lift(my);
+        else { await app.fade(0, 300); if (wanted() === on) return; }
+      }
+    } finally { turning = false; }
+  }
+  /** the visitor left the flight by the walk key (F, or the pad's button): down at the stop, not out of the sky */
+  function leftFlight() {
+    if (!drone) return;
+    if (aloft && !flying && ctx.player.mode !== 'fly') aloft = false;
+    if (!flying || turning || ctx.player.mode === 'fly') return;
+    if (ctx.player.mode !== 'walk') { flying = aloft = false; drone.stop(); return; } // (a way he chose on the map takes him along)
+    ctx.player.setMode('fly'); // (until the veil is up)
+    own = true;
+    if (tour.state === 'on') { tour.state = 'held'; paintState(); }
+    settleDrone();
   }
   const mapBox = h('div.mk-tour__mapbox', { role: 'group', 'aria-label': t('Map: where you are') }, map.el, bSize);
   /** 'small' | 'large' | 'off'; remembered */
@@ -239,6 +263,7 @@ export function createTours(app) {
   function paintStop() {
     const s = tour.stops[tour.i], n = tour.stops.length;
     paintCount();
+    bDrone.hidden = !drone;
     setText(title, L(s.title));
     const T = ctx.time;
     // (the name of the hour belongs to the stop's own day, which may not have come yet)
@@ -275,6 +300,7 @@ export function createTours(app) {
   }
   function paintEnd() {
     const moved = saved && saved.date !== ctx.time.dateString;
+    bDrone.hidden = true;
     setText(count, L(tour.def.title));
     setText(title, t('That was the tour'));
     hour.hidden = true;
@@ -395,11 +421,12 @@ export function createTours(app) {
     const s = tour.stops[i];
     tour.i = i;
     if (tour.state === 'walking') { ctx.player.cancel?.(); }
+    own = false;
     ctx.time.setSpeed(1);
     const hold = showPlace(s, first);
     if (walk) {
       // (down from the air to where he set out from)
-      if (flying) { veil = my; tour.state = 'moving'; paintState(); await app.fade(1, 160); if (my !== token || !tour) { lift(my); return; } land(); app.fade(0, 300); }
+      if (inAir()) { veil = my; tour.state = 'moving'; paintState(); await app.fade(1, 160); if (my !== token || !tour) { lift(my); return; } land(); app.fade(0, 300); }
       const r = await walkTo(s, my);
       if (r === null || my !== token || !tour) return;
       if (r === 'stopped') { tour.state = 'stray'; paintWalk(); app.announce(`${title.textContent}. ${text.textContent}`); return; }
@@ -420,7 +447,7 @@ export function createTours(app) {
     tour.pose = pose;
     tour.total = tour.left = secondsFor(s);
     tour.state = 'on';
-    if (S.get('tourDrone') && !flying) veiledFly(true); // (after a walk; else it is in the air already)
+    if (S.get('tourDrone') && !flying) settleDrone(); // (after a walk; else it is in the air already)
     if (said) { setText(hour, hourLine(s, ctx.time)); paintState(); } else { paintStop(); say(s, tour.i); }
   }
   /** a stop on (1) or back (-1). walk: on foot or not; left out: as the visitor did last */
@@ -429,7 +456,7 @@ export function createTours(app) {
     // on the way: straight to where it leads
     if (d > 0 && (tour.state === 'walking' || tour.state === 'stray')) { go(tour.i); return; }
     const i = tour.i + d;
-    if (i >= tour.stops.length) { token++; tour.state = 'end'; paintEnd(); return; }
+    if (i >= tour.stops.length) { token++; tour.state = 'end'; paintEnd(); if (inAir()) settleDrone(); return; }
     if (i < 0) return;
     go(i, { walk: d > 0 && !!tour.way && (walk ?? onFoot(tour.stops[i])) });
   }
@@ -441,9 +468,10 @@ export function createTours(app) {
     if (tour.state === 'on') { tour.state = 'paused'; paintState(); app.announce(t('Paused')); return; }
     if (tour.state !== 'held' && tour.state !== 'paused') return;
     const pose = tour.pose, p = pose?.target?.at;
-    if (drone && S.get('tourDrone') && ctx.player.mode === 'fly') {
+    if (drone && S.get('tourDrone') && ctx.player.mode !== 'fly') { own = false; settleDrone(); } // (he had come down: up again)
+    else if (drone && S.get('tourDrone')) {
       // from where the visitor looked round it glides back to its way
-      if (!flying) { flying = true; drone.start(tour.stops[tour.i], settled, { resume: true }); }
+      if (!flying) { flying = aloft = true; drone.start(tour.stops[tour.i], settled, { resume: true }); }
     } else if (p) {
       const s = w2m(ctx.player.position);
       if (Math.hypot(s.X - p[0], s.Y - p[1]) * AMAH > STRAY_M || ctx.player.mode === 'fly') { go(tour.i); return; }
@@ -544,6 +572,7 @@ export function createTours(app) {
     placeAt: (s, def = null) => { const k = s.day || def?.day; return placeAt(s, { my: ++token, date: k ? daysFor(ctx.time.dateString, k)?.date : null }); },
     get running() { return !!tour; },
     get drone() { return drone; },
+    get pose() { return tour?.pose || null; },
     get state() { return tour ? { id: tour.def.id, i: tour.i, n: tour.stops.length, state: tour.state, left: tour.left, way: tour.way?.distance ?? null, date: tour.days.date, keep: saved, map: map.stats } : null; },
     /** after a change of language: the same stop, said anew */
     resume(st) { if (st) start(st.id, { from: st.date, keep: st.keep, i: st.i }); },
@@ -553,6 +582,7 @@ export function createTours(app) {
     tick(dt) {
       if (!tour) return;
       map.tick(dt);
+      leftFlight();
       if (tour.state === 'walking') { tickWalk(); return; }
       if (tour.way === undefined && tour.state !== 'moving' && tour.state !== 'end' && ctx.nav?.isReady) findWay();
       if (tour.state !== 'on') return;

@@ -61,6 +61,36 @@ for (const [name, w, h, touch] of [['desktop', 960, 540, false], ['phone', 360, 
   ok('the button sets the visitor down, with his own lens', await until(() => __mikdash.player.mode === 'walk' && Math.abs(__mikdash.camera.fov - __mikdash.settings.get('fov')) < 0.1, null, 20000), await tell());
   await page.click('.mk-tour__drone');
   ok('and takes off again', await air(2), await tell());
+  // F (or the pad's button) in the middle of the flight: down at the stop, behind the veil, and "Go on" takes him up again
+  const atStop = () => page.evaluate(() => { const c = __mikdash, p = c.units.w2m(c.player.position), at = c.ui.console.tours.pose.target.at; return Math.hypot(p.X - at[0], p.Y - at[1]); });
+  if (touch) await page.evaluate(() => { __mikdash.player.toggleFly(); __mikdash.bus.emit('player:intent', { kind: 'fly' }); }); else await page.keyboard.press('f');
+  ok('F ends the flight', await until(() => { const c = __mikdash, T = c.ui.console.tours; return c.player.mode === 'walk' && !T.drone.running && c.ui.console.state().tour.state === 'held' && +getComputedStyle(document.querySelector('.mk-veil')).opacity < 0.05; }, null, 20000), await tell());
+  ok('and he stands at the stop', (await atStop()) < 1, String(await atStop()));
+  await page.click('.mk-tour__acts .mk-btn:nth-child(2)');
+  ok('"Go on" takes him up again', await air(2), await tell());
+  // two quick presses: the camera is where the button says it is
+  for (const [presses, up] of [[2, true], [3, false], [2, false], [1, true]]) {
+    await page.evaluate((n) => { const b = document.querySelector('.mk-tour__drone'); b.click(); for (let i = 1; i < n; i++) setTimeout(() => b.click(), 60 * i); }, presses);
+    await page.waitForTimeout(400);
+    const same = await until((u) => { const c = __mikdash, D = c.ui.console.tours.drone, v = +getComputedStyle(document.querySelector('.mk-veil')).opacity < 0.05; return v && c.settings.get('tourDrone') === u && document.querySelector('.mk-tour__drone').getAttribute('aria-pressed') === String(u) && D.running === u && c.player.mode === (u ? 'fly' : 'walk'); }, up, 30000);
+    ok(`${presses} quick presses leave the camera ${up ? 'in the air' : 'on the ground'}, as the button says`, same, await tell());
+  }
+  // the last stop, then the end card: on his feet, and no button that would do nothing
+  await page.evaluate(() => { const T = __mikdash.ui.console.tours; T.start('morning', { i: 99 }); });
+  ok('the last stop is in the air', await until(() => { const s = __mikdash.ui.console.state().tour; return s?.state === 'on' && s.i === s.n - 1 && !!__mikdash.ui.console.tours.drone.debug.cur && +getComputedStyle(document.querySelector('.mk-veil')).opacity < 0.05; }), await tell());
+  await page.evaluate(() => __mikdash.ui.console.tours.step(1));
+  ok('the end card finds him on his feet at the last stop', await until(() => { const c = __mikdash, T = c.ui.console.tours; return c.ui.console.state().tour?.state === 'end' && c.player.mode === 'walk' && !T.drone.running && ((p, a) => Math.hypot(p.X - a[0], p.Y - a[1]) < 1)(c.units.w2m(c.player.position), T.pose.target.at) && +getComputedStyle(document.querySelector('.mk-veil')).opacity < 0.05; }, null, 20000), await tell());
+  ok('without the drone button', await page.evaluate(() => !document.querySelector('.mk-tour__drone')?.offsetParent), 'shown');
+  // the tour ended after a look round from the air
+  await page.evaluate(() => { __mikdash.ui.console.tours.start('morning', { i: 2 }); });
+  ok('another tour flies again', await air(2), await tell());
+  if (touch) await page.evaluate(() => __mikdash.bus.emit('player:intent', { kind: 'look' })); else { await page.mouse.move(w * 0.7, h * 0.3); await page.mouse.down(); await page.mouse.move(w * 0.7 + 60, h * 0.3 + 10, { steps: 4 }); await page.mouse.up(); }
+  await until(() => __mikdash.ui.console.state().tour.state === 'held' && __mikdash.player.mode === 'fly', null, 20000);
+  const spot = await page.evaluate(() => { const p = __mikdash.ui.console.tours.pose.target.at; return [p[0], p[1]]; });
+  await page.click('.mk-tour__end');
+  ok('the end after a look round leaves him on his feet at the stop', await until(([X, Y]) => { const c = __mikdash, p = c.units.w2m(c.player.position); return c.player.mode === 'walk' && !c.ui.console.state().tour && Math.hypot(p.X - X, p.Y - Y) < 2; }, spot, 20000), await tell());
+  await page.evaluate(() => { __mikdash.ui.console.tours.start('morning', { i: 2 }); });
+  await air(2);
   await page.click('.mk-tour__end');
   ok('the end of the tour leaves the visitor on his feet', await until(() => __mikdash.player.mode === 'walk' && !__mikdash.ui.console.state().tour, null, 20000), await tell());
   ok('no lasting errors', true);
