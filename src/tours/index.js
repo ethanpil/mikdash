@@ -55,7 +55,7 @@ export const TOURS = [
   { id: 'shavuot', group: 'special', day: 'shavuot', minutes: 6, stops: 14, cover: 8, load: () => import('./data/shavuot.js'),
     title: { en: 'Shavuot and the first fruits', he: 'שבועות והביכורים' },
     lead: { en: 'Two loaves waved with two living lambs, and farmers coming up behind an ox with golden horns.', he: 'שתי הלחם מונפות עם שני כבשים חיים, וחקלאים עולים אחרי שור שקרניו זהב.' } },
-  { id: 'sukkot', group: 'special', day: 'sukkot', minutes: 6, stops: 11, cover: 8, load: () => import('./data/sukkot.js'),
+  { id: 'sukkot', group: 'special', day: 'sukkot', minutes: 5, stops: 11, cover: 8, load: () => import('./data/sukkot.js'),
     title: { en: 'Sukkot in the Temple', he: 'סוכות במקדש' },
     lead: { en: 'Water from a spring in a golden flask, a lulav in every hand, and willows as tall as a house.', he: 'מים מן המעיין בצלוחית של זהב, לולב בכל יד, וענפי ערבה גבוהים כבית.' } },
   { id: 'simchat-beit-hashoeva', group: 'special', day: 'simchat-beit-hashoeva', minutes: 6, stops: 13, cover: 6, load: () => import('./data/simchat-beit-hashoeva.js'),
