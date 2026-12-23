@@ -75,10 +75,10 @@ export function chamberProps({ BOWL_POSES, S, vessel, lathe, rod, curve, sg, eul
     curve(B, Array.from({ length: nu + 1 }, (_, i) => { const p = at((i / nu) * Math.PI * 2, 1.0); p.y += -0.001; return p; }), Array(nu + 1).fill(0.011), sg(lod, 6, 4));
     if (!k) return;
     S(B, 'salt', { rough: 0.9 });
-    const n = Math.round((lod ? 26 : 95) * k / 5);
+    const N = lod ? 170 : 300, n = Math.round(N * k / 5);
     for (let i = 0; i < n; i++) {
-      const a = i * 2.39996, q = Math.sqrt((i + 0.5) / (lod ? 26 : 95) * (5 / Math.max(k, 3.2))) * 0.94, p = at(a, Math.min(0.93, q)), w = (lod ? 1.9 : 1) * (0.02 + 0.022 * rnd(i, 3));
-      B.ellipsoid(p, [w * (1 + 0.5 * rnd(i, 1)), 0.0035 + 0.003 * rnd(i, 2), w], { nu: sg(lod, 9, 6), nv: 3, bone: 0, lat: [-0.1, 0.5], deform: (l) => { l.multiply(V(1 + 0.3 * Math.sin(l.z * 160 + i), 1, 1 + 0.3 * Math.sin(l.x * 190 + i))); return l; } });
+      const a = i * 2.39996, q = Math.sqrt((i + 0.5) / N * (5 / Math.max(k, 3.2))) * 0.94, p = at(a, Math.min(0.93, q)), w = 0.007 + 0.011 * rnd(i, 3) ** 2;
+      B.ellipsoid(p, [w * (1 + 0.5 * rnd(i, 1)), 0.0035 + 0.003 * rnd(i, 2), w], { nu: sg(lod, 6, 5), nv: 2, bone: 0, lat: [-0.1, 0.5], deform: (l) => { l.multiply(V(1 + 0.3 * Math.sin(l.z * 160 + i), 1, 1 + 0.3 * Math.sin(l.x * 190 + i))); return l; } });
     }
   };
   // the day's coin laid out by the seals: a few in a low pile
