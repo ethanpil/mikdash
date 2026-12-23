@@ -1825,6 +1825,19 @@ for (const one of [false, true]) SERVICE_CLIPS[one ? 'give_limb' : 'give_limbs']
     }
   },
 };
+// his two hands laid on the parts another holds out to him (give_limbs at GIVE.at, GIVE.apart from him; Tamid 7:3)
+SERVICE_CLIPS.semichah_parts = {
+  frames: 16, loop: true, rate: 0.25,
+  fn(P, r, ph) {
+    const d = r.dims, k = d.H / 1.67, press = 0.5 + 0.5 * sin(ph * TAU);
+    stance(P, r, { lean: -10 - 2 * press, chest: -5, head: -9, lz: -0.08 * k, rz: 0.12 * k });
+    for (const [s, sg] of [['r', 1], ['l', -1]]) {
+      const h = palmDown(s);
+      openHand(P, s, V(sg * 0.2 * k, d.H * 0.655 - 0.008 * press, -0.57 * k), h.thumb, h.fingers, { curl: 18, icurl: 12, thumb: 8, elbow: [0.9, -0.5, 0.3] });
+    }
+    breathe(P, ph, 1.4);
+  },
+};
 Object.assign(HUMAN_CLIPS, SERVICE_CLIPS);
 // the steady arm of stand_hold / walk_hold: the stand's hang (the vessel grips are levelled for it), fingers closed
 const HOLD_ARM = { curl: 84, icurl: 80, thumb: 42 };

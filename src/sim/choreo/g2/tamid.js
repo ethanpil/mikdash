@@ -869,7 +869,7 @@ export function buildReturn(P, up1, extend) {
 /**
  * Shabbat: the Kohen Gadol offers the limbs (Tamid 7:3; Rambam KhM 5:12 — he offers on Shabbatot). He goes up the ramp
  * with the segan at his right; at its middle the segan takes him by the right hand and brings him up. The first bearer
- * hands him the head and the hind leg; he leans his hands on them and throws them on the fire. The second hands the
+ * holds out the head and the hind leg to him; he leans his hands on them, takes them and throws them on the fire. The second hands the
  * forelegs to the first, who gives them to him, and slips away — and so with all the limbs. Then he goes round the
  * altar from the SE corner to the NE, the NW and the SW, where the wine is given him to pour (libation-song's scene).
  * scripts[0..5]: the six bearers (positioned where they appear); upWin: limbs-up [t0, t1] (unwrapped).
@@ -882,8 +882,8 @@ export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
   const N = o.n || 6, GAP = o.gap || 0.95, RE = o.mid ? R.mid : R.east;   // Yom Kippur: all eight parts, and the middle of the ramp (Yoma 4:5)
   const kgAt = at(RE - 0.3, head);                         // near the head of the ramp, its east half ⚙
   const sgAt = at(RE + 1.1, head - 0.7);                   // the segan at his right
-  const firstAt = at(RE - 2.2, head - 1.25);               // the first bearer at his left, handing up, GIVE.apart from him ⚙
-  const nextAt = at(RE - 2.9, head - 3.4);                 // each next one behind the first
+  const firstAt = at(RE - 2.6, head);                      // the first bearer at his left, on his level, GIVE.apart from him ⚙
+  const nextAt = at(RE - 4.75, head - 0.5);                // each next one behind the first
   const toFire = 18;                                       // heading of the throw: the great pile is north-north-east ⚙
   // G3 (g3/morning.js) brings them from the Ulam's steps to the apron's north end, its scripts ending at limbs-up t0;
   // at t1 its libation takes them over at the SW corner (g3/song.js). Ours start just after t0 and end just before t1,
@@ -906,14 +906,14 @@ export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
   sg.walkBy(u0 + 2.75, [sgAt], { pose: 'lead_walk' });
   // the handing: the head and leg first, then each part through the first's hands (⚙ minutes)
   const tH = Array.from({ length: N }, (_, k) => u0 + 3.4 + GAP * k);
-  const picks = [], tossAt = [];
+  const picks = [], tossAt = [], LK = 0.22;               // he leans while they are still held out to him: his own hands are free for it ⚙
   for (let k = 0; k < N; k++) {
     const s = scripts[k];
     const c = plan.carriers[k], sp = plan.spot(k);
     const props = [c.right, c.left];
     const walkPose = c.pose === 'carry_limbs' ? 'carry_limbs_walk' : 'carry_walk';
     const pts = [...(from ? from(k) : []), [sp[0] + 0.3, R.foot - 1.2, Z], [sp[0] + 0.3, R.foot, Z], at(sp[0] + 0.3, R.foot + 0.5), at(sp[0], sp[1] - 0.6), at(sp[0], sp[1])];
-    const tAt = tH[k] - (k === 0 ? 1.15 : 1.5);
+    const tAt = tH[k] - (k === 0 ? 1.15 + LK : 1.5);
     const go = tAt - 0.25 - walkMin(s.cur, pts, SPEED.walk);
     if (go > s.now() + 0.02) s.until(go, { pose: 'stand', face: [R.mid, R.halfY], sway: 12, seed: 0x75 + 7 * k });
     s.walkBy(tAt - 0.25, pts);
@@ -921,10 +921,11 @@ export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
     picks[k] = s.now();
     s.act(0.045, { pose: 'reach_down', phase: [0.5, 1], heading: 270, props });
     const dest = k === 0 ? firstAt : nextAt;
-    s.walkBy(tH[k] - (k === 0 ? 0.15 : 0.55), [at(RE - 1.0, sp[1] + 1.2), at(dest[0], dest[1] - 1.2), dest], { pose: walkPose, props });
+    s.walkBy(tH[k] - (k === 0 ? 0.12 + LK : 0.55), [at(RE - 1.0, sp[1] + 1.2), at(dest[0], dest[1] - 1.2), dest], { pose: walkPose, props });
     if (k === 0) {
-      s.until(tH[0] - giveMin(0, GIVE.at), { pose: c.pose, face: kgAt, props });
+      s.until(tH[0] - LK - giveMin(0, GIVE.at), { pose: c.pose, face: kgAt, props });
       s.once('give', { phase: [0, GIVE.at], face: kgAt, props });
+      s.act(LK, { pose: 'give', phase: GIVE.at, face: kgAt, props });       // held out to him while he leans
       s.once('give', { phase: [GIVE.at, 1], face: kgAt });
     } else {
       // to the first, who passes them on (Tamid 7:3); then he slips away
@@ -943,8 +944,10 @@ export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
       s.until(tH[k] - 0.42 - giveMin(0, GIVE.at), { pose: 'stand', face: nextAt, sway: 5, seed: 0x76 + k });
       s.once('give', { phase: [0, GIVE.at], face: nextAt });
       s.once('give', { phase: [GIVE.at, 1], face: nextAt, props: got });
-      s.until(tH[k] - giveMin(0, GIVE.at), { pose: c.pose, face: kgAt, props: got });
+      const lean = k < 6 ? LK : 0;
+      s.until(tH[k] - lean - giveMin(0, GIVE.at), { pose: c.pose, face: kgAt, props: got });
       s.once('give', { phase: [0, GIVE.at], face: kgAt, props: got });
+      if (lean) s.act(lean, { pose: 'give', phase: GIVE.at, face: kgAt, props: got });
       s.once('give', { phase: [GIVE.at, 1], face: kgAt });
     }
     s.until(tH[N - 1] + 0.6, { pose: 'stand', face: kgAt });
@@ -954,11 +957,14 @@ export function kohenGadol(P, plan, scripts, upWin, from, o = {}) {
   for (let k = 0; k < N; k++) {
     const c = plan.carriers[k];
     const props = [c.right, c.left];
-    kg.until(tH[k] - giveMin(0, GIVE.at), { pose: 'stand', heading: toFire - 25, sway: 6, seed: 0x77 + k });
+    if (k < 6) {
+      kg.until(tH[k] - LK - 0.07, { pose: 'stand', heading: toFire - 25, sway: 6, seed: 0x77 + k });
+      kg.until(tH[k] - LK, { pose: 'stand', face: firstAt });
+      kg.until(tH[k] - giveMin(0, GIVE.at), { pose: 'semichah_parts', face: firstAt });
+    } else kg.until(tH[k] - giveMin(0, GIVE.at), { pose: 'stand', heading: toFire - 25, sway: 6, seed: 0x77 + k });
     kg.once('give', { phase: [0, GIVE.at], face: firstAt });
     kg.once('give', { phase: [GIVE.at, 1], face: firstAt, props });
     kg.act(0.07, { pose: k > 5 ? 'carry' : 'carry_limbs', heading: toFire, props });
-    if (k < 6) kg.act(0.28, { pose: 'semichah', heading: toFire, props });
     kg.once('toss', { heading: toFire, props });
     tossAt[k] = kg.thrown[kg.thrown.length - 1].t;
   }
