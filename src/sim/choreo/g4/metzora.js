@@ -5,25 +5,29 @@
 import { landing } from '../../../people/contents.js';
 import { Itin } from './lib.js';
 import { altarCorner, southernYesod, thrown } from '../g2/blood.js';
+import { stations } from '../g5/beast.js';
 
 /** the rite's clock, minutes from the metzora event's start — the sources give the order, the minutes are ⚙ */
-export const METZORA_T = { atGate: 15, wave: [16, 17.5], lean: [17.6, 19.0], lead: 19.1, slaughter: 19.6, blood: 20.4, bohen: [22.7, 24.7], oil: [25.1, 29.5] };
+export const METZORA_T = { atGate: 15, wave: [16, 16.9], lean: [17.05, 17.75], lead: 17.85, slaughter: 19.0, blood: 19.52, bohen: [20.6, 22.6], oil: [23.6, 28] };
 
 // Pinchas' chamber door to Ezrat Yisrael (the kohanim's way in and out) ⚙
 export const PINCHAS = [[251.5, 341.5, 13.5], [246.6, 341.5, 13.5], [246.2, 337.0, 13.5]];
 // the asham: from Nikanor over the duchan to its ring in the north ⚙
 export const TO_RING = [[253.4, 330.0, 13.5], [246.0, 334.6, 13.5], [244.4, 335.0, 13.5], [241.6, 336.2, 16], [234.5, 345.5, 16], [230.6, 352.4, 16], [229.8, 354.4, 16]];
+/** … where it lies bound, and the men round it (g5/beast.js: as at every slaughter) */
+export const ASHAM = [229.6, 355.4, 16], AT_RING = stations('lamb', ASHAM);
 // the asham's blood to the altar: the NE corner and the SW corner below the red line, the rest on the southern yesod
 // (g2/blood.js: where every offering's blood is thrown from)
 const BASE = { yesod: { min: [201, 305.5], max: [233, 337.5] } }, cNE = altarCorner(BASE, 'ne'), cSW = altarCorner(BASE, 'sw'), YS = southernYesod(BASE);
 export const NE = cNE.stand, SW = cSW.stand;
-export const BLOOD_WAY = [[230.2, 356.6, 16], [235.6, 345, 16], NE];
+export const BLOOD_WAY = [AT_RING.recv.p, AT_RING.recvIn, [231.5, 351, 16], [235.6, 345, 16], NE];
 export const NE_TO_SW = [NE, [236.2, 318, 16], [236.2, 273.0, 16], [206.5, 273.0, 16], [203.6, 279, 16], [199.4, 300.6, 16], SW];
 export const SW_BACK = [YS.stand, [199.4, 300.6, 16], [203.6, 279, 16], [206.5, 273.0, 16], [236.2, 273.0, 16], [236.2, 318, 16], [241.6, 326.6, 16], [244.4, 327.0, 13.5], [252.2, 328.4, 13.5]];
 
 /** where the log of oil stands while the blood is brought: the man who set it down stood here, facing so ⚙ */
 export const FLASK = { at: [252.2, 328.4, 13.5], h: 250 };
-const UP_AT = 0.09;
+/** … and the minutes a man takes to bend for it and come up */
+export const TAKE = 0.08;
 /** the touching of the ear, the thumb and the toe (minutes for each) with the blood, and after the oil (from its beginning) ⚙ */
 export const TOUCH = { blood: 0.66, oil: 1.55, each: 0.55, head: 3.4 };
 
@@ -38,12 +42,11 @@ export function vesselKohen(T = METZORA_T) {
   const C0 = VESSEL_START;
   const KB = new Itin();
   KB.walkTo([...PINCHAS, [251.4, 334.6, 13.5]], 1.1, { prop: 'mizrak_silver' });
-  const bArr = KB.T;
   KB.stand(T.lead + 0.15 - C0, 300, { prop: 'mizrak_silver' });
-  KB.walkTo([[251.4, 334.6, 13.5], ...TO_RING.slice(1, -1), [229.0, 353.8, 16]], 1.0, { prop: 'mizrak_silver' });
+  KB.walkTo([[251.4, 334.6, 13.5], ...TO_RING.slice(1, -1), AT_RING.recvIn, AT_RING.recv.p], 1.0, { prop: 'mizrak_silver' });
   const bRing = KB.T;
-  KB.stand(Math.max(0.2, T.slaughter - T.lead - 0.15 - (bRing - bArr)), 180, { at: [229.0, 353.8, 16], prop: 'mizrak_silver' });
-  KB.stand(T.blood - T.slaughter, 180, { at: [229.0, 353.8, 16], pose: 'receive', prop: 'mizrak_silver' });
+  KB.stand(Math.max(0.05, T.blood - 0.34 - C0 - bRing), AT_RING.recv.h, { prop: 'mizrak_silver' });
+  KB.stand(0.34, AT_RING.recv.h, { pose: 'receive', phase: (q, m) => Math.min(1, (m ?? 0) / 0.28), prop: landing('mizrak_silver:blood/0>0.8', ...AT_RING.slay.throat) });
   const bBlood = KB.T;
   const MZ = (f) => ({ prop: `mizrak_silver:blood/${f}` }), one = (q) => q;
   KB.walkTo(BLOOD_WAY, 1.1, MZ(0.8));
@@ -58,8 +61,9 @@ export function vesselKohen(T = METZORA_T) {
   KB.walkTo(SW_BACK, 1.15, { prop: 'mizrak_silver:none' });
   const bBack = KB.T;
   KB.stand(Math.max(0.3, T.oil[0] - 0.55 - C0 - bBack), 90, { prop: null, left: 'mizrak_silver:none' });
-  const bFlask = KB.T + UP_AT;
-  KB.stand(0.15, FLASK.h, { pose: 'reach_down', phase: (q) => q, prop: null, left: 'mizrak_silver:none' });
+  KB.stand(0.55 * TAKE, FLASK.h, { pose: 'reach_down', phase: (q) => 0.55 * q, prop: null, left: 'mizrak_silver:none' });
+  const bFlask = KB.T;
+  KB.stand(0.45 * TAKE, FLASK.h, { pose: 'reach_down', phase: (q) => 0.55 + 0.45 * q, prop: 'oil_flask', left: 'mizrak_silver:none' });
   KB.stand(0.12, FLASK.h, { prop: 'oil_flask', left: 'mizrak_silver:none' });
   KB.walkTo([FLASK.at, [253.0, 329.2, 13.5]], 0.6, { prop: 'oil_flask', left: 'mizrak_silver:none' });
   KB.stand(Math.max(0.05, T.oil[0] - C0 - KB.T), 50, { at: [253.0, 329.2, 13.5], prop: 'oil_flask', left: 'mizrak_silver:none' });

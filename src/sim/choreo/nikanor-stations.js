@@ -26,8 +26,11 @@ import { Itin, Troupe, Route, daySeed, dayQuantile, randInt, tierCount, win, hm,
 import { visit, fitAt, release } from './g4/mount.js';
 import { g4Book, planBefore } from './g4/book.js';
 import { geoOf, scriptMetzora, placeSet, bookSet, SetCast, g5PlanOf, setsSource } from './g4/sets.js';
-import { restOf } from '../lib/hands.js';
-import { METZORA_T, VESSEL_START, PINCHAS, TO_RING, vesselKohen, vesselAt, FLASK, TOUCH } from './g4/metzora.js';
+import { restOf, standFor } from '../lib/hands.js';
+import { METZORA_T, VESSEL_START, PINCHAS, TO_RING, vesselKohen, vesselAt, FLASK, TOUCH, ASHAM, AT_RING, TAKE } from './g4/metzora.js';
+import { flayStand, FLAY } from './g2/carcass.js';
+import { clipMin } from './g2/lib.js';
+import { FreeProps } from './g1/stage.js';
 import { OFFERING_TYPES } from '../../data/offerings.js';
 import { followView, bearingTo } from '../lib/watch.js';
 import { AMAH } from '../../core/units.js';
@@ -54,8 +57,8 @@ const RECEIVE_AT = [255.7, 330.5, 13.5];
 // from Ezrat Yisrael up over the duchan into Ezrat Kohanim and round the ramp's foot to the altar's SW corner ⚙
 const TO_SW = [[252.4, 329.0, 13.5], [246.0, 325.6, 13.5], [244.4, 325.2, 13.5], [241.6, 324.8, 16], [236.2, 318, 16], [236.2, 273.0, 16], [206.5, 273.0, 16], [203.6, 279, 16], [199.4, 300.6, 16], [200.2, 303.6, 16]];
 // the asham: from Nikanor over the duchan to its ring in the north, then to a flaying station at the nanasin ⚙
-const RING = [229, 355.5, 16];
-const HOOK = [229, 383.75, 16];
+const GATE_LAMB = [254.56, 329.5, 13.5];          // broadside in the gateway, its head within the metzora's reach
+const headingTo = (a, b) => ((Math.atan2(b[0] - a[0], b[1] - a[1]) * 180) / Math.PI + 360) % 360;
 const TO_HOOK = [[230.2, 356.6, 16], [234.0, 362, 16], [234.0, 379.5, 16], [230.6, 382.0, 16]];
 // …and the dressed carcass to Lishkat HaMedichin, where the innards are rinsed (Middot 5:3) ⚙
 const TO_MEDICHIN = [[230.6, 382.0, 16], [235.0, 378, 16], [237.8, 345, 16], [237.8, 280, 16], [148.0, 280, 16], [147.25, 276.5, 16], [147.25, 272.5, 16]];
@@ -81,7 +84,7 @@ export default {
       // — and is no longer bound by 13:45 (people-4: an Israelite with setShaven('all'), not the declared 'metzora' role)
       metzora: sim.pool({ name: 'metzora', role: 'israelite', count: 1, seed: SEED + 3, importance: 2, shaven: 'all', scale: 1 }),
       // (one size: the finger comes to his ear, thumb and toe)
-      mk: sim.pool({ name: 'metzora-kohanim', role: 'kohen', count: 3, seed: SEED + 4, importance: 2, prop: null, scale: 1 }),
+      mk: sim.pool({ name: 'metzora-kohanim', role: 'kohen', count: 4, seed: SEED + 4, importance: 2, prop: null, scale: 1 }),
       lamb: sim.pool({ name: 'asham', animal: 'lamb', count: 1, seed: SEED + 5, importance: 2 }),
       women: P('mothers', 'woman', 6, 6),
       zavim: P('zavim', 'israelite', 2, 7),
@@ -92,12 +95,11 @@ export default {
       // his chatat is a ewe lamb (Vayikra 14:10)
       setEwe: sim.pool({ name: 'metzora-set-ewes', animal: 'ewe', scale: 1, count: 1, seed: SEED + 13, importance: 2 }),
       agent: P('metzora-agent', 'israelite', 2, 11),
-      hung: null,
       plan: null, planGen: -1, troupes: [],
       fmt: (m) => ctx.time?.format?.(m) ?? hm(m),
       s: {}, s2: {},
     };
-    try { state.hung = ctx.people?.spawnProp?.('lamb_hung', { seed: SEED }) || null; state.hung?.setVisible(false); } catch { state.hung = null; }
+    state.free = new FreeProps(ctx);
     try { state.flask = ctx.people?.spawnProp?.('oil_flask', { seed: SEED }) || null; state.flask?.setVisible(false); } catch { state.flask = null; }
     state.cast = new SetCast(ctx, { kohen: state.setK, lamb: state.setLamb, ewe: state.setEwe, israelite: state.agent });
     try { state.offSource = ctx.schedule?.addSource?.(setsSource(ctx, 'g4-metzora', () => plan(ctx, state, sim)?.sets)); } catch (e) { console.warn('[sim:g4] source failed', e); }
@@ -123,9 +125,9 @@ export default {
     cues(ctx, state, sim, t, P);
   },
 
-  release(ctx, state) { state.hung?.setVisible(false); state.flask?.setVisible(false); state.cast?.hide(); },
+  release(ctx, state) { state.free?.hide?.(); state.flask?.setVisible(false); state.cast?.hide(); },
 
-  dispose(ctx, state) { state.hung?.dispose?.(); state.flask?.dispose?.(); state.cast?.dispose(); },
+  dispose(ctx, state) { state.free?.dispose?.(); state.flask?.dispose?.(); state.cast?.dispose(); },
 
   debug(s) {
     const P = s.plan;
@@ -235,7 +237,7 @@ function metzora(state, P, seed, sim, ctx) {
   const n = P.P5 ? (P.P5.counts?.metzora ?? 0) : Math.round(f.lo + dayQuantile(ctx) * (f.hi - f.lo));
   P.nMetzora = n;
   if (!n) return;
-  const M = { t0: w0 };
+  const M = { t0: w0, items: [] };
   P.M = M;
   // the timeline (minutes from w0) — the sources give the order, the minutes are reconstruction ⚙ (g4/metzora.js)
   const T = METZORA_T;
@@ -332,39 +334,82 @@ function metzora(state, P, seed, sim, ctx) {
   const aArr = KA.T;
   KA.stand(T.wave[0] - (T.atGate - 0.5), 270, { pose: 'lead' });
   // the live lamb taken up on both palms, moved out and back, up and down (Menachot 5:6), and stood on its feet again
-  const WV = { t0: KA.T, up: 0.1, d: T.wave[1] - T.wave[0], n: 8 };
+  const WV = { t0: KA.T, up: 0.1, d: T.wave[1] - T.wave[0], n: 5 };
   KA.stand(WV.up, 90, { pose: 'reach_down_limb', phase: (q) => q });
   KA.stand(WV.d - 2 * WV.up, 90, { pose: 'wave', phase: (q) => (q * WV.n) % 1 });
   KA.stand(WV.up, 90, { pose: 'reach_down_limb', phase: (q) => q });
-  KA.stand(T.lead - T.wave[1], 0, { pose: 'lead' });
-  const aLead0 = KA.T;
-  KA.walkTo(TO_RING, 0.9, { pose: 'lead_walk' });
+  const uA = (m) => m - (T.atGate - 0.5) + aArr, untilA = (m) => Math.max(0.02, uA(m) - KA.T);
+  KA.stand(untilA(T.lead), 0, { pose: 'lead' });
+  const aLead0 = KA.T, SL = AT_RING.slay, G4 = AT_RING.give, hG = headingTo(SL.p, G4);
+  // the knife is put into his hand by the fourth kohen, who then holds its legs and takes the knife from him again
+  const tGive = T.slaughter - 0.42, tBack = T.blood + 0.12;
+  KA.walkTo([...TO_RING.slice(0, -2), [231.8, 352.6, 16], SL.p], 0.9, { pose: 'lead_walk' });
   const aRing = KA.T;
-  KA.stand(Math.max(0.2, T.slaughter - T.lead - (aRing - aLead0)), 270, { at: [230.4, 355.5, 16], pose: 'hold_legs' });
-  KA.stand(T.blood - T.slaughter, 270, { at: [230.4, 355.5, 16], pose: 'slaughter', prop: 'knife' });
-  KA.stand(0.5, 270, { at: [230.4, 355.5, 16], pose: 'stand', prop: 'knife' });
+  KA.stand(untilA(tGive), 270, { pose: 'lead' });
+  const handing = (K, h, had, has) => { K.stand(0.045, h, { pose: 'give', phase: (q) => 0.6 * q, prop: had }); K.stand(0.035, h, { pose: 'give', phase: (q) => 0.6 + 0.4 * q, prop: has }); };
+  handing(KA, hG, null, 'knife');
+  KA.stand(untilA(T.slaughter), SL.h, { prop: 'knife' });
+  KA.stand(0.36, SL.h, { pose: SL.pose, prop: 'knife' });
+  KA.stand(untilA(T.blood), SL.h, { prop: 'knife' });
+  KA.stand(untilA(tBack), hG, { prop: 'knife' });
+  handing(KA, hG, 'knife', null);
+  // lifted into his arms (people's lift_lamb) and carried to the hook of pillar 6's south face — private-offerings'
+  // lane 1, left to this rite in its window (g5/geo.js lanes) ⚙
+  const LIFT = clipMin('lift_lamb'), RT = clipMin('reach_table'), L6 = geoOf(ctx).lanes[1], F6 = flayStand(L6.hook, 16);
+  KA.walkTo([SL.p, [ASHAM[0] + 0.95, ASHAM[1] - 0.1, 16]], 0.7);
+  KA.stand(LIFT, 270, { pose: 'lift_lamb', phase: (q) => 1 - q });
   const aLift = KA.T;
-  // its hook: the lamb row of pillar 6's south face — private-offerings' lane 1, left to this rite in its window — and
-  // the flaying place below it (g5/geo.js lanes) ⚙
-  const L6 = geoOf(ctx).lanes[1];
-  M.hook = L6.hook;
-  // the slain lamb in his arms to the hook (people's lamb_slain in carry_lamb)
-  KA.walkTo([...TO_HOOK.slice(0, -1), [L6.flayer[0] + 1.2, L6.flayer[1] - 0.6, 16], L6.flayer], 0.85, { pose: 'carry_lamb_walk', prop: 'lamb_slain' });
+  KA.stand(LIFT, 270, { pose: 'lift_lamb', phase: (q) => q, prop: 'lamb_slain' });
+  KA.walkTo([...TO_HOOK.slice(0, -1), F6], 0.85, { pose: 'carry_lamb_walk', prop: 'lamb_slain' });
+  KA.stand(0.04, FLAY.h, { pose: 'carry_lamb', prop: 'lamb_slain' });
   const aHang = KA.T;
-  KA.stand(0.4, 0, { pose: 'raise_hands' });
-  // the flaying knife from the marble table of his lane, and back below the hook
-  KA.walkTo([L6.flayer, L6.tableStand], 0.8);
-  KA.stand(0.25, 0, { pose: 'reach_table_tool', phase: (q) => 0.5 * q });
-  KA.stand(0.1, 0, { pose: 'stand', prop: 'knife_flay' });
-  KA.walkTo([L6.tableStand, L6.flayer], 0.8, { prop: 'knife_flay' });
-  const aFlay = KA.T;
-  const tTake = w1 - w0 - 3.2;                     // the carcass dressed: off the hook and away
-  KA.stand(Math.max(1, tTake - (T.atGate - 0.5) - aFlay + aArr), 0, { pose: 'flay', prop: 'knife_flay' });
+  KA.stand(0.08, FLAY.h, { pose: 'flay' });                      // the hock over the hook
+  // the knife from the marble table, where it was laid after the slaughter; back to the table when he has flayed
+  const kS = [L6.tableStand[0] + 0.6, L6.tableStand[1] - 0.35, 16], kIn = [kS[0], kS[1] + 1.2, 16], kLies = restOf('knife', kS, 180, L6.table[2], true);
+  const atTable = (K, had, has) => { K.stand(0.55 * RT, 180, { pose: 'reach_table', phase: (q) => 0.55 * q, prop: had, table: true }); const u = K.T; K.stand(0.45 * RT, 180, { pose: 'reach_table', phase: (q) => 0.55 + 0.45 * q, prop: has, table: true }); return u; };
+  KA.walkTo([F6, kIn, kS], 0.9);
+  const aKnife = atTable(KA, null, 'knife');
+  KA.walkTo([kS, kIn, F6], 0.9, { prop: 'knife' });
+  const DF = 6, cut6 = (d, h) => { KA.stand(d * DF, FLAY.h + h, { pose: 'flay', prop: 'knife' }); return KA.T; };
+  const aOpen = cut6(0.14, 0), aBare = cut6(0.58, 3), aDone = cut6(0.28, -3);
+  KA.walkTo([F6, kIn, kS], 0.9, { prop: 'knife' });
+  const aKnife2 = atTable(KA, 'knife', null);
+  KA.walkTo([kS, kIn, F6], 0.9);
+  KA.stand(0.1, FLAY.h, { pose: 'flay' });
   const aTake = KA.T;
-  KA.walkTo([L6.flayer, [L6.flayer[0] + 1.2, L6.flayer[1] - 1.4, 16], ...TO_MEDICHIN.slice(1)], 1.0, { pose: 'carry_shoulder_walk', prop: 'lamb_carcass' });
+  KA.walkTo([F6, [L6.flayer[0] + 1.2, L6.flayer[1] - 1.4, 16], ...TO_MEDICHIN.slice(1)], 1.0, { pose: 'carry_shoulder_walk', prop: 'lamb_carcass' });
   KA.done();
   const aT0 = at(T.atGate - 0.5) - aArr;
   M.lambT = { t0: aT0, arrive: aArr, lead0: aLead0, ring: aRing, lift: aLift, hang: aHang, take: aTake, A: KA, wave: WV };
+  // D: the fourth: out of Pinchas' door with the knife; its legs; the knife to the table; the hide to Beit HaParvah
+  const KD = new Itin(), kd0 = VESSEL_START + 0.5, untilD = (m) => Math.max(0.02, m - kd0 - KD.T), HO = AT_RING.hold, hD = (hG + 180) % 360;
+  KD.walkTo([...PINCHAS, [250.2, 337.0, 13.5]], 1.1, { prop: 'knife' });
+  KD.stand(untilD(T.lead + 0.3), 180, { prop: 'knife' });
+  KD.walkTo([[250.2, 337.0, 13.5], ...TO_RING.slice(1, -2), [232.6, 352.8, 16], [232.4, 355.0, 16], G4], 1.0, { prop: 'knife' });
+  KD.stand(untilD(tGive), hD, { prop: 'knife' });
+  handing(KD, hD, 'knife', null);
+  KD.walkTo([G4, HO.p], 0.7);
+  M.lambT.held = uA(kd0 + KD.T);
+  KD.stand(untilD(T.blood + 0.04), HO.h, { pose: HO.pose });
+  KD.walkTo([HO.p, G4], 0.7);
+  KD.stand(untilD(tBack), hD);
+  handing(KD, hD, null, 'knife');
+  KD.walkTo([G4, [234.0, 362, 16], [234.0, 376.6, 16], kIn, kS], 1.1, { prop: 'knife' });
+  const dKnife = atTable(KD, 'knife', null), hideAt = [L6.hook[0] + 1.75, L6.hook[1] - 0.8, 16], hS = standFor('hide', hideAt, 20, 16), wD = [L6.flayer[0] + 4.2, L6.flayer[1] - 1.6, 16];
+  KD.walkTo([kS, kIn, wD], 0.9);
+  const mA = (u) => u - aArr + T.atGate - 0.5;
+  KD.stand(untilD(mA(aBare) + 0.3), 300, { sway: 6 });
+  KD.walkTo([wD, hS], 0.8);
+  const onFloor = (K, h, had, has) => { K.stand(0.55 * TAKE, h, { pose: 'reach_down', phase: (q) => 0.55 * q, prop: had }); const u = K.T; K.stand(0.45 * TAKE, h, { pose: 'reach_down', phase: (q) => 0.55 + 0.45 * q, prop: has }); return u; };
+  const dHide = onFloor(KD, 20, null, 'hide'), par = G.route(hS, G.S.parSpot[1], {}).path.points.map((p) => [p.X, p.Y, p.Z]);
+  KD.walkTo(par, 1.1, { pose: 'carry_shoulder_walk', prop: 'hide' });
+  const dLaid = onFloor(KD, 180, 'hide', null), lies = restOf('hide', G.S.parSpot[1], 180, 16);
+  KD.stand(0.3, 180);
+  KD.done();
+  const item = (name, a, b, X, Y, Z, h) => ({ name, show: [a, b], at: [X, Y, Z], h }), H6 = L6.hook, A6 = (u) => aT0 + u, D6 = (u) => at(kd0) + u, HH = 225;
+  M.items = [item('lamb_hung', A6(aHang), A6(aOpen), ...H6, HH), item('carcass_flaying', A6(aOpen), A6(aBare), ...H6, HH), item('carcass_hung', A6(aBare), A6(aTake), ...H6, HH),
+    item('knife', D6(dKnife), A6(aKnife), ...kLies.at, kLies.h), item('knife', A6(aKnife2), w1 + 20, ...kLies.at, kLies.h),
+    item('hide', A6(aBare), D6(dHide), ...hideAt, 80), item('hide', D6(dLaid), w1 + 20, ...lies.at, lies.h)];
   // B: out of Pinchas' door with the mizrak; waits; follows to the ring; receives; the NE and SW corners; back for the
   // oil — the shared itinerary (g4/metzora.js), so private-offerings books the corners for exactly his minutes there
   const VK = vesselKohen(T), KB = VK.it;
@@ -376,13 +421,17 @@ function metzora(state, P, seed, sim, ctx) {
   // (Rambam Mechusrei Kapparah 4:2) — he needs both
   KC.walkTo([...PINCHAS, [250.6, 330.0, 13.5], FLASK.at], 1.1, { prop: 'oil_flask' });
   KC.stand(until(T.lead + 0.1), FLASK.h, { prop: 'oil_flask' });
+  KC.stand(0.55 * TAKE, FLASK.h, { pose: 'reach_down', phase: (q) => 0.55 * q, prop: 'oil_flask' });
   const cDown = KC.T;
-  KC.stand(0.15, FLASK.h, { pose: 'reach_down', phase: (q) => q, prop: null });
-  KC.walkTo([FLASK.at, ...TO_RING.slice(1, -1), [229.0, 357.2, 16]], 1.0, { prop: null });
-  KC.stand(until(T.slaughter), 0, { at: [229.0, 357.2, 16], prop: null });
-  KC.stand(until(T.blood + 0.1), 0, { at: [229.0, 357.2, 16], pose: 'receive', prop: null });
-  KC.stand(0.08, 0, { at: [229.0, 357.2, 16], prop: null, left: 'palm_blood' });
-  KC.walkTo([[229.0, 357.2, 16], ...[...TO_RING].reverse().slice(1, -1), [253.9, 330.5, 13.5]], 1.15, { prop: null, left: 'palm_blood' });
+  KC.stand(0.45 * TAKE, FLASK.h, { pose: 'reach_down', phase: (q) => 0.55 + 0.45 * q, prop: null });
+  // the palm under the neck, beside the vessel, from its west: as far from the throat as he who holds the vessel
+  const RC = AT_RING.recv, hC = RC.h + 58, pC = (() => { const a = (58 * Math.PI) / 180, vx = SL.throat[0] - RC.p[0], vy = SL.throat[1] - RC.p[1]; return [SL.throat[0] - (vx * Math.cos(a) + vy * Math.sin(a)), SL.throat[1] - (vy * Math.cos(a) - vx * Math.sin(a)), 16]; })();
+  const cWay = [...TO_RING.slice(1, -1), [230.0, 351.4, 16], [226.6, 352.2, 16], pC];
+  KC.walkTo([FLASK.at, ...cWay], 1.0, { prop: null });
+  KC.stand(until(T.blood - 0.34), hC, { prop: null });
+  KC.stand(0.34, hC, { pose: 'receive', phase: (q, m) => Math.min(1, (m ?? 0) / 0.28), prop: null });
+  KC.stand(0.05, hC, { prop: null, left: 'palm_blood' });
+  KC.walkTo([...[...cWay].reverse(), [253.9, 330.5, 13.5]], 1.15, { prop: null, left: 'palm_blood' });
   // on the right ear, the right thumb and the right great toe
   const touch = (t0, d, left) => ['ear', 'hand', 'foot'].forEach((what, i) => {
     KC.stand(until(t0 + i * d + (d - 0.15) * 0.6), 90, { prop: null, left });
@@ -406,18 +455,19 @@ function metzora(state, P, seed, sim, ctx) {
   // the lamb: driven a metre ahead of A into the court, broadside before the gate for the waving and the leaning
   // (its head within the metzora's reach), ahead of him again to its ring, bound there (Tamid 4:1) ⚙
   const LI = new Itin();
-  const inL = new Route([...korban.slice(0, -1), [254.3, 330.2, 13.5]]);
+  const inL = new Route([...korban.slice(0, -1), [253.9, 332.4, 13.5], GATE_LAMB]);
   LI.walk(inL, 1.0, inL.length, (inL.length - 1.0) / (aArr * 60), { pose: 'walk_led' });
   LI.stand(Math.max(0.1, aLead0 - LI.T), 0, { pose: 'stand_halter' });
-  const ringL = new Route([[254.3, 330.2, 13.5], [246.4, 333.8, 13.5], [244.4, 334.4, 13.5], [241.6, 335.6, 16], [234.0, 344.6, 16], [229.6, 351.6, 16], [229.6, 355.6, 16]]);
+  const ringL = new Route([GATE_LAMB, [246.4, 333.8, 13.5], [244.4, 334.4, 13.5], [241.6, 335.6, 16], [234.0, 344.6, 16], [229.6, 351.6, 16], ASHAM]);
   LI.walk(ringL, 0, ringL.length, ringL.length / ((aRing - aLead0) * 60), { pose: 'walk_led' });
-  LI.stand(Math.max(0.1, (T.slaughter - (T.atGate - 0.5)) + aArr - LI.T), 180, { pose: 'bound_tied' });
-  LI.stand(0.35, 180, { pose: 'struggle' });
+  LI.stand(Math.max(0.05, uA(tGive) - LI.T), 0, { pose: 'stand_halter' });
+  LI.stand(Math.max(0.02, M.lambT.held - LI.T), 0, { pose: 'stand_led' });                 // (laid down when he is there to hold it)
+  LI.stand(0.18, 180, { pose: 'struggle' });
   LI.stand(Math.max(0.1, aLift - LI.T), 180, { pose: 'bound', turn: false });
   LI.done();
   M.lambT.L = LI;
-  M.flask = { ...restOf('oil_flask', FLASK.at, FLASK.h), t0: at(C0) + C_LAG + cDown + 0.08, t1: at(C0) + VK.flask };
-  const kEps = [[{ t0: aT0, T: KA.T, it: KA }], [{ t0: at(C0), T: KB.T, it: KB }], [{ t0: at(C0) + C_LAG, T: KC.T, it: KC }]];
+  M.flask = { ...restOf('oil_flask', FLASK.at, FLASK.h), t0: at(C0) + C_LAG + cDown, t1: at(C0) + VK.flask };
+  const kEps = [[{ t0: aT0, T: KA.T, it: KA }], [{ t0: at(C0), T: KB.T, it: KB }], [{ t0: at(C0) + C_LAG, T: KC.T, it: KC }], [{ t0: at(kd0), T: KD.T, it: KD }]];
   state.troupes.push(new Troupe(state.mk, { plan: (k) => kEps[k], legs: (e) => e.it }));
   // captions at the sourced moments (only when the observer is near)
   const pos = [256, 330.5, 13.5];
@@ -437,6 +487,9 @@ function metzora(state, P, seed, sim, ctx) {
  * (a free prop) until he takes it away dressed */
 function asham(ctx, state, sim, t, P) {
   const M = P.M, F = M?.flask;
+  // what hangs, and what lies there meanwhile
+  if (state.freeOf !== P) { state.freeOf = P; state.free.set(M?.items || []); }
+  state.free.update(t);
   // the log of oil standing by the gate
   if (state.flask) {
     const on = !!F && t >= F.t0 && t < F.t1;
@@ -444,20 +497,8 @@ function asham(ctx, state, sim, t, P) {
     if (on !== !!state.flaskShown) { state.flask.setVisible(on); state.flaskShown = on; }
   }
   const L = M?.lambT;
-  if (!L || !within(t, L.t0 - 0.1, L.t0 + L.A.T + 0.1)) { if (state.hungShown) { state.hung?.setVisible(false); state.hungShown = false; } return; }
+  if (!L || !within(t, L.t0 - 0.1, L.t0 + L.A.T + 0.1)) { return; }
   const u = t - L.t0;
-  // the hung carcass from the hook until it is taken down dressed
-  const hung = u >= L.hang && u < L.take;
-  if (state.hung) {
-    if (hung && !state.hungPlaced) {
-      // its hook: the lowest row (a lamb, Tamid 4:2), on the pillar's south face beside the station ⚙
-      const hk = P.M.hook || [HOOK[0] - 0.55, HOOK[1] - 0.6, 19.2];
-      state.hung.setSite?.(hk[0], hk[1], hk[2]);
-      state.hung.setHeading?.(180);
-      state.hungPlaced = true;
-    }
-    if (hung !== !!state.hungShown) { state.hung.setVisible(hung); state.hungShown = hung; }
-  }
   if (u >= L.lift || u < 0) return;
   const lamb = state.lamb.slot(0), kA = state.mk.slot(0);
   const s = state.s2;
@@ -471,9 +512,11 @@ function asham(ctx, state, sim, t, P) {
     const ph = q < 0 ? (((w - W.up) / (W.d - 2 * W.up)) * W.n) % 1 : 0, fwd = ph < 0.5 ? Math.sin(ph * 4 * Math.PI) : 0, lift = ph >= 0.5 ? Math.sin((ph - 0.5) * 4 * Math.PI) : 0;
     const y = (H * (0.62 + 0.05 * lift) + 0.03) * (1 - e), f = 0.36 + 0.09 * fwd + 0.06 * e, a = (s.heading * Math.PI) / 180;
     lamb.place(s.X + Math.sin(a) * f / AMAH, s.Y + Math.cos(a) * f / AMAH, s.Z + y / AMAH).heading(s.heading + 90).pose('lie').show();
+    if (lamb.actor) lamb.actor.aloft = y > 0.08;
     return;
   }
   lamb.place(s.X, s.Y, s.Z).heading(s.heading);
+  if (lamb.actor) lamb.actor.aloft = false;
   if (s.walking) lamb.pose('walk_led', stride(ctx, lamb, 'walk_led', s.m));
   else lamb.pose(s.pose, s.phase == null ? undefined : s.phase);
   const lead = s.walking || s.pose === 'stand_halter';
@@ -530,9 +573,9 @@ function purificationsG5(state, P, seed, sim, g5) {
       const it = new Itin();
       it.mp = mp;
       visit(it, {
-        gate: 'ce', spur: 'en', v, prop: birds, hand: 'left',
+        gate: 'ce', spur: 'en', v, prop: birds,
         build: (it) => {
-          it.walkTo([...UP(lane), [262.0, lane, 13.5], hand], v * 0.9, { prop: birds, hand: 'left' });
+          it.walkTo([...UP(lane), [262.0, lane, 13.5], hand], v * 0.9, { prop: birds });
           it.mark = it.T;
           it.stand(0.255, 270, { pose: 'carry', prop: birds });
           it.stand(0.045, 270, { pose: 'give', phase: (q) => 0.6 * q, prop: birds });                 // handed to the kohen (Sotah 1:5), at arm's length
@@ -542,10 +585,10 @@ function purificationsG5(state, P, seed, sim, g5) {
           it.stand(Math.max(1, j.tDone - j.tHand - 0.335 - (sp ? 0.1 : 0)), 270, { at });
           it.walkTo([at, [263, lane, 13.5], ...DOWN(lane)], v);
         },
-      }).done();
-      // until the hand-over the birds are in her hands; after it, empty-handed all the way home
+      });
+      // until the hand-over the birds are in her hands; after it, empty-handed all the way home (nothing to lay by at a bow)
       for (const g of it.legs) if (g.t0 >= it.mark + 0.29) g.prop = null;
-      return it;
+      return it.done();
     });
     const it = r.it, t0 = r.t0;
     // the lanes over the Mount may bring her a few seconds off the minute: she waits so much the less (or more) before she
@@ -636,18 +679,19 @@ function birdItin(a, si, v, k, stay, mp = null) {
   const it0 = new Itin();
   it0.mp = mp;
   const it = visit(it0, {
-    gate: 'ce', spur: 'en', v, prop: a.birds, hand: 'left',
+    gate: 'ce', spur: 'en', v, prop: a.birds,
     build: (it) => {
-      it.walkTo([...UP(lane), [262.5, lane, 13.5], sp], v * 0.9, { prop: a.birds, hand: 'left' });
+      it.walkTo([...UP(lane), [262.5, lane, 13.5], sp], v * 0.9, { prop: a.birds });
       toGate = it.T;
-      it.stand(0.5, 270, { prop: a.birds, hand: 'left' });
+      it.stand(0.5, 270, { prop: a.birds });
       it.stand(0.35, 270, { pose: 'carry', prop: a.birds });          // handed to the kohen
       it.stand(Math.max(1, stay - 0.85), 270, { prop: null });
       it.walkTo([sp, [263, lane, 13.5], ...DOWN(lane)], v, { prop: null });
     },
-  }).done();
+  });
   // the visit walks the first part with the birds in hand; after the handover empty-handed
   for (const g of it.legs) if (g.t0 >= toGate + 0.5) g.prop = null;
+  it.done();
   return { it, toGate };
 }
 

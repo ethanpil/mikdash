@@ -21,7 +21,7 @@ import { layThrown } from '../../lib/throw.js';
 import { buildGeo } from '../g5/geo.js';
 import { Track, dressSegs, one, part, fix, cyc, segAt, sampleSeg, phaseOf, HOLD, WALK, CARRIED, WALKPH, tableOrder, carcassOf, WAVE_P } from '../g5/track.js';
 import { createSource } from '../g5/dynamic.js';
-import { handOver, HEAD_AT, leanOn } from '../g5/plan.js';
+import { handOver, HEAD_AT, leanOn, LEAN, FLAYING } from '../g5/plan.js';
 import { go, reach, stations, shechitah, toHook, flaying, rinse, cutUp, saltRow, waitAt, headStand } from '../g5/beast.js';
 import { flayStand, FLAY } from '../g2/carcass.js';
 import { SPURS, SPUR_SUB } from './mount.js';
@@ -298,7 +298,7 @@ function animal(B, G, t, o) {
   t = Math.max(A.t, slayer.t, t);
   const tRing = t;
   if (o.lean !== false && o.O) {
-    const dS = minutes(type, 'semichah', r, [1, 3]);
+    const dS = LEAN(minutes(type, 'semichah', r, [1, 3]));
     A.hold(t + dS, { pose: 'stand_halter', h: 270, lead: o.lead });
     if (o.O.t < t) o.O.hold(t, { pose: 'stand', h: 250 });
     o.O.hold(t + dS, { pose: leanOn(sp), h: 230 });
@@ -404,7 +404,7 @@ function animal(B, G, t, o) {
   const hung0 = hang(CC.hung, tHang);
   takeKnife();
   go(K2, [F], { prop: 'knife' });
-  const dF = minutes(type, 'hefshet', r, [10, 20]), hideAt = [TB.x + 1.75, hook[1] - (H.fh ? 1.6 : 0.8), D16];
+  const dF = FLAYING * minutes(type, 'hefshet', r, [10, 20]), hideAt = [TB.x + 1.75, hook[1] - (H.fh ? 1.6 : 0.8), D16];
   const FL = flaying(K2, { sp, dF, hook, fh: H.fh, first: hung0, hang, on: onTable, hide: { name: CC.hide, at: hideAt, h: 80 }, headTo: type === 'olah' ? { stand: headStand(TB), Z: TB.z } : null, dressed: CC.dressed, olah: type === 'olah' });
   const hungFinal = FL.hung, tFlayed = K2.t;
   mark(B, 'hefshet', tLift, tFlayed, { type, zone: 'slaughter-zone', view: { at: [H.flayer[0] + (H.fh === 0 ? 3 : H.fh === 90 ? -3.5 : 3.5), 371.0, D16], heading: H.fh === 0 ? 345 : H.fh === 90 ? 20 : 340 },
@@ -417,7 +417,7 @@ function animal(B, G, t, o) {
     layKnife();
     go(K2, [F]);
     reach(K2, FLAY.h + H.fh, null, IN);
-    rinse(K2, TB, IN, onTable, dR * 0.4);
+    rinse(K2, TB, IN, onTable, dR * 0.25);
     const ms = G.g4.medSpots[o.medLane ?? 0], mt = add(ms, 0, -0.2);
     K2.walk(G, ms, { speed: SPEED.kohen, pose: 'carry_walk', prop: IN[0] });
     K2.step(mt, { speed: 0.6, pose: 'carry_walk', prop: IN[0] });

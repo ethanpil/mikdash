@@ -101,7 +101,7 @@ export class Cast {
         evalScript(list[j], t, out, fn, beast ? null : floor);
         if (!out.vis) continue;
         s.place(out.X, out.Y, beast ? (out.pose === 'bound' ? out.Z : floor(out.X, out.Y, out.Z)) : out.Z).heading(out.h).pose(out.pose, out.ph);
-        if (!beast) setProps(s, out.pr, out.pl);
+        if (!beast) setProps(s, out.pr, out.pl); else if (s.actor) s.actor.aloft = false;
         s.show(true);
         break;
       }
@@ -138,6 +138,7 @@ Cast.prototype._gang = function gang(g, t) {
   });
   const b = this.beasts[g.beast[0]].slot(g.beast[1]), z = g.z ? g.z(Y, out.Z) : out.Z;
   b.place(X, Y, z + (up * g.lift) / AMAH).heading(g.flip ? h + 180 : h).pose('bound', 0).show(true);
+  if (b.actor) b.actor.aloft = up * g.lift > 0.08;
   g.a?.setSite(X, Y, z - (1 - up) * 0.9); g.a?.setHeading(h);
 };
 

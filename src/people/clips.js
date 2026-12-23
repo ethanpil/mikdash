@@ -2414,7 +2414,7 @@ export const LOAD_AT = 0.54;
 
 export const SERVICE_ANY = new Set(['sit_floor', 'warm', 'eat', 'reach_down', 'reach_table', 'give', 'change_hands']);
 // … and for one rig besides: the women's coins at the chests, the cages of birds the mothers bring
-export const SERVICE_ALSO = { woman: new Set(['hold_palm', 'hold_palm_walk', 'drop_coins', 'reach_down_10', 'change_hands']) };
+export const SERVICE_ALSO = { woman: new Set(['hold_palm', 'hold_palm_walk', 'drop_coins', 'reach_down_10', 'reach_down_cage', 'change_hands']) };
 export { handQ, fist };
 /** what festival-clips.js builds its poses from */
 export const CLIP_KIT = { stance, armHang, fist, openHand, walkBody, breathe, glance, keyKneel, palmUp, feetCycle, keySitFloor };

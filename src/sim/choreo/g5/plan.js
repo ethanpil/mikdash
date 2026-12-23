@@ -523,6 +523,10 @@ function Built(P, type) {
   return { type, tracks: [], steps: [], props: [], fires: [], cues: [], res: {}, lim: {}, r: null };
 }
 /** a step's minutes from the data (seeded inside its range) */
+/** how long he leans (the words of the confession are said within it) and how much of the data's round minutes a practised
+ *  man needs to flay: at a man's own pace, nothing drawn out ⚙ */
+export const LEAN = (m) => 0.5 + 0.3 * (m - 1);
+export const FLAYING = 0.4;
 function minutes(type, id, r, fb = [1, 2]) {
   const st = OFFERING_TYPES[type]?.steps?.find((x) => x.id === id);
   const [lo, hi] = st?.minutes || fb;
@@ -611,7 +615,7 @@ function scriptAnimal(P, job, lane) {
   B.res.ring = [t - 0.4, 0];
   const semi = job.semichah && T.semichah?.required;
   if (semi) {
-    const dS = minutes(type, 'semichah', r, [1, 3]);
+    const dS = LEAN(minutes(type, 'semichah', r, [1, 3]));
     A.hold(t + dS, { pose: 'stand_halter', h: 270 });
     if (owner.t < t) owner.hold(t, { pose: 'stand', h: 250 });
     owner.hold(t + dS, { pose: leanOn(sp), h: 230 });
@@ -749,7 +753,7 @@ function scriptAnimal(P, job, lane) {
   takeKnife();
   go(K2, [flayStand(hook, 16)], { prop: 'knife' });
   const tFlay0 = K2.t;
-  const dF = minutes(type, 'hefshet', r, sp === 'bull' ? [25, 45] : [10, 20]);
+  const dF = FLAYING * minutes(type, 'hefshet', r, sp === 'bull' ? [25, 45] : [10, 20]);
   const hideAt = [hook[0] + 1.75, hook[1] - 0.8, 16], HT = type === 'olah' ? { stand: headStand(TB), Z: TB.z } : null;
   const FL = flaying(K2, { sp, dF, hook, fh: 0, first: hung0, hang: (n, tt) => lie('hung')(n, hook, 225, tt), on: onTable, hide: { name: CC.hide, at: hideAt, h: 80 }, headTo: HT, dressed: CC.dressed, olah: type === 'olah' });
   let hungFinal = FL.hung;
@@ -770,7 +774,7 @@ function scriptAnimal(P, job, lane) {
     const F = flayStand(hook, 16);
     go(K2, [F]);
     reach(K2, FLAY.h, null, IN);
-    rinse(K2, TB, IN, onTable, dR * 0.4);
+    rinse(K2, TB, IN, onTable, dR * 0.25);
     // the stomach there, on the chamber's table; the dish left there for the kohanim's meal
     const mf = S.medFace?.[lane] ?? 180, ms = add(S.medSpot[lane], 0, mf ? -0.2 : 0.2);
     K2.walk(G, S.medSpot[lane], { speed: SPEED.kohen, pose: 'carry_walk', prop: IN[0] });
@@ -859,7 +863,7 @@ function scriptAnimal(P, job, lane) {
     const tW2 = Math.max(tW, owner.t);
     K3.hold(tW2, { pose: 'carry_limbs', h: 90, ...PT });
     owner.hold(tW2, { pose: 'stand', h: 270 });
-    const dT = 0.35 * minutes(type, 'tenufah', r, [2, 4]);
+    const dT = 0.15 * minutes(type, 'tenufah', r, [2, 4]);
     owner.scale = 1; K3.scale = 1;
     // (given and taken back at arm's length, the kohen a pace off; then he steps in and puts his hands beneath the owner's)
     const off = apart(WV.owner, WV.kohen);
@@ -1067,11 +1071,17 @@ function scriptAnimal(P, job, lane) {
     // the waving owner is handed his meat where he stands, by a kohen come down the east side (S.wave); an arm's length off
     if (waved) meet = [WV.owner[0] + GIVE.apart / AM, WV.owner[1], 16];
     else if (type === 'bechor') meet = add(owner.p, -GIVE.apart / AM, 0, 16);
-    else meet = [241.3, L.ring[1] + 0.5, 16];          // on the pavement by the duchan (X 242: its step — qa-r2 floors)
+    else meet = [241.3, L.ring[1] - 1.2, 16];          // on the pavement by the duchan (X 242: its step — qa-r2 floors)
     K2.walk(G, meet, { speed: SPEED.carry, pose: 'carry_shoulder_walk', prop: MEAT, to: waved ? 'E_M' : undefined });
-    if (!waved && type !== 'bechor') { owner.hold(Math.max(owner.t, K2.t - 0.4), { pose: 'stand', h: 270 }); owner.step([meet[0] + GIVE.apart / AM, meet[1], 14.5], { pose: 'walk', speed: 0.6 }); }
+    if (!waved && type !== 'bechor') {
+      // (both on the one step of the duchan, face to face along it: he comes no nearer, the kohen goes down to him)
+      const st = [243.59, meet[1] + GIVE.apart / AM, 14.5];
+      owner.hold(Math.max(owner.t, K2.t - 0.4), { pose: 'stand', h: 270 }); owner.step(st, { pose: 'walk', speed: 0.6 });
+      K2.step([st[0], meet[1], 14.5], { pose: 'carry_shoulder_walk', speed: 0.8, prop: MEAT });
+    }
     owner.hold(Math.max(owner.t, K2.t), { pose: 'stand', h: headTo(owner.p, meet) });
     handOver(K2, owner, MEAT, { pose: 'give_limb', hold: 'carry_shoulder' });
+    if (!waved && type !== 'bechor') K2.step(meet, { pose: 'walk', speed: 0.8 });
     K2.walk(G, add(kStand, 0, 0.5), { speed: SPEED.kohen, from: waved ? 'E_M' : undefined });
     takeKnife();
     // its hide, which is the owner's (Zevachim 12:3), laid by for him ⚙
@@ -1230,7 +1240,7 @@ function scriptBird(P, job, lane) {
     K.holdFor(0.07, { pose: 'reach_down', ph: part(0, 0.55), h: hCage, prop: cage });
     K.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: hCage, prop: 'dove_held', hand: 'left' });
     // nipped, its blood sprinkled on the wall below the line, the rest pressed out on the base (Zevachim 6:4)
-    const d = 0.5 * minutes('chatat-haof', 'melikah', r, [1, 2]), BL = [['_mark_blood_wall', 90], ['_mark_blood_floor', 80]];
+    const d = 0.25 * minutes('chatat-haof', 'melikah', r, [1, 2]), BL = [['_mark_blood_wall', 90], ['_mark_blood_floor', 80]];
     K.holdFor(d * 0.5, { pose: 'melikah', h: SB.heading, prop: 'dove_held', hand: 'left' });
     BL.forEach(([name, h], q) => {
       K.holdFor(d * 0.25, { pose: q ? 'melikah' : 'sprinkle_palm', h: SB.heading, prop: 'dove_held', hand: 'left' });
@@ -1255,7 +1265,7 @@ function scriptBird(P, job, lane) {
     const hCage = headTo(SE.pos, SE.cage);
     K.holdFor(0.07, { pose: 'reach_down', ph: part(0, 0.55), h: hCage, prop: cage });
     K.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: hCage, prop: 'dove_held', hand: 'left' });
-    const d = 0.5 * minutes('olat-haof', 'melikah', r, [1, 2]);
+    const d = 0.2 * minutes('olat-haof', 'melikah', r, [1, 2]);
     K.holdFor(d, { pose: 'melikah', h: SE.heading, prop: 'dove_held', hand: 'left' });
     mark(B, 'melikah', t0, K.t, { type: 'olat-haof', zone: 'mizbeach', view: view(G.V.sovev), parent: 'bird-offerings',
       label: 'The olah bird nipped on the sovev at the SE horn; its blood drained on the wall' });
@@ -1518,7 +1528,7 @@ function scriptBikkurim(P, job, lane) {
   arriveAt(G, K, 'MOK_X', WB.kohenIn, O.t - 0.15);
   K.step(WB.kohen, { pose: 'walk', speed: 0.8 });
   const tW = Math.max(O.t + 0.1, K.t);
-  const dW = minutes('bikkurim', 'tenufah', r, [2, 4]);
+  const dW = 0.1 + 0.15 * minutes('bikkurim', 'tenufah', r, [2, 4]);
   // "he holds it by its rims; the kohen puts his hand beneath it and waves it" (Bikkurim 3:6): the owner in 'wave' (the
   // basket chooses people's wave_basket, held by the rims), the kohen in wave_under beneath it — one phase from tW + 0.1,
   // both at scale 1, WAVE_UNDER.partner apart (S.waveBik)

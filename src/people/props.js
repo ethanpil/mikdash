@@ -3265,6 +3265,12 @@ export function inHands(clip, a, b, out) {
     if (b || a && pg !== 'palm') { out[n++] = b || a; out[n++] = 'l'; out[n++] = pg; }
     return n;
   }
+  // a pose of the left hand while each hand has something: each keeps its own (the bird's head in the right, its body on the left palm)
+  if (a && b && clip.hand === 'l' && a.side !== 'l') {
+    out[n++] = a; out[n++] = 'r'; out[n++] = 'fist';
+    out[n++] = b; out[n++] = 'l'; out[n++] = grip;
+    return n;
+  }
   if (a) { out[n++] = a; out[n++] = clip.hand || a.side; out[n++] = grip; }
   if (b && !a && clip.hand === 'l') { out[n++] = b; out[n++] = 'l'; out[n++] = grip; }       // his left hand's own pose
   else if (b && (grip === 'fist' || (grip === 'palm' || grip === 'shoulder') && clip.name.endsWith('_2') || grip.startsWith('pillow')) && (!a || (clip.hand || a.side || 'r') !== 'l')) { out[n++] = b; out[n++] = 'l'; out[n++] = clip.grip2 || 'fist'; }
