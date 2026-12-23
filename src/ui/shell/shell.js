@@ -219,6 +219,7 @@ export function createShell(app) {
     invoker = (opts.from instanceof Element ? opts.from : null) || (a && a !== document.body && app.root.contains(a) ? a : null);
     el.hidden = false;
     app.root.classList.add('mk-open');
+    measure(); // (the bar under an open panel has another height: the map is drawn once, at its right size)
     stack = [];
     hist.push();
     if (ctx.player?.locked) { app.expectUnlock(); try { ctx.player.unlock?.(); } catch { /* ignore */ } }

@@ -30,7 +30,7 @@ export function speedControl({ get, set, pause = false, cls = '' }) {
     last = r;
     setText(val, r ? rateText(r) : t('Stopped'));
     btn.classList.toggle('is-fast', r !== 1);
-    btn.setAttribute('aria-label', r ? t('Speed: {n} times', { n: +r.toFixed(2) }) : t('Speed: the clock is stopped'));
+    btn.setAttribute('aria-label', r === 1 ? t('Speed: {n}', { n: rateText(r) }) : r ? t('Speed: {n} times', { n: +r.toFixed(2) }) : t('Speed: the clock is stopped'));
     for (const b of opts) b.setAttribute('aria-pressed', +b.dataset.rate === r ? 'true' : 'false');
   }
   paint();

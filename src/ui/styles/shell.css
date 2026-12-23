@@ -82,6 +82,8 @@
 .mk-place__when { font-size: .96rem; line-height: 1.3; color: var(--mk-ink2); }
 .mk-place__note { padding: .4rem .95rem; border-radius: .9rem; background: var(--mk-panel); box-shadow: var(--mk-shadow-s); font-size: .96rem; line-height: 1.35; text-align: center; max-width: 30rem; }
 .mk-full .mk-place, .mk-touring .mk-place { visibility: hidden; }
+/* (no room for both on a small screen: beside an open panel the place alone) */
+[data-layout^="sheet"].mk-open .mk-place :is(.mk-place__speed.mk-place__speed, .mk-speed__row) { display: none !important; }
 [data-layout="sheet-landscape"].mk-open .mk-place { max-width: calc(100vw - var(--mk-free-l, 0px) - var(--mk-free-r, 0px) - 1rem); }
 
 /* ---------------- the first screen ---------------- */

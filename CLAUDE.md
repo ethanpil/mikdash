@@ -125,6 +125,8 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   it puts in the reach where a prop changes hands with a table or the floor, draws what lies beside a man, fills vessels at a
   `receive`. A cast onto the altar's fire leaves the hand at `LET_GO` (lib/throw.js), any other at `RELEASE[clip]` (contents.js);
   from there `ctx.altarFire` draws it.
+- Nothing lies on the altar's piles without a hand: every log and shovelful is drawn from the minute a man lets it go (g2/woodwork.js,
+  world/altar/wood-live.js, a pure function of the minute); actions-check's `itself` must stay 0.
 - Feet: people/footwork.js holds the bearing foot to the floor at starts, stops, turns and bends, whatever path a script gives; it
   steers the walk's phase to the step it is on. Men abreast walk their own lane's metres (`Itin` `out.mf`, `Route.laneAt`), not the
   leader's. A pose without a walk that is carried along is a fault of the script. The hem follows a trailing leg (cloth.js `trail`).
