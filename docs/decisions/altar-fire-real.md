@@ -11,6 +11,14 @@ The offerings' parts hung in the air over the pile, uncooked; the flames were a 
 - The great pile is a movable: building it up is drawing more of the same mesh (`setDrawRange`), so each log is carried at
   every stage. What the fire has done to each log (char, ash, embers) is painted at the vertices (`mkBurn`), as before.
 - One atlas for all wood (`firewood` key), loaded after the first view; until then the generated bark.
+- Second pass (the user: the wood did not look real). Wrong before: riven faces perfectly flat with smeared stripes, all ends the
+  same ringed disc, no knots or axe cuts, brown wood beside a great fire, light gaps. Now `makeLog({ fine: true })` adds lumps,
+  lopped knots, stepped riven faces and ends sawn or hewn, from a random stream of its own: the plain log (which the stacking and
+  the limbs' rest poses are computed from) is unchanged, so `woodpile-laid.js` stays valid (check: re-run `tools/bake/woodpile.mjs`,
+  the file must not change). Char creeps out along the logs with the square root of the heat; scorched brown comes before black.
+  `mkBurn` is a vec4: w = how open a place lies (read off a height field of the pile), it darkens the gaps; geometry without it
+  reads w = 1. The same logs fill the wood chamber (`courts/en.js roundPile`) and the hearths (`courts/lib/parts.js logAt`); the
+  logs men carry are people props (`props.js branch`, pattern 40).
 
 ## The flames
 - 48 frames of a simulated wood fire (`flame.cpp`, on the smoke's solver) in one array texture: how much a flame covers and how

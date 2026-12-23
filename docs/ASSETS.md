@@ -15,7 +15,7 @@ Everything under `public/assets/` is made by the scripts in `tools/bake/` from t
 | `people/skin-*.webp`, `people/cloth-*.webp` | Painted, simulated and baked by our scripts, no photographs (`tools/bake/people`) | ours |
 | `clouds/` (three skies, 1024 and 2048 px; 3.9 MB in all, one sky of one size loaded) | Our own renderer (`clouds.py`, `clouds.cpp`) | ours |
 | `smoke/` (the plume's 24 frames; 226 KB) | Our own fluid simulation and renderer (`smoke.py`, `smoke.cpp`) | ours |
-| `fire/wood-*` (the altar's firewood: bark of three trees, riven faces, ringed ends; 320 KB) | Poly Haven japanese_zelkova_bark, bark_willow_02, pine_bark; ambientCG TreeEnd002–005; the riven faces are ours (`firewood.py`) | CC0 1.0; ours |
+| `fire/wood-*`, `wood2-*` (the altar's firewood, also the wood chamber's stacks and the hearths: bark of three trees, riven faces fresh and weathered, sawn and axe-hewn ends; 870 KB, or 1.8 MB on the finer tiers) | Poly Haven japanese_zelkova_bark, bark_willow_02, pine_bark; ambientCG Wood059, Wood061, Wood046, TreeEnd001–005; put together, split, cracked and toned by us (`firewood.py`) | CC0 1.0; ours |
 | `fire/flame.webp` (48 frames of a wood fire; 104 KB) | Our own fluid simulation (`flame.cpp` on `smoke.cpp`'s solver, `flame.py`) | ours |
 | `limbs/` (the parts of a lamb; 332 KB) | Modelled by our script (`limbs.py`), no photographs or scans | ours |
 | `room/kodesh` | Our own scene (`room-mirror.mjs`, `room-mirror-pack.py`) | ours |
