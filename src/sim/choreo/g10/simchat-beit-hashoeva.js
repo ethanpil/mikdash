@@ -184,7 +184,7 @@ const _qz = new Quaternion(), _vz = new Vector3(0, 0, 1), _v2 = new Vector3();
 // ------------------------------------------------------------------------------------------------ the Levites on the fifteen steps
 const C15 = [260, 330.5];
 /** by tier: how close the men stand, how many rows of them, how close the women and the Levites (1: as close as they would) */
-const FILL = (sim) => { const c = sim.crowdScale ?? 1; return c < 0.5 ? { men: 0.78, rows: 3, women: 0.55, behind: 0, levites: 0.72 } : c < 0.9 ? { men: 0.9, rows: 4, women: 0.8, behind: 0.3, levites: 0.86 } : { men: 1, rows: 6, women: 1, behind: 0.7, levites: 1 }; };
+const FILL = (sim) => { const c = sim.crowdScale ?? 1; return c < 0.5 ? { men: 0.68, rows: 3, women: 0.55, behind: 0, levites: 0.72 } : c < 0.9 ? { men: 0.9, rows: 4, women: 0.8, behind: 0.3, levites: 0.86 } : { men: 1, rows: 6, women: 1, behind: 0.7, levites: 1 }; };
 /** a crowd at given places [X, Y, Z, heading], the first ones first when the budget is short */
 const standing = (sim, at, roles, seed, spec = {}) => sim.crowd({ roles, seed, count: at.length / (sim.crowdScale || 1), points: at.map(([X, Y, Z, heading]) => ({ pos: [X, Y, Z], heading })), pose: 'stand', ...spec });
 /** where a tour's visitor stands among them */
