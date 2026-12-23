@@ -20,6 +20,7 @@
 //                          made (that act is the private-offerings lane's). A woman does not lean (Menachot 9:8).
 // Everyone comes up from the Mount by the circuit (g4/mount.js) and leaves by it; kohanim come and go through the door
 // of Pinchas' chamber into Ezrat Yisrael, or (the asham's) into Lishkat HaMedichin. Pure function of (t, date, seed).
+import { addChamberPeople } from '../../people/chamber.js';
 import { clamp, smooth, rand, within } from '../lib/core.js';
 import { crossed } from '../lib/cue.js';
 import { Itin, Troupe, Route, daySeed, dayQuantile, randInt, tierCount, win, hm, observerNear, norm, applySample, stride } from './g4/lib.js';
@@ -158,7 +159,7 @@ function plan(ctx, state, sim) {
   if (W.purif) purifications(state, P, seed, sim, ctx);
   for (const tr of state.troupes) tr.replan(sim.generation);
   state.plan = P;
-  state.planGen = sim.generation;
+  state.planGen = sim.generation; addChamberPeople(ctx);
   state.planDate = ctx.time?.dateString;
   return P;
 }
@@ -280,8 +281,8 @@ function metzora(state, P, seed, sim, ctx) {
       // to the lepers' chamber (its door in the north side of the court, X 275–285 at Y 356) and its benches ⚙
       it.walkTo([EN_IN, [300, 344, 6], [281.5, 352, 6], [280.0, 358.5, 6], [266.0, 366.0, 6], [262.6, 368.6, 6]], v);
       it.stand(0.06, 90, {});
-      it.stand(7.5, 90, { pose: 'sit' });                  // the bench along the west wall (1 amah: courts/en.js)
-      it.walkTo([[262.6, 368.6, 6], [266.0, 366.0, 6], [280.0, 358.5, 6], [282, 352, 6], [279.5, 331.6, 6], [270.25, 331.0, 13.5], [258.2, 330.5, 13.5], [255.9, 330.5, 13.5]], v);
+      it.stand(7.5, 90, { pose: 'sit', at: [260.85, 368.6, 6], ease: 0.045 });   // the bench along the west wall (1 amah: courts/en.js)
+      it.walkTo([[261.72, 368.6, 6], [266.0, 366.0, 6], [280.0, 358.5, 6], [282, 352, 6], [279.5, 331.6, 6], [270.25, 331.0, 13.5], [258.2, 330.5, 13.5], [255.9, 330.5, 13.5]], v);
       it.mark = it.T;
       const c = () => w0 + T.atGate + (it.T - it.mark);    // the clock while he stands (his mark falls on the gate)
       it.stand(T.wave[0] - T.atGate, 270, { at: gs });
@@ -530,7 +531,7 @@ function purificationsG5(state, P, seed, sim, g5) {
       const it = new Itin();
       it.mp = mp;
       visit(it, {
-        gate: 'ce', spur: 'en', v, prop: birds, hand: 'left',
+        gate: 'ce', spur: 'en', v, prop: birds, hand: 'left', propOut: null,
         build: (it) => {
           it.walkTo([...UP(lane), [262.0, lane, 13.5], hand], v * 0.9, { prop: birds, hand: 'left' });
           it.mark = it.T;
@@ -627,7 +628,7 @@ function birdItin(a, si, v, k, stay, mp = null) {
   const it0 = new Itin();
   it0.mp = mp;
   const it = visit(it0, {
-    gate: 'ce', spur: 'en', v, prop: a.birds, hand: 'left',
+    gate: 'ce', spur: 'en', v, prop: a.birds, hand: 'left', propOut: null,
     build: (it) => {
       it.walkTo([...UP(lane), [262.5, lane, 13.5], sp], v * 0.9, { prop: a.birds, hand: 'left' });
       toGate = it.T;

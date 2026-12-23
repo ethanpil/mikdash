@@ -354,8 +354,8 @@ function naziritesKitchen(C, r) {
     // The middle pit keeps its id and schedule ('courts.en.nazirites.hearth', 'day' — the sim states its level all day);
     // the others (world-4) are 'courts.en.nazirites.hearth.0' (Y 275) and '.2' (Y 289): 'service', dark until a set cooks
     starFire(C, [px, y], zb + 0.06, zb + 0.2, 0.85, 3, [17, 7, 27][i] ?? 7, 0.1);
-    if (i === 1) C.ctx.addFire({ id: 'courts.en.nazirites.hearth', kind: 'hearth', pos: [px, y, zb + 0.08], size: 0.3, intensity: 0.75, schedule: 'day', smoke: true });
-    else C.ctx.addFire({ id: `courts.en.nazirites.hearth.${i}`, kind: 'hearth', pos: [px, y, zb + 0.08], size: 0.3, intensity: 0, schedule: 'service', smoke: true });
+    if (i === 1) C.ctx.addFire({ id: 'courts.en.nazirites.hearth', kind: 'hearth', pos: [px, y, zb + 0.08], size: 0.2, intensity: 0.75, schedule: 'day', smoke: true });
+    else C.ctx.addFire({ id: `courts.en.nazirites.hearth.${i}`, kind: 'hearth', pos: [px, y, zb + 0.08], size: 0.2, intensity: 0, schedule: 'service', smoke: true });
   });
   // before each stone bench a table for the baskets, its top at a man's hand (0.82 m) ⚙
   for (const [a, b] of [[10.5, 14], [28.4, 33]]) stone.box([r.min[0] + a, r.min[1] + 4.4, z], [r.min[0] + b, r.min[1] + 6, z + 1.7]);

@@ -1431,10 +1431,11 @@ for (const [name, arm] of Object.entries(HOLD_ARMS)) {
     };
   }
 }
-// a hide on his right shoulder, and the knife he flayed it with in his left hand
-for (const n of ['carry_shoulder', 'carry_shoulder_walk']) {
-  const c = HUMAN_CLIPS[n];
-  SERVICE_CLIPS[`${n}_2`] = { ...c, fn(P, r, ph) { c.fn(P, r, ph); HOLD_ARMS.hold_blade(P, r, 'l', -1, 0); } };
+// a hide hung over his right shoulder, his hand on what hangs before it; and the knife he flayed it with in his left (_2)
+for (const [n, base] of [['carry_hide', 'stand_hold'], ['carry_hide_walk', 'walk']]) {
+  const c = HUMAN_CLIPS[base] || SERVICE_CLIPS[base], arm = (P, r) => { const k = r.dims.H / 1.67; fist(P, r, 'r', V(0.17 * k, 1.17 * k, -0.17 * k), V(0, 1, -0.1), V(-0.6, 0.1, -0.8), { curl: 52, icurl: 46, thumb: 30, elbow: [0.7, -0.8, 0.1] }); };
+  const clip = SERVICE_CLIPS[n] = { ...c, grip: 'shoulder', hand: 'r', fn(P, r, ph) { c.fn(P, r, ph); arm(P, r); } };
+  SERVICE_CLIPS[`${n}_2`] = { ...clip, fn(P, r, ph) { clip.fn(P, r, ph); HOLD_ARMS.hold_blade(P, r, 'l', -1, 0); } };
 }
 // a trumpet, a pipe or the cymbals in the hands of men who run to their places, or bow
 for (const [sfx, sides] of [['', 'r'], ['_2', 'rl']]) {

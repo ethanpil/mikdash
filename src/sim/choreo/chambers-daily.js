@@ -549,7 +549,7 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
   if (k3 !== 1) c1.walkTo([byMid, [NAZ.tend - 0.8, (py + mid[1]) / 2, 6], front], 0.8, { pose: 'torch_walk', prop: 'torch' });
   c1.stand(0.055, 90, { pose: 'torch', prop: 'torch' });
   const tFire = oc1 + reachStep(c1, 'torch_feed_1', 90, 'torch', null, { min: 0.1 });
-  lie('torch', atHand(front, 90, 0.05, 0.98), HZ + 0.15, 0, tFire, tFire + 2.2);      // it burns there until the wood has caught
+  lie('torch_lying', atHand(front, 90, 0.05, 0.86), HZ + 0.15, 180, tFire, tFire + 2.2);      // it burns there until the wood has caught
   const tCooked = tPot + 24 + 6 * r(1);                  // ⚙ the foreleg boiled (compressed)
   // ---- the nazir: to the bench, shaved, the hair to the pot
   const nz = new Itin();

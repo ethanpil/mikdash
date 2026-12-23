@@ -140,6 +140,7 @@ export function chamberProps({ BOWL_POSES, S, vessel, lathe, rod, curve, sg, eul
       B.ellipsoid(V(0, 0.44, 0), [0.205, 0.012, 0.205], { nu: n, nv: 3, bone: 0, lat: [0, 0.5], shade: (l) => 0.86 + 0.14 * Math.sin(Math.hypot(l.x, l.z) * 260) });
     }, grips: { free: FREE } }),
     work_table: big({ build(B, lod) { table(B, lod, 1.3, 0.66); }, grips: { free: FREE } }),
+    torch_lying: { ...PROPS.torch, grips: { free: { rot: eul(0, 0, 90), pos: [0, 0.034, 0] } } },       // burning, pushed in under a pot
     short_table: big({ build(B, lod) { table(B, lod, 0.94, 0.66); }, grips: { free: FREE } }),
     small_table: big({ build(B, lod) { table(B, lod, 0.95, 0.5); }, grips: { free: FREE } }),
   };

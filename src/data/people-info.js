@@ -279,6 +279,7 @@ const HIDE = { en: "The hides of the olah and of the most-holy offerings go to t
 
 export const PROPS_INFO = {
   torch: { title: { en: 'Torch', he: 'אבוקה' }, what: { en: "Torches lit the dawn inspection of the Azarah — two companies, each with burning torches; the tamid lamb was checked again by torchlight; the officer of the Mount went his rounds with torches burning before him.", sources: ['Tamid 1:3', 'Tamid 3:4', 'Middot 1:2'] } },
+  torch_lying: { title: { en: 'Torch', he: 'אבוקה' }, what: { en: "Torches lit the dawn inspection of the Azarah — two companies, each with burning torches; the tamid lamb was checked again by torchlight; the officer of the Mount went his rounds with torches burning before him.", sources: ['Tamid 1:3', 'Tamid 3:4', 'Middot 1:2'] } },
   bazach_open: { title: { en: 'Bazach, opened', he: 'בזך' }, glossary: 'bazach', what: { en: "The dish of incense taken out of the ladle and its cover off: its owner gives it to his friend or relative, who pours it into his hands.", sources: ['Tamid 6:3'] } },
   kaf_cover: { title: { en: 'Cover of the kaf', he: 'כסוי הכף' }, glossary: 'kaf', what: { en: "The cover of the incense ladle, with a kind of cloth over it.", sources: ['Tamid 5:4'] } },
   kometz: { title: { en: 'The handful', he: 'הקומץ' }, what: { en: 'The handful of a meal-offering, taken with the right hand and closed under three fingers in the palm. He puts it into a service vessel, and it is salted and burned on the altar.', sources: ['Menachot 1:2', 'Menachot 11a', 'Zevachim 6:1', 'Vayikra 2:2'] } },
@@ -460,6 +461,7 @@ export const PROPS_INFO = {
   block_seat: { title: { en: 'A block to sit on', he: 'גזע לשבת עליו' }, what: null },
   work_table: { title: { en: 'Table', he: 'שולחן' }, what: null },
   small_table: { title: { en: 'Table', he: 'שולחן' }, what: null },
+  short_table: { title: { en: 'Table', he: 'שולחן' }, what: null },
   flour_bin: { title: { en: 'Flour', he: 'קמח' }, what: null },
   coin_pile: { title: { en: 'Coins for a seal', he: 'מעות כנגד חותם' }, what: { en: 'In the evening Achiyah brings out the seals and receives coin against them. If there is too much it is the Temple\'s, if too little Yochanan ben Pinchas pays it.', sources: ['Shekalim 5:4'] } },
   seal_bowl: { title: { en: 'The day\'s seals', he: 'חותמות היום' }, what: { en: 'In the evening Achiyah brings out the seals and receives coin against them. If there is too much it is the Temple\'s, if too little Yochanan ben Pinchas pays it.', sources: ['Shekalim 5:4'] } },

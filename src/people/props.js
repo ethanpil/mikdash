@@ -1358,6 +1358,23 @@ function hide(B, lod) {
   slab(B, V(0.0, 0.012, 0.26), [0.6, 0.02, 0.04], { round: 0.5, nu: sg(lod, 12, 6), nv: 3 });
 }
 
+/** a hide, folded once, hung over a man's right shoulder: before him and behind (anchor: the shoulder's top); the hair outside, its
+ *  hem uneven with the flaps of the legs */
+function hideOver(B, lod, goat) {
+  const R = 0.085, A = 1.5, nu = sg(lod, 20, 12), nv = sg(lod, 8, 5), T = goat ? 0.014 : 0.034;
+  const at = (i, j, h) => {
+    const u = (2 * i) / nu - 1, v = (2 * j) / nv - 1, L = (0.32 - 0.05 * (1 - v * v) * (goat ? 1 : 0.6)) * (u < 0 ? 1.08 : 1);
+    const s = u * L, th = clamp(s / R, -A, A), rest = Math.abs(s) - Math.abs(th) * R, c = Math.cos(th), n = Math.sin(th);
+    const x = 0.04 + v * (0.15 - 0.02 * Math.cos(u * 9)), hh = h * Math.sqrt(Math.max(0, 1 - v ** 6)) * (Math.abs(u) > 0.99 ? 0.3 : 1) + 0.008 * Math.abs(n) * Math.sin(x * 38 + u * 2);
+    return V(x, (R + hh) * c - R - rest * Math.abs(n) - 3.2 * Math.max(0, x - 0.06) ** 2 + 0.25 * Math.max(0, 0.02 - x), -((R + hh) * n + Math.sign(n) * rest * c));
+  };
+  const C = (P) => V(P.x, Math.min(P.y, 0) - 0.05, P.z * 0.4);
+  if (goat) S(B, 'coatProp', { color: '#1d1a18', rough: 0.8, pat: PAT.COAT }); else S(B, 'fleeceProp');
+  B.grid(nu, nv, (i, j) => { const p = at(i, j, T); return { p, u: p.x, v: (i / nu) * 0.64, w: 0, shade: 0.86 + 0.14 * Math.sin(i * 1.7 + j * 2.3) }; }, { inside: C });
+  S(B, 'hide');
+  B.grid(nu, nv, (i, j) => { const p = at(i, j, 0); return { p, u: p.x, v: (i / nu) * 0.64, w: 0, shade: 0.75 }; }, { inside: C, invert: true });
+}
+
 /** a dove held in the hand for melikah (Vayikra 1:15): its body in the palm, the head out between thumb and finger */
 function doveHeld(B, lod) {
   bakeAnimal(B, 'pigeon', lod, (P) => { P.root(0, -0.085, 0.01, 0, 0, 0); P.rot('neck', 10, 0, 0); }, { tint: [0.3, 0.3, 0.4, 0.4] });
@@ -1495,7 +1512,7 @@ export const OFFERING_PROPS = {
   lamb_hung: { flesh: true, big: true, build(B, lod) { lambHung(B, lod); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
   carcass_flaying: { flesh: true, big: true, build(B, lod) { carcassFlaying(B, lod); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
   carcass_hung: { flesh: true, big: true, build(B, lod) { carcassHungBody(B, lod, { opened: true }); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
-  hide: { flesh: true, big: true, build(B, lod) { hide(B, lod); }, grips: { shoulder: { grip: [0, -0.02, 0], rot: eul(0, 0, 10) }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  hide: { flesh: true, big: true, build(B, lod, cls) { if (cls === 'shoulder') hideOver(B, lod); else hide(B, lod); }, grips: { shoulder: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
   dove_held: { flesh: true, build(B, lod) { doveHeld(B, lod); }, grips: { palm: { grip: [0, 0, 0], rot: PALM }, free: { rot: ID(), pos: [0, 0, 0] } } },
   bird_cage: { flesh: true, big: true, build(B, lod) { birdCage(B, lod, 'turtledove'); }, grips: { fist: { grip: [0, 0.2, 0], rot: eul(0, 90, 0) }, tray: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
   bird_cage_pigeons: { flesh: true, big: true, build(B, lod) { birdCage(B, lod, 'pigeon'); }, grips: { fist: { grip: [0, 0.2, 0], rot: eul(0, 90, 0) }, tray: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
@@ -2436,7 +2453,7 @@ export const PEOPLE4_PROPS = {
   ewe_slain: { flesh: true, big: true, poses: { carry_shoulder: 'carry_slain', carry_shoulder_walk: 'carry_slain_walk' }, build(B, lod, cls) { slainCarcass(B, lod, cls, 'ewe'); }, grips: SLAIN_GRIPS },
   goat_slain: { flesh: true, big: true, poses: { carry_shoulder: 'carry_slain', carry_shoulder_walk: 'carry_slain_walk' }, build(B, lod, cls) { slainCarcass(B, lod, cls, 'goat'); }, grips: SLAIN_GRIPS },
   she_goat_slain: { flesh: true, big: true, poses: { carry_shoulder: 'carry_slain', carry_shoulder_walk: 'carry_slain_walk' }, build(B, lod, cls) { slainCarcass(B, lod, cls, 'she_goat'); }, grips: SLAIN_GRIPS },
-  hide_goat: { flesh: true, big: true, build(B, lod) { hideKind(B, lod, 'goat'); }, grips: { shoulder: { grip: [0, -0.02, 0], rot: eul(0, 0, 10) }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  hide_goat: { flesh: true, big: true, build(B, lod, cls) { if (cls === 'shoulder') hideOver(B, lod, true); else hideKind(B, lod, 'goat'); }, grips: { shoulder: { grip: [0, 0, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
   eimurim: { flesh: true, build(B, lod) { eimurim(B, lod); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, palm: { grip: [0, 0, 0], rot: PALM }, free: { rot: ID(), pos: [0, 0, 0] } } },
   eimurim_goat: { flesh: true, build(B, lod) { eimurim(B, lod, { alyah: false }); }, grips: { tray: { grip: [0, 0, 0], rot: ID() }, palm: { grip: [0, 0, 0], rot: PALM }, free: { rot: ID(), pos: [0, 0, 0] } } },
   // tray: held out 10 cm and up 2 cm (the 42-cm basket's back wall clear of his belly, its floor on his fingers — people-4-fix)
@@ -2957,7 +2974,7 @@ for (const k of Object.keys(PROPS)) if (/^limb(_|$)/.test(k)) {
   PROPS[k].poses2 = { stand: 'carry_limbs', walk: 'carry_limbs_walk', carry: 'carry_limbs', carry_walk: 'carry_limbs_walk', carry_limbs: 'carry_limbs', carry_limbs_walk: 'carry_limbs_walk', toss: 'toss', reach_table_limb: 'reach_table_limbs', reach_down_limb: 'reach_down_limbs' };
 }
 for (const k of ['mizrak_gold', 'mizrak_silver', 'bowl']) PROPS[k].poses2 = { carry: 'hold_bowl_2', carry_walk: 'hold_bowl_walk_2', ...PROPS[k].poses2 };      // (a knife in the other)
-for (const k of ['hide', 'hide_goat']) PROPS[k].poses2 = { carry_shoulder: 'carry_shoulder_2', carry_shoulder_walk: 'carry_shoulder_walk_2', ...PROPS[k].poses2 };
+for (const k of ['hide', 'hide_goat']) PROPS[k].poses2 = { carry_shoulder: 'carry_hide_2', carry_shoulder_walk: 'carry_hide_walk_2', ...PROPS[k].poses2 };
 PROPS.wine_jug.poses2 = { carry: 'hold_jug_2', carry_walk: 'hold_jug_walk_2' };      // a jug in each hand
 // everything else that is carried about has its own way of being held too: nothing swings with an arm
 const held = (stand, walk = `${stand}_walk`) => ({ stand, walk });
@@ -2970,7 +2987,8 @@ for (const [poses, names] of [
   [{ ...held('torch'), torch: 'torch', torch_walk: 'torch_walk' }, ['torch', 'torch_out']],
   [held('carry_limb'), ['dove_held', 'measure']],
   [held('carry'), ['scroll', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'lamb_carcass', 'lamb_dead', 'sal_matzot']],
-  [held('carry_shoulder'), ['log', 'hide', 'hide_goat']],
+  [held('carry_shoulder'), ['log']],
+  [{ ...held('carry_hide'), carry_shoulder: 'carry_hide', carry_shoulder_walk: 'carry_hide_walk' }, ['hide', 'hide_goat']],
 ]) for (const k of names) PROPS[k].poses = { ...poses, ...PROPS[k].poses };
 
 // what can stand in them (contents.js): the pans' floors, whose sizes follow the amah; the kaf
