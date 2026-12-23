@@ -18,12 +18,13 @@
 // Every Script here stands at its authored Z (Script.exact): the pavement, the ramp's slope and the altar top are
 // exact; legs over stairs (the Ulam's steps, the duchan) query the floor.
 import { Script, jit, SPEED, wrap, since, walkMin, seedFrom, landMin, ahead, clipMin } from './lib.js';
-import { restOf } from '../../lib/hands.js';
+import { restOf, standFor } from '../../lib/hands.js';
 import { emptied, LET_GO } from '../../lib/throw.js';
 import { GIVE } from '../../../people/clips.js';
 import { altarCorner, southernYesod, markItems, thrown } from './blood.js';
 import { landing } from '../../../people/contents.js';
 import { rampUp, rampDown, circuit } from './places.js';
+import { hungItems, flayStand, FLAY, takeStand, TAKE, holdStand, holdHeading } from './carcass.js';
 import { AMAH } from '../../../core/units.js';
 
 /** crew slots: slaughterer (also flays ⚙), receiver/thrower, the six limb-winners, flour, chavitin, wine, two log bearers */
@@ -161,9 +162,7 @@ export function buildTamid(ctx, P, cfg) {
   const W = cfg.W;
   const ring = cfg.ring;
   const hook = P.slaughter.hook(cfg.pillar);
-  // the flayer at the carcass's south-west, facing north-east: the carcass stays in view from the south ⚙
-  const hookStand = [hook[0] - 0.85, hook[1] - 1.15, Z];
-  const FLAYH = 36;
+  const hookStand = flayStand(hook, Z), FLAYH = FLAY.h;
   const tbl = P.slaughter.tables[cfg.rinseTable];
   const tblC = tbl ? [(tbl.min[0] + tbl.max[0]) / 2, (tbl.min[1] + tbl.max[1]) / 2, tbl.max[2]] : [hook[0], 373.5, 17.5];
   // before the table, its edge 0.25 m ahead (people's 'rinse': hands on a table 1½ amot high)
@@ -233,10 +232,10 @@ export function buildTamid(ctx, P, cfg) {
   const [s0, s1] = W.slaughter;
   const [b0, b1] = W.blood;
   const [fl0, fl1] = W.flay;
-  const tBind = s0 - 4.0;
   // the cut inside the slaughter window but late enough that the blood is not held for long before its window ⚙
   // (16 s to receive and a short walk to the corner; the slaughter's own window ends before then)
   const tCut = Math.max(s0 + 0.6, Math.min(b0 - 0.35, s1 - 0.4));
+  const tBind = Math.max(s0 - 4.0, tCut - 1.7);           // they hold it down no longer than it takes ⚙
   const tStruggle = tCut - 0.25;
   t.water = [w0, w1]; t.bind = tBind; t.tCut = tCut;
   const S = S0(w0 - 5.2, 'slaughterer');
@@ -261,7 +260,7 @@ export function buildTamid(ctx, P, cfg) {
   S.until(tBind, { pose: 'lead', face: lambSpot, sway: 8, seed: SEED + 8, props: KN });
   leads.push([t.handOver, tBind + 0.2, 'S']);
   // bound, not tied: head to the south, face to the west; he stands on the east, facing west (Tamid 4:1)
-  S.act(0.5, { pose: 'hold_legs', heading: 270 });
+  // (the two who hold it lay it down; the knife stays in his hand)
   S.until(tCut - 0.18, { pose: 'stand', heading: 270, props: ['knife', null] });
   S.act(0.68, { pose: 'slaughter', heading: 270, props: ['knife', null] });
   S.act(0.28, { pose: 'stand', heading: 270, props: ['knife', null] });
@@ -280,12 +279,13 @@ export function buildTamid(ctx, P, cfg) {
   lamb.walk(behind(lambIn, [...outOfChamber, lambWater], 0.2), { speed: SPEED.lamb * 0.97, pose: 'walk_led' });
   lamb.until(w0 + 0.55, { pose: 'stand_led', heading: 265, sway: 14, seed: SEED + 9 });
   // the gold cup (Tamid 3:4) held to its muzzle
-  t.drink = [w0 + 0.55, w0 + 2.45];
-  lamb.act(1.9, { pose: 'drink', heading: 265 });
+  t.drink = [w0 + 0.55, w0 + 1.05];
+  const muzzle = lamb.cur.slice();
+  lamb.act(0.5, { pose: 'drink', heading: 265 });
   lamb.until(t.draw + 0.05, { pose: 'stand_led', heading: 265, sway: 8, seed: SEED + 10 });
   lamb.walk(behind(lambWater, [...toRing, sStand], 1.4), { speed: SPEED.lamb * 0.99, pose: 'walk_led' });
   lamb.walk([lambSpot], { speed: 0.4, pose: 'walk_led' });
-  lamb.until(tBind + 0.25, { pose: 'stand_led', heading: 200 });
+  lamb.until(tBind + 0.06, { pose: 'stand_led', heading: 200 });
   lamb.act(0.1, { pose: 'struggle', heading: 180 });
   lamb.until(tStruggle, { pose: 'bound', heading: 180 });
   lamb.until(tCut + 0.35, { pose: 'struggle', heading: 180 });
@@ -353,18 +353,23 @@ export function buildTamid(ctx, P, cfg) {
   // the row: beside the flayer to the west, clear of the view of the hook from the south ⚙
   const rowAt = (i) => [hook[0] - 2.6 - 1.45 * i, hook[1] - 1.75 - 0.25 * (i % 2), Z];
   const ROWH = 75;
-  const take = (i) => [hook[0] - 2.15, hook[1] - 1.35 - 0.35 * (i % 2), Z];    // beside the flayer, to the west ⚙
-  // round the bound lamb (Tamid 4:1 "those who won the limbs hold it"): two kneel holding it from the north — one at
-  // the bound hind legs, one over its hindquarters — the others stand by, 2½–3 amot back; its head (south), its face
+  /** he comes to the hook and takes the part off it at the very minute it is cut: both hands under it */
+  const takePart = (s, i, tm, had, has) => {
+    s.walkBy(tm - 0.55 * clipMin('reach_table'), [[hook[0] - 2.6, hook[1] - 1.1, Z], takeStand(hook, Z, had && has[1] && had[0] === has[0] ? -1 : 0)], { pose: walkPose(had), props: had });
+    s.once('reach_table', { phase: [0, 0.55], heading: TAKE.h, props: had });
+    s.once('reach_table', { phase: [0.55, 1], heading: TAKE.h, props: has });
+    s.walk([[hook[0] - 2.6, hook[1] - 1.1, Z], rowAt(i)], { speed: SPEED.slow, pose: walkPose(has), props: has });
+  };
+  // round the bound lamb (Tamid 4:1 "those who won the limbs hold it"): two kneel holding it (carcass.js) — the others stand by, 2½–3 amot back; its head (south), its face
   // (west) and the slaughterer on its east stay open to the south-west ⚙
   const hold = [
-    [ring[0] + 1.05, ring[1] + 2.5, 215, 'hold_legs'], [ring[0] - 2.7, ring[1] + 2.9, 130, 'stand'],
-    [ring[0] + 2.9, ring[1] + 3.5, 220, 'stand'], [ring[0] - 0.75, ring[1] + 2.25, 140, 'hold_legs'],
-    [ring[0] - 0.6, ring[1] + 4.3, 170, 'stand'], [ring[0] - 2.7, ring[1] + 1.8, 95, 'stand'],
+    [...holdStand(lambSpot, 0).slice(0, 2), holdHeading(0), 'hold_legs'], [ring[0] - 2.7, ring[1] + 3.7, 140, 'stand'],
+    [ring[0] + 2.9, ring[1] + 3.5, 220, 'stand'], [...holdStand(lambSpot, 1).slice(0, 2), holdHeading(1), 'hold_legs'],
+    [ring[0] - 0.6, ring[1] + 4.6, 170, 'stand'], [ring[0] - 3.1, ring[1] + 1.2, 80, 'stand'],
   ];
   // at the watering (Tamid 3:4): one holds the gold cup, one examines it, two hold torches (morning) ⚙
   const atW = [
-    [lambWater[0] + 0.1, lambWater[1] - 1.35, 5, 'stand'], [lambWater[0] - 1.25, lambWater[1] - 0.55, 70, 'receive'],
+    [lambWater[0] + 0.1, lambWater[1] - 1.35, 5, 'stand'], [...ahead(muzzle, 265, 1.1, -0.07).slice(0, 2), 85, 'water_beast'],
     [lambWater[0] - 2.3, lambWater[1] - 1.6, 40, 'stand'], [lambWater[0] + 2.0, lambWater[1] - 1.1, 290, 'stand'],
     [lambWater[0] + 1.6, lambWater[1] - 2.0, 330, cfg.torches ? 'torch' : 'stand'], [lambWater[0] + 2.3, lambWater[1] + 0.6, 245, cfg.torches ? 'torch' : 'stand'],
   ];
@@ -380,7 +385,8 @@ export function buildTamid(ctx, P, cfg) {
   ];
   const holdPose = (pr) => (!pr ? 'stand' : /^limb/.test(pr[0] || '') || /^limb/.test(pr[1] || '') ? 'carry_limbs' : 'carry');
   const walkPose = (pr) => (!pr ? 'walk' : holdPose(pr) === 'carry_limbs' ? 'carry_limbs_walk' : 'carry_walk');
-  let tKnifeDown = NaN;
+  let tKnifeDown = NaN, tTakeKF = NaN;
+  const GIVE_KF = 110;                 // the way the flayer turns for his knife ⚙
   for (let i = 0; i < 6; i++) {
     const aw = atW[i];
     const TORCH = cfg.torches && (i === 4 || i === 5) ? ['torch', null] : null;
@@ -397,8 +403,10 @@ export function buildTamid(ctx, P, cfg) {
       s.act(0.08, { pose: 'bow', phase: [0.7, 1], face: VT.cup_gold, props: ['cup_gold', null] });
       s.walkAt(w0 + 0.5, cupB, { props: ['cup_gold', null], wait: { pose: 'stand', heading: 0, sway: 8, seed: SEED + 13, props: ['cup_gold', null] } });
       s.until(w0 + 0.55, { pose: 'stand', heading: aw[2], props: ['cup_gold', null] });
-      s.until(t.drink[1], { pose: 'receive', heading: aw[2], props: ['cup_gold', null] });
-      s.until(w1 - 0.75, { pose: 'stand', heading: aw[2], props: ['cup_gold', null] });
+      s.until(t.drink[1], { pose: 'water_beast', phase: [0, 1], heading: aw[2], props: ['cup_gold:water/0.85>0.12', null] });
+      s.act(0.2, { pose: 'stand', heading: aw[2], props: ['cup_gold:water/0.12', null] });
+      s.walk([[aw[0] - 0.4, aw[1] + 1.5, Z]], { speed: SPEED.slow, props: ['cup_gold:water/0.12', null] });
+      s.until(w1 - 0.75, { pose: 'stand', face: lambWater, props: ['cup_gold:water/0.12', null] });
     } else {
       s.walkAt(w0 + 0.45 + 0.1 * i, toW, { props: TORCH, wait: { pose: 'stand', heading: 90, sway: 10, seed: SEED + 14 + i, props: TORCH } });
       if (i === 0) {
@@ -420,8 +428,8 @@ export function buildTamid(ctx, P, cfg) {
     // after him to the slaughterhouse (Tamid 3:5); the torches put out ⚙; the cup back on the table
     const h = hold[i];
     if (i === 1) {
-      s.walk([...lane(), [VT.stand[0], VT.stand[1] + 0.3, Z]], { speed: SPEED.walk, props: ['cup_gold', null] });
-      s.act(0.08, { pose: 'bow', phase: [0, 0.35], face: VT.cup_gold, props: ['cup_gold', null] });
+      s.walk([...lane(), [VT.stand[0], VT.stand[1] + 0.3, Z]], { speed: SPEED.walk, props: ['cup_gold:water/0.12', null] });
+      s.act(0.08, { pose: 'bow', phase: [0, 0.35], face: VT.cup_gold, props: ['cup_gold:water/0.12', null] });
       use.cup_gold[use.cup_gold.length - 1][1] = s.now();
       s.act(0.08, { pose: 'bow', phase: [0.7, 1], face: VT.cup_gold });
       s.walk([[gapX + 0.4, 376.2, Z], [gapX + 0.4, 371, Z], [h[0], h[1], Z]], { speed: SPEED.walk });
@@ -435,8 +443,7 @@ export function buildTamid(ctx, P, cfg) {
       }
       s.walk([[waterAt[0] + 0.4 - 0.7 * (i % 3), waterAt[1] - 1.0, Z], ...toRing.slice(0, 4), [h[0], h[1], Z]], { speed: SPEED.lamb * 0.95 });
     }
-    s.until(tBind, { pose: 'stand', face: lambSpot, sway: 8, seed: SEED + 30 + i });
-    s.act(0.4, { pose: h[3], heading: h[2] });
+    s.until(tBind + 0.04, { pose: 'stand', face: lambSpot, sway: 8, seed: SEED + 30 + i });
     s.until(tCut + 0.6, { pose: h[3], heading: h[2], ...(h[3] === 'stand' ? { face: lambSpot, sway: 4, seed: SEED + 35 + i } : {}) });
     s.act(0.15, { pose: 'stand', heading: h[2] });
     if (i === 2) {
@@ -449,32 +456,71 @@ export function buildTamid(ctx, P, cfg) {
       s.act(0.08, { pose: 'bow', phase: [0, 0.35], face: VT.knife, props: ['knife', null] });
       tKnifeDown = s.now();
       s.act(0.08, { pose: 'bow', phase: [0.7, 1], face: VT.knife });
-      s.walk([[gapX - 0.4, 376.2, Z], [gapX - 0.4, 371, Z], [h[0], h[1] + 1, Z]], { speed: SPEED.walk });
+      // … and the flaying knife from there to the hook, for the man who hangs the lamb ⚙
+      const KF = ['knife_flay', null], at = ahead(hookStand, GIVE_KF, GIVE.apart, 0, Z);
+      s.act(0.05, { pose: 'stand', heading: 180 });
+      s.once('bow', { phase: [0, 0.35], face: VT.knife_flay });
+      tTakeKF = s.now();
+      s.once('bow', { phase: [0.7, 1], face: VT.knife_flay, props: KF });
+      s.walk([[VT.stand[0] - 1.0, VT.stand[1] + 1.2, Z], at], { speed: SPEED.walk, props: KF });
+      s.until(cut.hang + 0.08, { pose: 'stand', face: hook, props: KF });
+      s.act(0.03, { pose: 'stand', heading: GIVE_KF + 180, props: KF });
+      s.once('give', { phase: [0, GIVE.at], heading: GIVE_KF + 180, props: KF });
+      s.once('give', { phase: [GIVE.at, 1], heading: GIVE_KF + 180 });
+      s.walk([[hook[0] + 1.5, hook[1] - 3.6, Z], [hook[0] - 2.2, hook[1] - 3.6, Z], rowAt(i)], { speed: SPEED.slow });
     }
     // waiting through the blood; then after the slaughterer to the hook and into the row
     const ra = rowAt(i);
-    s.until(cut.carry + 0.12 + 0.06 * i, { pose: 'stand', face: lambSpot, sway: 10, seed: SEED + 40 + i });
-    s.walk([[ring[0] - 0.8 + 0.5 * i, ring[1] + 4.5, Z], [gapX + 0.35 * (i % 2), 371, Z], [gapX + 0.35 * (i % 2), 376.2, Z], ra], { speed: SPEED.slow });
+    if (i !== 2) s.until(cut.carry + 0.12 + 0.06 * i, { pose: 'stand', face: lambSpot, sway: 10, seed: SEED + 40 + i });
+    if (i !== 2) s.walk([[ring[0] - 0.8 + 0.5 * i, ring[1] + 4.5, Z], [gapX + 0.35 * (i % 2), 371, Z], [gapX + 0.35 * (i % 2), 376.2, Z], ra], { speed: SPEED.slow });
     let props = null;
     for (const [ev, r, l] of parts[i]) {
-      s.until(cut[ev] - 0.3, { pose: holdPose(props), heading: ROWH, props, sway: props ? 3 : 8, seed: SEED + 50 + i });
-      s.walk([take(i)], { speed: SPEED.slow, pose: walkPose(props), props });
-      s.act(0.3, { pose: holdPose(props), face: [hook[0], hook[1]], props });
-      props = r || l ? [r, l] : null;
-      s.walk([ra], { speed: SPEED.slow, pose: walkPose(props), props });
+      s.until(cut[ev] - 0.13, { pose: holdPose(props), heading: ROWH, props, sway: props ? 3 : 8, seed: SEED + 50 + i });
+      takePart(s, i, cut[ev], props, [r, l]);
+      props = [r, l];
     }
     if (i === 5) {
       // the innards into his bazach, on the shanks, then rinsed three times on the marble tables (Tamid 4:2) ⚙ (the
       // stomach in the rinsers' chamber not shown)
-      s.until(cut.innards - 0.25, { pose: 'carry', heading: ROWH, props, sway: 6, seed: SEED + 60 });
-      s.walk([take(5)], { speed: SPEED.slow, pose: 'carry_walk', props });
-      s.act(0.3, { pose: 'carry', face: [hook[0], hook[1]], props: ['entrails_bazach', null] });
-      s.walk([[gapX + 2.2, 377.6, Z], tblStand], { speed: SPEED.slow, pose: 'carry_walk', props: ['entrails_bazach', null] });
-      t.rinse = [s.now(), cut.row - 0.5];
-      // the innards worked on the table with both hands (people's 'rinse'; Tamid 4:2 "rinsed them")
-      s.until(cut.row - 0.5, { pose: 'rinse', phase: { cycle: 2 }, heading: 180 });
-      s.act(0.15, { pose: 'carry', heading: 180, props: ['entrails_bazach', null] });
-      s.walk([[gapX + 2.2, 377.6, Z], ra], { speed: SPEED.slow, pose: 'carry_walk', props: ['entrails_bazach', null] });
+      const IN = ['entrails_bazach', null], jug = [tblC[0] - 0.85, tblC[1] + 0.3, tblC[2]];
+      s.until(cut.innards - 0.13, { pose: 'carry', heading: ROWH, props, sway: 6, seed: SEED + 60 });
+      s.walkBy(cut.innards - 0.55 * clipMin('reach_table'), [[hook[0] - 2.6, hook[1] - 1.1, Z], takeStand(hook, Z)], { pose: 'carry_walk', props });
+      s.once('reach_table', { phase: [0, 0.55], heading: TAKE.h, props });
+      s.once('reach_table', { phase: [0.55, 1], heading: TAKE.h, props: IN });
+      // the dish set down on the table, the innards drawn out of it onto the marble, and then three times: water from the
+      // bowl that stands there over them, and rubbed with both hands (people's 'rinse'; Tamid 4:2 "they rinse it three
+      // times at the least on the marble tables") ⚙ the water stood ready there
+      const by = [tblStand[0] + 0.62, tblStand[1], Z], dish = restOf('entrails_bazach', by, 180, tblC[2], true).at, spread = ahead(tblStand, 180, 0.42, 0, tblC[2]), js = standFor('bowl', jug, 180, Z, true);
+      const put = (name, a, b, q) => items.push({ name, show: [a, b], keys: [{ t: a, X: q[0], Y: q[1], Z: q[2], h: 0 }] });
+      const down = (props) => { s.once('reach_table', { phase: [0, 0.55], heading: 180, props }); return s.now(); }, up = (props) => s.once('reach_table', { phase: [0.55, 1], heading: 180, props });
+      s.walk([[hook[0] - 2.6, hook[1] - 1.1, Z], [gapX + 2.2, 377.6, Z], by], { speed: SPEED.slow, pose: 'carry_walk', props: IN });
+      const a0 = down(IN);
+      up(null);
+      const a1 = down(null), a2 = cut.row - 0.62;
+      up(null);
+      const WATER = [0.9, 0.62, 0.34, 0.06];
+      let stood = cut.carry;
+      for (let q = 0; q < 3; q++) {
+        const w = `bowl:water/${WATER[q]}`, e = `bowl:water/${WATER[q + 1]}`;
+        s.walk([js], { speed: 0.6 });
+        const got = down(null);
+        put(w, stood, got, jug);
+        up([w, null]);
+        s.walk([tblStand], { speed: 0.6, pose: 'carry_walk', props: [w, null] });
+        s.once('pour', { heading: 180, props: [landing(`${w}>${WATER[q + 1]}`, spread[0], spread[1], spread[2] + 0.1), null] });
+        s.walk([js], { speed: 0.6, pose: 'carry_walk', props: [e, null] });
+        stood = down([e, null]);
+        up(null);
+        s.walk([tblStand], { speed: 0.6 });
+        s.until(a1 + ((a2 - a1) / 3) * (q + 1), { pose: 'rinse', phase: { cycle: 2 }, heading: 180 });
+      }
+      put(`bowl:water/${WATER[3]}`, stood, cut.row + 6, jug);
+      s.walk([by], { speed: 0.6 });
+      const b1 = down(null);
+      put('entrails_bazach', a0, a1, dish); put('entrails', a1, b1, spread); put('entrails_bazach_empty', a1, b1, dish);
+      t.rinse = [a1, b1];
+      up(IN);
+      s.walk([[gapX + 2.2, 377.6, Z], ra], { speed: SPEED.slow, pose: 'carry_walk', props: IN });
       props = ['entrails_bazach', null];
     }
     s.until(cut.row, { pose: carriers[i].pose, heading: ROWH, props, sway: 3, seed: SEED + 70 + i });
@@ -483,28 +529,24 @@ export function buildTamid(ctx, P, cfg) {
 
   // ------------------------------------------------------------------------------------------------ the flayer
   S.until(cut.carry - 0.15, { pose: 'stand', face: lambSpot, sway: 6, seed: SEED + 80 });
-  S.act(0.15, { pose: 'bow', phase: [0, 0.45], face: lambSpot });
   // the slain lamb lifted from the ring into his arms, its back against him, the head hanging (people's lamb_slain in
   // carry_lamb — the cut across the throat, the fleece dark with blood about it) and carried to the hook ⚙
-  const carryPath = [[ring[0] + 0.6, ring[1] + 3.0, Z], [gapX, 371, Z], [gapX, 376.0, Z], [hookStand[0] - 0.4, hookStand[1] - 0.4, Z], hookStand];
   const SLAIN = ['lamb_slain', null];
+  S.walk([[lambSpot[0] + 0.95, lambSpot[1] - 0.1, Z]], { speed: SPEED.slow });
+  S.once('lift_lamb', { phase: [1, 0], heading: 270 });
   t.lift = S.now();
-  S.act(0.06, { pose: 'carry_lamb', face: lambSpot, props: SLAIN });
-  S.walk(carryPath, { speed: 0.75, pose: 'carry_lamb_walk', props: SLAIN });
+  S.once('lift_lamb', { phase: [0, 1], heading: 270, props: SLAIN });
+  S.walk([[ring[0] + 1.6, ring[1] + 3.0, Z], [gapX, 371, Z], [gapX, 376.0, Z], [hook[0] - 0.4, hook[1] - 2.6, Z], hookStand], { speed: 0.75, pose: 'carry_lamb_walk', props: SLAIN });
   // in his arms until the moment it hangs (lamb_hung shows from cut.hang: never a moment with no lamb)
   S.until(cut.hang, { pose: 'carry_lamb', heading: FLAYH, props: SLAIN });
-  // "he pierced it at the hock and hung it by it" (Tamid 4:2)
-  S.until(cut.hang + 0.15, { pose: 'flay', heading: FLAYH });
-  // the flaying knife from the marble table, where he laid it ready ⚙
-  S.walk([[VT.stand[0] - 1.0, VT.stand[1] + 1.2, Z], VT.stand], { speed: SPEED.walk });
-  S.act(0.08, { pose: 'bow', phase: [0, 0.35], face: VT.knife_flay });
-  const tTakeKF = S.now();
+  // "he pierced it at the hock and hung it by it" (Tamid 4:2); the flaying knife is brought to him from the table ⚙
+  S.act(0.07, { pose: 'flay', heading: FLAYH });
+  S.until(cut.hang + 0.11, { pose: 'stand', heading: GIVE_KF });
   const KF = ['knife_flay', null];
-  S.act(0.08, { pose: 'bow', phase: [0.7, 1], face: VT.knife_flay, props: KF });
-  S.walk([[VT.stand[0] - 1.0, VT.stand[1] + 1.2, Z], hookStand], { speed: SPEED.walk, props: KF });
+  S.once('give', { phase: [0, GIVE.at], heading: GIVE_KF });
+  S.once('give', { phase: [GIVE.at, 1], heading: GIVE_KF, props: KF });
   for (const ev of ['head', 'shanks', 'hide', 'forelegs', 'rleg', 'open', 'innards', 'breast', 'rflank', 'neck', 'lflank', 'tail', 'lleg']) {
-    S.until(cut[ev] - 0.12, { pose: 'flay', heading: FLAYH, props: KF });
-    S.act(0.24, { pose: 'flay', heading: FLAYH + (ev.length % 2 ? -12 : 10), props: KF });
+    S.until(cut[ev] + 0.05, { pose: 'flay', heading: FLAYH + (ev.length % 2 ? -4 : 3), props: KF });
   }
   S.until(cut.row + 0.2, { pose: 'stand', heading: FLAYH, props: KF });
   // both knives back to Beit HaChalifot ⚙ (when they were put back is not stated)
@@ -524,16 +566,11 @@ export function buildTamid(ctx, P, cfg) {
     lamb.until(t.lift, { pose: 'bound', phase: 0, heading: 180 });
   }
   // the hook's states (free props, origin at the hook)
-  const atHook = (tk) => [{ t: tk, X: hook[0], Y: hook[1], Z: hook[2], h: 0 }];
-  items.push({ name: 'lamb_hung', show: [cut.hang, cut.head], keys: atHook(cut.hang) });
-  items.push({ name: 'carcass_flaying', show: [cut.head, cut.open], keys: atHook(cut.head) });
-  items.push({ name: 'carcass_hung', show: [cut.open, cut.lleg], keys: atHook(cut.open) });
+  items.push(...hungItems('lamb', hook, cut));
   // the hide laid on the pavement by the pillar, then taken to Lishkat HaParvah where hides are salted (Middot 5:3) ⚙
-  const hideAt = [hook[0] + 1.7, hook[1] - 0.95, Z + 0.02];
+  const hideAt = [hook[0] + 2.3, hook[1] - 0.8, Z];
   t.hidePick = cut.row + 0.5;
   items.push({ name: 'hide', show: [cut.hide, t.hidePick], keys: [{ t: cut.hide, X: hideAt[0], Y: hideAt[1], Z: hideAt[2], h: 80 }] });
-  // the innards spread on the marble table while they are rinsed (people's 'entrails') ⚙
-  if (t.rinse) items.push({ name: 'entrails', show: [t.rinse[0], t.rinse[1]], keys: [{ t: t.rinse[0], X: tblC[0], Y: tblC[1] + 0.25, Z: tblC[2], h: 0 }] });
 
   // the receiver takes the hide to the Parvah ⚙ — round the south of the Ulam (its block reaches Y 280.5)
   Rr.until(t.hidePick - 0.35, { pose: 'stand', face: [hook[0], hook[1]], sway: 8, seed: SEED + 90 });
@@ -598,22 +635,23 @@ export function buildTamid(ctx, P, cfg) {
     const ys = saltAt[1] + (k === 6 ? 1.2 : -0.1);
     s.walk([[spot(k)[0], ys, R.kevZ(ys)], [saltAt[0] + 1.0, ys, R.kevZ(ys)]], { speed: SPEED.slow });
     // (two bowls of it, one to each man)
-    const bowl = [saltAt[0], saltAt[1] + (k === 6 ? 1.2 : 0), saltAt[2]], out = [];
-    s.act(0.1, { pose: 'bow', phase: [0, 0.4], face: bowl });
+    const bowl = saltBowl(P, saltAt, k === 6), out = [];
+    s.act(0.1, { pose: 'bow', phase: [0, 0.4], at: bowl, heading: 270 });
     out.push(s.now());
-    s.act(0.08, { pose: 'bow', phase: [0.7, 1], face: bowl, props: [null, 'salt'] });
+    s.act(0.08, { pose: 'bow', phase: [0.7, 1], at: bowl, heading: 270, props: [null, 'salt'] });
     const qs = k === 6 ? [3, 2, 1, 0] : [7, 6, 5, 4];
     for (const q of qs) {
       const sp = spot(q);
       s.walk([[sp[0], sp[1], R.kevZ(sp[1])]], { speed: SPEED.slow, props: [null, 'salt'] });
-      s.act(0.1, { pose: 'salt', heading: 270, turn: 0.02, props: [null, 'salt'] });
+      s.act(0.02, { pose: 'hold_palm_l', heading: 270, props: [null, 'salt'] });
+      s.act(0.1, { pose: 'salt', heading: 270, props: [null, 'salt'] });
     }
     // the salt put back in its place
     s.walk([[saltAt[0] + 1.0, ys, R.kevZ(ys)]], { speed: SPEED.walk, props: [null, 'salt'] });
-    s.act(0.07, { pose: 'bow', phase: [0, 0.4], face: bowl, props: [null, 'salt'] });
+    s.act(0.07, { pose: 'bow', phase: [0, 0.4], at: bowl, heading: 270, props: [null, 'salt'] });
     out.push(s.now());
     (t.saltOut ||= []).push(out);
-    s.act(0.06, { pose: 'bow', phase: [0.7, 1], face: bowl });
+    s.act(0.06, { pose: 'bow', phase: [0.7, 1], at: bowl, heading: 270 });
     tSalted = Math.max(tSalted, s.now());
   }
   t.salted = tSalted;
@@ -693,13 +731,16 @@ export function limbsUp(P, plan, scripts, order, times, from, into) {
   return { picks, tossAt };
 }
 
+/** the two bowls of the ramp's salt, the second a pace higher up */
+export const saltBowl = (P, salt, upper) => { const y = salt[1] + (upper ? 1.2 : 0); return [salt[0], y, P.ramp.kevZ(y) + 0.02]; };
+
 /** the configuration of the morning or afternoon tamid for the current date (both modules build from this) */
 export function cfgFor(kind, ctx, P, Wall) {
   const ls = lambSpots(P);
   const R = P.ramp;
   const carriers = ctx.people?.tamid?.carriers;
   // salt kept on the ramp (Menachot 21b: salt in three places — the salt chamber, on the ramp, on the altar top) ⚙ spot
-  const salt = [R.box.min[0] + 0.85, R.foot + 1.7, R.kevZ(R.foot + 1.7) + 0.06];
+  const salt = [R.box.min[0] + 0.85, R.foot + 1.7, R.kevZ(R.foot + 1.7)];
   if (kind === 'morning') {
     // the inspection "by the light of torches" (Tamid 3:4) — but no light in hand on Shabbat night, as the night's
     // inspection (Rambam BhB 8:12; torch-inspection, night-watch) ⚙ analogy

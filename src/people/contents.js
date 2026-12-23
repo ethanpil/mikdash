@@ -191,6 +191,7 @@ export const RELEASE = {
   let_fall_2: { at: [0.42, 0.72], kind: 'pour', fall: [0.02, 0.2] },
   lay_low: { at: [0.13, 0.87], kind: 'sift', fall: [0, 0.1] },
   fill_hands: { at: [0.3, 0.6], kind: 'fill' },
+  water_beast: { at: [0.1, 0.92], kind: 'lap' },   // drunk out of it: its level sinks, nothing falls
 };
 
 /** how full a held vessel is at this phase of its clip */
@@ -274,7 +275,7 @@ export const releasePhase = (clip, phase) => { const R = RELEASE[clip.name]; ret
 export function flowing(P, clip, phase) {
   const R = RELEASE[clip.name];
   if (R?.kind === 'fill') return P.f1 > P.f0 && !!P.to && phase > R.at[0] && phase < R.at[1];
-  if (!(P.f1 < P.f0)) return false;
+  if (!(P.f1 < P.f0) || R?.kind === 'lap') return false;
   return !!R && phase > R.at[0] && (phase - R.at[1]) / clip.rate < 0.75;
 }
 /** the finger dipped in the vessel or the palm of the other hand, and flicked: what leaves its tip (a vessel named with `>`,

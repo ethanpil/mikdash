@@ -789,6 +789,17 @@ export const OFFERING_CLIPS = {
       openHand(P, 'l', V(-0.12 * k, 0.115 * k + b, -0.35 * k), V(-0.5, 0.15, -0.6), V(0.8, -0.1, -0.7), { curl: 24, icurl: 18, elbow: [0.8, -0.1, 0.4] });
     },
   },
+  water_beast: { // the gold cup held to the lamb's muzzle (Tamid 3:4): on his knees before it, the rim ≈ 0.55 m up, his left under it
+    frames: 16, loop: false, rate: 1 / 30, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const d = r.dims, k = d.H / 1.67, b = 0.003 * sin(ph * TAU * 6), tip = 14 * D2R * smooth(0.3, 0.9, ph);
+      keyKneel(P, r);
+      P.rot('pelvis', -6, 0, 0); P.rot('spine', -9, 0, 0); P.rot('chest', -7, -4, 0); P.rot('head', -14, 0, 0);
+      for (const [s, sg] of [['l', -1], ['r', 1]]) P.rot(`thigh_${s}`, 5, 0, 4 * sg);
+      fist(P, r, 'r', V(0.11 * k, 0.393 * k + b, -0.5 * k), V(0, 1, -0.03 - tip), V(-0.25, 0, -1), { ...HOLD_GRIP, elbow: [0.9, -0.3, 0.5] });
+      openHand(P, 'l', V(-0.07 * k, 0.36 * k + b, -0.38 * k), V(-0.5, 0.15, -0.6), V(0.8, -0.1, -0.7), { curl: 24, icurl: 18, elbow: [0.8, -0.4, 0.4] });
+    },
+  },
   flay: {
     frames: 32, loop: true, rate: 0.35, grip: 'fist', hand: 'r',
     fn(P, r, ph) {
@@ -1272,6 +1283,19 @@ export const SERVICE_CLIPS = {
   carry_lamb: {
     frames: 16, loop: true, rate: 0.2, grip: 'tray',
     fn(P, r, ph) { stance(P, r, { lean: 2, chest: 0, neck: -2, head: -8 }); carryLambArms(P, r, ph); breathe(P, ph); },
+  },
+  // the lamb lifted from the floor before him: down on bent knees, the back straight, his arms under it, and up
+  lift_lamb: {
+    frames: 32, loop: false, rate: 1 / 2.4, grip: 'tray',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, e = 1 - smooth(0.05, 0.95, ph), i = P.i('chest');
+      stance(P, r, { lean: 2, chest: 0, neck: -2, head: -8 });
+      const p0 = P.world(i).p.clone(), q0 = P.world(i).q.clone().invert();
+      stance(P, r, { noLegs: true, dy: -0.6 * k * e, pz: 0.16 * k * e, pp: -14 * e, lean: 2 - 12 * e, chest: -6 * e, neck: -2 + 8 * e, head: -8 - 6 * e });
+      for (const [s, sg] of [['r', 1], ['l', -1]]) P.leg(s, V(sg * (r.dims.hipX * 1.02 + 0.012 + 0.09 * e * k), r.dims.ankleY + 0.03 * e, 0.02 * e * k), { yaw: 7 + 14 * e, pitch: -12 * e, knee: [sg * 0.7 * e, 0.3 * e, -1] });
+      const c = P.world(i), q = c.q.clone().multiply(q0), p1 = c.p.clone();
+      carryLambArms(P, r, ph, 0, (v) => v.sub(p0).applyQuaternion(q).add(p1));
+    },
   },
   carry_lamb_walk: {
     frames: 32, loop: true, stride: 'stride', grip: 'tray',
@@ -1764,14 +1788,14 @@ Object.assign(HUMAN_CLIPS, SERVICE_CLIPS);
 // the steady arm of stand_hold / walk_hold: the stand's hang (the vessel grips are levelled for it), fingers closed
 const HOLD_ARM = { curl: 84, icurl: 80, thumb: 42 };
 
-function carryLambArms(P, r, ph, lift = 0) {
+function carryLambArms(P, r, ph, lift = 0, to = (v) => v) {
   const d = r.dims, k = d.H / 1.67;
   // cradled: the elbows at the sides bent ≈ 90°, the forearms run forward under the barrel (the right under the rump,
   // the left under the chest), sloping a little down to the hands, palms up, fingers curled round the far flank; the
   // lamb's back lies against his belly (a 25–30 kg yearling is not held out on straight arms)
   const y = d.H * 0.54 + lift;
-  openHand(P, 'r', V(0.155 * k, y, -0.2 * k), V(0.75, 0.2, -0.6), V(-0.45, 0.1, -0.9), { curl: 50, icurl: 42, thumb: 18, elbow: [0.35, -1, 0.55] });
-  openHand(P, 'l', V(-0.155 * k, y + 0.01, -0.2 * k), V(-0.75, 0.2, -0.6), V(0.45, 0.1, -0.9), { curl: 50, icurl: 42, thumb: 18, elbow: [0.35, -1, 0.55] });
+  openHand(P, 'r', to(V(0.155 * k, y, -0.2 * k)), V(0.75, 0.2, -0.6), V(-0.45, 0.1, -0.9), { curl: 50, icurl: 42, thumb: 18, elbow: [0.35, -1, 0.55] });
+  openHand(P, 'l', to(V(-0.155 * k, y + 0.01, -0.2 * k)), V(-0.75, 0.2, -0.6), V(0.45, 0.1, -0.9), { curl: 50, icurl: 42, thumb: 18, elbow: [0.35, -1, 0.55] });
 }
 // ------------------------------------------------------------------------------------------- pose variants (qa-r1)
 // A crowd or a row of kohanim in one pose must not be clones: some poses are baked in a few variants ('<pose>~k'), and

@@ -15,12 +15,14 @@ import { clamp, since, within, wrap, rand, smooth } from '../../lib/core.js';
 import { m2w, AMAH } from '../../../core/units.js';
 import { HUMAN_CLIPS } from '../../../people/clips.js';
 import { RELEASE, landsAfter, baseProp } from '../../../people/contents.js';
-import { dressSteps, handPose, partPhase } from '../../lib/hands.js';
+import { dressSteps, handPose, isGesture, partPhase, standFor } from '../../lib/hands.js';
 
 export const SPEED = { walk: 1.2, slow: 0.9, carry: 1.0, ramp: 0.85, run: 3.0, lamb: 0.8 };   // m/s ⚙
 const DEG = 180 / Math.PI;
 const TURN = 0.05;      // minutes over which a figure turns to the heading of its next action ⚙
 const LOOK = 0.35;      // m ahead/behind on the path for a walking heading (rounds the corners) ⚙
+
+const standPose = (walk) => (walk === 'walk' || walk === 'run' ? 'stand' : walk.replace(/_walk$/, ''));
 
 export const headingOf = (X0, Y0, X1, Y1) => { const h = Math.atan2(X1 - X0, Y1 - Y0) * DEG; return h < 0 ? h + 360 : h; };
 const angDiff = (a, b) => ((((b - a) % 360) + 540) % 360) - 180;
@@ -82,7 +84,7 @@ export class Script {
       d = opts.until - this.now();
       if (d < 0.02) { this.warn.push(`walk ${this.name}@${pts[1]} late ${d.toFixed(2)}`); d = Math.max(0.02, L / (SPEED.run * 60)); }
     } else d = L / ((opts.speed || SPEED.walk) * 60);
-    const st = { kind: 'walk', d, path, L, pose: opts.pose || 'walk', props: opts.props || null, dist0: this.dist, zx: !!(opts.zExact ?? this.exactZ) };
+    const st = { kind: 'walk', d, path, pts, L, pose: opts.pose || 'walk', props: opts.props || null, dist0: this.dist, zx: !!(opts.zExact ?? this.exactZ) };
     this.dist += L;
     const last = pts[pts.length - 1], prev = pts[pts.length - 2];
     this._push(st);
@@ -105,10 +107,13 @@ export class Script {
   /**
    * An action in place for `min` minutes. opts: pose, phase (number held | [a, b] progress over the step | null = the
    * people system animates it), heading | face [X, Y], props [right, left], sway (deg of idle turning).
+   * A hand going down to a thing (a part of a bow, a reach) at `at` | `face` [X, Y, Z] = where the thing lies: he stands
+   * where his hand meets it (_meet), wherever the way there was drawn to.
    */
   act(min, opts = {}) {
     let h = this.h;
-    if (opts.face) h = headingOf(this.cur[0], this.cur[1], opts.face[0], opts.face[1]);
+    if (opts.at && Number.isFinite(opts.heading)) h = opts.heading;
+    else if (opts.at || opts.face) h = headingOf(this.cur[0], this.cur[1], (opts.at || opts.face)[0], (opts.at || opts.face)[1]);
     else if (Number.isFinite(opts.heading)) h = opts.heading;
     // thrown on the fire: his hands are empty from the moment it leaves them (lib/throw.js)
     if (opts.pose === 'toss' && opts.phase?.[0] === 0 && opts.phase[1] === 1 && opts.props?.some(burns)) {
@@ -117,12 +122,54 @@ export class Script {
       (this.thrown ||= []).push({ t: this.now(), at: this.cur.slice(), h, pose: 'toss', props: opts.props });
       return half(LET_GO, 1, opts.props.map(emptied));
     }
-    const st = { kind: 'act', d: min, pos: this.cur.slice(), pose: handPose(opts.pose || 'stand', opts.phase, opts.table ? 2 : (opts.face?.[2] ?? NaN) - this.cur[2]), phase: opts.phase ?? null, h, props: opts.props || null,
+    // he turns to a thing before his hands go to it
+    if (isGesture(handPose(opts.pose || '', opts.phase, 2)) && !(Array.isArray(opts.phase) && opts.phase[0] > 0.02)) this._turn(h);
+    const st = { kind: 'act', d: min, pos: this.cur.slice(), pose: handPose(opts.pose || 'stand', opts.phase, opts.table ? 2 : ((opts.at || opts.face)?.[2] ?? NaN) - this.cur[2]), phase: opts.phase ?? null, h, props: opts.props || null,
       sway: opts.sway ?? 0, seed: opts.seed ?? 0, turn: opts.turn ?? TURN, zx: !!(opts.zExact ?? this.exactZ) };
     this._push(st);
     this.h = h;
     st.hOut = h;
+    const to = opts.at || opts.face;
+    if (to?.length > 2 && Array.isArray(opts.phase) && opts.phase[0] > 0.45 && /^reach_/.test(st.pose)) this._meet(to, st);
     return this;
+  }
+  /** the turn to the heading of a gesture, out of the time of what came before it (or a step of its own when that is short) */
+  _turn(h) {
+    const D = Math.abs(angDiff(this.h, h)), p = this.steps[this.steps.length - 1];
+    if (D < 12 || !p || p.kind === 'hide') return;
+    const d = 0.008 + 0.00018 * D, T = { kind: 'act', d, pos: this.cur.slice(), pose: p.kind === 'walk' ? standPose(p.pose) : p.pose, phase: null, h, props: p.props, sway: 0, seed: 0, turn: d, zx: p.zx };
+    if (p.kind === 'act') { if (p.d < 2 * d || isGesture(p.pose) || p.phase != null) { if (!/^(stand|carry)/.test(p.pose)) T.pose = standPose(p.props ? 'carry_walk' : 'walk'); } else { p.d -= d; p.u1 -= d; this.u -= d; } } else if (p.d > 6 * d) { p.d -= d; p.u1 -= d; this.u -= d; }
+    this._push(T);
+    this.h = T.hOut = h;
+  }
+  /**
+   * He comes up from a thing at `to` (site amot): the whole stop is moved so that it lies where this very hand reaches
+   * (lib/hands.js standFor), before a table square to its edge. The minutes stay; the walk here ends at the new place.
+   */
+  _meet(to, st) {
+    const L = this.steps, prev = L[L.length - 2];
+    if (!prev || prev.kind !== 'act') return;
+    const a = (prev.props || []).filter(Boolean).map(baseProp), b = (st.props || []).filter(Boolean).map(baseProp), less = (x, y) => { const q = [...y]; return x.filter((n) => { const k = q.indexOf(n); if (k >= 0) q.splice(k, 1); return k < 0; }); };
+    const what = less(b, a)[0] || less(a, b)[0];
+    if (!what) return;
+    const table = to[2] - st.pos[2] > 1;
+    let h = st.h;
+    if (table) { const q = Math.round(h / 90) * 90; if (Math.abs(q - h) < 44) h = q % 360; }
+    const p = standFor(what, to, h, st.pos[2], table), far = Math.hypot(p[0] - st.pos[0], p[1] - st.pos[1]);
+    if (far > 2.6) { this.warn.push(`meet ${this.name} ${what} is ${far.toFixed(1)} amot off`); return; }
+    let i = L.length - 1;
+    while (i >= 0 && L[i].kind === 'act' && L[i].pos[0] === st.pos[0] && L[i].pos[1] === st.pos[1]) i--;
+    const w = L[i], old = st.pos;
+    if (!w || w.kind !== 'walk') return;
+    for (let j = i + 1; j < L.length; j++) if (L[j].pos === old || L[j].pos[0] === old[0]) L[j].pos = p.slice();
+    for (const q of [prev, st]) q.h = q.hOut = h;
+    st.hIn = h; this.h = h;
+    w.pts[w.pts.length - 1] = p.slice();
+    this.dist -= w.L;
+    w.path = new SitePath(w.pts); w.L = w.path.length; this.dist += w.L;
+    const n = w.pts.length; if (w.L > 1e-6) w.hOut = headingOf(w.pts[n - 2][0], w.pts[n - 2][1], p[0], p[1]);
+    if (L[i + 1]) L[i + 1].hIn = w.hOut;
+    this.cur = p.slice();
   }
   /**
    * One gesture at the pace a man makes it: the clip's own seconds (never a throw stretched over half a minute).

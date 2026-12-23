@@ -35,6 +35,7 @@ const TOL = 0.03, REACH = 1.2;
 //   man, own (what he himself holds in the other hand); no: a pose this check cannot judge, and why
 const WORK = [
   { re: /^slaughter/, at: [0, 0.25, 0.5, 0.75], by: 'tool', on: 'beast prop', tool: /knife/ },
+  { re: /^water_beast/, at: [0.3, 0.6], by: 'tool', on: 'beast', tool: /./ },
   { re: /^receive/, at: [0.3], by: 'lands', on: 'beast prop', d: 0.05 },
   { re: /^hold_legs/, at: [0], by: 'palms', on: 'beast prop' },
   { re: /^semichah/, at: [0.25], by: 'palms', on: 'beast' },

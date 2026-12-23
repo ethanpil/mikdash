@@ -432,6 +432,7 @@ export const PROPS_INFO = {
   dough: { title: { en: 'Dough', he: 'בצק' }, what: { en: "The showbread is kneaded one loaf at a time and baked two at a time; the house of Garmu was over its making.", sources: ['Menachot 11:2', 'Shekalim 5:1'] } },
   measure: { title: { en: 'Measure', he: 'עשרון' }, glossary: 'isaron', what: { en: "The meal-offering's measure of fine flour, a tenth of an ephah (an isaron).", sources: ['Bamidbar 28:5'] } },
   ram_hung: { title: { en: 'Ram on the hook', he: 'איל תלוי' }, what: HUNG },
+  ...Object.fromEntries(['', '_ram', '_goat'].flatMap((k) => ['headless', 'bare', 'cut1', 'cut2', 'cut3', 'cut4', 'cut5', 'cut6', 'cut7'].map((c, i) => [`carcass_${c}${k}`, { title: i ? { en: 'Carcass being cut up', he: 'ניתוח' } : { en: 'Being flayed', he: 'הפשט' }, what: HUNG }]))),
   carcass_flaying_ram: { title: { en: 'Ram being flayed', he: 'הפשט' }, what: HUNG },
   carcass_hung_ram: { title: { en: 'Ram on the hook', he: 'תלוי' }, what: HUNG },
   goat_hung: { title: { en: 'Goat on the hook', he: 'עז תלויה' }, what: HUNG },
