@@ -259,7 +259,7 @@ function shoulderArms(P, r, ph, walking) {
 
 function torchArm(P, r, ph) {
   const d = r.dims, k = d.H / 1.67;
-  fist(P, r, 'r', V(0.25 * k, d.H * 0.74, -0.24 * k), V(0.05, 1, -0.12), V(-1, 0, -0.2), { elbow: [0.5, -1, 0.4] });
+  fist(P, r, 'r', V(0.24 * k, d.H * 0.72, -0.34 * k), V(0.05, 1, -0.12), V(-0.6, 0, -1), { elbow: [0.1, -1, 0.15] });      // (the elbow at his side: held out, it came through the mantle)
 }
 
 // ------------------------------------------------------------------------------------------- key poses
