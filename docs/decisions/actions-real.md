@@ -78,6 +78,11 @@ bar. `play_kinnor`, `play_nevel` (and the seated ones).
   head of the file says what each means). Look at the number of samples too: a choreography that fails to load is silent
   otherwise. `node-sim.mjs` runs the simulation without a browser and must send `firstFrame`: seven choreographies plan
   only after it.
+- `node src/people/dev/touch-check.mjs --date <d> [--only scene] [--clip regex] [--ok] [--json file]`: does the hand, the tool, the
+  vessel MEET what it works on? The day runs on the built world (`world-node.mjs`: the app's own builders in Node, about 2 s, moving
+  parts included), and each act is measured at its moment of contact against the building, the props, the beasts and the other
+  men: gap, deep, bare, apart; things that float, sink or hang; men off the floor; acts of over 20 s in which nothing changes. A
+  new clip that works on something needs a line in its `WORK` table. What it cannot judge it lists as such. About 2 minutes.
 - `node src/people/dev/feet-check.mjs [--raw]`: the drift of the bearing foot, frame by frame, with and without footwork.
 - `node src/people/dev/props-build.mjs`: every prop at every level and grip is built (a builder that throws stops all the
   figures at the moment the prop is first shown).
@@ -167,3 +172,16 @@ place, or the other way round); it must be 0.
 - The incense's smoke (render/fx/materials.js, kind 1) is a neck that opens into folded sheets; before, its noise was stretched
   20 : 1 and read as bars of light.
 - Nobody has compared the hands on the lyres with a player's.
+
+## In the Kodesh and on Yom Kippur (golden altar, Menorah, bread, lots)
+
+- Turn before you touch: a script turns a man over 3 s, a reach is down after 1.5 s. `reach()`, `give()` (g9/yk/stage.js) and
+  `setDown()` (g3/morning.js) turn in 1.3 s; the lots hung in the air beside the goats because he was still turning.
+- The vessels' amah of five tefachim holds for the golden altar too, by both opinions (Kelim 17:10; Menachot 97a): 40 × 40 × 80 cm.
+  Its horns lie within that height ⚙, so its plate is 72 cm up; coals, incense, spreading and daubing stand on `params.topZ`.
+- The stone of the Menorah has three steps and no measure in the sources (Tamid 3:9; Rambam BhB 3:11): steps of a tefach ⚙ bring
+  the row of lamps to the chest of him who tends them.
+- A thing with no flat foot stands in something: the basins on Yom Kippur's golden stand sit in its ring (`mizrak_*_set`). On the
+  ground a mizrak lies on its side.
+- What is carried in the air has no contact shadow (`actor.aloft`): the bull on its poles had a dark patch in the air under it.
+- The lots are drawn on the goats' heads, the wool on head and neck; he works at both with the arm's length kept (0.59 m).
