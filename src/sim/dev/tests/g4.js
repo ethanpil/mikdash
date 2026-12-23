@@ -259,9 +259,11 @@ out.cost = cost;
   const cw = P.W.chav;
   if (cw) {
     let kn = false;
+    ctx.everywhere = true;               // (what lies on the tables is drawn only near the visitor: g4/bench.js)
     for (let t = cw[0] + 1; t < cw[0] + 20 && !kn; t += 0.5) { await go(t); kn = wantSlots(ch, 'chavitin-bakers').some((x) => /^knead/.test(x._pose)); }
     ok('knead (chavitin)', kn);
     ok('dough on the table', [...ch.state.bench.pool].some(([n, q]) => /^dough/.test(n) && q.a.some((s) => s?.on)));
+    ctx.everywhere = false;
     ok('chavitin hearth + lamp lit', (rt.fires.state('courts.chavitin.hearth')?.value ?? 0) > 0.2 && (rt.fires.state('courts.chavitin.lamp')?.value ?? 0) > 0.5,
       `${rt.fires.state('courts.chavitin.hearth')?.value} ${rt.fires.state('courts.chavitin.lamp')?.value}`);
   }
