@@ -41,6 +41,8 @@ const wrapd = (x) => x - Math.round(x), angd = (a) => ((a + 540) % 360) - 180;
 const TOOL = /^(knife|razor|fork|torch|trumpet|magrefah|taper|staff|key)/;
 const later = [], HANDS = /change_hands|reach|toss|give|receive|scoop|lift_mitre|hold_legs|lay_|flay|rinse|throw|cup_hands|kneel/;
 // the wood and the ash as the altar draws them: what lands, when, from where, and what its man must be doing
+// (altar-night makes its plan only when its hour comes: go there first, or the evening's logs are not looked at)
+for (const m of [1000, 1100, 1200]) S.at(m);
 const TH = S.rt.entries.find((e) => e.id === 'terumat-hadeshen')?.state?.plan, NIGHT = S.rt.entries.find((e) => e.id === 'altar-night')?.state?.plan;
 const LANDS = !TH ? [] : [...TH.piles.great.lays.map((l) => ({ ...l, re: /^lay_wood/, w: 'log' })), ...TH.piles.incense.lays.map((l) => ({ ...l, re: /^lay_wood/, w: 'fig log' })),
   ...(NIGHT?.altar?.wood || []).map((l) => ({ ...l, re: /^lay_wood/, w: 'night log' })), ...TH.boards.map((l) => ({ ...l, re: /^toss_limb/, w: 'board' })), ...TH.casts.map((l) => ({ ...l, re: /^cast_shovel/, w: 'ash' }))].map((l) => ({ ...l, t: ((l.t % 1440) + 1440) % 1440 }));
@@ -128,7 +130,7 @@ for (const l of LANDS) {
   // (the shovel's blade is an arm's length and a shaft from the hand)
   if (!near || near[0] > (l.w === 'ash' ? 1.75 : 0.45)) flag('itself', near?.[1] || { owner: 'nobody', pool: '-', clip: l.w, X: l.from[0], Y: l.from[1], Z: l.from[2] }, l.t, near ? near[0] : 9, l.w);
 }
-console.log(`${LANDS.length} logs, boards and shovelfuls come onto the altar`);
+{ const by = {}; for (const l of LANDS) { const o = (by[l.w] ||= [0, 0]); o[0]++; if (l.t >= T0 && l.t < T1) o[1]++; } console.log(`onto the altar (in the day / looked at): ${Object.entries(by).map(([k, [n, m]]) => `${k} ${n}/${m}`).join(', ')}`); }
 console.log(`${arg('date', '2026-12-22')} ${S.ctx.time.dayType} ${S.ctx.time.occasions}: ${samples} figure samples, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 for (const k of ['slide', 'glide', 'turn', 'fast', 'swing', 'empty', 'nowhere', 'undrawn', 'tempo', 'appears', 'unseen', 'through', 'itself']) {
   const L = Object.entries(F[k] || {}).sort((a, b) => b[1].n - a[1].n);
