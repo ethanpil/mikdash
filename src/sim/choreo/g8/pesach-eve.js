@@ -502,10 +502,10 @@ export default festivalModule({
  */
 /** a mesh of its own that is shown, hidden and moved as a dated set is (festival/kit.js), with a material of its own */
 function looseSet(ctx, mesh) {
-  const group = new Group(); group.add(mesh); group.name = mesh.name.split(':')[0]; group.visible = false; group.matrixAutoUpdate = false; ctx.scene?.add(group);
+  const group = new Group(); group.add(mesh); group.name = mesh.name.split(':')[0]; group.userData.dated = true; group.visible = false; group.matrixAutoUpdate = false; ctx.scene?.add(group);
   let ready = false, want = false;
   Promise.resolve(ctx.renderer ? compileLater(ctx, group) : null).catch(() => {}).then(() => { ready = true; group.visible = want; });
-  return { group, show(b = true) { want = !!b; group.visible = want && ready; return this; }, moved() { group.updateMatrix(); group.updateMatrixWorld(true); return this; } };
+  return { group, show(b = true) { want = !!b; group.visible = want && ready; return this; }, moved() { group.userData.moves = true; group.updateMatrix(); group.updateMatrixWorld(true); return this; } };
 }
 function waterFilm(ctx, nx, ny) {
   const group = new Group(), W = (FLOOR.x[1] - FLOOR.x[0]) / nx, D = (FLOOR.y[1] - FLOOR.y[0]) / ny, geo = new PlaneGeometry(W * AMAH, D * AMAH).rotateX(-Math.PI / 2);

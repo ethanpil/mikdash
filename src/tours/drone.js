@@ -23,6 +23,7 @@ const AGAIN = 9, LAP = 4;             // seconds before its end at which the nex
 const SLICE = 3, SLICE_FIRST = 7, SLICE_VEILED = 22; // ms of planning a frame (of a sixtieth of a second: slower frames take more)
 const LENS = 50, LENS_ROOM = 60, LENS_TALL = 62;      // degrees: outdoors, in a room, on an upright phone
 const ZOOM = [0.5, 2.4];
+const VISTA = 25;                     // metres from the stop beyond which a place is looked at from the stop (plan.js glide)
 const SWING = Math.cos(30 * DEG), LATE = 12; // the most a new stretch turns the view by gliding; seconds in which a stop's people may still arrive
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const wrapT = (d) => ((d % 1440) + 2160) % 1440 - 720;
@@ -47,7 +48,9 @@ export function createDrone(app) {
     const f = story.focus;
     // (the next one to follow is somewhere else: a cut to him, no flight across the court)
     if (from?.aim && story.kind === 'people' && story.any && story.tracks[story.lead[0]].key !== wasLead && hyp(story.chest[0] - from.aim.x, story.chest[2] - from.aim.z) > 3.5) from = null;
-    sight.refresh(f, 60);
+    // (the moon, or a hill across the valley: the camera stays about the stop, and what is near it is what matters)
+    const far = story.kind === 'place' && hyp(f.x - stand.x, f.z - stand.z) > VISTA, home = far ? stand : f;
+    sight.refresh([stand, f], 60);
     // (what a place stop points at is often the middle of something solid: the side of it one sees from the stop)
     if (story.kind !== 'people') {
       const x = stand.x, y = stand.y + EYE_HEIGHT, z = stand.z, L = hyp(f.x - x, f.y - y, f.z - z);
@@ -59,18 +62,18 @@ export function createDrone(app) {
       yield;
     }
     // (the middle of where he goes, and as far round as the camera will be)
-    let c = f, reach = 14;
+    let c = home, reach = 14;
     if (story.kind === 'people') {
       const C = story.chest, m = 3 * (N - 1), h = 3 * (N >> 1);
       c = f.clone().set((C[0] + C[m] + C[h]) / 3, (C[1] + C[m + 1] + C[h + 1]) / 3, (C[2] + C[m + 2] + C[h + 2]) / 3);
       reach = Math.min(24, 12 + 0.5 * hyp(C[m] - C[0], C[m + 2] - C[2]));
-    } else reach = Math.min(24, 8 + story.radius);
+    } else reach = far ? 24 : Math.min(24, 8 + story.radius);
     yield* sight.survey(c, reach);
     const others = [];
     // (those of other modules and of the crowds near by stand still for the plan)
     const mine = new Set(story.tracks.map((x) => x.slot));
-    for (const e of ctx.schedule?.runtime?.entries || []) if (e.relevant) for (const p of e.pools) for (const q of p.slots) if (q.want && q.placed && !mine.has(q) && hyp(q.pos.x - f.x, q.pos.z - f.z) < 30) others.push(q.pos.x, q.pos.y, q.pos.z, p.spec?.animal ? 0.9 : 1.7, -1);
-    for (const c of ctx.people?.system?.crowds || []) if (c?.visible && c.x) for (let i = 0; i < c.count; i++) if (hyp(c.x[i] - f.x, c.z[i] - f.z) < 25) others.push(c.x[i], c.y[i], c.z[i], 1.7, -1);
+    for (const e of ctx.schedule?.runtime?.entries || []) if (e.relevant) for (const p of e.pools) for (const q of p.slots) if (q.want && q.placed && !mine.has(q) && hyp(q.pos.x - home.x, q.pos.z - home.z) < 30) others.push(q.pos.x, q.pos.y, q.pos.z, p.spec?.animal ? 0.9 : 1.7, -1);
+    for (const c of ctx.people?.system?.crowds || []) if (c?.visible && c.x) for (let i = 0; i < c.count; i++) if (hyp(c.x[i] - home.x, c.z[i] - home.z) < 25) others.push(c.x[i], c.y[i], c.z[i], 1.7, -1);
     const bodies = bodiesOf(story, others);
     yield;
     const cam = ctx.camera, tall = cam.aspect < 0.8, room = sight.roomAt(f.x, f.y, f.z);
@@ -199,8 +202,8 @@ export function createDrone(app) {
     // a door leaf or a curtain that comes to where the camera is: away from it, by a cut
     if ((tick1 += d) > 0.5 && !job?.first) {
       tick1 = 0;
-      sight.refresh(S.focus, 60);
-      if (sight.gap(pos.x, pos.y, pos.z) < 0.1) { next = null; begin({ t0: ctx.time.t, first: true, from: null, opening: false }); return; }
+      sight.refresh([pos, S.focus], 60);
+      if (sight.stale || sight.gap(pos.x, pos.y, pos.z) < 0.1) { next = null; begin({ t0: ctx.time.t, first: true, from: null, opening: false }); return; }
     }
     if (job?.first) return;
     // (a feast's people may be made ready only when its day is come: once they stand there, they are the story)
@@ -218,7 +221,7 @@ export function createDrone(app) {
     } else ok = !tr || !tr.on[k];
     blind = ok ? 0 : blind + d;
     if (!ok) stats.blind += d;
-    if (blind > 1.2 && !job && cur.plan.seen[k] > 0.4) { blind = -4; sight.refresh(S.focus, 60); begin({ t0: ctx.time.t, first: true, from: app.reducedMotion?.() ? null : here(), opening: false, wasLead: tr?.key }); }
+    if (blind > 1.2 && !job && cur.plan.seen[k] > 0.4) { blind = -4; begin({ t0: ctx.time.t, first: true, from: app.reducedMotion?.() ? null : here(), opening: false, wasLead: tr?.key }); }
   }
 
   // ---------------- nearer and farther: the wheel, or two fingers

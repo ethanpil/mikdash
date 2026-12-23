@@ -143,9 +143,9 @@ function effects(ctx, state, B, t) {
 }
 
 function makeFx(ctx, state, B) {
-  state.fx.made = true;
   const sc = ctx.fx?.smokeColumn;
-  if (typeof sc !== 'function') return;
+  if (typeof sc !== 'function') return; // (nor "made": the drone's look ahead has no fires)
+  state.fx.made = true;
   try {
     const g = B.at.gold;
     // a faint breath of warmth from the loaves (aggadah layer only — "shown subtly or not at all"): a short, thin wisp
