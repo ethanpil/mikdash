@@ -13,7 +13,9 @@ import { Vector3, Quaternion, Matrix4 } from 'three';
 import { PoseBuilder, blendPose } from './pose.js';
 import { TAU, smooth, clamp, lerp } from './util.js';
 import { AMAH } from '../core/units.js';
+import { LAMP } from '../world/heichal/menorah-form.js';
 import { LYRES, lyreRot, stringAt } from './lyres.js';
+import { slaughterClips } from './slaughter-clips.js';
 
 const sin = Math.sin, cos = Math.cos, abs = Math.abs;
 const V = (x, y, z) => new Vector3(x, y, z);
@@ -573,14 +575,23 @@ export const HUMAN_CLIPS = {
       openHand(P, 'r', w, thumb, dir, { curl: 30 + 45 * Math.max(dip, up), icurl: 8, thumb: 35, elbow: [0.6, -1, 0.3 + 0.4 * up] });
     },
   },
+  part_ash: { // the ash on the golden altar's top pushed away from him with the edge of his hand, till the gold is bared (Yoma 59a); the basin in his left
+    frames: 32, loop: false, rate: 0.3, grip: 'fist', hand: 'l',
+    fn(P, r, ph) {
+      const d = r.dims, k = d.H / 1.67, on = smooth(0, 0.22, ph) * (1 - smooth(0.8, 1, ph)), q = 0.5 - 0.5 * Math.cos(clamp((ph - 0.2) / 0.6) * TAU * 2), far = smooth(0.2, 0.75, ph) * 0.6 + 0.4 * q;
+      stance(P, r, { lean: -4 - 30 * on, chest: -14 * on, pz: 0.05 * k * on, head: -6 - 10 * on });
+      fist(P, r, 'l', V(-0.12 * k, d.H * 0.6, -0.34 * k), V(0, 1, -0.2), V(1, 0, -0.4), { elbow: [0.5, -1, 0.4] });
+      openHand(P, 'r', V(0.2 * k, d.H * 0.53, -0.13 * k).lerp(V((0.1 - 0.07 * Math.sin(ph * 14)) * k, 0.755 * k, (-0.37 - 0.13 * far) * k), on), V(-0.2, 0, -1).lerp(V(-0.3, 1, 0), on).normalize(), V(-0.05, -1, -0.15).lerp(V(-0.45, -0.5, -0.8), on).normalize(), { curl: 14, icurl: 10, thumb: 20, elbow: [0.6, -1, 0.3 + 0.3 * on] });
+    },
+  },
   daub_horn_low: {      // … on a horn at the height of his hip: the golden altar's (Shemot 30:10; Yoma 5:5)
     frames: 40, loop: false, rate: 0.125, grip: 'fist', hand: 'l',
     fn(P, r, ph) {
       const d = r.dims, k = d.H / 1.67, bell = (a, b, c, e) => smooth(a, b, ph) * (1 - smooth(c, e, ph));
       const dip = bell(0.04, 0.14, 0.32, 0.42), in_ = bell(0.12, 0.2, 0.22, 0.28), rim = bell(0.24, 0.28, 0.3, 0.34), up = bell(0.34, 0.5, 0.8, 0.94), down = smooth(0.54, 0.78, ph);
-      stance(P, r, { lean: -4 - 3 * dip - 5 * up, chest: -2 * up, head: -6 - 16 * dip + 6 * up });
+      stance(P, r, { lean: -4 - 3 * dip - 16 * up, chest: -7 * up, head: -6 - 16 * dip + 2 * up });
       fist(P, r, 'l', V(-0.1 * k, d.H * 0.6, -0.36 * k), V(0, 1, -0.2), V(1, 0, -0.4), { elbow: [0.5, -1, 0.4] });
-      const R0 = V(0.2 * k, d.H * 0.53, -0.13 * k), D = V(0.0, d.H * (0.765 - 0.045 * in_), (-0.215 - 0.1 * rim) * k), H = V(0.05 * k, d.H * (0.625 - 0.05 * down), -0.3 * k);
+      const R0 = V(0.2 * k, d.H * 0.53, -0.13 * k), D = V(0.0, d.H * (0.765 - 0.045 * in_), (-0.215 - 0.1 * rim) * k), H = V(0.05 * k, d.H * (0.478 - 0.035 * down), -0.33 * k);
       const w = R0.clone().lerp(D, dip).lerp(H, up);
       const thumb = V(-0.2, 0, -1).lerp(V(-0.5, 0.2, -1), dip).lerp(V(-1, 0.15, 0.1), up).normalize(), dir = V(-0.05, -1, -0.15).lerp(V(-0.25, -1, -0.3), dip).lerp(V(-0.05, -0.45, -0.9), up).normalize();
       openHand(P, 'r', w, thumb, dir, { curl: 30 + 45 * Math.max(dip, up), icurl: 8, thumb: 35, elbow: [0.6, -1, 0.3 + 0.4 * up] });
@@ -1100,6 +1111,15 @@ function keyBatheStand(P, r) {
   }
 }
 
+/**
+ * A lamp's wick as the man at the Menorah has it before him (m, scale 1): f from the middle of his feet, y above the stone's top
+ * step (three steps of a tefach: site.js heichal.menorah params.stone; the lamps' rims are the Menorah's 18 tefachim).
+ */
+export const LAMP_AT = { f: 0.5, y: ((LAMP.base + LAMP.h + 0.05 - 3) * AMAH) / 6 };
+const TAPER_TIP = 0.252, TONGS_TIP = 0.17, WICK_TIP = 0.085;     // from the fist's middle to the working end (props.js)
+const KUZ_AT = [-0.112, 1.057, -0.33];                          // the mouth of the kuz in his left hand (kuzArm)
+function kuzArm(P, r) { fist(P, r, 'l', V(-0.2, 0.985, -0.339), V(0, 1, 0), V(0.1, 0, -1), { elbow: [0.5, -1, 0.4] }); }
+
 export const SERVICE_CLIPS = {
   sit_floor: {
     frames: 48, loop: true, rate: 1 / 18,
@@ -1316,19 +1336,45 @@ export const SERVICE_CLIPS = {
       fist(P, r, 'r', c, V(-0.3 * s - 0.25, 1, -0.1), V(0.15, 0.1, -1), { elbow: [0.7, -0.5, 0.3] });
     },
   },
-  tend_lamp: {
-    frames: 24, loop: true, rate: 0.3, grip: 'fist', hand: 'r',
+  // the Menorah's lamps, dressed and lit (Tamid 3:9, 6:1). He stands on the stone with the wick straight before him, half
+  // a metre from the middle of his feet (g3/places.js lampStand); all three clips come to that one point, LAMP_AT, in
+  // metres at scale 1 (these men are pooled at scale 1). One lamp, one gesture.
+  tend_lamp: {      // the burning taper brought to the wick, held to it until it has caught, and taken away
+    frames: 40, loop: false, rate: 1 / 2.8, grip: 'fist', hand: 'r',
     fn(P, r, ph) {
-      const d = r.dims, k = d.H / 1.67;
-      const w = ph * TAU;
-      stance(P, r, { lean: -16, chest: -5, neck: -4, head: -16, lz: 0.03 * k, rz: -0.03 * k });
-      // the taper's tip at the lamp's mouth ≈ 0.84 m above his feet and 0.45 m ahead: small working movements there
-      const tdir = V(-0.12, -0.5, -0.86).normalize();
-      const tip = V((0.02 + 0.015 * sin(w)) * k, (0.84 + 0.01 * cos(w)) * k, -0.45 * k);
-      fist(P, r, 'r', tip.addScaledVector(tdir, -0.25), tdir, V(-0.9, 0.1, 0.2), { elbow: [0.7, -0.8, 0.3] });
-      // the left hand holds the kuz (setProps) at the waist
-      fist(P, r, 'l', V(-0.15 * k, d.H * 0.56, -0.24 * k), V(0, 1, -0.1), V(0.2, 0, -1), { elbow: [0.5, -1, 0.4] });
-      breathe(P, ph);
+      const d = r.dims, k = d.H / 1.67, on = smooth(0, 0.3, ph) * (1 - smooth(0.74, 1, ph)), mid = Math.sin(Math.PI * on);
+      stance(P, r, { lean: -4 - 4 * on, chest: -2 - 2 * on, neck: -4, head: -10 - 5 * on });
+      const dir = V(-0.05, 0.75, -0.8).lerp(V(-0.3, -0.16, -0.94), on).normalize();
+      const tip = V(0.12, LAMP_AT.y + 0.05, -0.4).lerp(V(0, LAMP_AT.y, -LAMP_AT.f), on);
+      tip.y += 0.03 * mid;
+      fist(P, r, 'r', tip.addScaledVector(dir, -TAPER_TIP), dir, V(-0.9, 0.25, 0.3), { elbow: [0.75, -0.9, 0.25] });
+      armHang(P, 'l', { flex: 12, elbow: 30 });
+    },
+  },
+  lamp_pick: {      // the old wick, and what is left in the lamp with it, out with the tongs and into the kuz in his left hand
+    frames: 56, loop: false, rate: 1 / 4.4, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const on = smooth(0, 0.2, ph) * (1 - smooth(0.44, 0.58, ph)), over = smooth(0.46, 0.66, ph) * (1 - smooth(0.82, 1, ph)), in_ = smooth(0.64, 0.72, ph) * (1 - smooth(0.78, 0.84, ph)), work = smooth(0.2, 0.24, ph) * (1 - smooth(0.36, 0.42, ph));
+      stance(P, r, { lean: -4 - 4 * on, chest: -2 - 2 * on, neck: -4, head: -11 - 4 * on - 5 * over, hy: 9 * over, ny: 4 * over });
+      const m = KUZ_AT, dir = V(-0.1, -0.35, -0.9).lerp(V(-0.35, -0.5, -0.8), on).lerp(V(-0.55, -0.82, -0.12), over).normalize();
+      const tip = V(0.1, LAMP_AT.y + 0.02, -0.38).lerp(V(0.012 * sin(ph * 30) * work, LAMP_AT.y - 0.012 * work, -LAMP_AT.f + 0.012 * cos(ph * 30) * work), on);
+      tip.lerp(V(m[0], m[1] + 0.035 - 0.05 * in_, m[2]), over);
+      tip.y += 0.07 * Math.sin(Math.PI * smooth(0.42, 0.64, ph));
+      fist(P, r, 'r', tip.addScaledVector(dir, -TONGS_TIP), dir, V(-0.9, 0.3, 0.2), { elbow: [0.75, -0.8, 0.3] });
+      kuzArm(P, r);
+    },
+  },
+  lamp_fill: {      // the new wick laid in the lamp's mouth with the left hand, and the oil poured on it from the flask in the right
+    frames: 60, loop: false, rate: 1 / 5.2, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, lay = smooth(0.02, 0.18, ph) * (1 - smooth(0.3, 0.44, ph)), up = smooth(0.3, 0.48, ph) * (1 - smooth(0.82, 1, ph)), a = 98 * D2R * smooth(0.44, 0.56, ph) * (1 - smooth(0.74, 0.84, ph));
+      stance(P, r, { lean: -4 - 4 * Math.max(lay, up), chest: -2 - 2 * Math.max(lay, up), neck: -4, head: -14 });
+      // the fingers with the wick to the mouth of the lamp
+      const dl = V(0.15, 0.5, -0.85).lerp(V(0.34, -0.3, -0.9), lay).normalize();
+      fist(P, r, 'l', V(-0.17, 1.02, -0.27).lerp(V(0, LAMP_AT.y + 0.004, -LAMP_AT.f).addScaledVector(dl, -WICK_TIP), lay), dl, V(0.9, 0.2, 0.3), { elbow: [0.7, -0.9, 0.3] });
+      // the flask by its neck, tipped over the bowl
+      const c = V(0.19 * k, 1.03, -0.24).lerp(V(0.045, LAMP_AT.y + 0.1, -LAMP_AT.f + 0.01), up);
+      fist(P, r, 'r', c, V(-sin(a), cos(a), -0.12 * sin(a)), V(-0.35 * (1 - up), 0.1, -1), { elbow: [0.6 + 0.3 * up, -1 + 0.5 * up, 0.35] });
     },
   },
   warm: {
@@ -1488,8 +1534,8 @@ Object.assign(SERVICE_CLIPS, {
       const k = r.dims.H / 1.67;
       const reach = smooth(0, 0.1, ph) * (1 - smooth(0.88, 0.99, ph)), q = clamp((ph - 0.1) / 0.76);
       const open = smooth(0.08, 0.13, ph) * (1 - smooth(0.86, 0.92, ph)), far = 1 - q;
-      stance(P, r, { lean: (-6 - 9 * far) * reach - 2, chest: (-3 - 5 * far) * reach, pz: (0.03 - 0.05 * far) * k * reach, neck: -4, head: -14, cy: 5 * reach * sin(q * 6 * TAU) });
-      const c = CUP(r).lerp(V(0.1 * k * sin(q * 6 * TAU), 1.17 * k + 0.008 * k * sin(q * 24 * TAU) * open, -(0.44 + 0.24 * far) * k), reach);
+      stance(P, r, { lean: (-13 - 9 * far) * reach - 2, chest: (-6 - 5 * far) * reach, pz: (0.03 - 0.05 * far) * k * reach, neck: -4, head: -14, cy: 5 * reach * sin(q * 6 * TAU) });
+      const c = CUP(r).lerp(V(0.1 * k * sin(q * 6 * TAU), 0.935 * k + 0.008 * k * sin(q * 24 * TAU) * open, -(0.46 + 0.19 * far) * k), reach);
       cupArms(P, r, c, 0.012 * open, 0.3 + 0.35 * open);
     },
   },
@@ -1497,8 +1543,8 @@ Object.assign(SERVICE_CLIPS, {
     frames: 40, loop: false, rate: 1 / 5, grip: 'fist', hand: 'r',
     fn(P, r, ph) {
       const k = r.dims.H / 1.67, up = smooth(0, 0.26, ph) * (1 - smooth(0.78, 1, ph)), a = 58 * D2R * smooth(0.3, 0.46, ph) * (1 - smooth(0.62, 0.76, ph));
-      stance(P, r, { lean: -7 * up, chest: -4 * up, neck: -4, head: -10 * up - 3 });
-      fist(P, r, 'r', V(0.21 * k, r.dims.H * 0.52, -0.16 * k).lerp(V(0.13 * k, (1.2 + 0.14 * Math.sin(a)) * k, -0.27 * k), up), V(0, -sin(a), -cos(a)), V(-0.35 * up, -cos(a), sin(a)), { elbow: [0.6 + 0.8 * up, -1 + 0.75 * up, 0.5 - 0.4 * up] });
+      stance(P, r, { lean: -13 * up, chest: -6 * up, neck: -4, head: -12 * up - 3 });
+      fist(P, r, 'r', V(0.21 * k, r.dims.H * 0.52, -0.16 * k).lerp(V(0.13 * k, (0.96 + 0.14 * Math.sin(a)) * k, -0.27 * k), up), V(0, -sin(a), -cos(a)), V(-0.35 * up, -cos(a), sin(a)), { elbow: [0.6 + 0.8 * up, -1 + 0.75 * up, 0.5 - 0.4 * up] });
       armHang(P, 'l', { flex: 8 + 12 * up, elbow: 20 + 20 * up });
     },
   },
@@ -1506,8 +1552,8 @@ Object.assign(SERVICE_CLIPS, {
     frames: 32, loop: true, rate: 0.4, grip: 'fist', hand: 'r',
     fn(P, r, ph) {
       const k = r.dims.H / 1.67, a = 24 * D2R;
-      stance(P, r, { lean: -10, chest: -5, neck: -4, head: -15, cy: 4 * sin(ph * TAU) });
-      fist(P, r, 'r', V((0.05 + 0.09 * sin(ph * TAU)) * k, (1.205 + 0.008 * cos(ph * 2 * TAU)) * k, (-0.23 - 0.07 * sin(ph * TAU * 2)) * k), V(0, -sin(a), -cos(a)), V(0, -cos(a), sin(a)), { elbow: [0.6, -1, 0.5] });
+      stance(P, r, { lean: -16, chest: -8, neck: -4, head: -16, cy: 4 * sin(ph * TAU) });
+      fist(P, r, 'r', V((0.05 + 0.09 * sin(ph * TAU)) * k, (0.955 + 0.008 * cos(ph * 2 * TAU)) * k, (-0.23 - 0.07 * sin(ph * TAU * 2)) * k), V(0, -sin(a), -cos(a)), V(0, -cos(a), sin(a)), { elbow: [0.6, -1, 0.5] });
       armHang(P, 'l', { flex: 16, elbow: 34 });
     },
   },
@@ -1518,32 +1564,47 @@ Object.assign(SERVICE_CLIPS, {
       const k = r.dims.H / 1.67;
       const on = smooth(0, 0.16, ph) * (1 - smooth(0.36, 0.52, ph)), low = smooth(0.4, 0.58, ph) * (1 - smooth(0.76, 0.97, ph));
       const gather = smooth(0.16, 0.3, ph), drop = smooth(0.62, 0.68, ph) * (1 - smooth(0.76, 0.86, ph));
-      stance(P, r, { dy: -0.3 * k * low, pz: 0.12 * k * low, pp: -30 * low, lean: -12 * on - 26 * low, chest: -6 * on - 16 * low, cy: 14 * low, neck: -3 + 6 * low, head: -14 * on - 8 * low, rz: 0.05 * k * low, lz: -0.05 * k * low });
-      const c = CUP(r).lerp(V(0, 1.03 * k, -0.6 * k), on).lerp(V(-0.26 * k, 0.4 * k, -0.33 * k), low);
+      stance(P, r, { dy: -0.42 * k * low, pz: 0.22 * k * low, pp: -18 * low, lean: -16 * on - 14 * low, chest: -8 * on - 10 * low, cy: 14 * low, neck: -3 + 6 * low, head: -14 * on - 8 * low, rz: 0.05 * k * low, lz: -0.05 * k * low });
+      const c = CUP(r).lerp(V(0, 0.715 * k, -0.57 * k), on).lerp(V(-0.26 * k, 0.4 * k, -0.33 * k), low);
       cupArms(P, r, c, (0.09 * on * (1 - gather)) + 0.05 * drop, 0.3 - 1.1 * on * (1 - gather) - 1.2 * drop);
     },
   },
 });
 // ---- a thing set down or taken up. The phases are the bow's (down by 0.4, there until 0.7, up again), so a script changes
-// hands at 0.4–0.7: reach_down to the floor (or a low step), reach_table to a table or ledge about 1.5–2 amot high
+// hands at 0.4–0.7: reach_down to the floor (or a low step), reach_table to a table or ledge about 1.5–2 amot high,
+// reach_high to the head of a standing goat (Yoma 4:1)
 // '_pan': a pan by its handle, the hand over it; '_kaf': the ladle, whose handle rises 19° from the level
-for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36, -32, -20, 0.2, -0.4], ['reach_table', 0.86, -0.04, -12, -16, -8, 0.05, -0.55]]) {
-  for (const sfx of ['', '_pan', '_kaf']) {
+for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36, -32, -20, 0.2, -0.4], ['reach_table', 0.86, -0.04, -12, -16, -8, 0.05, -0.55], ['reach_high', 0.92, -0.01, -6, -12, -6, 0.03, -0.55]]) {
+  for (const sfx of name === 'reach_high' ? [''] : ['', '_pan', '_kaf']) {
     SERVICE_CLIPS[name + sfx] = {
       frames: 32, loop: false, rate: 1 / 4, grip: 'fist', hand: 'r',
       fn(P, r, ph) {
         const k = r.dims.H / 1.67, e = smooth(0, 0.38, ph) * (1 - smooth(0.68, 0.98, ph));
         stance(P, r, { noLegs: true, dy: dy * k * e, pz: pz * k * e, pp: pp * e, lean: ln * e, chest: ch * e, cy: 6 * e, neck: 8 * e, head: -6 * e });
         for (const [s, sg] of [['r', 1], ['l', -1]]) { const w = r.dims.hipX * 1.02 + 0.012; P.leg(s, V(sg * (w + 0.05 * e * (dy < -0.2) * k), r.dims.ankleY, -0.03 * e * k), { yaw: 7, knee: [sg * 0.35 * e, 0.3 * e, -1] }); }
-        const a = sfx === '_kaf' ? 19 * D2R : 0;
+        const a = sfx === '_kaf' ? -19 * D2R : 0;
         const from = !sfx ? holdAt(P, r).lerp(V(0.2 * k, 0.8 * k, -0.12 * k), 0.35) : V(0.21 * k, (sfx === '_kaf' ? 0.47 : 0.52) * r.dims.H, -0.14 * k);
-        const at = V(0.1 * k, (y + (sfx === '_kaf' ? -0.03 : sfx ? -0.045 : 0)) * k, (z + (sfx ? 0.06 : 0)) * k);
+        const at = V(0.1 * k, (y + (sfx === '_kaf' ? -0.044 : sfx ? -0.045 : 0)) * k, (z + (sfx ? 0.06 : 0)) * k);
         fist(P, r, 'r', from.lerp(at, e), sfx ? V(0, -sin(a), -cos(a)) : V(0, 1, -0.04), sfx ? V(0, -cos(a), sin(a)) : V(-0.25, 0, -1), { ...(sfx ? {} : HOLD_GRIP), elbow: [0.6, -0.6, 0.5] });
         armHang(P, 'l', { flex: 6 + 34 * e, elbow: 16 + 26 * e });
       },
     };
   }
 }
+// ---- at the stone of the Menorah: both hands down to its second step, a tefach under his feet, where the vessels of the lamps stand
+// (Tamid 3:9; Rambam BhB 3:11). step_tools: the tongs lying to his right, the kuz to his left; step_oil: the flask to his right, the new
+// wicks to his left. The phases are reach_down's; the feet of what stands there from the middle of his feet: STEP_AT (m, scale 1)
+export const STEP_AT = { tongs: [0.17, -0.42], kuz: [-0.112, -0.429], oil_flask: [0.17, -0.42], wicks: [-0.17, -0.42] };
+for (const oil of [false, true]) SERVICE_CLIPS[oil ? 'step_oil' : 'step_tools'] = {
+  frames: 32, loop: false, rate: 1 / 3.6, grip: 'fist', hand: 'r',
+  fn(P, r, ph) {
+    const k = r.dims.H / 1.67, D = -AMAH / 6, e = smooth(0, 0.38, ph) * (1 - smooth(0.68, 0.98, ph)), lie = V(0, -0.1, -1), up = V(0, 1, -0.02);
+    stance(P, r, { noLegs: true, dy: -0.55 * k * e, pz: 0.2 * k * e, pp: -38 * e, lean: -34 * e, chest: -22 * e, neck: 8 * e, head: -6 * e });
+    for (const [s, sg] of [['r', 1], ['l', -1]]) { const w = r.dims.hipX * 1.02 + 0.012; P.leg(s, V(sg * (w + 0.05 * e * k), r.dims.ankleY, -0.03 * e * k), { yaw: 7, knee: [sg * 0.35 * e, 0.3 * e, -1] }); }
+    fist(P, r, 'r', V(0.18, 1.02, -0.24).lerp(V(0.17, D + (oil ? 0.11 : 0.02), -0.42), e), oil ? up : V(0, 0.75, -0.66).lerp(lie, e), V(-0.25, 0, -1).lerp(oil ? V(-0.4, 0, -1) : V(0, -1, 0.1), e), { elbow: [0.6, -0.6, 0.5] });
+    fist(P, r, 'l', V(-0.2, 0.985, -0.3).lerp(V(oil ? -0.17 : -0.2, D + (oil ? 0.02 : 0.16), -0.42), e), oil ? V(0, 0.75, -0.66).lerp(lie, e) : up, V(0.1, 0, -1).lerp(oil ? V(0, -1, 0.1) : V(0.1, 0, -1), e), { elbow: [0.6, -0.6, 0.5] });
+  },
+};
 // ---- Yom Kippur's own (Yoma 5:1; Rambam Avodat Yom HaKippurim 4:1). fill_hands: both hands gather a full double handful from a vessel
 // or a ladle standing on the floor, and lift it. lay_low: the double handful laid on the coals of a pan that stands on
 // the floor before him, sifted from the far side toward himself. Both bend from the hips over the vessel.
@@ -1942,6 +2003,65 @@ function stackArms(P, r, lift = 0) {
   }
 }
 
+// ---- the showbread's change (Menachot 11:7). STACK (m, scale 1, from the middle of his feet): the stack's middle in his arms
+// and as it stands on the table's edge (z), and pushed home (push), its foot on the table (y)
+export const STACK = { z: -0.46, push: -0.6, y: 0.604, under: 0.42, face: 0.55, home: 0.8, down: 0.338 }, BOWL_HIGH = { x: 0.06, y: 1.627, z: -0.42 }, REED_Z = -0.5;
+/** arms under a stack → its near wall's foot (w) → pushed forward (u) */
+function stackHands(P, r, low, w, u) {
+  const k = r.dims.H / 1.67;
+  for (const [s, sg] of [['r', 1], ['l', -1]]) {
+    const h = palmUp(s), a = V(sg * 0.15 * k, r.dims.H * 0.56 - low, -0.34 * k), b = V(sg * 0.15 * k, 0.635 * k, (-0.215 - 0.14 * u) * k);
+    openHand(P, s, a.lerp(b, w), h.thumb.lerp(V(-sg, 0.35, 0), w), h.fingers.lerp(V(0, 1, -0.2), w), { curl: 26 - 14 * w, icurl: 20 - 12 * w, thumb: 14, elbow: [0.5 + 0.3 * w, -1 + 0.5 * w, 0.7] });
+  }
+}
+Object.assign(SERVICE_CLIPS, {
+  // set down on the table's edge, the knees bent and the back straight, so that it stays level; the hands drawn from under
+  // it (0.42–0.55) and it is pushed home by the foot of its near wall (to 0.8). Backwards: drawn out and taken up
+  stack_set: { frames: 48, loop: false, rate: 1 / 5, grip: 'tray', fn(P, r, ph) {
+    const k = r.dims.H / 1.67, e = smooth(0, 0.4, ph) * (1 - smooth(0.82, 1, ph)), w = smooth(0.42, 0.55, ph), u = clamp((ph - 0.55) / 0.25), off = smooth(0.82, 1, ph), low = STACK.down * k * e;
+    stance(P, r, { noLegs: true, dy: -low, pz: 0.05 * k * e, pp: -5 * w * e, lean: 3 * (1 - e) - 13 * w * e, chest: 1 * (1 - e) - 5 * w * e, hy: 9 * (1 - w), head: -3 - 8 * w * e });
+    for (const [s, sg] of [['r', 1], ['l', -1]]) P.leg(s, V(sg * (r.dims.hipX * 1.02 + 0.012 + 0.05 * e * k), r.dims.ankleY, -0.02 * e * k), { yaw: 7 + 12 * e, knee: [sg * 0.75 * e, 0.3 * e, -1] });
+    if (off < 1) stackHands(P, r, low, w, u);
+    if (off > 0) for (const [s, sg] of [['r', 1], ['l', -1]]) {   // the arms brought back as he rises
+      const h = palmDown(s);
+      openHand(P, s, V(sg * 0.15 * k, 0.635 * k, -0.355 * k).lerp(V(sg * 0.25 * k, 0.82 * k, -0.1 * k), off), V(-sg, 0.35, 0).lerp(V(-sg * 0.4, 0.1, -1), off), V(0, 1, -0.2).lerp(V(0, -1, -0.12), off), { curl: 12 + 10 * off, icurl: 8 + 8 * off, elbow: [0.8 - 0.4 * off, -0.5, 0.7] });
+    }
+  } },
+  // a small dish to the top of a man's reach: into the top loaf's trough by its open end; up first, then in
+  bowl_high: { frames: 40, loop: false, rate: 1 / 3.4, grip: 'fist', hand: 'r', fn(P, r, ph) {
+    const k = r.dims.H / 1.67, up = smooth(0, 0.3, ph) * (1 - smooth(0.72, 1, ph)), to = smooth(0.2, 0.44, ph) * (1 - smooth(0.58, 0.82, ph)), h = holdAt(P, r);
+    stance(P, r, { lean: 2 * up - 5 * to, chest: 3 * up - 2 * to, cy: 8 * to, neck: 2 * up, head: 12 * up });
+    const c = V(lerp(h.x, (BOWL_HIGH.x + 0.056) * k, up), lerp(h.y, BOWL_HIGH.y * k + 0.03 + 0.05 * k * (up - to), up), h.z + (-0.03 * up) * k);
+    c.z = lerp(c.z, (BOWL_HIGH.z - 0.014) * k, to);
+    fist(P, r, 'r', c, V(0, 1, 0), V(-0.25, 0, -1), { ...HOLD_GRIP, elbow: [0.6, -0.8, 0.2] });
+    armHang(P, 'l', { flex: 6, elbow: 16 });
+  } },
+  // "as warm as when it was set down" (Yoma 21a): his palm on the near loaf's wall
+  touch_loaf: { frames: 24, loop: false, rate: 1 / 5, grip: 'palm', hand: 'r', fn(P, r, ph) {
+    const k = r.dims.H / 1.67, e = smooth(0, 0.22, ph) * (1 - smooth(0.8, 1, ph));
+    stance(P, r, { lean: -3 * e, neck: -3, head: -6 * e, hy: -4 * e });
+    armHang(P, 'l', {});
+    openHand(P, 'r', V(0.24 * k, 0.8 * k, -0.06 * k).lerp(V(0.07 * k, 1.06 * k, -0.365 * k), e), V(-0.4, 0.1, -1).lerp(V(-1, 0.2, 0), e), V(0, -1, -0.12).lerp(V(0, 1, -0.12), e), { curl: 20 - 14 * e, icurl: 16 - 12 * e, elbow: [0.6, -1, 0.5] });
+  } },
+  // a stack's reeds and those he has drawn already laid on the floor beneath the table, along it: both fists low, side by side
+  reeds_lay: { frames: 32, loop: false, rate: 1 / 3.6, grip: 'fist', hand: 'r', fn(P, r, ph) {
+    const k = r.dims.H / 1.67, e = smooth(0, 0.4, ph) * (1 - smooth(0.66, 0.98, ph));
+    stance(P, r, { noLegs: true, dy: -0.56 * k * e, pz: 0.2 * k * e, pp: -40 * e, lean: -36 * e, chest: -23 * e, neck: 8 * e, head: -6 * e });
+    for (const [s, sg] of [['r', 1], ['l', -1]]) {
+      P.leg(s, V(sg * (r.dims.hipX * 1.02 + 0.012 + 0.05 * e * k), r.dims.ankleY, -0.03 * e * k), { yaw: 7, knee: [sg * 0.35 * e, 0.3 * e, -1] });
+      fist(P, r, s, V(sg * 0.2 * k, 1.0 * k, -0.24 * k).lerp(V(sg * 0.19 * k, 0.045 * k, -0.47 * k), e), V(0, 1, 0).lerp(V(-sg, 0.02, 0), e), V(-0.3 * sg, 0, -1).lerp(V(0, -1, -0.15), e), { elbow: [0.6, -0.6, 0.5] });
+    }
+  } },
+});
+// the reeds of one layer (i = 1 … 5 from below) drawn out toward him, past his right side, and put to those in his left hand
+for (let i = 1; i < 6; i++) SERVICE_CLIPS[`reed_pull_${i}`] = { frames: 28, loop: false, rate: 1 / 2.6, grip: 'fist', hand: 'r', fn(P, r, ph) {
+  const k = r.dims.H / 1.67, y = 0.6 + (0.2 * i - 0.013), e = smooth(0, 0.3, ph) * (1 - smooth(0.74, 1, ph)), u = smooth(0.4, 0.72, ph), low = Math.max(0, 1.05 - y);
+  stance(P, r, { dy: -0.3 * low * e, pz: 0.06 * low * e, lean: (-4 - 34 * low) * e * (1 - 0.5 * u), chest: (-2 - 10 * low) * e, cy: 10 * e * (1 - 2 * u), neck: -2, head: (i > 3 ? 6 : -8) * e });
+  // (from and to the bundle in his left hand)
+  fist(P, r, 'r', V(-0.13 * k, 1.1 * k, -0.27 * k).lerp(V((0.06 + 0.2 * u) * k, y * k, (REED_Z + 0.4 * u) * k), e), V(0, 1, -0.2).lerp(V(0, 0.02, -1), e), V(-0.3, 0, -1).lerp(V(-1, -0.2, 0), e), { elbow: [1, -0.5, 0.5] });
+  fist(P, r, 'l', V(-0.21 * k, 1.0 * k - 0.15 * low * e, -0.24 * k), V(0, 1, 0), V(0.3, 0, -1), { elbow: [0.6, -0.8, 0.5] });
+} };
+
 export const PEOPLE4_CLIPS = {
   eat: {
     frames: 32, loop: true, rate: 0.2, grip: 'fist', hand: 'r',
@@ -2290,6 +2410,7 @@ Object.assign(SERVICE_CLIPS, {
     },
   },
 });
+Object.assign(SERVICE_CLIPS, slaughterClips({ keyKneel, fist, openHand }));
 Object.assign(HUMAN_CLIPS, SERVICE_CLIPS);
 /** the middle of what he lets go, at that moment (m, in the frame of a man of 1.67: before him, to his right, up) */
 export const WOOD_GO = { lay_wood: [0.42, 0.06, 1.0], lay_wood_x: [0.62, -0.1, 0.97] };

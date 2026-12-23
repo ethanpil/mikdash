@@ -31,6 +31,7 @@ import { DEG, TAU, smooth, lerp, clamp } from './util.js';
 import { STAFF, handQ, RIMS_HAND, SLAIN_HANDS, HEAVY, BULL_CLIPS } from './clips.js';
 import { QUAD_CLIPS } from './animal-clips.js';
 import { AMAH } from '../core/units.js';
+import { LAMP } from '../world/heichal/menorah-form.js';
 import { buildAnimalGeometry, quadHeadFrame } from './animals.js';
 import { getRig } from './rig.js';
 import { ANIMALS } from './roles.js';
@@ -398,25 +399,47 @@ export const PROPS = {
     build(B) { S(B, 'flour', { color: '#6f6862' }); B.ellipsoid(V(0, 0, 0), [0.012, 0.002, 0.012], { nu: 6, nv: 3, bone: 0 }); },
     grips: { free: { rot: ID(), pos: [0, 0, 0] } },
   },
+  coal_bed_aside: { // their ash pushed to one side, the gold bared beside it (Yoma 5:6, 59a: the clean place of the altar)
+    build(B) { S(B, 'flour', { color: '#6f6862' }); B.ellipsoid(V(0, 0, 0), [0.012, 0.002, 0.012], { nu: 6, nv: 3, bone: 0 }); },
+    grips: { free: { rot: ID(), pos: [0, 0, 0] } },
+  },
   incense_bed: { // the incense lying on those coals
     build(B) { S(B, 'flour', { color: '#6e4a2c' }); B.ellipsoid(V(0, 0, 0), [0.008, 0.002, 0.008], { nu: 6, nv: 3, bone: 0 }); },
     grips: { free: { rot: ID(), pos: [0, 0, 0] } },
   },
-  bazach: { // the small dish of incense with its cover
+  bazach: { // a small open dish: the showbread's bowls of frankincense (Menachot 11:5, 11:7), what a dish carries
     build(B, lod) {
       S(B, 'gold');
-      lathe(B, [[0.001, 0], [0.04, 0], [0.058, 0.02], [0.062, 0.026], [0.05, 0.04], [0.03, 0.052], [0.008, 0.056], [0.01, 0.066], [0.001, 0.068]], sg(lod, 16, 8), { capA: 'flat' });
+      vessel(B, [[0.001, 0], [0.04, 0], [0.058, 0.02], [0.062, 0.03], [0.063, 0.032]], sg(lod, 18, 9), 0.0025);
     },
-    grips: { fist: { grip: [0, 0.03, 0.06], rot: ID() } },
+    grips: { fist: { grip: [0.058, 0.026, 0], rot: eul(0, -90, 0) }, pour: { grip: [0, 0.026, 0.058], rot: PAN_FIST }, free: { rot: ID(), pos: [0, 0, 0] } },
   },
+  // the showbread table's half-reeds of gold, three as they are drawn from under a loaf, and a stack's fourteen together
+  // (Menachot 11:6; Rambam BhB 3:14–15), and one of its four forked props (world/heichal/vessels.js has the same forms)
+  reeds: { build(B, lod) { reeds(B, lod, 3); }, grips: { fist: { grip: [0, 0.045, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.01, 0] } } },
+  reeds_bundle: { build(B, lod) { reeds(B, lod, 14); }, grips: { fist: { grip: [0, 0.06, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.02, 0] } } },
+  snif: { big: true, build(B) {
+    S(B, 'gold');
+    const H = 1.6, half = 0.108, rK = AMAH / 24;
+    for (const a of [0, Math.PI / 4]) bar(B, V(0, H / 2, 0), [0.0278, H, 0.0278], new Matrix4().makeRotationY(a));
+    bar(B, V(0, 0.012, 0), [0.0864, 0.024, 0.0864]);
+    for (let i = 1; i < 6; i++) {
+      const zf = 0.6 + i * 10 * rK - rK - 0.001;
+      bar(B, V(0, zf - 0.0108, 0), [2 * half, 0.0216, 0.0211]);
+      for (const f of [-1, -0.36, 0.36, 1]) bar(B, V(f * half, zf + 0.0168, 0), [0.0134, 0.0336, 0.0211]);
+    }
+  }, poses: JUG_POSES, grips: { fist: { grip: [0, 0.93, 0], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
   mizrak_gold: { // basin for the blood — no flat bottom, so it cannot be set down (Pesachim 5:5)
     build(B, lod) { mizrak(B, lod, 'gold'); },
-    grips: { fist: { grip: [0.108, 0.112, 0], rot: eul(0, -90, 0) }, free: { rot: eul(0, 0, 70), pos: [0, 0.1, 0] } },
+    grips: { fist: { grip: [0.108, 0.112, 0], rot: eul(0, -90, 0) }, free: { rot: eul(0, 0, 70), pos: [0, 0.07, 0] } },
   },
   mizrak_silver: {
     build(B, lod) { mizrak(B, lod, 'silver'); },
-    grips: { fist: { grip: [0.108, 0.112, 0], rot: eul(0, -90, 0) }, free: { rot: eul(0, 0, 70), pos: [0, 0.1, 0] } },
+    grips: { fist: { grip: [0.108, 0.112, 0], rot: eul(0, -90, 0) }, free: { rot: eul(0, 0, 70), pos: [0, 0.07, 0] } },
   },
+  // … set upright in the ring of a stand (yk-props gold_stand): what is in it stays in it
+  mizrak_gold_set: { build(B, lod) { mizrak(B, lod, 'gold'); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
+  mizrak_silver_set: { build(B, lod) { mizrak(B, lod, 'silver'); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
   bowl: {
     build(B, lod) {
       S(B, 'silver');
@@ -553,6 +576,18 @@ export const PROPS = {
   },
 };
 
+/** n half-tubes of gold lying in one another's hollows, along y */
+function reeds(B, lod, n) {
+  S(B, 'gold');
+  const r = AMAH / 24, L = (5 / 6 + 0.22) * AMAH, seg = sg(lod, 6, 4);
+  for (let i = 0; i < n; i++) {
+    const row = i % 3, x = (row - 1) * r * 1.5 * (n > 3 ? 1 : 0.9), z = Math.floor(i / 3) * r * 0.55 - (n > 3 ? r : 0);
+    B.grid(seg, 1, (a, b) => { const t = Math.PI * (a / seg); return { p: V(x + Math.cos(t) * r * 0.9, b * L, z + Math.sin(t) * r * 0.9), u: a * 0.01, v: b * L, w: 0 }; }, { inside: V(x, L / 2, z - r) });
+    B.grid(seg, 1, (a, b) => { const t = Math.PI * (a / seg); return { p: V(x + Math.cos(t) * r * 0.7, b * L, z + Math.sin(t) * r * 0.7), u: a * 0.01, v: b * L, w: 0 }; }, { inside: V(x, L / 2, z + 3 * r) });
+  }
+}
+/** a plain bar: centre, size, turn */
+function bar(B, c, s, xf) { slabC(B, c, s, { round: 0.12, nu: 4, nv: 4, ...(xf ? { xf } : {}) }); }
 /**
  * A coal pan (machtah): a fire-pan of beaten metal — a flat floor with rounded corners, walls flaring out to a rolled
  * rim, the front wall lower and drawn out into a lip for scooping and pouring coals, the back wall carrying a socket
@@ -1829,6 +1864,35 @@ function taper(B, lod) {
   rodY(B, 0.238, 0.25, 0.0052, 0.003, 5, { capB: 'dome' });
 }
 
+/** the tongs of the Menorah (melkachayim, Shemot 25:38; Rambam BhB 3:6: of gold): two thin legs from one bow, their ends turned
+ *  in to meet ⚙ form; along +y, the tips at 0.17 m; wick: an old wick, burnt black and wet with oil, held in them */
+function tongs(B, lod, wick) {
+  S(B, 'gold');
+  for (const s of [-1, 1]) curve(B, [V(0, -0.045, 0), V(s * 0.012, -0.03, 0), V(s * 0.013, 0.05, 0), V(s * 0.008, 0.13, 0), V(s * 0.0022, 0.17, 0)], [0.0034, 0.0036, 0.0032, 0.0026, 0.002], sg(lod, 8, 5));
+  if (!wick) return;
+  S(B, 'pitch', { color: '#2a1c12', rough: 0.35 });
+  curve(B, [V(0, 0.158, 0.002), V(0.001, 0.176, 0), V(0.012, 0.193, 0.008), V(0.03, 0.2, 0.024), V(0.044, 0.198, 0.044)], [0.003, 0.0036, 0.0036, 0.0033, 0.0026], sg(lod, 7, 5));
+}
+/** new wicks (Rambam Temidin uMusafin 3:12): lengths of twisted linen, for laying in the lamps one by one; along +y, one end out at 0.085 m */
+function wicks(B, lod) {
+  S(B, 'string', { color: '#ece3cd', pat: PAT.CORD });
+  for (let i = 0; i < (lod ? 3 : 6); i++) {
+    const a = i * 2.4, r = i ? 0.0042 : 0, q = i ? 0.012 * (i % 3) : -0.035;
+    curve(B, [V(Math.cos(a) * r, -0.05 - 0.004 * i, Math.sin(a) * r), V(Math.cos(a) * r, 0, Math.sin(a) * r), V(Math.cos(a) * r * 1.6, 0.05 - q, Math.sin(a) * r * 1.6)], [0.0026, 0.0027, 0.0024], sg(lod, 6, 4));
+  }
+}
+/** what lies in one lamp: the wick from the oil to the lamp's mouth, its end out over the lip (the oil: INSIDE). The bowl's base is
+ *  the origin, its mouth toward -z (menorah-form.js) */
+const LT = AMAH / 6;
+function lampFill(B, lod) {
+  const y = (LAMP.h + 0.05) * LT, z = -LAMP.wick * LT, r = LAMP.r * LT;
+  S(B, 'string', { color: '#e2d6b8', pat: PAT.CORD });
+  curve(B, [V(0.012, 0.012, r * 0.5), V(-0.006, 0.013, r * 0.05), V(0, 0.022, -r * 0.5), V(0, y - 0.008, -r * 0.93), V(0, y, z)], [0.0026, 0.0028, 0.0028, 0.003, 0.0026], sg(lod, 7, 5));
+  S(B, 'pitch', { color: '#3a2a1c' });
+  B.ellipsoid(V(0, y, z), [0.0029, 0.0032, 0.0032], { nu: 6, nv: 4, bone: 0 });
+}
+INSIDE.lamp_fill = { inside: [[LAMP.r * LT * 0.4, LAMP.h * LT * 0.18], [LAMP.r * LT * 0.72, LAMP.h * LT * 0.36], [LAMP.r * LT * 0.86, LAMP.h * LT * 0.7], [LAMP.r * LT * 0.88, LAMP.h * LT * 0.93]] };
+
 /** the innards (kerev) laid out on the marble table to be rinsed (Tamid 4:2): a heap of loops — the narrow small
  *  intestine in many tight coils, the wider large intestine in a few, glossy pink-grey with the mesentery's fat — and
  *  the stomach, a lumpy sac. Natural frame: resting on y = 0, ≈ 0.4 × 0.3 m. */
@@ -1923,6 +1987,10 @@ export const SERVICE_PROPS = {
   // carried (carry_lamb): the left flank on the forearms ≈ 0.92 m up, the back against the belly (z ≈ −0.15 m); the
   // fleeced yearling is ≈ 0.49 m thick, so its top comes to the carrier's collarbones
   lamb_dead: { flesh: true, big: true, build(B, lod, cls) { lambDead(B, lod, cls); }, grips: { tray: { grip: [0, -0.015, -0.12], rot: ID() }, free: { rot: ID(), pos: [0, 0, 0] } } },
+  tongs: { build(B, lod) { tongs(B, lod); }, grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: eul(90, 0, 0), pos: [0, 0.004, 0] } } },
+  tongs_wick: { build(B, lod) { tongs(B, lod, true); }, grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: eul(90, 0, 0), pos: [0, 0.004, 0] } } },
+  wicks: { build(B, lod) { wicks(B, lod); }, grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: eul(90, 0, 0), pos: [0, 0.008, 0] } } },
+  lamp_fill: { build(B, lod) { lampFill(B, lod); }, grips: { free: { rot: ID(), pos: [0, 0, 0] } } },
   taper_out: { build(B, lod) { taper(B, lod); }, grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.005, 0] } } },      // not yet lit
   taper: { tip: [0, 0.255, 0], flame: { size: 0.035, intensity: 0.6, kind: 'lamp' }, build(B, lod) { taper(B, lod); }, grips: { fist: { grip: [0, 0, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.005, 0] } } },
   entrails: { flesh: true, build(B, lod) { entrails(B, lod); }, grips: { tray: GRIP_TRAY, palm: { grip: [0, 0, 0], rot: PALM }, free: { rot: ID(), pos: [0, 0, 0] } } },
@@ -2963,7 +3031,7 @@ PROPS.wine_jug.poses2 = { carry: 'hold_jug_2', carry_walk: 'hold_jug_walk_2' }; 
 const held = (stand, walk = `${stand}_walk`) => ({ stand, walk });
 for (const [poses, names] of [
   [{ ...held('hold_blade'), carry: 'hold_blade', carry_walk: 'hold_blade_walk' }, ['knife', 'knife_flay', 'razor']],
-  [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'shofar_gold', 'taper', 'taper_out', 'reed_pen', 'sudar', 'cymbal', 'lot']],
+  [{ ...held('hold_up'), run: 'run_up', bow: 'bow_up' }, ['trumpet', 'chalil', 'shofar', 'shofar_gold', 'taper', 'taper_out', 'reed_pen', 'sudar', 'cymbal', 'lot', 'tongs', 'tongs_wick', 'wicks']],
   [held('hold_over'), ['magrefah', 'fork']],
   [held('hold_tool'), ['keys', 'migbaat', 'bird_cage', 'bird_cage_pigeons']],
   [held('hold_palm'), ['salt', 'coins', 'seal', 'bread_piece', 'wipe_cloth', 'palm_oil', 'palm_blood']],

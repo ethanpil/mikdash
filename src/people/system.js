@@ -443,6 +443,7 @@ export class Actor {
     this.garb = roleDef?.garb || null;
     if (this.garb) garbTint(this.tint, this._tint0, this.garb);
     this.mask = makeMask(R, roleDef);
+    this.aloft = false;       // carried in the air: no contact shadow under it
     const sc = roleDef?.scale || [0.97, 1.03];
     this.scale = lerp(sc[0], sc[1], R());
     this._scale0 = this.scale;
@@ -1612,7 +1613,7 @@ export class PeopleSystem {
       else this.atlas.sample(clip, phase, _fa);
       fade = 0;
       // the contact shadow under it (not under birds), fading out with distance and with the figure
-      if (ct && arch.H > 0.3 && dist < cfg.f1) {
+      if (ct && arch.H > 0.3 && dist < cfg.f1 && !owner.aloft) {
         const fd = alpha * (1 - smooth(cfg.f0, cfg.f1, dist));
         const fp = cfg.k > 0 ? this._footprint(arch, _fa) : null;
         if (fp) ct.push(e16, fp, fd * cfg.k);

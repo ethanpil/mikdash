@@ -27,6 +27,7 @@ export const CONTENTS = {
   water: { liquid: true, color: '#8fa5ad', rough: 0.03, drop: 0.0052, n: 34 },
   oil: { liquid: true, color: '#a5822c', rough: 0.05, drop: 0.0036, n: 30 },
   incense: { h: 0.42, color: '#6e4a2c', rough: 0.96, drop: 0.0036, n: 40 },
+  levonah: { h: 0.4, color: '#ead9ae', rough: 0.72, drop: 0.0046, n: 26 },   // tears of frankincense (Vayikra 24:7)
   flour: { h: 0.3, color: '#f1ebdf', rough: 0.97, drop: 0.0046, n: 40 },
   salt: { h: 0.25, color: '#efede6', rough: 0.5, drop: 0.0024, n: 34 },
   ash: { h: 0.3, color: '#a49d92', rough: 0.98, drop: 0.0075, n: 40 },
@@ -85,6 +86,8 @@ export function markProps(S) {
   for (const k of ['blood', 'wine', 'water']) for (const at of ['wall', 'floor']) {
     out[`_mark_${k}_${at}`] = { grips, cache: true, build(B, lod) { S(B, 'liquid', { color: k === 'blood' ? '#6a1a14' : CONTENTS[k].color, rough: 0.5, pat: PAT.NONE }); splash(B, at === 'wall', lod); } };
   }
+  // what one finger leaves: a dab on a horn; and seven drops from it, close together, on the golden altar's top
+  for (const [k, wall, s] of [['_mark_blood_dab', true, 0.16], ['_mark_blood_drops', false, 0.42]]) out[k] = { grips, cache: true, build(B, lod) { S(B, 'liquid', { color: '#6a1a14', rough: 0.5, pat: PAT.NONE }); splash(B, wall, lod, s); } };
   return out;
 }
 
@@ -99,42 +102,49 @@ const rnd = (i, k = 0) => { const s = Math.sin(i * 127.1 + k * 311.7 + 7.3) * 43
 /** a heap on the unit disc, its crown at y = 1 */
 function heap(B, lod, k) {
   const nu = lod ? 12 : 22, nv = lod ? 4 : 7;
-  const rough = k === 'incense' ? 0.16 : 0.09;
+  const loose = k === 'ash' || k === 'incense', rough = k === 'incense' || k === 'levonah' ? 0.16 : k === 'ash' ? 0.14 : 0.09;
   B.grid(nu, nv, (i, j) => {
     const th = (i / nu) * TAU, r = j / nv;
+    const e = loose ? 1 - 0.09 * r * r * (0.5 + 0.28 * Math.sin(3 * th + 1) + 0.22 * Math.sin(7 * th)) : 1;   // (not a coin's edge)
     const b = 1 + rough * (Math.sin(3 * th + 5 * r) + Math.sin(7 * th - 9 * r + 1.3) * 0.6) * (r > 0.01 ? 1 : 0);
-    return { p: V(Math.cos(th) * r, j === nv ? -0.05 : (1 - r * r) ** 0.85 * b, Math.sin(th) * r), u: Math.cos(th) * r * 0.1, v: Math.sin(th) * r * 0.1, w: 0, shade: 1 - 0.12 * rnd(i % nu, j) };
+    return { p: V(Math.cos(th) * r * e, j === nv ? -0.05 : (1 - r * r) ** 0.85 * b, Math.sin(th) * r * e), u: Math.cos(th) * r * 0.1, v: Math.sin(th) * r * 0.1, w: 0, shade: 1 - 0.12 * rnd(i % nu, j) };
   }, { wrap: true, inside: V(0, -1, 0) });
 }
 /** live coals: lumps over a bed, black-grey outside, glowing between (Tamid 5:5) */
 function coalHeap(B, lod, S) {
-  S(B, 'flour', { color: '#c23c12', rough: 0.95, pat: PAT.EMBER });
-  B.ellipsoid(V(0, 0, 0), [0.94, 0.62, 0.94], { nu: lod ? 10 : 16, nv: 4, bone: 0, lat: [0, 0.5] });
-  const n = lod ? 16 : 34;
+  // what they lie on: the ash they shed, spread to an uneven edge; the glow is seen in the gaps between the lumps only (a
+  // glowing disc with a clean edge read as a plate hanging over the altar's top)
+  const nu = lod ? 11 : 22, edge = (th) => 1 + 0.045 * Math.sin(3 * th + 0.7) + 0.035 * Math.sin(5 * th + 2.1) + 0.03 * Math.sin(8 * th);
+  S(B, 'flour', { color: '#4a423c', rough: 0.98, pat: PAT.NONE });
+  B.grid(nu, 3, (i, j) => { const th = (i / nu) * TAU, r = [0.6, 0.86, 0.97, 1.03][j] * (j ? edge(th) : 1); return { p: V(Math.cos(th) * r, [0.42, 0.24, 0.07, -0.03][j], Math.sin(th) * r), u: r * 0.1, v: th * 0.1, w: 0, shade: [0.5, 0.6, 0.95, 0.8][j] * (0.85 + 0.3 * rnd(i % nu, j)) }; }, { wrap: true, inside: V(0, -1, 0) });
+  S(B, 'flour', { color: '#d0480f', rough: 0.95, pat: PAT.EMBER });
+  B.ellipsoid(V(0, 0, 0), [0.84, 0.6, 0.84], { nu: lod ? 10 : 16, nv: 4, bone: 0, lat: [0, 0.45], shade: (q) => 1 - 0.75 * Math.min(1, Math.hypot(q.x, q.z) / 0.84) ** 2 });
+  const n = lod ? 20 : 46;
   for (let i = 0; i < n; i++) {
-    const r = Math.sqrt((i + 0.5) / n) * 0.9, th = i * 2.39996, s = 0.13 + 0.09 * rnd(i, 1);
-    const hot = rnd(i, 2) > 0.62;
-    S(B, 'flour', hot ? { color: '#d8481a', rough: 0.95, pat: PAT.EMBER } : { color: rnd(i, 3) > 0.7 ? '#6f6862' : '#1d1715', rough: 0.97, pat: PAT.NONE });
-    B.ellipsoid(V(Math.cos(th) * r, 0.62 * Math.sqrt(1 - r * r) + 0.05, Math.sin(th) * r), [s * (0.8 + 0.5 * rnd(i, 4)), s * 1.5 * (0.7 + 0.5 * rnd(i, 5)), s * (0.8 + 0.5 * rnd(i, 6))],
-      { nu: lod ? 5 : 7, nv: lod ? 3 : 5, bone: 0 });
+    const r = Math.sqrt((i + 0.5) / n) * 0.9, th = i * 2.39996, s = 0.105 + 0.08 * rnd(i, 1), hot = rnd(i, 2) > 0.76, y = 0.62 * Math.sqrt(1 - r * r);
+    // a lump's own glow dies toward its top, where the ash has formed
+    S(B, 'flour', hot ? { color: '#e27a34', rough: 0.95, pat: PAT.EMBER } : { color: ['#6f6862', '#1d1715', '#2b221e', '#453a34'][Math.floor(rnd(i, 3) * 4)], rough: 0.97, pat: PAT.NONE });
+    const turn = new Matrix4().makeRotationY(6.28 * rnd(i, 7));
+    B.ellipsoid(V(Math.cos(th) * r, Math.max(0.1, y), Math.sin(th) * r), [s * (0.8 + 0.6 * rnd(i, 4)), s * 2.1 * (0.7 + 0.5 * rnd(i, 5)), s * (0.75 + 0.5 * rnd(i, 6))],
+      { nu: lod ? 5 : 6, nv: lod ? 3 : 4, bone: 0, xf: turn, shade: hot ? (q) => (q.y > 0 ? 0.35 : 1) : null });
   }
 }
 const SPLASH = 0.36;   // m to the splash's unit
 /** what a cast leaves: a thin spread of drops, close in the middle and scattered about it; on a wall a few of them have run */
-function splash(B, wall, lod) {
+function splash(B, wall, lod, scale = 1) {
   const put3 = (x, y, h) => (wall ? V(x, y, h) : V(x, h, -y));
   const blob = (cx, cy, r, seg, k, sy = 1) => B.grid(seg, 1, (i, j) => {
     const th = (i / seg) * TAU, w = 1 + 0.2 * Math.sin(2 * th + k) + 0.16 * Math.sin(3 * th + 2.1 * k) + 0.1 * Math.sin(5 * th + k * 3.3);
     const q = (j || 0.03) * r * w;
     return { p: put3(cx + Math.cos(th) * q, cy + Math.sin(th) * q * sy, 0.0008), u: Math.cos(th) * q, v: Math.sin(th) * q, w: 0 };
   }, { wrap: true, inside: wall ? V(cx, cy, -1) : V(cx, -1, -cy) });
-  const n = lod ? 26 : 110, W = wall ? 0.13 : 0.1;
+  const n = Math.round((lod ? 26 : 110) * Math.min(1, scale * 0.8 + 0.2)), W = (wall ? 0.13 : 0.1) * scale;
   for (let i = 0; i < n; i++) {
     const a = rnd(i, 1) * TAU, d = W * Math.pow(rnd(i, 2), 0.8) * (i % 5 ? 1 : 1.7), core = 1 - Math.min(1, d / W);
-    const r = (0.0035 + 0.02 * core * rnd(i, 3) + 0.006 * rnd(i, 4)) * (lod ? 1.7 : 1);
+    const r = (0.0035 + 0.02 * core * rnd(i, 3) + 0.006 * rnd(i, 4)) * (lod ? 1.7 : 1) * Math.sqrt(scale);
     blob(Math.cos(a) * d * 1.15, Math.sin(a) * d * 0.85, r, lod ? 5 : 9, i, 1 + 0.5 * rnd(i, 5));
   }
-  if (wall) for (let i = 0; i < (lod ? 2 : 5); i++) {
+  if (wall && scale === 1) for (let i = 0; i < (lod ? 2 : 5); i++) {
     const x = (i - 2) * 0.034 + 0.02 * rnd(i, 5), y = -0.02 - 0.04 * rnd(i, 8), L = 0.05 + 0.15 * rnd(i, 6), w = 0.0018 + 0.0014 * rnd(i, 7);
     B.grid(1, 4, (a, b) => ({ p: put3(x + (a - 0.5) * 2 * w * (b === 4 ? 1.5 : 1 - 0.1 * b) + 0.002 * Math.sin(b * 2 + i), y - (L * b) / 4, 0.0009), u: a * w, v: b * 0.1, w: 0 }), { inside: V(x, y, -1) });
   }
@@ -153,15 +163,18 @@ export const INSIDE = {
   teni: { inside: [[0.066, 0.004], [0.096, 0.03], [0.112, 0.1], [0.121, 0.134]] },
   oil_flask: { inside: [[0.03, 0.004], [0.04, 0.03], [0.036, 0.07], [0.012, 0.1], [0.012, 0.126]] },
   bazach_open: { inside: [[0.034, 0.005], [0.052, 0.02], [0.058, 0.03]] },
+  bazach: { inside: [[0.034, 0.005], [0.052, 0.02], [0.058, 0.03]] },
   handful: { inside: [[0.03, 0], [0.047, 0.012]] },   // both palms cupped (clips.js cupArms)
   kometz: { inside: [[0.008, 0], [0.016, 0.004]] },   // a handful closed in one palm (clip let_fall_2)
   _finger: { inside: [[0.002, 0], [0.004, 0.002]] },   // the finger dipped (FLICK)
   _pinch: { inside: [[0.006, 0], [0.014, 0.004]] },   // what the fingers take of the salt (clip salt)
   // no vessel: what lies on the golden altar's top — the coals heaped and spread (fuller = wider), the incense on them
-  coal_bed: { inside: [[0.45, 0.002], [1, 0.004]], sx: 0.175, sz: 0.175 },
-  incense_bed: { inside: [[0.3, 0.002], [1, 0.004]], sx: 0.15, sz: 0.15 },
+  coal_bed: { inside: [[0.45, 0.002], [1, 0.004]], sx: 0.155, sz: 0.155 },
+  coal_bed_aside: { inside: [[0.45, 0.002], [1, 0.004]], sx: 0.165, sz: 0.078 },
+  // (flat: a peras of it, some 0.4 l, over all of them is a layer of a finger's breadth at most, not a cone)
+  incense_bed: { inside: [[0.3, 0.002], [1, 0.004]], sx: 0.13, sz: 0.13, flat: 0.3 },
 };
-INSIDE.mizrak_silver = INSIDE.mizrak_gold;
+INSIDE.mizrak_silver = INSIDE.mizrak_gold_set = INSIDE.mizrak_silver_set = INSIDE.mizrak_gold;
 
 function radiusAt(P, y) {
   if (y <= P[0][1]) return P[0][0];
@@ -189,6 +202,7 @@ export const RELEASE = {
   salt: { at: [0.47, 0.5], kind: 'throw', fall: [0.16, 0.92], fan: 0.09 },
   lay_incense: { at: [0.12, 0.86], kind: 'sift', fall: [0, 0.12] },
   let_fall_2: { at: [0.42, 0.72], kind: 'pour', fall: [0.02, 0.2] },
+  lamp_fill: { at: [0.5, 0.74], kind: 'pour', fall: [0.02, 0.08] },
   lay_low: { at: [0.13, 0.87], kind: 'sift', fall: [0, 0.1] },
   fill_hands: { at: [0.3, 0.6], kind: 'fill' },
 };
@@ -234,7 +248,7 @@ export function surface(M, I, c, f, e) {
   if (I.sx) { // a pan: the heap across it, along its own sides
     _e1.set(m[0], m[1], m[2]).normalize(); _e2.set(m[8], m[9], m[10]).normalize();
     if (_n.crossVectors(_e1, _A).dot(_e2) < 0) _e1.negate();   // (a vessel in the left hand is placed mirrored)
-    const r = radiusAt(P, y), h = (c.h || 0.001) * I.sx * Math.min(1, 0.35 + f);
+    const r = radiusAt(P, y), h = (c.h || 0.001) * I.sx * (I.flat || 1) * Math.min(1, 0.35 + f);
     _C.copy(_B).addScaledVector(_A, y * (I.spill || 1));
     put(e, _e1.multiplyScalar(I.sx * r), _n.copy(_A).multiplyScalar(h), _e2.multiplyScalar(I.sz * r), _C);
     return true;

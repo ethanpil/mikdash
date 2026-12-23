@@ -28,12 +28,13 @@ export function festivalProps({ S, sg, curve, eul }) {
       },
       grips: FREE,
     },
-    // "he set it on the golden stand that was in the Heichal" (Yoma 5:3–4)
+    // "he set it on the golden stand that was in the Heichal" (Yoma 5:3–4). The basins have no flat bottom (Pesachim 5:5): its
+    // head is a ring that takes the basin's round belly; its lowest point then stands 0.748 m up ⚙ form and height
     gold_stand: {
       big: true,
       build(B, lod) {
         S(B, 'gold');
-        const p = [[0.17, 0], [0.17, 0.025], [0.12, 0.05], [0.055, 0.1], [0.04, 0.2], [0.05, 0.3], [0.034, 0.36], [0.034, 0.56], [0.055, 0.64], [0.13, 0.69], [0.15, 0.71], [0.15, 0.73], [0.001, 0.73]];
+        const p = [[0.17, 0], [0.17, 0.025], [0.12, 0.05], [0.055, 0.1], [0.04, 0.2], [0.05, 0.3], [0.034, 0.36], [0.034, 0.56], [0.046, 0.65], [0.072, 0.7], [0.084, 0.775], [0.08, 0.79], [0.069, 0.79], [0.056, 0.757], [0.03, 0.737], [0.001, 0.732]];
         B.tube(p.map(([r, y]) => ({ c: V(0, y, 0), rx: r, rz: r })), { seg: sg(lod, 28, 12), bone: 0, capA: 'flat' });
       },
       grips: FREE,
