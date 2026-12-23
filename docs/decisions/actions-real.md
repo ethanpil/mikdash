@@ -210,6 +210,23 @@ What the rites at the slaughter place and the altar share, so that all of them a
 - A man who waits (`walkAt`'s `wait`) has nothing in his hands unless the wait says so.
 - Before `reach_down` or a kneeling act he turns, in a step of its own; a turn inside the bend swings the hand past the thing.
 
+## 4c. The outer altar and the slaughter place, looked at again
+
+- Two men at one thing stand `GIVE.apart` (1.1 m) from each other at the SAME height, on the ramp too: a bearer a step lower
+  leaves the hands 0.3 m apart. Each kind of man has his own dish and goes away with it empty.
+- The Kohen Gadol leans on the parts (Tamid 7:3) while the first bearer holds them out: `semichah_parts`, both palms on what is held.
+- A part leaves the hook at the minute a hand takes it, so the carcass's states follow the order of the takes, not a clock of their
+  own (g2/carcass.js; `carcass_cut5f`: the neck before the right flank).
+- What lies on a floor or table is taken by the right hand and passed across (`change_hands`), even when it is then carried in the
+  left. In a reach to the floor the left forearm is drawn up, or a bowl in that hand goes into the stones.
+- A thing two men use in turn is laid down by the first standing where the second will stand (`standFor` / `restOf` from one
+  place), or it jumps when it leaves his hand.
+- What several choreographies bring to one place has one keeper: the hides at the Parvah lie in g4/hides.js's heap, whoever brings them.
+- The pestle of the house of Avtinas ⚙ (bronze, 44 cm) leans in the mortar until both hands take it; the event is on no day's clock.
+- `node src/people/dev/touch-check.mjs --date D [--only owner]` measures all of this. What it still prints and is right: the first
+  sample of a pose while he turns, a give a moment after the thing has passed, a two-part take (it measures the right hand while
+  the left takes the second), palms held out while the Kohen Gadol leans.
+
 ## 5. What remains
 
 - On Yom Kippur the knife held beside the innards' fat is not drawn for about four seconds (minute 522.8).
