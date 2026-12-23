@@ -7,7 +7,10 @@
 // choices (docs/decisions/choreo-g3-sanctuary.md).
 
 import { AMAH } from '../../../core/units.js';
+import { menorahLamps } from '../../../world/heichal/menorah-form.js';
 
+/** m before him, from the middle of his feet: a lamp's wick as he tends it (people/clips.js LAMP_AT) */
+export const LAMP_REACH = 0.5;
 const C2 = (b) => [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2];
 
 export function places(ctx) {
@@ -18,10 +21,10 @@ export function places(ctx) {
 
   // ---- the Heichal (Middot 4; site heichal.*)
   const kod = box('heichal.kodesh', { min: [117, 320.5, 22], max: [157, 340.5, 62] });
-  const gold = box('heichal.mizbach-hazahav', { min: [131.83, 330, 22], max: [132.83, 331, 24] });
+  const gold = box('heichal.mizbach-hazahav', { min: [131.83, 330, 22], max: [132.83, 331, 23.67] });
   const menE = el('heichal.menorah');
   const men = menE?.box || { min: [129.33, 323, 22], max: [131.33, 323.5, 25] };
-  const stone = menE?.params?.stone?.box || { min: [129.833, 323.75, 22], max: [130.833, 325.25, 23.5] };
+  const stoneP = menE?.params?.stone || { box: { min: [129.333, 323.75, 22], max: [131.333, 325.75, 22.5] }, rise: 1 / 6, treads: [1, 0.5, 0.5] }, stone = stoneP.box;
   const nLamps = menE?.params?.lamps || 7;
   const nm = menE?.params?.nerMaaravi || { lamp: 1, countFrom: 'east' };
   const nerMaaravi = nm.countFrom === 'west' ? nLamps - 1 - nm.lamp : nm.lamp;
@@ -29,23 +32,38 @@ export function places(ctx) {
   const taDoor = box('heichal.ta.door-ne', { min: [150, 340.5, 22], max: [153, 347.5, 30] });
   const axisY = ctx.site?.axisY ?? 330.5;
   const sx = C2(stone)[0];
+  const lampPts = menorahLamps(men, nLamps), goldTop = el('heichal.mizbach-hazahav')?.params?.topZ ?? gold.max[2] - 1 / 6;
+  // the second step: what is laid on it, and where he stands on the top one, his back to the lamps, to reach it
+  const step2 = [sx, stone.min[1] + stoneP.treads[0] + stoneP.treads[1] / 2, stone.max[2] - stoneP.rise];
   const heichal = {
     kod, gold, men, stone, nLamps, nerMaaravi, gate, axisY,
-    goldC: [...C2(gold), gold.max[2]],
+    // the middle of its top, a tefach under its horns' tips: what lies on it lies there
+    goldC: [...C2(gold), goldTop],
     // before the golden altar, on its east (the incense man faces west) ⚙
     goldEast: [gold.max[0] + 1.3, (gold.min[1] + gold.max[1]) / 2, HE],
     // up to it: his hands reach over its middle (people's lay_incense, pour_pan, spread_coals) ⚙
-    goldNear: [gold.max[0] + 0.65, (gold.min[1] + gold.max[1]) / 2, HE],
+    goldNear: [gold.max[0] + 0.73, (gold.min[1] + gold.max[1]) / 2, HE],
     // clearing its ashes: the Teni at his left foot ⚙
     ashStand: [gold.max[0] + 0.8, (gold.min[1] + gold.max[1]) / 2 + 0.1, HE],
     // the Teni set down before him, at his left (Tamid 3:9 "set it before him"): clips scoop_ash reaches it there ⚙
     teniAt: [gold.max[0] + 0.8 - 0.68, (gold.min[1] + gold.max[1]) / 2 + 0.1 - 0.56, HE],
-    // the lamps, east → west (index 0 the easternmost; site heichal.menorah lampOrder)
-    lamp: (i) => [men.max[0] - (i * (men.max[0] - men.min[0])) / (nLamps - 1), (men.min[1] + men.max[1]) / 2, men.max[2]],
-    // the stone of three steps (Tamid 3:9): its foot (north), its top step, and its second step where the Kuz rests
-    stoneFoot: [sx, stone.max[1] + 0.65, HE],
-    stoneTop: [sx, stone.min[1] + 0.27, stone.max[2]],
-    kuzAt: [sx + 0.35, stone.min[1] + 0.75, stone.min[2] + 1.0],
+    // the lamps, east → west (index 0 the easternmost; site heichal.menorah lampOrder): the burning end of each wick, the
+    // bowl's middle; and where a man stands on the stone to have the wick LAMP_REACH m straight before him, his right hand
+    // to it (people's tend_lamp, lamp_pick, lamp_fill): he goes along the row a little way and turns to the outer ones
+    lamp: (i) => lampPts[i].wick,
+    bowl: (i) => lampPts[i].bowl,
+    lampDir: (i) => lampPts[i].dir,
+    lampStand: (i) => {
+      const w = lampPts[i].wick, f = LAMP_REACH / AMAH, a = Math.asin(Math.max(-0.8, Math.min(0.8, (0.5 * (w[0] - sx)) / f)));
+      return { at: [w[0] - f * Math.sin(a), w[1] + f * Math.cos(a), stone.max[2]], h: 180 - (a * 180) / Math.PI };
+    },
+    // the stone of three steps (Tamid 3:9): its foot (north), its top step, and its second step where the Kuz rests, with
+    // the vessels of the oil and the tongs (Rambam BhB 3:11)
+    stoneFoot: [sx, stone.max[1] + 0.65, HE], stoneP,
+    stoneTop: [sx, stone.min[1] + 0.95, stone.max[2]],
+    step2,
+    // the kuz on it, where people's step_tools sets it down (clips.js STEP_AT; morning.js stepStand)
+    kuzAt: [step2[0] + (-0.2 - 0.112) / AMAH, step2[1] + 0.009 / AMAH, step2[2]],
     // the gate opener's spot (gates.js openerAt) and the ta door into the Kodesh (Tamid 3:7)
     opener: [gate.min[0] - 4, (gate.min[1] + gate.max[1]) / 2, HE],
     taIn: [(taDoor.min[0] + taDoor.max[0]) / 2, taDoor.min[1] - 0.6, HE],
@@ -207,16 +225,15 @@ export function places(ctx) {
     floorAt: null,
   };
   /** the floor at site (X, Y) for a figure whose interpolated height is z — stairs, the ramp, the tables and ledges */
+  const stoneZ = (Y) => { let y = stone.min[1], z = stone.max[2]; for (const t of stoneP.treads) { y += t; if (Y < y) return z; z -= stoneP.rise; } return HE; };
   P.floorAt = (X, Y, z) => {
     if (X >= sb.min[0] && X <= sb.max[0] && Y >= sb.min[1] - 0.2 && Y <= sb.max[1] + 0.2 && z > AZ - 0.4 && z < HE + 0.4) return stepsZ(X);
     if (X >= kb.min[0] && X <= kb.max[0] && Y >= kb.min[1] && Y <= kb.max[1] && z > AZ + 0.2) return kevZ(Y);
     if (X >= top.min[0] && X <= top.max[0] && Y >= top.min[1] && Y <= top.max[1] && z > ZT - 1.2) return ZT;
     if (X >= db.min[0] - 0.3 && X <= db.max[0] + 0.3 && Y >= db.min[1] && Y <= db.max[1] && z > EY - 0.2 && z < AZ + 0.2) return duchanZ(X);
     if (X >= c15[0] - 0.05 && z > EN - 0.2 && z < EY + 0.2) { const r = Math.hypot(X - c15[0], Y - c15[1]); if (r > r0 - 0.4 && r < r1 + 0.4) return steps15Z(X, Y); }
-    if (X >= stone.min[0] && X <= stone.max[0] && Y >= stone.min[1] && Y <= stone.max[1] && z > HE - 0.1) {
-      const n = 3, run = (stone.max[1] - stone.min[1]) / n, rise = (stone.max[2] - stone.min[2]) / n;
-      return stone.min[2] + rise * Math.min(n, Math.max(1, Math.ceil((stone.max[1] - Y) / run)));
-    }
+    // (a soft step here too: three low ones, taken in his stride)
+    if (X >= stone.min[0] && X <= stone.max[0] && Y >= stone.min[1] && Y <= stone.max[1] + 0.2 && z > HE - 0.1) return (stoneZ(Y - 0.18) + stoneZ(Y) + stoneZ(Y + 0.18)) / 3;
     if (X >= marble.min[0] && X <= marble.max[0] && Y >= marble.min[1] && Y <= marble.max[1] && z > AZ + 0.6) return marble.max[2];
     if (X >= ledgeB.min[0] && X <= ledgeB.max[0] && Y >= ledgeB.min[1] && Y <= ledgeB.max[1] && z > AZ + 0.4) return ledgeB.max[2];
     return z;

@@ -6,7 +6,7 @@ import { Script, headingOf } from '../../g3/script.js';
 import { upSteps, intoKodesh, outOfKodesh } from '../../g3/places.js';
 import { newDay, add, win, SRV } from '../../g3/day.js';
 import { windows, PROSTRATE_S } from '../../g3/plan.js';
-import { heapCoals, incenseService, scoopCoals, stoopPour, setDown, takeUp, filling } from '../../g3/morning.js';
+import { heapCoals, incenseService, scoopCoals, stoopPour, setDown, takeUp, filling, dressLamps, lightLamps } from '../../g3/morning.js';
 import { HUMAN_CLIPS } from '../../../../people/clips.js';
 import { clamp } from '../../../lib/core.js';
 import { restOf } from '../../../lib/hands.js';
@@ -124,18 +124,10 @@ export function buildHeichal(C, sim, o) {
   const ash1 = S.now(), kth = (t) => clamp(Math.floor((t - ash0) / (one + 0.004) + 0.36) / SC);
   D.ash = [ash0, ash1, (t) => 0.5 * (1 - kth(t))];
   // the lamps: the old wicks and oil out, new ones in; the western lamp is left burning (Tamid 3:9, 6:1)
-  S.walk([[133.4, 327.6, HE], H.stoneFoot], { speed: 0.9 });
-  S.shift(H.stoneTop, 0.07, { heading: 180 });
-  const kuz = takeUp(S, [null, 'kuz'], { heading: 60 });
-  for (const i of [6, 5, 4, 3, 2, 0]) {
-    const L = H.lamp(i);
-    S.act(0.05, { pose: 'stand', face: L });
-    S.act(0.25, { pose: 'tend_lamp', phase: { cycle: 1 / 0.3, off: i * 0.17 }, face: L });
-    D.lampOut[i] = S.now() - 0.1;
-  }
-  const kuz2 = setDown(S, { heading: 60 });
-  win(D, 'kuz', early, kuz, H.kuzAt, 60); win(D, 'kuz', kuz2, night, H.kuzAt, 60);
-  S.shift(H.stoneFoot, 0.07, { heading: 0 });
+  S.walk([[133.4, 327.6, HE], H.stoneFoot, H.stoneTop], { speed: 0.9 });
+  const K = dressLamps(S, H, D, [6, 5, 4, 3, 2, 0], null, 'kuz');
+  win(D, 'kuz', early, K.up, H.kuzAt, 0); win(D, 'kuz:ash/0.3', K.down, night, H.kuzAt, 0);
+  S.walk([H.stoneFoot], { speed: 0.8 });
   S.walk([[133.6, 327.6, HE], [140, 329, HE], ...outBy(329.4, 324).slice(1), apron], { speed: WALK });
   const tCoal = S.now();
   coals(S, early);
@@ -167,19 +159,10 @@ export function buildHeichal(C, sim, o) {
   const lay = [138, 329.6, HE], rk = restOf('kaf_covered', lay, 200);
   S2.walk([lay], { speed: 0.8 });
   const k1 = setDown(S2, { heading: 200 });
-  S2.walk([[134, 327.6, HE], H.stoneFoot], { speed: 1 });
-  S2.shift(H.stoneTop, 0.07, { heading: 180 });
-  const nm = H.nerMaaravi, order = [];
-  S2.act(0.05, { pose: 'stand', face: H.lamp(nm) });
-  S2.act(0.12, { pose: 'tend_lamp', phase: { cycle: 1 / 0.3 }, face: H.lamp(nm), props: ['taper', null] });
-  for (let d = 1; d < H.nLamps; d++) { if (nm - d >= 0) order.push(nm - d); if (nm + d < H.nLamps) order.push(nm + d); }
-  for (const i of order) {
-    S2.act(0.04, { pose: 'stand', face: H.lamp(i) });
-    S2.act(0.18, { pose: 'tend_lamp', phase: { cycle: 1 / 0.3 }, face: H.lamp(i) });
-    D.lampLight[i] = S2.now() - 0.08;
-  }
-  S2.act(0.05, { pose: 'stand', heading: 0, props: null });
-  S2.shift(H.stoneFoot, 0.07, { heading: 0 });
+  S2.walk([[134, 327.6, HE], H.stoneFoot, H.stoneTop], { speed: 1 });
+  const order = lightLamps(S2, H, D);
+  S2.act(0.02, { pose: 'stand', heading: 0, props: null });
+  S2.walk([H.stoneFoot], { speed: 0.8 });
   S2.walk([[134, 327.8, HE], lay], { speed: 1 });
   const k2 = takeUp(S2, ['kaf_covered', null], { heading: 200 });
   win(D, 'kaf_covered', k1, k2, rk.at, rk.h);
@@ -201,7 +184,7 @@ export function buildHeichal(C, sim, o) {
       for (const [k, list] of Object.entries(D.L)) list.forEach((x, i) => into.L[k][i].push(...x));
       for (const [k, w] of Object.entries(D.props)) (into.props[k] ||= []).push(...w);
       for (const k of ['coals', 'incense', 'silverOut', 'cues', 'prost', 'hush', 'curtain']) into[k].push(...D[k]);
-      into.lampOut = D.lampOut; into.lampLight = D.lampLight; into.ash = D.ash;
+      into.lampOut = D.lampOut; into.lampLight = D.lampLight; into.lampFill = D.lampFill; into.stepTools = D.stepTools; into.ash = D.ash;
     },
   };
 }

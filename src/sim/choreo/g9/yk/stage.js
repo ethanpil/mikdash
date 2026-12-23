@@ -14,6 +14,7 @@ import { SharedProps } from '../../g7/stage.js';
 import { fitReaches, restOf } from '../../../lib/hands.js';
 import { within, wrap } from '../../../lib/core.js';
 import { HUMAN_CLIPS, GIVE } from '../../../../people/clips.js';
+import { slaughterStation, receiveStation, holdStation } from '../../../../people/slaughter-clips.js';
 import { RELEASE, landing } from '../../../../people/contents.js';
 import { AMAH } from '../../../../core/units.js';
 
@@ -138,6 +139,7 @@ Cast.prototype._gang = function gang(g, t) {
   });
   const b = this.beasts[g.beast[0]].slot(g.beast[1]), z = g.z ? g.z(Y, out.Z) : out.Z;
   b.place(X, Y, z + (up * g.lift) / AMAH).heading(g.flip ? h + 180 : h).pose('bound', 0).show(true);
+  if (b.actor) b.actor.aloft = up > 0.1;
   g.a?.setSite(X, Y, z - (1 - up) * 0.9); g.a?.setHeading(h);
 };
 
@@ -153,9 +155,9 @@ export function across(S, from, to, o = {}) {
 }
 const PASS = 0.014;
 /** something set down (props: what stays in his hands) or taken up, at the floor or a table; returns when it changes hands */
-export function reach(S, props, { table = false, ...o } = {}) {
-  const pose = table ? 'reach_table' : 'reach_down';
-  once(S, pose, { ...o, from: 0, to: 0.5, props: undefined });
+export function reach(S, props, { table = false, high = false, ...o } = {}) {
+  const pose = high ? 'reach_high' : table ? 'reach_table' : 'reach_down';
+  once(S, pose, { turn: 0.022, ...o, from: 0, to: 0.5, props: undefined });      // (turned to it before the hand comes down)
   const t = S.now();
   once(S, pose, { ...o, turn: 0, from: 0.5, to: 1, props });
   return t;
@@ -168,7 +170,7 @@ export function give(A, B, pa, pb, t = 0) {
   const t0 = Math.max(A.now(), B.now(), t);
   A.until(t0, { pose: 'stand', face: B.cur }); B.until(t0, { pose: 'stand', face: A.cur });
   for (const [S, o, p] of [[A, B, pa], [B, A, pb]]) {
-    once(S, 'give', { face: o.cur, from: 0, to: GIVE.at });
+    once(S, 'give', { face: o.cur, turn: 0.022, from: 0, to: GIVE.at });
     once(S, 'give', { face: o.cur, turn: 0, from: GIVE.at, to: 1, props: p });
   }
   return t0 + GIVE.at * clipMin('give');
@@ -201,15 +203,6 @@ export const rampWay = (P, down = false, x = P.ramp.mid) => {
 };
 
 // ------------------------------------------------------------------------------------------------ an offering
-// the throat of an animal bound on its left… its head and legs to the west, by kind: [west, south, up] of the body's middle (amot),
-// from the people rigs' 'bound' (src/people/animals.js)
-const THROAT = { lamb: [0.86, 0.92, 0.5], ram: [1.02, 1.14, 0.55], goat: [1.06, 0.85, 0.45], bull: [1.22, 1.9, 0.85] };
-// the slaughterer east of the neck, leaning over it (Tamid 4:1), by kind: [east, south] of the throat
-const CUTTER = { lamb: [2.0, -0.45], ram: [2.15, -0.3], goat: [2.1, -0.4], bull: [2.9, 0.35] };
-const KNEEL = {
-  lamb: [[1.05, 1.45, 215], [-0.75, 1.2, 140]], goat: [[1.05, 1.45, 215], [-0.75, 1.2, 140]], ram: [[1.3, 1.8, 215], [-0.95, 1.5, 140]],
-  bull: [[2.75, 1.8, 250], [-2.45, 1.8, 110], [2.75, 0.1, 250], [-2.6, 0.2, 110]],
-};
 /**
  * An animal lies bound at pos (its body's middle, head to the south, face to the west) and is slaughtered: he cuts, another
  * completes it, he receives the blood himself (Yoma 3:4). He comes empty-handed to where the finisher gives him the knife.
@@ -218,39 +211,41 @@ const KNEEL = {
  * Returns { cut, got }; K has the vessel full in his right hand.
  */
 export function slaughter(C, { K, F, B, beast, hold = [], pos, kind, at, vessel = 'mizrak_gold', fill = 0.8, fh = 60 }) {
-  const th = THROAT[kind], ct = CUTTER[kind];
-  const neck = [pos[0] - th[0], pos[1] - th[1], Z + th[2]];
-  const kAt = [neck[0] + ct[0], neck[1] - ct[1], Z], fAt = facing(kAt, fh), recvH = 62;
-  const rAt = ahead([neck[0] - 0.36, neck[1] - 0.2, Z], recvH + 180, 0.44, 0, Z), bAt = facing(rAt, 215);
-  const south = [neck[0] + 0.9, neck[1] - 2.3, Z];
+  // the stations of the three about its throat, as at the tamid (people/slaughter-clips.js) ⚙ the stance
+  const SL = slaughterStation(kind, pos[0], pos[1]), RS = receiveStation(kind, pos[0], pos[1]), HS = holdStation(kind, pos[0], pos[1]);
+  const neck = [SL.throat[0], SL.throat[1], Z + SL.throat[2]], h = SL.h;
+  const kAt = [...SL.p, Z], fAt = facing(kAt, fh), rAt = [...RS.p, Z], bAt = facing(rAt, 200);
+  const south = [Math.max(kAt[0], rAt[0] + 1.3), rAt[1] - 0.4, Z];
   F.walk([fAt], { speed: 0.9, props: ['knife', null] });
-  B.walk([[south[0] - 0.4, south[1] - 1.0, Z], bAt], { speed: 0.9 });
+  B.walk([[south[0] - 0.4, south[1] - 1.6, Z], bAt], { speed: 0.9 });
   K.walk([kAt], { speed: 0.9 });
-  const g0 = at - 0.16;
-  give(F, K, null, ['knife', null], g0);
+  give(F, K, null, ['knife', null], at - 0.16);
+  K.act(0.05, { pose: 'stand', heading: h });
   const cut = Math.max(at, K.now() + 0.02);
-  const h = headingOf(kAt[0], kAt[1], neck[0], neck[1]);
   K.until(cut, { pose: 'stand', heading: h });
-  K.act(9 * S1, { pose: 'slaughter', heading: h });
+  K.act(9 * S1, { pose: SL.pose, heading: h });
+  // one on his knees holds its legs together; the others stand by, two and a half amot back
   hold.forEach((S, i) => {
-    const q = KNEEL[kind][i % KNEEL[kind].length];
-    S.walk([[pos[0] + q[0] * 1.6, pos[1] + q[1] * 1.3, Z], [pos[0] + q[0], pos[1] + q[1], Z]], { speed: 0.9, props: null });
-    S.act(0.12, { pose: 'stand', heading: q[2] });
-    S.until(cut + 0.75, { pose: 'hold_legs', heading: q[2] });
-    S.act(0.1, { pose: 'stand', heading: q[2] });
+    const at = i ? [pos[0] + 2.7 + 0.2 * i, pos[1] + 1.4 * i - 0.6, Z] : [...HS.p, Z], hd = i ? 262 : HS.h;
+    S.walk(i ? [at] : [[pos[0] + 2.6, pos[1] + 1.6, Z], at], { speed: 0.9, props: null });
+    S.act(0.12, { pose: 'stand', heading: hd });
+    S.until(cut + 0.75, { pose: i ? 'stand' : HS.pose, heading: hd });
+    S.act(0.1, { pose: 'stand', heading: hd });
   });
   // the knife back to the finisher, who completes it while the blood is received ("another completed the slaughter for him")
   give(K, F, null, ['knife', null]);
-  F.shift([kAt[0] + 0.5, kAt[1] + 0.5, Z], 0.05, { pose: 'stand', heading: h });
-  F.act(9 * S1, { pose: 'slaughter', heading: h });
+  K.walk([south, rAt], { speed: 1.2 });
+  F.walk([kAt], { speed: 0.9 });
+  F.act(0.04, { pose: 'stand', heading: h });
+  F.act(9 * S1, { pose: SL.pose, heading: h });
   F.act(0.05, { pose: 'stand', heading: h });
-  K.walk([[kAt[0] - 0.2, south[1], Z], south, rAt], { speed: 1.2 });
   give(B, K, null, [vessel, null]);
-  K.act(0.05, { pose: 'receive', phase: 0, heading: recvH });
-  K.act(14 * S1, { pose: 'receive', phase: [0, 1], heading: recvH, props: [landing(`${vessel}:blood/0>${fill}`, neck[0], neck[1], neck[2]), null] });
+  K.act(0.05, { pose: 'stand', heading: RS.h, props: [vessel, null] });
+  K.act(0.05, { pose: 'receive', phase: 0, heading: RS.h });
+  K.act(14 * S1, { pose: 'receive', phase: [0, 1], heading: RS.h, props: [landing(`${vessel}:blood/0>${fill}`, neck[0], neck[1], neck[2]), null] });
   const got = K.now();
-  K.act(0.02, { pose: 'stand', heading: recvH, props: [`${vessel}:blood/${fill}`, null] });
-  K.walk([[south[0] - 1.2, south[1], Z]], { speed: 0.9 });
+  K.act(0.02, { pose: 'stand', heading: RS.h, props: [`${vessel}:blood/${fill}`, null] });
+  K.walk([[rAt[0] - 1.2, rAt[1] - 1.0, Z]], { speed: 0.9 });
   if (beast) {
     beast.until(cut - 0.75, { pose: beast.idle || 'stand_led', heading: 180 });
     beast.act(0.12, { pose: 'struggle', heading: 180 });

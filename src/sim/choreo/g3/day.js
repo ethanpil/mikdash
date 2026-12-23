@@ -2,6 +2,8 @@
 //   L[pool][slot] = [Script, …]  each figure's timelines (non-overlapping)
 //   props[name]   = [{ t0, t1, at, h, c }]  free vessels' windows (c: what stands in them, script.js FreeProps)
 //   lampOut[i] / lampLight[i]  the morning cleaning and the evening lighting of each lamp (NaN: never)
+//   lampFill[i] = { out, in, pour: [a, b] }  when the old wick leaves the lamp, the new one lies in it, the oil runs in
+//   stepTools [[name, t0, t1]]  the tools of the lamps in a man's hands (else they lie on the stone's second step)
 //   coals [{ on, spread, burn }], ash, incense, silverOut, curtain  what lies on the golden altar, smoke, the silver pan out,
 //                                             the gate curtain's wanted amount (keyframes)
 //   cues   [{ key, t, sound?: [id, pos, opts], caption?: {en, he}, at, range, kind? }]
@@ -9,13 +11,14 @@
 import { baseProp } from '../../../people/contents.js';
 import { fitReaches } from '../../lib/hands.js';
 
+// (scale 1: they work at the Menorah and the golden altar, whose clips come to one height above the floor)
 export const POOLS = {
-  clearing: { role: 'kohen', count: 2, seed: 0x6764, importance: 3 },   // = gates.js clearing men / great-gate opener
-  gazit: { role: 'kohen', count: 5, seed: 0x6745, importance: 3 },      // = lotteries' 'gazit:k' circle (3 incense, 4 pan)
-  servers: { role: 'kohen', count: 9, seed: 0x6733, importance: 3 },
+  clearing: { role: 'kohen', scale: 1, count: 2, seed: 0x6764, importance: 3 },   // = gates.js clearing men / great-gate opener
+  gazit: { role: 'kohen', scale: 1, count: 5, seed: 0x6745, importance: 3 },      // = lotteries' 'gazit:k' circle (3 incense, 4 pan)
+  servers: { role: 'kohen', scale: 1, count: 9, seed: 0x6733, importance: 3 },
   brothers: { role: 'kohen', count: 18, seed: 0x6734, importance: 2 },
   segan: { role: 'segan', count: 1, seed: 0x7367, importance: 3 },      // = tamid-morning's segan (Shabbat hand-over)
-  kg: { role: 'kohen_gadol', count: 1, seed: 0x6b67, importance: 3 },   // = tamid-morning's Kohen Gadol
+  kg: { role: 'kohen_gadol', scale: 1, count: 1, seed: 0x6b67, importance: 3 },   // = tamid-morning's Kohen Gadol
   levites: { role: 'levi', count: 13, seed: 0x6735, importance: 3 },      // g3/song.js LEVITES: twelve and the officer
   boys: { role: 'levi_boy', count: 4, seed: 0x6736, importance: 2 },
 };
@@ -26,7 +29,7 @@ export function newDay(W) {
   const L = {};
   for (const k of Object.keys(POOLS)) L[k] = Array.from({ length: POOLS[k].count }, () => []);
   return {
-    W, L, props: {}, lampOut: new Array(7).fill(NaN), lampLight: new Array(7).fill(NaN),
+    W, L, props: {}, lampOut: new Array(7).fill(NaN), lampLight: new Array(7).fill(NaN), lampFill: [], stepTools: [],
     coals: [], incense: [], silverOut: [], curtain: [], cues: [], prost: [], hush: [], libs: [], warn: [],
   };
 }

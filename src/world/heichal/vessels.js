@@ -6,6 +6,7 @@ import { BufferGeometry, Float32BufferAttribute, CatmullRomCurve3, Vector3, Grou
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AMAH } from '../../core/units.js';
 import { applyWorldUV } from '../geom.js';
+import { LAMP, menorahLamps } from './menorah-form.js';
 import { B, Mesher, lathe, latheAlong, tube, add3, sub3, scl3, len3, cross3 } from './lib/geo.js';
 
 const TF = 1 / 6;            // one tefach in amot
@@ -23,54 +24,57 @@ export function buildMenorah(H) {
   const b = e.box;
   const cx = (b.min[0] + b.max[0]) / 2, cy = (b.min[1] + b.max[1]) / 2, z0 = b.min[2];
   const t = (v) => v * TF;                     // tefachim → amot
-  const seg = [8, 12, 24, 32][d];              // ornaments (smooth-shaded lathes)
-  const segS = [6, 8, 16, 24][d];              // shaft, branches, legs
-  const segB = [6, 10, 20, 28][d];             // ornaments on the branches
+  const seg = [12, 16, 24, 32][d];             // ornaments (smooth-shaded lathes)
+  const segS = [8, 10, 16, 24][d];             // shaft, branches, legs
+  const segB = [9, 12, 20, 28][d];             // ornaments on the branches
   const key = 'gold_vessel';
   const add = (g) => kit.geo(g, key, { collide: false, castShadow: true });
   const C = (z) => [cx, cy, z0 + t(z)];
   // ornament profiles (tefachim, local to their base): goblet = Alexandrian cup (wide mouth, narrow foot);
   // knob = Cretan apple (egg, both ends alike); flower = column-capital flower (a bowl, its lip folded outward)
-  // (Rambam BhB 3:9). Inner surfaces return to the stem so every part is closed. Thickness is not given anywhere
-  // (Part IX §38.1): the shaft and ornaments are as full as the 2-tefach pitch of the lamp row lets the inner
-  // branches clear the central stem's head ⚙ (docs/decisions/build-heichal.md).
-  const R = 0.3;                                // shaft radius (t)
-  const RB = 0.24, RB1 = 0.21;                  // branch radius at its knob / at the lamp (t)
-  const goblet = (h, rm, r0 = R) => [[r0, 0], [r0 * 1.25, h * 0.12], [rm * 0.55, h * 0.55], [rm, h * 0.96], [rm * 0.92, h], [rm * 0.5, h * 0.72], [r0, h * 0.6]];
-  const knob = (h, rk, r0 = R) => { const p = []; const n = d >= 2 ? 10 : 6; for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + (Math.PI * i) / n; p.push([Math.max(r0, rk * Math.cos(a)), h / 2 + (h / 2) * Math.sin(a)]); } return p; };
-  const flower = (h, rf, r0 = R) => [[r0, 0], [rf * 0.55, h * 0.45], [rf * 0.9, h * 0.8], [rf * 1.08, h * 0.86], [rf, h], [rf * 0.62, h * 0.82], [r0, h * 0.9]];
+  // (Rambam BhB 3:9). Inner surfaces return to the stem so every part is closed. The heights are the sources' (Menachot
+  // 28b; Rambam BhB 3:10), the thickness is given nowhere (Part IX §38.1) ⚙: a work beaten from a whole talent, so the
+  // stems are as full, and the cups stand as far out from them, as the 2-tefach pitch of the lamps lets them clear each other
+  const R = 0.4;                                // shaft radius (t)
+  const RB = 0.33, RB1 = 0.27;                  // branch radius at its knob / at the lamp (t)
+  const goblet = (h, rm, r0 = R) => [[r0, 0], [r0 * 1.16, h * 0.1], [r0 * 1.05, h * 0.2], [rm * 0.72, h * 0.55], [rm * 0.95, h * 0.86], [rm, h * 0.97], [rm * 0.93, h], [rm * 0.62, h * 0.74], [r0, h * 0.66]];
+  const knob = (h, rk, r0 = R) => { const p = []; const n = [6, 8, 10, 12][d]; for (let i = 0; i <= n; i++) { const a = -Math.PI / 2 + (Math.PI * i) / n; p.push([Math.max(r0, rk * Math.cos(a)), h / 2 + (h / 2) * Math.sin(a)]); } return p; };
+  const flower = (h, rf, r0 = R) => [[r0, 0], [rf * 0.6, h * 0.4], [rf * 0.86, h * 0.74], [rf * 1.06, h * 0.84], [rf * 1.06, h * 0.92], [rf * 0.94, h], [rf * 0.62, h * 0.84], [r0, h * 0.9]];
   const scaleT = (prof) => prof.map(([r, z]) => [t(r), t(z)]);
   const ornament = (prof, z) => add(lathe(scaleT(prof), C(z), seg));
   // the shaft (continuous)
-  add(lathe([[t(R), 0], [t(R), t(16.4)]], C(1.4), segS));
+  add(lathe([[t(R), 0], [t(R), t(16.4)]], C(1.0), segS));
   // legs and the base flower: 3 tefachim (three legs — Rambam BhB 3:2)
-  ornament(flower(1.0, 0.9), 2.0);
+  ornament(flower(1.1, 1.05), 1.9);
   for (let i = 0; i < 3; i++) {
     const a = (i * 2 * Math.PI) / 3;              // 0 = north (toward the room / the stone), then 120°, 240°
     const dir = [Math.sin(a), Math.cos(a)];
-    const p0 = [cx, cy, z0 + t(2.0)];
-    const p1 = [cx + dir[0] * t(1.3), cy + dir[1] * t(1.3), z0 + t(0.9)];
-    const p2 = [cx + dir[0] * t(2.35), cy + dir[1] * t(2.35), z0 + t(0.12)];
-    add(latheAlong([[t(0.34), 0], [t(0.27), len3(sub3(p1, p0))]], p0, p1, segS));
-    add(latheAlong([[t(0.27), 0], [t(0.22), len3(sub3(p2, p1))]], p1, p2, segS));
-    add(lathe(scaleT([[0, 0], [0.4, 0], [0.43, 0.07], [0.3, 0.16], [0, 0.16]]), [p2[0], p2[1], z0], segS));
+    const at = (r, z) => [cx + dir[0] * t(r), cy + dir[1] * t(r), z0 + t(z)];
+    // each leg leaves the stem level, arches and comes down on its foot
+    const pts = d >= 1 ? [[0, 1.75], [0.75, 1.74], [1.35, 1.42], [1.8, 0.86], [2.35, 0.22]] : [[0, 1.75], [0.9, 1.68], [1.6, 1.12], [2.35, 0.22]];
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const p0 = at(...pts[k]), p1 = at(...pts[k + 1]), L = len3(sub3(p1, p0)), r = (q) => 0.4 - 0.1 * (q / (pts.length - 1));
+      add(latheAlong([[t(r(k)), 0], [t(r(k + 1)), L]], p0, p1, segS));
+      if (k) add(lathe(scaleT([[0, -r(k)], [r(k) * 0.72, -r(k) * 0.7], [r(k), 0], [r(k) * 0.72, r(k) * 0.7], [0, r(k)]]), p0, segS));
+    }
+    add(lathe(scaleT([[0, 0], [0.46, 0], [0.5, 0.09], [0.42, 0.2], [0.24, 0.28], [0, 0.28]]), at(2.35, 0), segS));
   }
   // 5–6: goblet, knob, flower
-  ornament(goblet(0.36, 0.52), 5.0);
-  ornament(knob(0.32, 0.46), 5.36);
-  ornament(flower(0.32, 0.54), 5.68);
+  ornament(goblet(0.37, 0.7), 5.0);
+  ornament(knob(0.31, 0.62), 5.37);
+  ornament(flower(0.32, 0.7), 5.68);
   // the three branch knobs (8–9, 10–11, 12–13), each with two branches "drawn up level with the Menorah's height"
-  for (const kz of [8, 10, 12]) ornament(knob(1.0, 0.56), kz);
-  // the head (15–18): three goblets, knob, flower — the central lamp sits on it
-  ornament(goblet(0.55, 0.55), 15.0);
-  ornament(goblet(0.55, 0.55), 15.55);
-  ornament(goblet(0.55, 0.55), 16.1);
-  ornament(knob(0.6, 0.48), 16.65);
-  ornament(flower(0.45, 0.6), 17.25);
+  for (const kz of [8, 10, 12]) ornament(knob(1.0, 0.74), kz);
+  // the head (15–18): three goblets, knob, flower, and the lamp in the flower
+  ornament(goblet(0.55, 0.62), 15.0);
+  ornament(goblet(0.55, 0.62), 15.55);
+  ornament(goblet(0.55, 0.62), 16.1);
+  ornament(knob(0.55, 0.58), 16.65);
+  ornament(flower(0.42, 0.6), 17.1);
   // the six branches: straight diagonals (lock #30: Rashi; the Rambam's autograph sketch) from the knobs to an
   // east–west row of lamps (lock #11), spaced evenly over the site's 2-amah span ⚙
-  const lampZ = 17.3;                               // branch tops (t) where the lamp seat begins
-  const lamps = [];
+  const lampZ = LAMP.base;                          // branch tops (t): the lamps' seats
+  const lamps = menorahLamps(b);
   const half = (b.max[0] - b.min[0]) / 2;           // amot
   const pairs = [[12.5, 1 / 3], [10.5, 2 / 3], [8.5, 1]];
   for (const [kz, frac] of pairs) for (const s of [-1, 1]) {
@@ -88,30 +92,37 @@ export function buildMenorah(H) {
       const q0 = add3(p0, scl3(u, sA)), q1 = add3(p0, scl3(u, sA + 1));
       add(latheAlong(scaleT(prof), q0, q1, segB));
     };
-    onBranch(goblet(0.5, 0.44, RB1), lampZ - 2.6);
-    onBranch(goblet(0.5, 0.44, RB1), lampZ - 2.1);
-    onBranch(goblet(0.5, 0.44, RB1), lampZ - 1.6);
-    onBranch(knob(0.55, 0.4, RB1), lampZ - 1.1);
-    onBranch(flower(0.45, 0.48, RB1), lampZ - 0.5);
-    lamps.push({ x: cx + dx, dir: -s });             // nozzles toward the centre (Rambam BhB 3:8)
+    onBranch(goblet(0.48, 0.5, RB1), lampZ - 2.36);
+    onBranch(goblet(0.48, 0.52, RB1), lampZ - 1.88);
+    onBranch(goblet(0.48, 0.54, RB1), lampZ - 1.4);
+    onBranch(knob(0.52, 0.5, RB1), lampZ - 0.92);
+    onBranch(flower(0.42, 0.58, RB1), lampZ - 0.36);
   }
-  lamps.push({ x: cx, dir: -1, centre: true });       // the middle lamp faces west, toward the KhK
-  lamps.sort((a, c) => c.x - a.x);                    // east → west
-  // the lamps: fixed in the branches (Rambam BhB 3:7) — round-bodied oil lamps with a short spatulate nozzle ⚙
+  // the lamps: fixed in the branches (Rambam BhB 3:7), an open bowl each, drawn out at one side to the mouth the wick
+  // lies in; what lies in them (the oil and the wick) is put in and taken out by the men (people prop lamp_fill)
   const flames = [];
-  const lampBase = z0 + t(lampZ + 0.05);
-  const body = scaleT([[0, 0], [0.26, 0], [0.4, 0.1], [0.42, 0.22], [0.32, 0.32], [0.14, 0.32], [0.1, 0.38], [0, 0.38]]);
+  const { r, h, mouth } = LAMP;
+  const bowl = scaleT([[0, 0], [r * 0.5, 0], [r * 0.6, h * 0.08], [r * 0.86, h * 0.36], [r * 0.99, h * 0.72], [r, h * 0.97], [r * 0.95, h], [r * 0.89, h * 0.95], [r * 0.87, h * 0.7], [r * 0.72, h * 0.34], [r * 0.4, h * 0.16], [0, h * 0.13]]);
   for (const L of lamps) {
-    add(lathe(body, [L.x, cy, lampBase], seg));
-    // nozzle toward the centre, its tip a little raised. The lamps stand 2 tefachim apart and the centre one faces
-    // west, toward the inner western lamp that faces it: its nozzle is kept short so the two flames stay ≈ 9 cm
-    // apart (the others 2 tefachim) ⚙
-    const reach = L.centre ? 0.34 : 0.5;
-    const tip = [L.x + L.dir * t(reach), cy, lampBase + t(0.27)];
-    const m = new Mesher();
-    m.beam([L.x + L.dir * t(L.centre ? 0.16 : 0.25), cy, lampBase + t(0.18)], tip, t(0.24), t(0.13));
-    add(m.geometry());
-    flames.push([tip[0] + L.dir * t(0.02), cy, tip[2] + t(0.1)]);
+    const g = lathe(bowl, L.bowl, [16, 20, 28, 36][d]), p = g.attributes.position;
+    const X = L.x * AMAH, Z = -cy * AMAH, Y = L.bowl[2] * AMAH, Rm = t(r) * AMAH, Hm = t(h) * AMAH;
+    for (let i = 0; i < p.count; i++) {
+      const dx = p.getX(i) - X, dz = p.getZ(i) - Z, q = Math.hypot(dx, dz), y = (p.getY(i) - Y) / Hm;
+      if (q < 1e-5) continue;
+      const a = Math.atan2(dz, dx * L.dir), w = Math.exp(-((a / 0.42) ** 2)) * Math.max(0, Math.min(1, (y - 0.3) / 0.6)) * Math.min(1, q / Rm);
+      // the mouth: drawn out and a little up toward the lamp it looks to, its sides pinched in beside the wick
+      const k = 1 + (mouth / r - 1) * w;
+      p.setXYZ(i, X + dx * k, p.getY(i) + 0.06 * Hm * w, Z + dz * k * (1 - 0.12 * w));
+    }
+    g.computeVertexNormals();
+    // (a lathe's seam: the first and the last column are one line)
+    const n = g.attributes.normal, m = bowl.length;
+    for (let i = 0; i < m; i++) {
+      const j = p.count - m + i, v = [n.getX(i) + n.getX(j), n.getY(i) + n.getY(j), n.getZ(i) + n.getZ(j)], l = Math.hypot(...v) || 1;
+      n.setXYZ(i, v[0] / l, v[1] / l, v[2] / l); n.setXYZ(j, v[0] / l, v[1] / l, v[2] / l);
+    }
+    add(g);
+    flames.push(L.wick.slice());
   }
   // the stone with three steps before it (Tamid 3:9; Rambam BhB 3:11), the kohen facing south toward the lamps
   stepStone(H, e.params.stone);
@@ -128,21 +139,21 @@ export function buildMenorah(H) {
 function stepStone(H, stone) {
   const { kit, d } = H;
   const st = stone.box, n = stone.steps;
-  const rise = (st.max[2] - st.min[2]) / n, run = (st.max[1] - st.min[1]) / n;
+  const rise = (st.max[2] - st.min[2]) / n, runs = [...stone.treads].reverse(), S0 = (i) => runs.slice(0, i).reduce((a, b) => a + b, 0), D = S0(n);
   const x0 = st.min[0], x1 = st.max[0], yN = st.max[1], z0 = st.min[2];
   const key = H.ctx?.mats?.has?.('marble_veined') ? 'marble_veined' : 'marble_white';
   const m = kit.m(key, true, true);
   // the section in (s, z): s = distance south from the north edge; counter-clockwise seen from the west (−X)
   const nose = d >= 1 ? 0.035 : 0, arr = d >= 1 ? 0.035 : 0, dish = d >= 2 ? 0.012 : 0;
-  const prof = [[n * run, 0], [n * run, n * rise]];                  // the back (south face) up to the top tread
+  const prof = [[D, 0], [D, n * rise]];                  // the back (south face) up to the top tread
   for (let i = n - 1; i >= 0; i--) {
-    const s0 = i * run, zt = rise * (i + 1), zb = rise * i;
+    const s0 = S0(i), run = runs[i], zt = rise * (i + 1), zb = rise * i;
     // the tread from its back (s0 + run) to its nosing, dished a little behind the nosing
     if (dish) prof.push([s0 + run * 0.45, zt - dish]);
     if (arr) prof.push([s0 + arr, zt], [s0 + arr * 0.29, zt - arr * 0.29], [s0, zt - arr]);   // the rounded arris
     else prof.push([s0, zt]);
     // the nosing's underside, then the riser set back under it down to the tread below (or the floor)
-    if (nose) prof.push([s0, zt - 0.09], [s0 + nose, zt - 0.11]);
+    if (nose) prof.push([s0, zt - 0.05], [s0 + nose, zt - 0.065]);
     prof.push([s0 + nose, zb]);
   }
   // (the polygon closes along the floor, from the set-back foot of step 1 to the back)
@@ -169,11 +180,12 @@ function goldTable(H, box, key, { zer = true } = {}) {
   m.box([x0, y0, top - th], [x1, y1, top]);
   if (zer) {
     // the zer (a gold crown-moulding round the top edge), rising a little above the top
-    const zh = 0.06, zw = 0.04;
-    m.box([x0 - 0.02, y0 - 0.02, top - 0.05], [x1 + 0.02, y0 + zw, top + zh]);
-    m.box([x0 - 0.02, y1 - zw, top - 0.05], [x1 + 0.02, y1 + 0.02, top + zh]);
-    m.box([x0 - 0.02, y0 + zw, top - 0.05], [x0 + zw, y1 - zw, top + zh]);
-    m.box([x1 - zw, y0 + zw, top - 0.05], [x1 + 0.02, y1 - zw, top + zh]);
+    // its upper edge level with the top: the bread is slid on and off over it (Menachot 11:7) ⚙
+    const zh = 0.004, zw = 0.04;
+    m.box([x0 - 0.045, y0 - 0.045, top - 0.075], [x1 + 0.045, y0 + zw, top + zh]);
+    m.box([x0 - 0.045, y1 - zw, top - 0.075], [x1 + 0.045, y1 + 0.045, top + zh]);
+    m.box([x0 - 0.045, y0 + zw, top - 0.075], [x0 + zw, y1 - zw, top + zh]);
+    m.box([x1 - zw, y0 + zw, top - 0.075], [x1 + 0.045, y1 - zw, top + zh]);
   }
   for (const [lx, ly] of [[x0 + 0.04, y0 + 0.04], [x1 - 0.04 - legW, y0 + 0.04], [x0 + 0.04, y1 - 0.04 - legW], [x1 - 0.04 - legW, y1 - 0.04 - legW]]) {
     m.box([lx, ly, z0], [lx + legW, ly + legW, top - th]);
@@ -380,6 +392,9 @@ export function buildShulchan(H) {
   const yN = b.max[1], yS = b.min[1];
   const rK = ETZ;                                      // the half-reeds: 2 etzba'ot across ⚙
   const kanim = [0, 3, 3, 3, 3, 2];                    // under loaf i (Menachot 97a; Rambam BhB 3:15): 0-3-3-3-3-2
+  // a half-reed's upper side is level with the walls' tops, let into them, its ends in the forks north and south
+  const reedAt = (m, kx, y0, y1, zb) => (d >= 1 ? halfReed(m, kx, y0, y1, zb, rK, [3, 4, 6, 8][d]) : m.box([kx - rK, y0, zb], [kx + rK, y1, zb + rK]));
+  const levels = [];
   const R = rng(4242);
   const stackTops = [];
   for (let s = 0; s < nStacks; s++) {
@@ -396,10 +411,10 @@ export function buildShulchan(H) {
         const n = kanim[i];
         for (let k = 0; k < n; k++) {
           const kx = sx0 + ((k + 1) * (sx1 - sx0)) / (n + 1);
-          if (d >= 1) halfReed(km, kx, yS - 0.05, yN + 0.05, wallTop, rK, [3, 4, 6, 8][d]);
-          else km.box([kx - rK, yS - 0.05, wallTop], [kx + rK, yN + 0.05, wallTop + rK]);
+          reedAt(km, kx, yS - 0.11, yN + 0.11, wallTop - rK - 0.002);
         }
-        z = wallTop + rK;
+        levels.push([s, i, n]);
+        z = wallTop;                                   // (without the reeds, on Shabbat, a loaf lies on the walls of the one below)
       }
       const L = loafGeometry(lx0, lx1, yS + jy, yN + jy, z, d, R);
       breadGeos.push(L.body, L.caps);
@@ -414,33 +429,49 @@ export function buildShulchan(H) {
       inner = z + L.tw;
     }
     stackTops.push({ x: (sx0 + sx1) / 2, z: wallTop, floor: inner });
-    // two snifin per stack, on the floor at its north and south side, rising to the stack's head and forked there to
-    // hold it (Rambam BhB 3:13)
-    for (const y of [yN + 0.08, yS - 0.08]) {
-      const sx = (sx0 + sx1) / 2, r = 0.03;
-      const zt = wallTop + 0.04;
-      if (d >= 1) kit.geo(tube([sx, y, b.min[2]], [sx, y, zt], r, [6, 6, 10, 12][d], true), 'gold_vessel', { collide: false, castShadow: true });
-      else gm.box([sx - r, y - r, b.min[2]], [sx + r, y + r, zt]);
-      for (const fx of [-1, 1]) gm.beam([sx, y, zt - 0.02], [sx + fx * 0.07, y, zt + 0.12], 0.035, 0.035);
+  }
+  // the snifin: "four golden props, forked at their heads, on which they leaned the two stacks, two to each" (Menachot 11:6;
+  // Rambam BhB 3:13), standing on the floor at the stack's north and south, a fork for each layer's reeds, whose ends lie in
+  // it (Rashi, Menachot 94b: "standing on the ground … and forks go out of them, one above the other") ⚙ their thickness
+  const snif = (m, sx, y) => {
+    const r = 0.034, half = Lx * 0.27, zt = top + 5 * 10 * ETZ;
+    for (const up of d >= 1 ? [[1, 0, 0], [1, 1, 0]] : [[1, 0, 0]]) m.beam([sx, y, b.min[2]], [sx, y, zt], 1.7 * r, 1.7 * r, up);   // (eight-sided)
+    m.box([sx - 0.09, y - 0.09, b.min[2]], [sx + 0.09, y + 0.09, b.min[2] + 0.05]);
+    for (let i = 1; i < perStack; i++) {
+      const zf = top + i * 10 * ETZ - rK - 0.002;       // the reeds' underside
+      m.box([sx - half, y - 0.022, zf - 0.045], [sx + half, y + 0.022, zf]);
+      for (const f of [-1, -0.36, 0.36, 1]) m.box([sx + f * half - 0.014, y - 0.022, zf], [sx + f * half + 0.014, y + 0.022, zf + 0.07]);
     }
+  };
+  // … and laid by from Friday to Sunday: the reeds "along the table's length" (Menachot 11:6), on the floor beneath it, the
+  // props beyond its ends, so that the stacks can be drawn off and set on ⚙
+  const parts = { stand: new Mesher(), aside: new Mesher(), laid: new Mesher() };
+  for (let s = 0; s < nStacks; s++) for (const [k, y] of [yN + 0.085, yS - 0.085].entries()) {
+    snif(parts.stand, b.min[0] + (s + 0.5) * Lx, y);
+    snif(parts.aside, ...snifAside(b, s, k));
+  }
+  const nReeds = levels.reduce((n, l) => n + l[2], 0), Lr = yN - yS + 0.22, xm = (b.min[0] + b.max[0]) / 2;
+  for (let q = 0; q < nReeds; q++) {
+    const row = q % 14, x0 = xm + (q < 14 ? 0.01 : -Lr - 0.01), y = (yN + yS) / 2 + (row - 6.5) * 0.047, z = b.min[2] + 0.001;
+    parts.laid.box([x0, y - 0.019, z], [x0 + Lr, y + 0.019, z + 0.034]);
   }
   // the two bazichin of levonah, one ON each stack — "put pure frankincense on each stack" (Vayikra 24:7), the
   // Rabbis' answer to Abba Shaul (Menachot 96a): R' Yehudah's table leaves no gap between the stacks ⚙ — set in the
   // top loaf's trough, the heaped resin rising above its walls
   const resinKey = kit.mat('frankincense', null) || kit.variant('frankincense', 'plaster', { color: '#f7efd8', roughness: 0.6 });
-  for (const st of stackTops) {
-    const r = 0.11, yc = (yN + yS) / 2;
-    const z0 = st.floor;
-    bowlGeos.push(lathe([[0, 0], [r * 0.45, 0], [r * 0.5, 0.02], [r, 0.09], [r * 1.05, 0.11], [r * 0.95, 0.11], [r * 0.85, 0.07], [0, 0.07]], [st.x, yc, z0], [8, 12, 16, 20][d]));
-    // a heaped handful of resin tears (a fistful each — kemitzah)
-    resinGeos.push(lathe([[0, 0], [0.085, 0], [0.08, 0.05], [0.06, 0.1], [0.035, 0.14], [0, 0.155]], [st.x, yc, z0 + 0.07], [6, 8, 12, 14][d]));
+  for (const [s, st] of stackTops.entries()) {
+    // in the top loaf's trough by its open end, where a man standing at the table's end reaches it (its walls stand north and
+    // south); its form and its fill are the dish the kohanim carry (people bazach, contents levonah)
+    const [x, y] = shulchanBowl(b, s), z0 = st.floor, u = 1 / AMAH;
+    bowlGeos.push(lathe([[0, 0], [0.04 * u, 0], [0.058 * u, 0.02 * u], [0.062 * u, 0.03 * u], [0.063 * u, 0.032 * u], [0.0605 * u, 0.032 * u], [0.055 * u, 0.02 * u], [0, 0.005 * u]], [x, y, z0], [8, 12, 16, 20][d]));
+    resinGeos.push(lathe([[0.0575 * u, 0.027 * u], [0.045 * u, 0.036 * u], [0.025 * u, 0.046 * u], [0, 0.05 * u]], [x, y, z0], [6, 8, 12, 14][d]));
   }
-  shulchanBread(H, { breadGeos, breadKey, reeds: km.count ? km.geometry() : null, bowlGeos, resinGeos, resinKey, depth: yN - yS });
+  shulchanBread(H, { breadGeos, breadKey, reeds: km.count ? km.geometry() : null, reedN: levels.map((l) => l[2]), props: parts, bowlGeos, resinGeos, resinKey, depth: yN - yS });
   return { top, stackTops };
 }
 
 /** the movables 'heichal.shulchan.bread' and 'heichal.shulchan.bread.incoming' (see buildShulchan) */
-function shulchanBread(H, { breadGeos, breadKey, reeds, bowlGeos, resinGeos, resinKey, depth }) {
+function shulchanBread(H, { breadGeos, breadKey, reeds, reedN, props, bowlGeos, resinGeos, resinKey, depth }) {
   const { kit } = H;
   const clean = (g) => {
     let q = g.index ? g.toNonIndexed() : g;
@@ -465,6 +496,15 @@ function shulchanBread(H, { breadGeos, breadKey, reeds, bowlGeos, resinGeos, res
   part([reeds], 'gold_vessel', 'kanim');
   part(bowlGeos, 'gold_vessel', 'bazichin');
   part(resinGeos, resinKey, 'levonah', false);
+  // the props and the reeds laid by: they do not go with the bread when it slides
+  const still = new Group(), fixed = {};
+  for (const [name, m] of Object.entries(props)) {
+    const mesh = new Mesh(clean(m.geometry()), kit.material('gold_vessel'));
+    mesh.name = `heichal.shulchan.snifin:${name}`; mesh.castShadow = mesh.receiveShadow = true; mesh.visible = name === 'stand';
+    still.add(mesh); fixed[name] = mesh;
+  }
+  still.name = 'heichal.shulchan.snifin';
+  kit.add(still);
   // the slide: the stacks' own N–S depth plus the horns (≈ 5 etzba'ot each side), so at 1 nothing is over the table.
   // The outgoing at slide(f, true) and the incoming at slide(1 − f, false) stay exactly D apart, horn tip by horn tip:
   // "the handbreadth of this one beside the handbreadth of that" (Menachot 11:7)
@@ -473,11 +513,22 @@ function shulchanBread(H, { breadGeos, breadKey, reeds, bowlGeos, resinGeos, res
   // the table to the north, its kanim out — it is set down on Shabbat, and the kanim go back in after it (Menachot
   // 11:6) (world-4-fix). Cloned before either gets its userData (clone() would copy it through JSON).
   const incoming = group.clone();
-  breadMovable(H, group, 'heichal.shulchan.bread', D, { f: 0, south: true, shown: true, kanim: true });
+  breadMovable(H, group, 'heichal.shulchan.bread', D, { f: 0, south: true, shown: true, kanim: true, reedN, fixed });
   breadMovable(H, incoming, 'heichal.shulchan.bread.incoming', D, { f: 1, south: false, shown: false, kanim: false });
 }
 
 /** register one bread set as a movable (userData: slide / open / openGroup / show / kanim; see buildShulchan) */
+const IN = { in: 10, laid: 0, props: 4, held: 0 }, OUT = { in: 0, laid: 10, props: 0, held: 0 };
+/** draw the first (or the last) share f of a mesh made of equal parts */
+function range(mesh, f, last = false) {
+  const n = mesh.geometry.attributes.position.count, k = Math.round(n * f);
+  mesh.visible = k > 0;
+  mesh.geometry.setDrawRange(last ? n - k : 0, k);
+}
+/** [x, y] of stack s's bowl (site amot); b = the Shulchan's box. people's bowl_high reaches it from the table's end */
+export const shulchanBowl = (b, s) => [s ? b.max[0] - 0.3 : b.min[0] + 0.3, (b.min[1] + b.max[1]) / 2];
+/** [x, y] where the snif of stack s stands on Shabbat; k: 0 = its northern one, 1 = its southern */
+export const snifAside = (b, s, k) => [s ? b.max[0] + 0.62 + 0.0 * k : b.min[0] - 0.62, k ? b.min[1] - 0.5 : b.max[1] + 0.5];
 function breadMovable(H, group, id, D, init) {
   group.name = id;
   for (const m of group.children) m.name = `${id}:${m.name.split(':').pop()}`;
@@ -497,7 +548,20 @@ function breadMovable(H, group, id, D, init) {
     open(f) { return ud.slide(f, ud.south); },
     openGroup(g, f) { return ud.slide(f, g !== 'north'); },
     show(v) { ud.shown = v !== false; group.visible = ud.shown; return ud.shown; },
-    kanim(v) { ud.kanimIn = v !== false; if (reedMesh) reedMesh.visible = ud.kanimIn; return ud.kanimIn; },
+    /**
+     * the reeds under the loaves and their props: true / false = all in place / all laid by; { in: 0–10 layers in place,
+     * laid: 0–10 layers' reeds on the floor, props: 0–4 of the snifin in place, held: 1 while one of them is in his hands }
+     */
+    kanim(v) {
+      const s = v === false ? OUT : v && typeof v === 'object' ? v : IN, N = init.reedN;
+      ud.kanimIn = s.in > 0;
+      if (reedMesh && N) {
+        const sum = (k) => { let n = 0; for (let i = 0; i < k; i++) n += N[i]; return n; }, all = sum(N.length);
+        range(reedMesh, sum(s.in) / all);
+        if (init.fixed) { range(init.fixed.laid, sum(s.laid) / all); range(init.fixed.stand, s.props / 4); range(init.fixed.aside, 1 - (s.props + s.held) / 4, true); }
+      } else if (reedMesh) reedMesh.visible = ud.kanimIn;
+      return ud.kanimIn;
+    },
   };
   group.userData = ud;
   ud.slide(init.f, init.south);
@@ -507,10 +571,10 @@ function breadMovable(H, group, id, D, init) {
   H.ctx.movables.set(id, group);
 }
 
-/** the golden altar: 1 × 1 × 2 with a zer round its top and four horns (Shemot 30:1–5) */
+/** the golden altar: 1 × 1 × 2 (of five tefachim: site.js) with a zer round its top and four horns (Shemot 30:1–5) */
 export function buildGoldenAltar(H) {
   const { kit, el, d } = H;
-  const b = el('heichal.mizbach-hazahav').box;
+  const { box: b, params } = el('heichal.mizbach-hazahav');
   // gold over acacia (Shemot 30:3; "the altars … because they are plated", Chagigah 27a). gate-world-materials-r2: the
   // plating is PURE gold ("וצפית אתו זהב טהור", Shemot 30:3), a vessel's burnished finish — the vessels' key, not the walls'
   // beaten natural-gold sheets (gold_plate's hammered 0.25–0.4 lobes made its east face, on low, a flat pale mirror of
@@ -518,7 +582,7 @@ export function buildGoldenAltar(H) {
   const m = kit.m('gold_vessel', true, true);
   const v = kit.m('gold_vessel', false, true);
   const [x0, y0, z0] = b.min, [x1, y1, z1] = b.max;
-  const hornH = TF, top = z1 - hornH;
+  const top = params.topZ, hornH = z1 - top;
   // plinth moulding, body, the zer just under the top, the top plate ("its roof"), horns at the corners
   m.box([x0 - 0.03, y0 - 0.03, z0], [x1 + 0.03, y1 + 0.03, z0 + 0.08]);
   m.box([x0, y0, z0 + 0.08], [x1, y1, top]);
@@ -527,8 +591,7 @@ export function buildGoldenAltar(H) {
   if (d >= 1) v.box([x0 - 0.03, y0 - 0.03, zz + 0.07], [x1 + 0.03, y1 + 0.03, zz + 0.1]);
   const hw = 0.13;
   for (const [hx, hy] of [[x0, y0], [x1 - hw, y0], [x0, y1 - hw], [x1 - hw, y1 - hw]]) {
-    if (d >= 1) kit.geo(lathe([[0, 0], [hw * 0.55, 0], [hw * 0.5, hornH * 0.6], [hw * 0.22, hornH], [0, hornH]], [hx + hw / 2, hy + hw / 2, top], [6, 8, 10, 12][d]), 'gold_vessel', { collide: false });
-    else v.box([hx, hy, top], [hx + hw, hy + hw, top + hornH]);
+    kit.geo(lathe([[0, 0], [hw * 0.55, 0], [hw * 0.5, hornH * 0.6], [hw * 0.22, hornH], [0, hornH]], [hx + hw / 2, hy + hw / 2, top], [6, 8, 10, 12][d]), 'gold_vessel', { collide: false });
   }
   return { top: [(x0 + x1) / 2, (y0 + y1) / 2, top] };
 }
