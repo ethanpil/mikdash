@@ -488,7 +488,7 @@ function build(ctx, sim) {
     // the watch's three loaves once the Kohen Gadol's half has gone to his man (people's showbread_half), from the split
     const OWN = [handAt ? HALF : STACK, null];
     if (handAt) {
-      L.until(tHand + HAND, { pose: 'carry', face: handAt, props: [STACK, null] });
+      L.until(tHand + HAND, { pose: 'carry', face: handAt, props: [STACK, null], table: 'hand' });
       L.until(tHand + HAND + 0.1, { pose: 'carry', face: handAt, props: OWN });
     }
     const tStart = handAt ? tHand + HAND + 0.25 : start;
@@ -608,7 +608,7 @@ function kgMeal({ eat, D0, D1, P, gz, gazitToApron, apronToGazit, lead, handAt, 
     S.until(th - walkMin(bear[b], [...via, ha], SPEED.slow) - 0.1, { pose: 'stand', face: kgAt, sway: 8, seed: SEED_KGK + b });
     S.walk([...via, ha], { speed: SPEED.slow });
     S.until(th, { pose: 'stand', face: lead[side] });
-    S.act(HAND, { pose: 'receive', face: lead[side] });
+    S.act(HAND, { pose: 'carry', face: lead[side], table: 'hand' });   // his arms out under it
     S.act(0.13, { pose: 'carry', face: lead[side], props: STACKP });   // then he turns away; the shares begin
     S.walk([...[...via].reverse(), bear[b]], { speed: SPEED.carry, pose: 'carry_walk', props: STACKP });
     tBack.push(S.now());

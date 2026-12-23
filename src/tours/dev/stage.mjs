@@ -12,10 +12,11 @@ const plus = (d, n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOS
 const v3 = (p) => new Vector3(p[0] * A, (p[2] ?? 0) * A, -p[1] * A);
 
 export async function openStage(date = '2026-11-02') {
-  const S = await openSim({ date }), { ctx, rt } = S, T = ctx.time;
+  const S = await openSim({ date, world: true }), { ctx, rt } = S, T = ctx.time;
   const { PoseBuilder } = await S.load('/src/people/pose.js');
-  // (a door stands where its leaves stand now, also after the clock went back: node-sim's own keeps the widest)
-  for (const [id, o] of ctx.movables) if (String(id).startsWith('door:') && o.userData?.openGroup) { const G = new Map(), u = o.userData; u.openGroup = (g, f) => { G.set(g, f); u.openAmount = Math.max(...G.values()); }; }
+  // (the built doors stand where their men have drawn them; one that only counts stands where it stands now, also after the clock
+  // went back: node-sim's own keeps the widest)
+  for (const [id, o] of ctx.movables) if (String(id).startsWith('door:') && o.userData?.openGroup && !o.userData.leaves) { const G = new Map(), u = o.userData; u.openGroup = (g, f) => { G.set(g, f); let s = 0; for (const v of G.values()) s += v; u.openAmount = s / G.size; }; }
   const heard = [];
   ctx.audio = { cue: (id) => { heard.push(id); return null; }, tekiahSet: () => { heard.push('tekiahSet'); return null; }, libation: () => { heard.push('libation'); return null; } };
   ctx.bus.on('caption', (e) => { if (e?.id) heard.push(e.id); });

@@ -125,7 +125,7 @@ export class Script {
     }
     // he turns to a thing before his hands go to it
     if ((WORK.test(opts.pose) || isGesture(handPose(opts.pose || '', opts.phase, 2))) && !(Array.isArray(opts.phase) && opts.phase[0] > 0.02)) this._turn(h);
-    const st = { kind: 'act', d: min, pos: this.cur.slice(), pose: handPose(opts.pose || 'stand', opts.phase, opts.table ? 2 : ((opts.at || opts.face)?.[2] ?? NaN) - this.cur[2]), phase: opts.phase ?? null, h, props: opts.props || null,
+    const st = { kind: 'act', d: min, pos: this.cur.slice(), pose: handPose(opts.pose || 'stand', opts.phase, opts.table ? 2 : ((opts.at || opts.face)?.[2] ?? NaN) - this.cur[2]), phase: opts.phase ?? null, h, ...(opts.table !== undefined && { table: opts.table }), props: opts.props || null,
       sway: opts.sway ?? 0, seed: opts.seed ?? 0, turn: opts.turn ?? TURN, zx: !!(opts.zExact ?? this.exactZ), slab: opts.slab };
     this._push(st);
     this.h = h;

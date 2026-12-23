@@ -165,7 +165,7 @@ function layBeside(flat) {
 export function dressSteps(views) {
   const out = views.map((v) => {
     const u = { ...v, r: v.r || null, l: v.l || null };
-    if (u.phase) { u.pose = handPose(u.pose, u.phase, u.table ? 2 : 0); u.a = u.phase[0]; u.b = u.phase[1]; }
+    if (u.phase) { u.pose = handPose(u.pose, u.phase, u.table && u.table !== 'hand' ? 2 : 0); u.a = u.phase[0]; u.b = u.phase[1]; }
     return [Object.assign(u, { whole: true })];
   });
   const base = (u) => [baseProp(u.r), baseProp(u.l)].filter(Boolean).map((n) => n.replace(/_empty$/, ''));
@@ -195,6 +195,7 @@ export function dressSteps(views) {
       if (up) out[i] = [v, ...pass]; else P.splice(P.length - 1, 0, ...pass);
       continue;
     }
+    if (p.table === 'hand' || v.table === 'hand') continue;      // (from hand to hand: he bends to no table for it)
     if (!what || [...came, ...went].every((n) => ABOUT_HIM.test(n)) || !(p.whole || !p.phase)) continue;
     if (CAST.test(p.pose) && !came.length && (p.drop ? !baseProp(p.drop.r) : v.pose === p.pose)) continue;      // (cast from his hands: nothing of it is left to lay by)
     // on the floor beside him when he bows down or kneels, his face turned from it again

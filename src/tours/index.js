@@ -13,7 +13,7 @@
 //   minutes: the time it takes to read and see (dev/tourcheck.mjs says what it should be)
 //   cover: the stop that is the tour's picture (tools/bake/ui-pictures.mjs; the first when missing)
 export const TOURS = [
-  { id: 'full-day', group: 'day', minutes: 11, stops: 26, cover: 8, load: () => import('./data/full-day.js'),
+  { id: 'full-day', group: 'day', minutes: 12, stops: 26, cover: 8, load: () => import('./data/full-day.js'),
     title: { en: 'A whole day in the Temple', he: 'יום שלם במקדש' },
     lead: { en: 'One weekday from before dawn until the fire burns low at night, with the people as well as the priests.', he: 'יום חול אחד, מלפני עלות השחר ועד עומק הלילה, עם הכהנים ועם כל העם.' } },
   { id: 'morning', group: 'day', minutes: 7, stops: 15, cover: 12, load: () => import('./data/morning.js'),
@@ -25,7 +25,7 @@ export const TOURS = [
   { id: 'afternoon', group: 'day', minutes: 4, stops: 9, cover: 5, load: () => import('./data/afternoon.js'),
     title: { en: 'The afternoon offering', he: 'תמיד של בין הערביים' },
     lead: { en: 'The last private offerings, a voice that calls everyone to his place, and the second lamb of the day.', he: 'אחרוני קרבנות היחידים, קול שקורא לכולם למקומם, והכבש השני של היום.' } },
-  { id: 'evening', group: 'day', minutes: 4, stops: 10, cover: 5, load: () => import('./data/evening.js'),
+  { id: 'evening', group: 'day', minutes: 5, stops: 10, cover: 5, load: () => import('./data/evening.js'),
     title: { en: 'Evening in the Temple', he: 'ערב במקדש' },
     lead: { en: 'Supper, accounts, heavy doors and hidden keys: how the Temple settled down for the night.', he: 'סעודה, חשבונות, דלתות כבדות ומפתחות נסתרים: כך נערך המקדש ללילה.' } },
   { id: 'night', group: 'day', minutes: 4, stops: 10, cover: 0, load: () => import('./data/night.js'),
