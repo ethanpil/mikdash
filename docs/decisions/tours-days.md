@@ -9,7 +9,8 @@ simulation stages, at the hour it stages it.
   minutes are those of the choreography, not of the event's window; `src/tours/dev/daylog.mjs` writes down what happens when.
 - The minute is taken from the plan wherever a plan can be read, so that a corrected movement moves the stop with it
   (`src/tours/find.js`): `find: { in: 'tamid-morning', who: 'receiver', pose: 'throw' }` reads the scripts of the tamid and
-  the lifting of the ashes, `{ in: 'private-offerings', pose }` the people's offerings, `moment` a list in a plan. The search
+  the lifting of the ashes, `{ in: 'private-offerings', pose }` the people's offerings, `moment` a list in a plan (the buyers of
+  the seals; the men who meet the mourner, with `legs` for the place where he stops). The search
   begins at the stop's own `t`, which must therefore be a little earlier than the action, not equal to it.
 - The other rites have no readable plan. In the morning, evening and night they are fixed to sunrise, alot, sunset and tzeit
   in plain minutes; the afternoon's start on seasonal hours and then run in plain minutes (`find: { event, min }`). These
@@ -26,7 +27,8 @@ where his place changes with the date. A ring, a file or a row says `wide: true`
 ## The tools (no browser but for the pictures)
 - `node src/tours/dev/tourcheck.mjs [tour …]` runs the simulation in Node on a winter and a summer date: each `act` begins at
   least 2 s after arrival and within the stay, and the man who does it is near, not from behind, with his hands in view.
-  `--world FILE` counts the walls too. `--data` is the data alone.
+  `--world FILE` counts the walls too; the leaves of the doors are not in it, so whoever stands in a closed doorway is named
+  apart. `--data` is the data alone. A festival's module is loaded on its first date, so festival tours are checked too.
 - `node src/tours/dev/viewfind.mjs FILE …` looks for the places that show a man best. FILE is the built world, written once by
   `node tools/bake/export-soup.mjs FILE` (a browser; the gates stand open in it).
 - `node src/tours/dev/daylog.mjs weekday out.tsv` writes who does what, where and when through a whole day (a minute).
