@@ -1569,6 +1569,31 @@ for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36
     };
   }
 }
+// the fork on what lies on the altar's floor before him (1.1 m ahead), and walking with it there: a limb drawn aside or
+// pushed back (Tamid 2:1, 2:5)
+const forkLow = (P, r, y, z, down = 0.7) => {
+  const k = r.dims.H / 1.67, ax = V(-0.14, -down, -Math.sqrt(0.98 - down * down)).normalize(), top = V(0.15 * k, y * k, z * k);
+  fist(P, r, 'r', top, ax.clone().negate(), V(-1, 0, 0.1), { elbow: [0.6, -1, 0.5] });
+  fist(P, r, 'l', top.clone().addScaledVector(ax, 0.3 * k), ax.clone().negate(), V(1, 0.1, -0.1), { elbow: [0.6, -1, 0.3] });
+};
+SERVICE_CLIPS.stoke_low = { frames: 24, loop: true, rate: 0.4, grip: 'fist', hand: 'r', fn(P, r, ph) { const s = sin(ph * TAU); stance(P, r, { lean: -14 - s, chest: -9, cy: 8, head: -6, lz: -0.14, rz: 0.12 }); forkLow(P, r, 1.08 + 0.008 * s, -0.06); } };
+// on a low pile (1 amah), 1.3 m before him
+SERVICE_CLIPS.stoke_mid = { frames: 24, loop: true, rate: 0.35, grip: 'fist', hand: 'r', fn(P, r, ph) { const s = sin(ph * TAU); stance(P, r, { lean: -8 - 2 * s, chest: -5, cy: 7, py: 3, head: -7, lz: -0.14, rz: 0.12 }); forkLow(P, r, 1.04 + 0.015 * s, -0.06 - 0.08 * s, 0.47); } };
+SERVICE_CLIPS.stoke_low_walk = { frames: 32, loop: true, stride: 'stride', grip: 'fist', hand: 'r', fn(P, r, ph) { walkBody(P, r, ph, { noArms: true }); P.add('spine', -11, 0, 0); P.add('chest', -9, 6, 0); P.add('head', -4, 0, 0); forkLow(P, r, 1.09, -0.07); } };
+// "they lit both piles" (Tamid 2:5): the burning brand put in among the wood, half an amah over the altar's top, and moved
+// along there while it takes ⚙ (its burning end 0.385 m from his fist: props.js torch)
+SERVICE_CLIPS.kindle_low = {
+  frames: 48, loop: false, rate: 1 / 9, grip: 'fist', hand: 'r',
+  fn(P, r, ph) {
+    const d = r.dims, k = d.H / 1.67, e = smooth(0, 0.2, ph) * (1 - smooth(0.82, 1, ph)), s = sin(ph * TAU * 3) * e;
+    stance(P, r, { noLegs: true, dy: -0.2 * k * e, pz: 0.09 * k * e, pp: -20 * e, lean: -20 * e, chest: -11 * e, cy: 6 * e, neck: 6 * e, head: -8 * e });
+    for (const [q, sg] of [['r', 1], ['l', -1]]) P.leg(q, V(sg * (d.hipX * 1.02 + 0.012), d.ankleY, (sg > 0 ? -0.1 : 0.08) * e * k), { yaw: 7, knee: [sg * 0.3 * e, 0.3 * e, -1] });
+    const ax = V(0.05, 1, -0.12).lerp(V(-0.12, -0.42, -0.9), e).normalize(), tip = V((0.02 + 0.05 * s) * k, 0.46 * k, (-0.98 - 0.03 * s) * k);
+    const at = V(0.24 * k, d.H * 0.72, -0.34 * k).lerp(tip.addScaledVector(ax, -0.385), e);
+    fist(P, r, 'r', at, ax, V(-0.6, 0.3 * e, -1 + 0.6 * e), { elbow: [0.4, -1, 0.35] });
+    armHang(P, 'l', { flex: 4 + 24 * e, elbow: 14 + 22 * e });
+  },
+};
 // ---- Yom Kippur's own (Yoma 5:1; Rambam Avodat Yom HaKippurim 4:1). fill_hands: both hands gather a full double handful from a vessel
 // or a ladle standing on the floor, and lift it. lay_low: the double handful laid on the coals of a pan that stands on
 // the floor before him, sifted from the far side toward himself. Both bend from the hips over the vessel.

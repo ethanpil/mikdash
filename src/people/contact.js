@@ -158,7 +158,11 @@ export class ContactShadows {
 export function poseFootprint(master, rig, F, yCut, out = [0, 0, 0, 0]) {
   const o0 = F * FLOATS_PER_FRAME;
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, any = false;
+  // a beast that lies: the dark is under its trunk, on which it lies, not under the midst of its legs (it looked as if it
+  // hung over a shadow of its own beside it)
+  const I = rig.index, c = I.fl_ft != null ? I.chest : -1, lies = c >= 0 && master[o0 + c * 12 + 4] * rig.rest[c].x + master[o0 + c * 12 + 5] * rig.rest[c].y + master[o0 + c * 12 + 6] * rig.rest[c].z + master[o0 + c * 12 + 7] < rig.rest[c].y * 0.6;
   for (let b = 0; b < rig.n; b++) {
+    if (lies && b !== c && b !== I.spine && b !== I.neck && b !== I.pelvis) continue;
     const p = rig.rest[b], o = o0 + b * 12;
     const y = master[o + 4] * p.x + master[o + 5] * p.y + master[o + 6] * p.z + master[o + 7];
     if (y > yCut) continue;
@@ -169,7 +173,7 @@ export function poseFootprint(master, rig, F, yCut, out = [0, 0, 0, 0]) {
     any = true;
   }
   if (!any) return null;
-  const m = MARGIN * Math.min(1, Math.max(0.35, rig.dims.H / 1.6));
+  const m = lies ? rig.dims.H * 0.2 : MARGIN * Math.min(1, Math.max(0.35, rig.dims.H / 1.6));
   out[0] = (x0 + x1) / 2; out[1] = (z0 + z1) / 2; out[2] = Math.max(0.12, (x1 - x0) / 2 + m); out[3] = Math.max(0.12, (z1 - z0) / 2 + m);
   return out;
 }

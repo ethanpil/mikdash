@@ -23,11 +23,12 @@
 // muchni raises it — the two logs on the great pile (morning and afternoon, Yoma 2:5, 22a), the wood stack by the ramp
 // and the shovels and forks kept with the service vessels west of the ramp. Every pose is a pure function of (t, date):
 // one Script per figure, rebuilt per date.
-import { Script, runScripts, FreeProps, movableCall, playerNear, win, walkMin, jit, SPEED,
+import { Script, runScripts, FreeProps, movableCall, playerNear, win, walkMin, jit, headingOf, SPEED,
   since, within, wrap, smooth } from './g2/lib.js';
+import { AMAH } from '../../core/units.js';
 import { places, rampUp, rampDown, circuit } from './g2/places.js';
 import { pmLogs, stackPoint, boardAt, boardFrom, layBoard, PM_H } from './g2/tamid.js';
-import { GREAT, INCENSE, KEEP, LOADS, CARRY, Pile, woodStack, takeLoad, stations, layLoad, forkWork, shovelful } from './g2/woodwork.js';
+import { GREAT, INCENSE, KEEP, LOADS, CARRY, Pile, woodStack, takeLoad, stations, layLoad, forkWork, mindFire, shovelful } from './g2/woodwork.js';
 import { LET_GO } from '../lib/throw.js';
 import { toolStand, toolRest, TOOL_H, isOut } from './g1/forks.js';
 import { HUMAN_CLIPS } from '../../people/clips.js';
@@ -73,6 +74,8 @@ const TAPUACH_LOW = 0.94;
 // the evening's limb not consumed by dawn (Tamid 2:1), lying on the altar's fire (altar-night's LAST_LIMB; spelled out here,
 // since altar-night imports this module); the forks lift it over the pile's edge in FORKED minutes ⚙
 const LAST_LIMB = 'last-limb', FORKED = 0.07;
+// how far before him the fork's prongs are (amot): on the pile (people's stoke), on the floor (stoke_low)
+const HIGH_AT = 1.45 / AMAH, LOW_AT = 1.07 / AMAH, MID_AT = 1.3 / AMAH;
 // the side "Go" watches the winner from: the head of the ramp (site amot) ⚙
 const KEVESH_SIDE = [217, 296];
 
@@ -247,7 +250,7 @@ function plan(ctx, sim, state) {
   // to the ramp's foot and up its east half — up on the right (Zevachim 6:3); the pan by its handle
   w.walk([[203.8, 297.5, Z], [203.8, 279, Z], [206.3, 274.3, Z], footE(), [R.east, R.foot, R.z(R.foot)]], { speed: SPEED.slow, props: PAN });
   w.walk(rampUp(P), { speed: SPEED.ramp, props: PAN });
-  const scoopAt = [A.great.min[0] + 3.2, A.great.min[1] - 1.7, ZT];
+  const scoopAt = [A.great.min[0] + 3.2, A.great.min[1] - 1.2, ZT];
   w.walk([[R.east + 2.6, A.wk.S, ZT], scoopAt], { speed: SPEED.slow, props: PAN });
   // back from the end: the pour three tefachim from the ramp ends just before he is "seen coming down"
   const POUR = 0.35, tPourEnd = TH[1] - 0.05;
@@ -332,13 +335,18 @@ function plan(ctx, sim, state) {
       const l = limbs[(i - 1) / 2];
       if (l) {
         s.walk([[A.wk.E, A.wk.S, ZT], [A.wk.E, A.wk.N, ZT], l.stand], { speed: SPEED.walk, props: TOOL });
-        s.act(0.15, { pose: 'stoke', face: [l.pile.X, l.pile.Y], props: TOOL });
-        limbKeys[(i - 1) / 2].push({ t: s.now(), ...l.edge, dur: FORKED });
-        s.act(0.35, { pose: 'stoke', face: [l.pile.X, l.pile.Y], props: TOOL });
-        s.until(CL[1], { pose: 'stoke', face: [l.edge.X, l.edge.Y], props: TOOL });
+        s.act(0.15, { pose: 'stoke', heading: l.h, props: TOOL });
+        // hooked over the pile's edge as he steps back, then drawn after him to the altar's side
+        limbKeys[(i - 1) / 2].push({ t: s.now(), ...l.foot, dur: FORKED });
+        s.shift(l.step, FORKED, { pose: 'stoke_low_walk', heading: l.h, props: TOOL, back: true });
+        const dDraw = Math.hypot(l.behind[0] - l.step[0], l.behind[1] - l.step[1]) * AMAH / 0.4 / 60;
+        limbKeys[(i - 1) / 2].push({ t: s.now(), ...l.edge, dur: dDraw });
+        s.shift(l.behind, dDraw, { pose: 'stoke_low_walk', heading: l.h, props: TOOL, back: true });
+        s.act(0.06, { pose: 'stoke_low', heading: l.h, props: TOOL });
+        s.until(CL[1], { pose: 'stand', heading: l.h, sway: 6, seed: SEED + 7 * i, props: TOOL });
         // … then the night's incense pile taken down to its lowest pieces
-        s.walk([[s.cur[0], A.wk.N - 0.4, ZT], [A.wk.W, A.wk.N, ZT], [A.wk.W, A.wk.S, ZT], [A.incenseAt[0], A.wk.S, ZT], [A.incenseAt[0] - 0.3, A.incense.min[1] + 1, ZT]], { speed: SPEED.walk, props: TOOL });
-        forkWork(s, TP[1] - 0.8, figStrokes, { face: C2(A.incense), props: TOOL });
+        s.walk([[s.cur[0], A.wk.N - 0.4, ZT], [A.wk.W, A.wk.N, ZT], [A.wk.W, A.wk.S, ZT], [A.incenseAt[0], A.wk.S, ZT], [C2(A.incense)[0] + MID_AT, C2(A.incense)[1], ZT]], { speed: SPEED.walk, props: TOOL });
+        forkWork(s, TP[1] - 0.8, figStrokes, { pose: 'stoke_mid', face: C2(A.incense), props: TOOL });
       } else {
         // the others at the great pile: what is left of the night's logs broken down with the forks, the embers spread ⚙
         const [f, h] = [[[A.great.min[0] + 3.6, A.great.min[1] - 1.8, ZT], 0], [[A.great.min[0] + 3.6, A.great.max[1] + 1.8, ZT], 180], [[A.greatFace[0] - 0.2, A.great.max[1] - 1.2, ZT], 270]][(i - 3) / 2];
@@ -371,8 +379,8 @@ function plan(ctx, sim, state) {
       // the tenders: the evening's limbs pushed back into the fire with the forks (Tamid 2:5)
       const n = TENDERS.indexOf(i);
       // while the wood goes up they mind the fire that is never let out and the small pile's embers, clear of the carriers ⚙
-      s.walk([...pathOnTop(A, s.cur, [208.5, A.wk.N, ZT]), [208.5, 321, ZT], n ? [A.incenseAt[0], A.incense.max[1] - 0.8, ZT] : [A.kiyum.min[0] + 1.5, A.kiyum.max[1] + 1.1, ZT]], { speed: SPEED.walk, props: TOOL });
-      forkWork(s, n ? SP[0] - 0.4 : SP[0] + 1.2, [], { face: C2(n ? A.incense : A.kiyum), props: TOOL });
+      s.walk([...pathOnTop(A, s.cur, [208.5, A.wk.N, ZT]), [208.5, 321, ZT], n ? [C2(A.incense)[0] + MID_AT, C2(A.incense)[1] + 0.4, ZT] : [C2(A.kiyum)[0], C2(A.kiyum)[1] + MID_AT, ZT]], { speed: SPEED.walk, props: TOOL });
+      mindFire(s, n ? SP[0] - 0.4 : SP[0] + 1.2, { pose: 'stoke_mid', face: C2(n ? A.incense : A.kiyum), props: TOOL }, SEED + 5 + n);
       s.walk([[208.5, 321, ZT], [208.5, A.wk.N, ZT], waitSpot(6 + n)], { speed: SPEED.walk, props: TOOL });
       s.until(tLimbs + n * 0.6, { pose: 'stand', face: tap, sway: 8, seed: SEED + 17 * n, props: TOOL });
       // not on Shabbat: the limb is Friday's, and the end of a weekday's tamid does not override Shabbat - it stays at the
@@ -380,16 +388,16 @@ function plan(ctx, sim, state) {
       for (let j = n; !shabbat && j < limbs.length; j += TENDERS.length) {
         const l = limbs[j];
         s.walk([...pathOnTop(A, s.cur, l.behind), l.behind], { speed: SPEED.walk, props: TOOL });
-        s.act(0.12, { pose: 'stoke', face: [l.edge.X, l.edge.Y], props: TOOL });
-        // the push: he walks behind it as it slides back to the pile's edge ⚙
-        const t0 = s.now();
-        s.walk([l.pushTo], { speed: 0.45, pose: 'walk', props: TOOL });
-        const t1 = s.now();
-        const [dx, dy] = l.dir, D = Math.hypot(l.pushTo[0] - l.behind[0], l.pushTo[1] - l.behind[1]);
-        limbKeys[j].push({ t: t0, X: l.edge.X + dx * D, Y: l.edge.Y + dy * D, h: l.edge.h, dur: t1 - t0 });
-        s.act(0.2, { pose: 'stoke', face: [l.pile.X, l.pile.Y], props: TOOL });
+        s.act(0.04, { pose: 'stand', heading: l.h, props: TOOL });
+        s.act(0.1, { pose: 'stoke_low', heading: l.h, props: TOOL });
+        // the push: he walks behind it as it slides back to the pile's foot ⚙, then it is lifted over the edge
+        const t0 = s.now(), dPush = Math.hypot(l.behind[0] - l.step[0], l.behind[1] - l.step[1]) * AMAH / 0.45 / 60;
+        limbKeys[j].push({ t: t0, ...l.foot, dur: dPush });
+        s.shift(l.step, dPush, { pose: 'stoke_low_walk', heading: l.h, props: TOOL });
         limbBack[j] = s.now();
         limbKeys[j].push({ t: s.now(), rest: true, dur: FORKED });
+        s.shift(l.stand, FORKED, { pose: 'stoke_low_walk', heading: l.h, props: TOOL });
+        s.act(0.12, { pose: 'stoke', heading: l.h, props: TOOL });
       }
       s.walk([...pathOnTop(A, s.cur, waitSpot(6 + n)), waitSpot(6 + n)], { speed: SPEED.walk, props: TOOL });
     }
@@ -466,7 +474,7 @@ function plan(ctx, sim, state) {
 
   // ---- the winner: the two logs (Moshe's measure, an amah square and thin — Zevachim 62b; Yoma 2:5, 22a, 33a)
   // after the second pile (Yoma 33a: the great pile, the second pile, the two logs): he goes for them while its wood comes up
-  forkWork(w, tBuilt - 2.35, [], { heading: 270, sway: 8, seed: SEED + 7, props: WT });
+  mindFire(w, tBuilt - 2.35, { heading: 270, sway: 8, seed: SEED + 7, props: WT }, SEED + 7);
   w.walk([[A.wk.E + 0.3, A.wk.N, ZT], [A.wk.W, A.wk.N, ZT], [A.wk.W, A.wk.S, ZT], [R.west, A.wk.S, ZT]], { speed: SPEED.walk, props: WT });
   w.walk(rampDown(P), { speed: 1.1, props: WT });
   w.walk([[206.3, 274.3, Z], [203.8, 279, Z], wTool.stand], { speed: SPEED.walk, props: WT });
@@ -485,17 +493,23 @@ function plan(ctx, sim, state) {
   const boards = [0, 1].map((k) => ({ k, ...tTwo, burn: TWO_LOGS_BURN, dry: 1.5 }));
   w.once('toss', { phase: [LET_GO, 1], heading: 285 });
   // fire for the kindling from the third pile, kept burning for that (R' Yosi, Yoma 45a; lock #17) ⚙
-  const brandAt = [A.kiyum.max[0] + 1.3, A.kiyum.min[1] - 0.6, ZT];
+  // (a brand by its end from the top of the low pile, 1 amah: people's reach_low 0.55 m before him)
+  const LOW = 0.55 / AMAH, brandAt = [A.kiyum.max[0] - 0.5 + LOW, A.kiyum.min[1] + 1.1, ZT];
   const BRAND = ['torch', null];
+  // before the wood, an arm and the brand from it: three places along the east face
+  const kindleAt = [-1.5, 0, 1.5].map((y) => [A.great.max[0] + 0.86 / AMAH, A.greatFace[1] + y, ZT]);
   w.walk([[A.wk.E, A.wk.S, ZT], [brandAt[0], A.wk.S, ZT], brandAt], { speed: SPEED.walk });
-  const kc = [(A.kiyum.min[0] + A.kiyum.max[0]) / 2, (A.kiyum.min[1] + A.kiyum.max[1]) / 2];
-  w.act(0.1, { pose: 'bow', phase: [0, 0.4], face: kc });
-  w.act(0.08, { pose: 'bow', phase: [0.7, 1], face: kc, props: BRAND });
-  w.walk([[brandAt[0], A.wk.S, ZT], [A.wk.E, A.wk.S, ZT], A.greatFace], { speed: SPEED.walk, pose: 'torch_walk', props: BRAND });
+  w.once('reach_low', { phase: [0, 0.55], heading: 270 });
+  w.once('reach_low', { phase: [0.55, 1], heading: 270, props: BRAND });
+  w.walk([[brandAt[0], A.wk.S, ZT], [A.wk.E, A.wk.S, ZT], A.greatFace, kindleAt[0]], { speed: SPEED.walk, pose: 'torch_walk', props: BRAND });
   // "they lit both piles" (Tamid 2:5) — the kindling in the gaps between the logs (Tamid 2:4)
   const tLight = Math.max(w.now() + 0.15, SP[1] - 3.0);
   w.until(tLight, { pose: 'torch', heading: 270, props: BRAND });
-  w.act(0.9, { pose: 'stoke', heading: 270, props: BRAND });
+  kindleAt.forEach((p, i) => {
+    if (i) w.walk([p], { speed: SPEED.slow, pose: 'torch_walk', props: BRAND });
+    w.act(0.02, { pose: 'torch', heading: 270, props: BRAND });
+    w.once('kindle_low', { heading: 270, props: BRAND });
+  });
   // the brand itself left among the kindling
   w.once('toss', { phase: [0, 0.5], heading: 270, props: BRAND });
   w.once('toss', { phase: [0.5, 1], heading: 270 });
@@ -504,14 +518,17 @@ function plan(ctx, sim, state) {
     const s = B[TENDERS[1]];
     const tool = tools[TENDERS[1]];
     s.until(tLight - 1.0, { pose: 'stand', face: tap, props: [tool.name, null] });
-    const bAt = [A.kiyum.min[0] - 1.1, A.kiyum.min[1] - 0.4, ZT];
+    const bAt = [A.kiyum.min[0] + 0.5 - LOW, A.kiyum.min[1] + 1.4, ZT];
     s.walk([[A.wk.W, A.wk.N, ZT], [A.wk.W, bAt[1], ZT], bAt], { speed: SPEED.walk, props: [tool.name, null] });
-    const kc2 = [(A.kiyum.min[0] + A.kiyum.max[0]) / 2, (A.kiyum.min[1] + A.kiyum.max[1]) / 2];
-    s.act(0.1, { pose: 'bow', phase: [0, 0.4], face: kc2, props: [tool.name, null] });
-    s.act(0.08, { pose: 'bow', phase: [0.7, 1], face: kc2, props: ['torch', tool.name] });
-    s.walk([A.incenseAt], { speed: SPEED.slow, pose: 'torch_walk', props: ['torch', tool.name] });
+    s.act(0.03, { pose: 'stand', heading: 90, props: [null, tool.name] });
+    s.once('reach_low', { phase: [0, 0.55], heading: 90, props: [null, tool.name] });
+    s.once('reach_low', { phase: [0.55, 1], heading: 90, props: ['torch', tool.name] });
+    const kA = [A.incense.max[0] + (0.86 / AMAH) * Math.SQRT1_2, A.incense.max[1] + (0.86 / AMAH) * Math.SQRT1_2, ZT];
+    s.walk([kA], { speed: SPEED.slow, pose: 'torch_walk', props: ['torch', tool.name] });
     s.until(tLight, { pose: 'torch', heading: 225, props: ['torch', tool.name] });
-    s.act(0.9, { pose: 'stoke', heading: 225, props: ['torch', tool.name] });
+    s.once('kindle_low', { heading: 225, props: ['torch', tool.name] });
+    s.act(0.05, { pose: 'torch', heading: 225, props: ['torch', tool.name] });
+    s.once('kindle_low', { heading: 222, props: ['torch', tool.name] });
     s.once('toss', { phase: [0, 0.5], heading: 225, props: ['torch', tool.name] });
     s.once('toss', { phase: [0.5, 1], heading: 225, props: [null, tool.name] });
     s.act(0.05, { pose: 'stand', heading: 225, props: [tool.name, null] });
@@ -648,18 +665,15 @@ function leftoverLimbs(A) {
   const g = A.great, ZT = A.ZT + 0.04;
   const gx = (g.min[0] + g.max[0]) / 2, gy = (g.min[1] + g.max[1]) / 2;
   // the one limb still on the fire at dawn: altar-night's last (g1/places.js onPile[4]) ⚙
-  const L = [{ pile: [gx - 1.6, gy + 2.2], edge: [gx - 2.0, A.wk.N - 1.6], dir: [0, -1] }];
+  const L = [{ pile: [gx - 1.6, gy + 2.2], edge: [gx - 2.0, A.wk.N - LOW_AT], dir: [0, 1] }];
   return L.map((l, j) => {
-    const [dx, dy] = l.dir;
-    const pushTo = [l.edge[0] + dx * (Math.abs(l.pile[1] - l.edge[1]) - 2.6), l.edge[1] + dy * (Math.abs(l.pile[1] - l.edge[1]) - 2.6), ZT];
+    // he stands across the limb from the pile, facing the fire: at the fork's reach from it on the pile (stand), at the
+    // pile's foot (step) and at the altar's side (behind)
+    const [dx, dy] = l.dir, h = headingOf(0, 0, -dx, -dy), foot = [l.pile[0], g.max[1] + 0.9], at = (p, d) => [p[0] + dx * d, p[1] + dy * d, ZT - 0.04];
     return {
-      pile: { X: l.pile[0], Y: l.pile[1] },
-      edge: { X: l.edge[0], Y: l.edge[1], h: 90 * j + 15 },
-      // the fork-man stands across the limb from the pile while he pushes it out; behind it to push it back
-      stand: [l.pile[0] + dx * 2.6, l.pile[1] - dy * 0.5 + (dy > 0 ? -3.4 : 3.4), ZT].map((v, q) => (q === 1 ? (dy > 0 ? Math.max(A.wk.S, v) : Math.min(A.wk.N, v)) : v)),
-      behind: [l.edge[0] - dx * 1.4, l.edge[1] - dy * 1.4, ZT],
-      pushTo: [pushTo[0] - dx * 1.4, pushTo[1] - dy * 1.4, ZT],
-      dir: l.dir,
+      h, pile: { X: l.pile[0], Y: l.pile[1] },
+      foot: { X: foot[0], Y: foot[1], h: 90 * j + 15 }, edge: { X: l.edge[0], Y: l.edge[1], h: 90 * j + 15 },
+      stand: at(l.pile, HIGH_AT), step: at(foot, LOW_AT), behind: at(l.edge, LOW_AT),
     };
   });
 }

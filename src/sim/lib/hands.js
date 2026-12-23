@@ -8,7 +8,7 @@ import { clamp } from './core.js';
 import { LET_GO, emptied } from './throw.js';
 
 const LIMB = /^(limb|entrails|eimurim|solet(_cakes)?$|chavitin$)/, LONG = /^(log|gizrin|branch|fork|magrefah|torch|shovel)/;
-const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|fork)$/.test(n || '') ? '_tool' : /^bird_cage/.test(n || '') ? '_cage' : (n || '') === 'lamb_carcass' ? '_body' : '');
+const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|fork|trumpet)$/.test(n || '') ? '_tool' : /^bird_cage/.test(n || '') ? '_cage' : (n || '') === 'lamb_carcass' ? '_body' : '');
 const isReach = (st) => /^(reach_(down|table|low)|give)$/.test(st.pose || '');
 /** a part of a bow is no bow: it is a man bending to set down or take up (a whole one, [0, 1] or left to itself, is) */
 const PART = (ph) => typeof ph === 'number' || (Array.isArray(ph) && Math.abs(ph[1] - ph[0]) < 0.75);

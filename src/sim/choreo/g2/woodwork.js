@@ -122,7 +122,16 @@ export function forkWork(s, tEnd, strokes, o, { every = 2, from = -Infinity, to 
     if (t > Math.min(to, tEnd - 0.02)) break;
     if (t >= from) strokes.push({ t, at });
   }
-  return s.until(tEnd, { ...o, pose: 'stoke', phase: { cycle: STROKE * 60 } });
+  return s.until(tEnd, { pose: 'stoke', ...o, phase: { cycle: STROKE * 60 } });
+}
+
+/** he minds a fire until tEnd: some strokes with the fork, then he stands by and watches it, and again ⚙ */
+export function mindFire(s, tEnd, o, seed) {
+  for (let k = 0; s.now() < tEnd - 1e-6; k++) {
+    s.until(Math.min(tEnd, s.now() + STROKE * (3 + Math.floor(3 * rand(seed, 'mf', k)))), { pose: 'stoke', ...o, phase: { cycle: STROKE * 60 } });
+    if (s.now() < tEnd - 1e-6) s.until(Math.min(tEnd, s.now() + 0.25 + 0.35 * rand(seed, 'mw', k)), { ...o, pose: 'stand', phase: undefined });
+  }
+  return s;
 }
 
 /**

@@ -230,16 +230,17 @@ function concertKohanim(ctx, P, W, D, c) {
   c.trumpeters.forEach((tp, j) => {
     const S = tp.from || Script.from(tp.t0, P.doors.gazit, 90, `trump${j}`, ['trumpet', null]);
     if (!tp.from) S.walk([...P.way.gazitToApron, P.way.apronS, P.way.sw, [200.4, 302.0, AZ], [203.4, 296.0, AZ]], { speed: 1.15 });
-    const waitAt = [204.1, A.marble.min[1] + 1.6 - 1.2 * j, AZ];
-    S.walk([[203.4, 290.0, AZ], waitAt], { speed: 1.0 });
+    // on either side of the table: each trumpet lies along it with the whole of its length on the marble
+    const waitAt = j ? [A.marble.max[0] + 0.9, A.marble.min[1] + 0.1, AZ] : [A.marble.min[0] - 0.9, A.marble.min[1] + 1.85, AZ], hT = j ? 270 : 90;
+    S.walk([[203.4, 290.0, AZ], ...(j ? [[204.0, 288.4, AZ], [206.9, 288.2, AZ]] : []), waitAt], { speed: 1.0 });
     if (tp.from) {
       // his trumpet from the table, where the two lie since the morning ⚙
-      const t = takeUp(S, ['trumpet', null], { pose: 'reach_table', heading: 90 });
-      win(D, j ? 'trumpet#1' : 'trumpet', t - 90, t, restOf('trumpet', waitAt, 90, A.marble.max[2], true).at, 90);
+      const t = takeUp(S, ['trumpet', null], { pose: 'reach_table', heading: hT });
+      win(D, j ? 'trumpet#1' : 'trumpet', t - 90, t, restOf('trumpet', waitAt, hT, A.marble.max[2], true).at, hT);
     }
-    S.until(T.L0 - 0.32 - 0.03 * j, { pose: 'stand', heading: 75, sway: 8, seed: SEED + 200 + j });
+    S.until(T.L0 - 0.32 - 0.03 * j, { pose: 'stand', heading: j ? 285 : 75, sway: 8, seed: SEED + 200 + j });
     const st = A.marbleStand(1 - j), top = A.marbleTop(1 - j);
-    S.walk([[203.6, j ? A.marble.min[1] - 0.9 : A.marble.max[1] + 0.9, AZ], st], { speed: 0.9 });
+    S.walk([...(j ? [] : [[203.6, A.marble.max[1] + 0.9, AZ]]), st], { speed: 0.9 });
     S.shift(top, 0.05, { heading: 20 });
     S.until(T.sets[0], { pose: 'stand', heading: 20 });
     S.until(T.blow[0], { pose: 'blow_trumpet', heading: 20 });

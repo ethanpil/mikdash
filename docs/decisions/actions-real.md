@@ -158,6 +158,26 @@ ten, 3 m for the farthest: those in the pile's middle are tossed, not laid.
 Check: `actions-check.mjs` has the kind `itself` (a log, board or shovelful with no man letting it go at its minute and
 place, or the other way round); it must be 0.
 
+### Every hand on its thing (the outer altar's rites)
+
+`node src/people/dev/touch-check.mjs --date D [--only owner] [--from m --to m] [--ok]` places every figure of a day with its real
+clip and its prop's geometry in the built world and measures, at the moment each action says it touches, how far the palm, the
+blade, the prongs or the held thing is from what it is meant to touch: `gap`, `deep` (in it), `bare` (an empty hand that
+should hold something), `apart` (two who hand over, not together), `floating`/`sunk`/`hangs` (things set down), `stands` (feet),
+`long`, and what it cannot judge under `not judged`. A gap that remains needs an explanation, not a wider tolerance.
+
+What the rites at the slaughter place and the altar share, so that all of them are the same act:
+
+- `g2/carcass.js`: `slayStand`, `receiveStand`, `holders` round the bound beast; `flayStand`, `takeStand` before the hook;
+  `hungItems` (each part that a man has taken is gone from what hangs). `g5/beast.js` does the same for the Tracks.
+- `g2/blood.js`: `altarCorner`, `southernYesod` (where he stands, where it lands, what stays there), `thrown`.
+- `g2/rinse.js`: the innards on the marble table, water poured, rubbed, laid in the dish again.
+- Reaches: `reach_down` floor, `reach_table`, `reach_low` (1 amah), `reach_hook_limb(s)`; the ending says how the thing is held
+  (`_limb(s)`, `_pan`, `_kaf`, `_tool`, `_cage` by its ring, `_body` a whole carcass). `restOf`/`standFor` give the place.
+- Beasts that are led to the slaughter are all at scale 1: the hands, the knife and the pieces are fitted to it.
+- `kindle_low` puts a brand in among the wood; `stoke_low(_walk)` moves with the fork what lies on the altar's floor.
+  `mindFire` for a man who only watches a fire: some strokes, then he stands; `forkWork` only where each stroke breaks a log.
+
 ## 5. What remains
 
 - On Yom Kippur the knife held beside the innards' fat is not drawn for about four seconds (minute 522.8).

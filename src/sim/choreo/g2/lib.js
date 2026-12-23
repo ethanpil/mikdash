@@ -197,10 +197,10 @@ export class Script {
     st.hOut = this.h;
     return this;
   }
-  /** shift the position without walking (a step up onto a ledge; kneeling forward) over `min` minutes */
+  /** shift the position without walking (a step up onto a ledge; kneeling forward) over `min` minutes; back: he goes backward */
   shift(to, min, opts = {}) {
     const st = { kind: 'shift', d: min, a: this.cur.slice(), b: [to[0], to[1], to[2] ?? this.cur[2]], pose: opts.pose || 'walk', phase: opts.phase ?? null,
-      props: opts.props || null, h: Number.isFinite(opts.heading) ? opts.heading : this.h, dist0: this.dist, zx: !!(opts.zExact ?? this.exactZ) };
+      props: opts.props || null, h: Number.isFinite(opts.heading) ? opts.heading : this.h, dist0: this.dist, back: !!opts.back, zx: !!(opts.zExact ?? this.exactZ) };
     const L = Math.hypot(st.b[0] - st.a[0], st.b[1] - st.a[1]) * AMAH;
     st.L = L;
     this.dist += L;
@@ -284,7 +284,7 @@ export function evalScript(S, t, out, phaseFor) {
     out.X = st.a[0] + (st.b[0] - st.a[0]) * k; out.Y = st.a[1] + (st.b[1] - st.a[1]) * k; out.Z = st.a[2] + (st.b[2] - st.a[2]) * k;
     out.h = st.h;
     out.pose = st.pose;
-    out.ph = st.phase != null ? phaseOf(st.phase, k, u - st.u0, t) : (phaseFor && /walk|run/.test(st.pose) ? phaseFor(st.pose, st.dist0 + k * st.L) : undefined);
+    out.ph = st.phase != null ? phaseOf(st.phase, k, u - st.u0, t) : (phaseFor && /walk|run/.test(st.pose) ? phaseFor(st.pose, st.dist0 + (st.back ? 1 - k : k) * st.L) : undefined);
     return out;
   }
   // act

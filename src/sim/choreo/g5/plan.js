@@ -98,7 +98,7 @@ export function* buildPlanSteps(ctx, G, ev) {
     // places one offering's figures may hold at a time (any figure of it within r amot, between heights z): the SW
     // corner with its strip, the place at the hearth where portions are set down for the kohanim's meal, and the
     // sovev's SE corner (a 1-amah ledge: a bird kohen there blocks the way round)
-    hot: [{ id: 'sw', c: G.S.swPoint.pos, r: 1.3, z: [15, 17.6], book: new Book() }, { id: 'drop', c: G.S.drop.pos, r: 1.1, z: [15, 17.6], book: new Book() },
+    hot: [{ id: 'sw', c: G.S.swPoint.pos, r: 1.3, z: [15, 17.6], book: new Book() }, { id: 'drop', c: G.S.drop.pos, r: 1.7, z: [15, 17.6], book: new Book() },
       { id: 'se', c: [G.S.seBird.pos[0] - 1.2, G.S.seBird.pos[1] + 0.4], r: 2.2, z: [21, 23.6], book: new Book() },
       // the NE corner (the first throw of "two that are four" and the firstling's one pouring), the great pile's east
       // face on the altar top (limbs, fats, handfuls, flour thrown on), the silver cups at the SW horn (the wine)
@@ -963,8 +963,8 @@ function scriptAnimal(P, job, lane) {
       const tTake = Ke.t;
       Ke.holdFor(0.1, { pose: 'flay', h: FLAY.h });
       hungFinal.t1 = Ke.t;
-      Ke.walk(G, S.drop.pos, { speed: SPEED.carry, pose: 'carry_shoulder_walk', prop: 'lamb_carcass', to: 'E_K' });
-      setDown(B, Ke, 'lamb_carcass', S.drop, lane);
+      Ke.walk(G, dropAt(S, 0, lane).pos, { speed: SPEED.carry, pose: 'carry_shoulder_walk', prop: 'lamb_carcass', to: 'E_K' });
+      setDown(B, Ke, 'lamb_carcass', dropAt(S, 0, lane), lane);
       mark(B, 'achilah', tTake, Ke.t, { zone: 'ezrat-kohanim', view: view(G.V.kitchen), dataId: 'achilah',
         parent: P.parents?.has('kodashim-meal') ? 'kodashim-meal' : 'private-flaying', label: 'The meat to the kohanim\'s cooking place, to be eaten in the court' });
       Ke.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'E_K' });
@@ -1103,6 +1103,9 @@ function scriptAnimal(P, job, lane) {
 
 const REACH_LOW = clipMin('reach_low');
 /** what is brought for the kohanim's meal set down at their place; it lies there until they take it ⚙ (a few minutes) */
+/** where one stands to set down what the kohanim will eat, the meat (0), a bird's cage (1), a vessel of meal (2), each lane
+ *  its own place beside the others' ⚙ */
+const dropAt = (S, what, lane) => { const D = S.drop, a = (D.heading * Math.PI) / 180, u = 1.2 * (2 * what + (lane % 2)); return { heading: D.heading, pos: [D.pos[0] + Math.cos(a) * u, D.pos[1] - Math.sin(a) * u, D.pos[2]] }; };
 function setDown(B, tr, name, D, lane, kind = 'lie') {
   const at = restOf(name, tr.p, D.heading), t = reach(tr, D.heading, [name, null], null, 'reach_down');
   B.props.push({ kind, lane, name, n: kind === 'lie' ? 9 : 0, t0: t, t1: t + 10, at: at.at, h: at.h });
@@ -1272,8 +1275,8 @@ function scriptBird(P, job, lane) {
   // the chatat bird is the kohanim's to eat (Zevachim 6:4): set down where the portions are left for their meal (one
   // at a time — P.hot), reached from the south past the hearth
   if (doChatat) {
-    K.walk(G, S.drop.pos, { speed: SPEED.kohen, pose: 'carry_walk', prop: cage, from: doOlah ? 'KW_RY' : undefined, to: 'E_K' });
-    setDown(B, K, cage, S.drop, lane, 'cage');
+    K.walk(G, dropAt(S, 1, lane).pos, { speed: SPEED.kohen, pose: 'carry_walk', prop: cage, from: doOlah ? 'KW_RY' : undefined, to: 'E_K' });
+    setDown(B, K, cage, dropAt(S, 1, lane), lane, 'cage');
     K.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'E_K' });
   } else K.walk(G, 'MOK_X', { speed: SPEED.kohen, pose: 'carry_walk', prop: cage });
   B.res.lane = [fromChest ? 0 : 0.5, K.t - 0.6];
@@ -1407,8 +1410,8 @@ function scriptMeal(P, job, lane) {
   K.hold(tBurnt + 0.1, { pose: 'carry', h: 24, prop: held });
   K.step(kmIn, { pose: 'carry_walk', speed: 0.9, prop: held });
   const t4 = K.t;
-  K.walk(G, S.drop.pos, { speed: SPEED.carry, pose: 'carry_walk', prop: held, to: 'E_K' });
-  setDown(B, K, held, S.drop, lane);
+  K.walk(G, dropAt(S, 2, lane).pos, { speed: SPEED.carry, pose: 'carry_walk', prop: held, to: 'E_K' });
+  setDown(B, K, held, dropAt(S, 2, lane), lane);
   mark(B, 'achilah', t4, K.t, { zone: 'ezrat-kohanim', view: view(G.V.kitchen), parent: P.parents?.has('kodashim-meal') ? 'kodashim-meal' : 'meal-offerings', label: 'The remainder to the kohanim, eaten in the court' });
   K.walk(G, 'MOK_X', { speed: SPEED.kohen, from: 'E_K' });
   B.res.lane = [Math.max(0, tMeet - 1.5), K.t - 0.6];

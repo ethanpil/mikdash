@@ -46,6 +46,8 @@ const WORK = [
   { re: /^salt/, at: [0.52], by: 'below', on: 'prop held', d: 0.12 },
   { re: /^sweep_pan|^spread_coals/, at: [0, 0.25, 0.5, 0.75], by: 'tool', on: 'prop world' },
   { re: /^sweep$/, at: [0, 0.25, 0.5, 0.75], by: 'tool', on: 'prop world', tool: /./ },
+  { re: /^kindle_low/, at: [0.3, 0.5, 0.7], by: 'tool', on: 'prop world move fire', tool: /torch/ },
+  { re: /^stoke_low/, at: [0, 0.5], by: 'tool', on: 'prop world move fire', tool: /./ },
   { re: /^stoke/, at: [0, 0.25, 0.5, 0.75], by: 'tool', on: 'prop world move fire', tool: /./ },
   { re: /^tend_lamp/, at: [0, 0.25, 0.5, 0.75], by: 'tool|palm_r', tip: true, on: 'world move prop' },
   { re: /^kindle/, at: [0.4, 0.5, 0.6], by: 'tool', tip: true, on: 'world move prop fire', tool: /./ },
