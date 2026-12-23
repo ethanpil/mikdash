@@ -44,6 +44,8 @@ import { g4Book, planBefore } from './g4/book.js';
 import { geoOf, scriptNazir, scriptWaving, placeSet, bookSet, SetCast, g5PlanOf, setsSource, entryBack, NAZIR_COMBOS } from './g4/sets.js';
 import { OFFERING_TYPES } from '../../data/offerings.js';
 import { w2m, AMAH } from '../../core/units.js';
+import { WELL, DRAW, TAKE, wellAt, wellState } from '../../world/courts/well-plan.js';
+import { addChamberPeople } from '../../people/chamber.js';
 import { chambers as inspectHooks } from './describe/courts.js';
 
 const SEED = 0x6368;
@@ -54,10 +56,10 @@ const NAZ_FIRE = 'courts.en.nazirites.hearth';
 // lights them — sim.fireWant)
 const CHAV_FIRE = 'courts.chavitin.hearth';
 const LAMPS = { chav: 'courts.chavitin.lamp', golah: 'courts.golah.lamp', parvah: 'courts.parvah.lamp', garmu: 'courts.moked.showbread.lamp' };
-const WHEEL = 'wheel:azarah.chamber.golah';
+const WHEEL = 'wheel:azarah.chamber.golah', WELL_AT = [WELL.cx, WELL.cy, WELL.Z];
 // people's stations (src/people/clips.js, figure frame at scale 1): the Golah wheel's operator (CRANK) and a kneading
 // surface (KNEAD); fallbacks repeat people's numbers when the people module is absent
-const CRANK_FALLBACK = { stand: { eastOfWheel: 0.79, fromAxle: -1.6, heading: 270 }, phaseAt(a) { const s0 = (44 * Math.PI) / 180, p = (a - s0) / (Math.PI / 2); return p - Math.floor(p); } };
+const CRANK_FALLBACK = { spin0: (44 * Math.PI) / 180, stand: { eastOfWheel: 0.79, fromAxle: -1.6, heading: 270 }, phaseAt(a) { const s0 = (44 * Math.PI) / 180, p = (a - s0) / (Math.PI / 2); return p - Math.floor(p); } };
 const KNEAD_FALLBACK = { surface: 0.78, reach: 0.42 };
 const DOOR_CHEL = 'azarah.moked.door-chel';
 // Pinchas' chamber door to Ezrat Yisrael (kohanim dressed by Pinchas haMalbish come out of it — Shekalim 5:1) ⚙
@@ -69,6 +71,8 @@ const WAVE_RATE = 0.4;          // people's 'wave' / 'wave_under' cycles per sec
 // the crank leg's phase is set per frame by the golah troupe's callback; a function here keeps the leg from being
 // skipped as 'still'
 const CRANK_PH = () => 0;
+/** the wheel's angle with the pail at its lowest: a spoke in the wheelman's two hands */
+const WELL_REST = CRANK_FALLBACK.spin0 + 0.2 * (Math.PI / 2);
 const CHAV = {
   door: [[246.2, 319.5, 13.5], [249.4, 319.5, 13.5]],
   knead: { at: [256.25, 318.5 - 0.2 / AMAH, 13.5], face: 0 }, tableTop: 13.5 + 1.7,
@@ -101,9 +105,8 @@ const TO_NAZ = [STEP_FOOT, [300, 324.5, 6], [360, 321, 6], [375, 309, 6], [375, 
 // Lishkat HaGolah: the curb round the cistern mouth, the posts, the hand-wheel at X 95.1 (courts/chambers.js golah)
 const GOLAH = {
   door: [[96.5, 377.5, 16], [93.0, 379.6, 16], [93.0, 382.6, 16]],
-  wheel: { at: [96.35, 384.35, 16], face: 268 },
-  curb: { at: [93.0, 382.95, 16], face: 0 },
-  outside: [99.5, 378.0, 16],
+  // from the door to the north of the mouth: between the curb and the east wall, past the wheel's end ⚙
+  round: [[96.55, 383.0, 16], [96.55, 387.9, 16], [95.0, 388.9, 16]],
 };
 // Lishkat HaParvah (hide racks at Y 265.5, 268.5, 271.5) and Lishkat HaMelach (salt bins along its south wall)
 const PARVAH = {
@@ -190,7 +193,7 @@ export default {
       sealKohanim: P('seal-kohanim', 'kohen', 3, 15),
       nazLevel: 0,
       chav: null, chavLevel: 0,
-      wheel: ctx.movables?.get?.(WHEEL) || null, wheelA: NaN,
+      wheel: ctx.movables?.get?.(WHEEL) || null, wheelA: NaN, well: wellState(), wellNear: false,
       doorChel: sim.door(DOOR_CHEL),
       plan: null, planGen: -1, troupes: [],
       fmt: (m) => ctx.time?.format?.(m) ?? hm(m),
@@ -254,9 +257,14 @@ export default {
     if (ch > 0) sim.fireWant(CHAV_FIRE, ch);
     // the chambers' lamps while their work goes on in the dark or in a closed room ⚙ (P.lamps: [id, t0, t1])
     for (const [id, a, b] of P.lamps) if (within(t, a, b)) sim.fireWant(id, smooth(0, 0.15, since(t, a)) * (1 - smooth(since(b, a) - 0.15, since(b, a), since(t, a))));
-    const a = P.wheelAngle(t);
+    // the well: the wheel's angle, the rope, the pail and its water from one plan of the draw's second
     if (!state.wheel) state.wheel = ctx.movables?.get?.(WHEEL) || null;
-    if (state.wheel?.userData?.spin && !(Math.abs(a - state.wheelA) <= 1e-4)) { state.wheel.userData.spin(a); state.wheelA = a; }
+    if (state.wheel?.userData?.spin) {
+      const near = observerNear(ctx, WELL_AT, 30), sec = P.wellSec(t), a = P.wheelAngle(t);
+      if (!(Math.abs(a - state.wheelA) <= 1e-4)) { state.wheel.userData.spin(a); state.wheelA = a; }
+      if (near || state.wellNear) state.wheel.userData.draw?.(wellAt(sec, state.well), P.wellRest, sec, near);
+      state.wellNear = near;
+    }
     // Beit HaMoked's door to the chel opens for those who come and go by it
     let dw = 0;
     for (const x of P.chelPass) { const d = t - x; if (d > -0.15 && d < 0.2) dw = Math.max(dw, smooth(-0.15, -0.07, d) * (1 - smooth(0.12, 0.2, d))); }
@@ -294,11 +302,12 @@ function* planSteps(ctx, state, sim) {
   const book = g4Book(ctx, sim);
   book.dropOwner(WHO);
   const seed = daySeed(ctx, SEED);
+  addChamberPeople(ctx);
   const W = {
     chav: win(sim, 'chavitin-bakers'), wood: win(sim, 'wood-chamber'), naz: winPlan(sim, 'nazirites'), golah: win(sim, 'golah-wheel'),
     parvah: win(sim, 'parvah'), garmu: win(sim, 'beit-garmu'), seals: win(sim, 'seals'), sealsDay: winPlan(sim, 'seals-sale'),
   };
-  const P = { W, seed, naz: [], cues: [], chelPass: [], nazFire: null, wheelAngle: () => 0, sets: [], free: [], shaven: [], lamps: [], ctx };
+  const P = { W, seed, naz: [], cues: [], chelPass: [], nazFire: null, wheelAngle: () => WELL_REST, wellSec: () => DRAW - 1, wellRest: WELL_REST, sets: [], free: [], shaven: [], lamps: [], ctx };
   state.troupes = [];
   state.cast.reset();
   if (W.chav) chavitin(state, P, seed, sim);
@@ -699,66 +708,39 @@ function poseFree(ctx, state, P, t) {
 function golah(state, P, seed, sim, book) {
   const [w0, w1] = P.W.golah;
   // the operator at people's CRANK station: east of the wheel's plane facing it, south of the axle (the hub up to his
-  // right); the wheel's plane 2.1 amot east of the cistern's centre (courts/chambers.js golah) — read off the movable
+  // right); the wheel's plane 2.1 amot east of the cistern's centre (courts/chambers.js golah)
   const CR = P.ctx.people?.stations?.crank || CRANK_FALLBACK;
-  const wn = P.ctx.movables?.get?.(WHEEL);
-  const hub = wn ? w2m(wn.position) : { X: 93.0, Y: 386.0 };
-  const crankAt = [hub.X + 2.1 + CR.stand.eastOfWheel, hub.Y + CR.stand.fromAxle, 16];
-  // one draw every CYCLE minutes: the bucket raised (the drum winds its rope — ≈ 3.75 turns for the 13 amot from the
-  // water to the curb), emptied, lowered again ⚙
-  const CYCLE = 6, RAISE = [0.3, 2.6], LOWER = [3.7, 4.8];
-  // (a whole number of his pulls, and at rest a spoke in his two hands: he begins and ends with both on it)
-  const TURNS = 15 * (Math.PI / 2), REST = (CR.spin0 ?? 0.768) + 0.2 * (Math.PI / 2);
-  const t0 = w0 + 3, t1 = w1 - 3;
-  const nCyc = Math.max(0, Math.floor((t1 - t0) / CYCLE));
-  P.wheelAngle = (t) => {
-    if (!within(t, t0, t0 + nCyc * CYCLE)) return REST;
-    const u = since(t, t0) % CYCLE;
-    if (u < RAISE[0]) return REST;
-    if (u < RAISE[1]) return REST + TURNS * smooth(RAISE[0], RAISE[1], u);
-    if (u < LOWER[0]) return REST + TURNS;
-    if (u < LOWER[1]) return REST + TURNS * (1 - smooth(LOWER[0], LOWER[1], u));
-    return REST;
-  };
-  for (let c = 0; c < nCyc; c++) P.cues.push({ key: `golah:${Math.round((t0 + c * CYCLE) * 10)}`, at: t0 + c * CYCLE + RAISE[0] + 0.05, pos: [93, 386, 18], sound: 'muchni', range: 22 });
+  const crankAt = [WELL.cx + 2.1 + CR.stand.eastOfWheel, WELL.cy + CR.stand.fromAxle, 16];
+  // one draw follows another (well-plan.js: DRAW seconds, the pail up in half a minute); at rest a spoke in his two hands:
+  // he begins and ends with both on it
+  const CYCLE = DRAW / 60, REST = (CR.spin0 ?? 0.768) + 0.2 * (Math.PI / 2), o = wellState();
+  const t0 = w0 + 3, nCyc = Math.max(0, Math.floor((w1 - 3 - t0) / CYCLE));
+  P.wellRest = REST;
+  P.wellSec = (t) => (within(t, t0, t0 + nCyc * CYCLE) ? (since(t, t0) % CYCLE) * 60 : DRAW - 1);
+  P.wheelAngle = (t) => REST + wellAt(P.wellSec(t), o).a;
+  for (let c = 0; c < nCyc; c++) P.cues.push({ key: `golah:${Math.round((t0 + c * CYCLE) * 10)}`, at: t0 + c * CYCLE, pos: [WELL.cx, WELL.cy, 18], sound: 'muchni', range: 22 });
   // the two Levites: in by Sha'ar HaNitzotz from the north side of the Mount (report §61 ⚙ who turned it)
   const eps = [0, 1].map((k) => [booked(book, w0 + 0.3 * k, (it) => visit(it, {
     gate: 'ce', spur: 'nitzotz', v: 1.2,
     build: (it) => {
-      const S = k === 0 ? { at: crankAt, face: CR.stand.heading } : GOLAH.curb;
-      it.walkTo([[114.5, 396, 16], [104, 382, 16], ...GOLAH.door, ...(k === 0 ? [[crankAt[0], crankAt[1] - 1.2, 16]] : []), S.at], 1.05);
+      const S = k === 0 ? { at: crankAt, face: CR.stand.heading } : WELL.man;
+      const way = k === 0 ? [[crankAt[0], crankAt[1] - 1.2, 16]] : GOLAH.round;
+      it.walkTo([[114.5, 396, 16], [104, 382, 16], ...GOLAH.door, ...way, S.at], 1.05);
       it.mark = it.T;
-      // until the first cycle, at the post; then every cycle laid against its own start (no drift)
       it.stand(Math.max(0.2, t0 - (w0 + 0.3 * k)), S.face, { pose: 'stand' });
-      const cyc0 = it.T;
-      const at = (c, x) => cyc0 + c * CYCLE + x;      // minutes into the itinerary of cycle c's moment x
-      for (let c = 0; c < nCyc; c++) {
-        if (k === 0) {
-          // hand over hand on the spokes as the bucket comes up (people's crank, its phase from the wheel's angle — set
-          // per frame by the troupe's callback), holding the loaded wheel while the bucket is emptied, letting it run
-          // back hand over hand (the clip played backwards with the angle)
-          it.stand(at(c, RAISE[0]) - it.T, S.face, { pose: 'stand' });
-          it.stand(at(c, LOWER[1]) - it.T, S.face, { pose: 'crank', phase: CRANK_PH });
-          it.stand(at(c + 1, 0) - it.T, S.face, { pose: 'stand' });
-        } else {
-          it.stand(at(c, RAISE[1]) - it.T, S.face, { pose: 'stand' });
-          it.stand(0.3, S.face, { pose: 'carry', prop: 'bowl:water/0.85' });      // the bucket at the curb ⚙ prop
-          it.stand(0.1, S.face, { pose: 'pour', phase: (q) => q, prop: landing('bowl:water/0.85>0', S.at[0] + 0.25, S.at[1] + 0.75, 17), turn: false });   // into the jar
-          it.stand(0.2, S.face, { pose: 'stand', prop: 'bowl', turn: false });
-          it.stand(0.3, S.face, { pose: 'stand', prop: 'wine_jug:water/0.8', turn: false });
-          // out of the door with the jar to the court and back (the water for the court's needs) ⚙
-          it.walkTo([S.at, [93.0, 379.6, 16], GOLAH.outside], 0.9, { pose: 'carry_walk', prop: 'wine_jug:water/0.8' });
-          it.stand(0.12, 140, { pose: 'pour_low', phase: (q) => q, prop: landing('wine_jug:water/0.8>0', GOLAH.outside[0] + 0.6, GOLAH.outside[1] - 0.8, 16) });      // over the pavement, to rinse it
-          it.walkTo([GOLAH.outside, [93.0, 379.6, 16], S.at], 1.0, { prop: 'wine_jug:none' });
-          it.stand(Math.max(0.05, at(c + 1, 0) - it.T), S.face, { pose: 'stand' });
-        }
-      }
+      // one leg for all the draws: what each does at this second is set by the troupe's callback from the plan of the well
+      it.stand(nCyc * CYCLE, S.face, { pose: 'crank', phase: CRANK_PH });
       it.stand(Math.max(0.2, w1 - (t0 + nCyc * CYCLE)), S.face, { pose: 'stand' });
-      it.walkTo([S.at, ...[...GOLAH.door].reverse(), [104, 382, 16], [110, 396, 16]], 1.05);
+      it.walkTo([S.at, ...[...way].reverse(), ...[...GOLAH.door].reverse(), [104, 382, 16], [110, 396, 16]], 1.05);
     },
   }))]);
-  // the crank's phase on the wheel's angle at this very t (people's CRANK.phaseAt), whatever the booking's rounding
-  const cb = (k, slot, s) => { if (s.pose === 'crank') s.phase = CR.phaseAt(P.wheelAngle(P.tNow)); };
+  const cb = (k, slot, s) => {
+    if (s.pose !== 'crank') return;
+    // the wheelman hand over hand on the spokes, letting them run back the same way; his fellow at the pail while it is up
+    if (k === 0) { s.phase = CR.phaseAt(P.wheelAngle(P.tNow)); return; }
+    const h = P.wellSec(P.tNow) - TAKE[0];
+    if (h > 0 && h < TAKE[1] - TAKE[0]) { s.pose = 'draw_pail'; s.phase = h / (TAKE[1] - TAKE[0]); } else { s.pose = 'stand'; s.phase = null; }
+  };
   state.troupes.push(Object.assign(new Troupe(state.golah, { plan: (k) => eps[k], legs: (e) => e.it }), { cb }));
   // the lamp for the draws before full light ⚙
   const sr = P.ctx.time?.zmanim?.sunrise ?? 356;
