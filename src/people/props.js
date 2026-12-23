@@ -1550,7 +1550,7 @@ function kaf(B, lod, o = {}) {
     return lerp(y0, y1, (r0 - r) / Math.max(1e-6, r0 - r1));
   };
   S(B, 'linen', { color: '#ece6d8' });
-  const half = R * 1.16, n = sg(lod, 16, 7);
+  const half = R * (o.lid ? 0.8 : 1.16), n = sg(lod, 16, 7);      // (laid by, the cover's gold is seen round the cloth)
   plateGrid(B, half * 2, half * 2, (u, v) => {
     const x = (u - 0.5) * 2 * half, z = (v - 0.5) * 2 * half, r = Math.hypot(x, z) || 1e-6;
     let y, rr = r;
