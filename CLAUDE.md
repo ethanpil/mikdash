@@ -130,8 +130,13 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
 - Feet: people/footwork.js holds the bearing foot to the floor at starts, stops, turns and bends, whatever path a script gives; it
   steers the walk's phase to the step it is on. Men abreast walk their own lane's metres (`Itin` `out.mf`, `Route.laneAt`), not the
   leader's. A pose without a walk that is carried along is a fault of the script. The hem follows a trailing leg (cloth.js `trail`).
+- A prop or a clip has one name in the whole project: the sets are merged and the later one wins silently (`props-build.mjs` finds clashes
+  and doubled keys). A thing that goes from hand to hand while both men stand (`table: 'hand'` on the step) keeps hands.js from
+  putting in a reach to a table. A gate's minutes come from its men (`leaf.js`), only where the buildings are built: `openSim({ world: true })`.
+- Firewood is drawn from photographed bark and split faces (`tools/bake/firewood.py`, `world/altar/woodpile.js` `makeLog`), one
+  recipe for the piles, the wood chamber's stacks, the hearths and the logs in the hand (docs/decisions/altar-fire-real.md).
 - Checks without a browser: `node src/people/dev/actions-check.mjs --date D` (every rite of a day against the rules above, with its
-  sample count: a choreography that fails to load is otherwise silent), `feet-check.mjs`, `props-build.mjs`. `node-sim.mjs` runs the
+  sample count: a choreography that fails to load is otherwise silent), `feet-check.mjs`, `props-build.mjs`, `touch-check.mjs` (does the hand meet its thing? read its list, it does not know locks). `node-sim.mjs` runs the
   simulation in node; it must send `firstFrame` (seven choreographies plan only then) and stubs `ctx.altarFire`: a method added there
   needs its stub. Vite's node loader does not report a name declared twice in a module; `vite build` does.
 - Curtains (the parochot, gate curtains, the lul's) and door leaves are movables, not colliders: a `ctx.physics.raycast`
