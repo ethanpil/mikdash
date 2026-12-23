@@ -4,7 +4,7 @@ export default [
     title: { en: 'Supper in the court', he: 'סעודת ערב בעזרה' },
     text: { en: 'The service is over and the priests eat. Their portion of today’s offerings must be finished tonight. Torah law gives them until dawn, but the Sages said midnight, to keep a man far from a mistake.', he: 'העבודה נגמרה והכהנים אוכלים. את חלקם בקרבנות היום יש לסיים הלילה. מן התורה מותר עד שיעלה עמוד השחר, אבל חכמים אמרו עד חצות, כדי להרחיק את האדם מן העבירה.' },
     sources: ['Zevachim 5:3', 'Berachot 1:1'] },
-  { event: 'seals', t: 'd10.35', at: [214.7, 399, 16], look: [214.6, 403.4, 17.9],
+  { event: 'seals', t: 'd10.35', at: [211.5, 402.5, 16], look: [214.1, 404.6, 17.8],
     title: { en: 'Do the sums agree?', he: 'החשבון בסוף היום' },
     text: { en: 'Two officers do the day’s accounts. Yochanan has the money, Achiyah has the seals he was handed for wine. If money is missing, Yochanan pays it from his own pocket. If there is too much, the Temple keeps it.', he: 'שני ממונים עושים את חשבון היום. אצל יוחנן הכסף, אצל אחיה החותמות שקיבל תמורת הנסכים. חסר כסף? יוחנן משלם מכיסו. נותר? הותירו להקדש.' },
     sources: ['Shekalim 5:4'] },

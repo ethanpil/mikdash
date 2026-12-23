@@ -45,6 +45,13 @@ import { geoOf, scriptNazir, scriptWaving, placeSet, bookSet, SetCast, g5PlanOf,
 import { OFFERING_TYPES } from '../../data/offerings.js';
 import { w2m, AMAH } from '../../core/units.js';
 import { WELL, DRAW, TAKE, wellAt, wellState } from '../../world/courts/well-plan.js';
+import { Bench } from './g4/bench.js';
+import { bakeChavitin } from './g4/chavitin.js';
+import { sortWood } from './g4/woodstore.js';
+import { hidesBrought, saltHides } from './g4/hides.js';
+import { bakeShowbread, BY_DAY, HALL_TABLE } from './g4/garmu.js';
+import { reckon } from './g4/reckoning.js';
+import { nightPlan } from './g1/plan.js';
 import { addChamberPeople } from '../../people/chamber.js';
 import { chambers as inspectHooks } from './describe/courts.js';
 
@@ -80,12 +87,7 @@ const CHAV = {
   measure: { at: [253.95, 319.6, 13.5], face: 90 },
 };
 // the wood store (courts/en.js woodStore): piles along the N and E walls, a low sorting pile, loose logs ⚙
-const WOOD = {
-  door: [[375, 352.5, 6], [375, 359.5, 6]],
-  sit: { at: [369.4, 373.6, 6.2], face: 180 },              // on the low pile (top +1.2)
-  kneel: { at: [376.6, 374.8, 6], face: 330 },                // north of the carriers' way ⚙
-  pile: [377.8, 392.6, 6], floor: [372.4, 371.0, 6], floor2: [373.9, 369.9, 6], stack: [389.8, 372.6, 6], reject: [360.0, 363.0, 6],
-};
+const WOOD = { door: [[375, 352.5, 6], [375, 359.5, 6]] };
 // the nazirites' chamber (courts/en.js naziritesKitchen): a raised hearth bench along the east wall (X 389.1–392.1,
 // top 1.4 above the floor) with three pots over fire-pits at Y 275, 282, 289; stone benches along the south wall
 // (0.9 high) ⚙. Who tends a pot stands on the floor west of the hearth bench (X 388.3).
@@ -111,23 +113,16 @@ const GOLAH = {
 // Lishkat HaParvah (hide racks at Y 265.5, 268.5, 271.5) and Lishkat HaMelach (salt bins along its south wall)
 const PARVAH = {
   door: [[130.25, 279.5, 16], [130.25, 274.0, 16]],
-  salters: [{ at: [126.2, 267.1, 16], face: 180 }, { at: [134.4, 269.9, 16], face: 0 }],
-  rack: { at: [132.6, 273.4, 16], face: 180 },        // east of the doorway's line ⚙
+  wait: { at: [132.9, 273.4, 16], h: 230 },          // the salt's carrier, east of the doorway's line ⚙
   melach: [[118.0, 279.5, 16], [85.0, 279.5, 16], [85.0, 273.4, 16], [85.0, 268.6, 16]],
 };
 // Beit HaMoked: the showbread chamber (SE, kodesh) with its oven; the hall's chol half north of the kodesh line (Y 402):
 // the kneading and the shaping there, the baking inside (Menachot 11:2 "their kneading and shaping outside, their baking
 // inside"; Rambam TuM 5:7) — the chamber's own kneading table (world-4) is in the kodesh half, so it is not used for the
 // kneading ⚙. The baker before the oven: world-4's anchor courts.moked.showbread.oven (facing its mouth)
-const GARMU = {
-  oven: { at: [219.6, 394.9, 16], face: 0 },
-  door: [217.0, 399.2, 16],
-  kneaders: [{ at: [213.6, 404.9, 16], face: 100 }, { at: [216.2, 405.6, 16], face: 260 }],
-  shaper: { at: [218.4, 403.4, 16], face: 200 },
-};
 // from Pinchas' door over the duchan, north along Ezrat Kohanim and through the Moked gate into the hall ⚙
 const TO_MOKED = [[251.5, 341.5, 13.5], [246.6, 341.5, 13.5], [245.0, 338.8, 13.5], [244.4, 337.6, 13.5], [241.6, 335.8, 16], [240.6, 352, 16], [240.6, 387.4, 16], [216, 387.6, 16], [210.75, 388.6, 16], [210.75, 395.5, 16]];
-const SEALS = { door: [217.0, 405.2, 16], achiyah: { at: [213.7, 403.2, 16], face: 75 }, yochanan: { at: [215.5, 403.6, 16], face: 255 }, inside: [217.0, 408.2, 16] };
+const SEALS = { door: [217.0, 405.2, 16] };
 // The seals by day (Shekalim 5:4 — where the two sat is not recorded): a desk in the west of the hall's chol half
 // (north of the kodesh line, Y 402), before the west rovadin — clear of the Friday baking in the east of the hall (GARMU),
 // of the kohanim's way MOK_X–gate (X 210.75), the hearth (210.75, 407) and the NW chamber's door (204.5, 406.25) ⚙.
@@ -173,7 +168,7 @@ export default {
     const state = {
       // the kneader works at a fixture whose geometry is in metres (people's KNEAD): scale 1 (people-4-fix)
       bakers: sim.pool({ name: 'chavitin-bakers', role: 'kohen', count: 3, seed: SEED + 1, importance: 1, scale: 1 }),
-      wood: P('wood-sorters', 'kohen_offduty', 4, 2),
+      wood: sim.pool({ name: 'wood-sorters', role: 'kohen_offduty', count: 4, seed: SEED + 2, importance: 1, scale: 1 }),
       // the nazirites at scale 1: the waving pair's hands meet at one scale (people-4-fix: WAVE_UNDER)
       nazir: sim.pool({ name: 'nazirites', role: 'nazir', count: 3, seed: SEED + 3, importance: 2, scale: 1 }),
       comp: P('nazir-companions', 'israelite', 6, 5, 2),
@@ -184,8 +179,8 @@ export default {
       setRam: sim.pool({ name: 'set-rams', animal: 'ram', count: 2, seed: SEED + 12, importance: 2 }),
       // the operator of the Golah wheel (people's CRANK): scale 1
       golah: sim.pool({ name: 'golah-levites', role: 'levi', count: 2, seed: SEED + 7, importance: 1, scale: 1 }),
-      parvah: P('hide-salters', 'kohen', 3, 8),
-      garmu: P('beit-garmu', 'kohen', 4, 9),
+      parvah: sim.pool({ name: 'hide-salters', role: 'kohen', count: 3, seed: SEED + 8, importance: 1, scale: 1 }),
+      garmu: sim.pool({ name: 'beit-garmu', role: 'kohen', count: 4, seed: SEED + 9, importance: 1, scale: 1 }),
       seals: P('seals', 'israelite', 2, 10),
       // by day: those who buy libations with a seal (over the Mount, one at a time at the desk) and the kohanim who take
       // the wine in to the silver table
@@ -197,7 +192,7 @@ export default {
       doorChel: sim.door(DOOR_CHEL),
       plan: null, planGen: -1, troupes: [],
       fmt: (m) => ctx.time?.format?.(m) ?? hm(m),
-      free: [],
+      free: [], bench: new Bench(SEED),
     };
     state.cast = new SetCast(ctx, { kohen: state.setK, lamb: state.setLamb, ewe: state.setEwe, ram: state.setRam, nazir: state.nazir, companion: state.comp });
     // the nazir's offerings as watchable rows ("Happening now", the map), under the nazirites' event
@@ -236,6 +231,7 @@ export default {
     for (const tr of state.troupes) tr.update(ctx, sim, t, tr.cb);
     state.cast.update(sim, t, dt);
     poseFree(ctx, state, P, t);
+    state.bench.update(ctx, t);
     // the nazir shaven from the razor on (people's setShaven('head') on the same figure, whoever poses the slot)
     for (let k = 0; k < state.nazir.count; k++) {
       let sh = false;
@@ -252,7 +248,7 @@ export default {
       const v = P.nazFire ? P.nazFire(t, k) : 0;
       if (v > 0 && NAZ_PIT_FIRES[k]) sim.fireWant(NAZ_PIT_FIRES[k], v);
     }
-    const ch = P.W.chav && within(t, P.W.chav[0] - 2, P.W.chav[1] + 1) ? smooth(P.W.chav[0] - 1, P.W.chav[0] + 3, t) * (1 - smooth(P.W.chav[1] - 25, P.W.chav[1] - 10, t)) * 0.8 : 0;
+    const ch = P.W.chav && within(t, P.W.chav[0] - 2, P.chavOut) ? (P.chavLit != null ? (since(t, P.chavLit) < 600 ? 0.45 + 0.55 * smooth(P.chavLit, P.chavLit + 1.3, t) : 0) : smooth(P.W.chav[0] - 1, P.W.chav[0] + 3, t)) * (1 - smooth(P.chavOut - 25, P.chavOut - 8, t)) * 0.8 : 0;
     state.chavLevel = ch;
     if (ch > 0) sim.fireWant(CHAV_FIRE, ch);
     // the chambers' lamps while their work goes on in the dark or in a closed room ⚙ (P.lamps: [id, t0, t1])
@@ -274,10 +270,11 @@ export default {
 
   release(ctx, state) {
     state.cast?.hide();
+    state.bench.hide();
     for (const f of state.free) if (f?.on) { f.on = false; f.a.setVisible(false); }
   },
 
-  dispose(ctx, state) { state.cast?.dispose(); for (const f of state.free) f?.a?.dispose?.(); },
+  dispose(ctx, state) { state.cast?.dispose(); state.bench.dispose(); for (const f of state.free) f?.a?.dispose?.(); },
 
   debug(s) {
     const P = s.plan;
@@ -307,8 +304,9 @@ function* planSteps(ctx, state, sim) {
     chav: win(sim, 'chavitin-bakers'), wood: win(sim, 'wood-chamber'), naz: winPlan(sim, 'nazirites'), golah: win(sim, 'golah-wheel'),
     parvah: win(sim, 'parvah'), garmu: win(sim, 'beit-garmu'), seals: win(sim, 'seals'), sealsDay: winPlan(sim, 'seals-sale'),
   };
-  const P = { W, seed, naz: [], cues: [], chelPass: [], nazFire: null, wheelAngle: () => WELL_REST, wellSec: () => DRAW - 1, wellRest: WELL_REST, sets: [], free: [], shaven: [], lamps: [], ctx };
+  const P = { W, seed, naz: [], cues: [], chelPass: [], nazFire: null, wheelAngle: () => WELL_REST, wellSec: () => DRAW - 1, wellRest: WELL_REST, sets: [], free: [], bench: state.bench, shaven: [], lamps: [], ctx };
   state.troupes = [];
+  state.bench.reset();
   state.cast.reset();
   if (W.chav) chavitin(state, P, seed, sim);
   if (W.wood) wood(state, P, seed, sim, book);
@@ -342,6 +340,13 @@ function winPlan(sim, id) {
 /** a visit from the city booked on the Mount, timed so that its it.mark falls on `target` */
 const booked = (book, target, build) => { const r = fitAt(book, WHO, target, (mp) => { const it = new Itin(); it.mp = mp; build(it); it.done(); return it; }); return { t0: r.t0, T: r.it.T, it: r.it }; };
 
+/** the same for work that keeps the day's own minutes: build(it, tIn) with tIn = the minute of the day at the itinerary's 0 */
+const bookedAbs = (book, target, build) => {
+  const make = (mp) => { const it = new Itin(); it.mp = mp; build(it, mp ? mp.t0 : target - 12); it.done(); return it; };
+  const r = fitAt(book, WHO, target, make);
+  return { t0: r.t0, T: r.it.T, it: r.it };
+};
+
 /** alternating work poses at a place until `min` is filled (seeded); poses: [[pose, prop, weight, phase?]] */
 function workAt(it, min, at, face, poses, seed, key) {
   let left = min, n = 0;
@@ -372,110 +377,54 @@ function chavitin(state, P, seed, sim) {
   // inspection. They are in their dark chamber when the inspection's officer brings the torches in to set them to
   // work (torch-inspection, g1/plan.js — he stands just inside the door); their posts keep clear of him and of the
   // tamid's bearers, who take the flour, the chavitin and the wine from inside the chamber before the limbs go to the
-  // ramp (g2/tamid.js — at X 251, Y 318.9–320.1) ⚙
-  const insp = sim.event('torch-inspection');
+  // ramp (g2/tamid.js — at X 251, Y 318.9–320.1) ⚙. What each of them does: g4/chavitin.js
+  const insp = sim.event('torch-inspection'), flay = sim.event('flaying');
+  // the torches the officer pushes in under the griddle light the fire and burn away in it ⚙ (no light in hand on Shabbat night)
+  const fed = nightPlan(P.ctx, sim)?.fed;
+  P.chavLit = null;
+  if (fed) {
+    P.chavLit = fed.t;
+    for (const s of [-0.21, 0.21]) P.bench.place(fed.at).lie('torch_out', fed.at[0] + s, 316.95, 13.8, 270 + s * 40, fed.t, fed.t + 22);
+  }
   const tIn = insp && Number.isFinite(insp.t0) ? insp.t0 + 0.5 : w0 - 12;
-  const limbs = sim.event('limbs-to-ramp');
-  const tLay = Math.min(w1 - 20, (limbs && Number.isFinite(limbs.t0) ? limbs.t0 : w1 - 54) - 6);
-  const posts = [CHAV.knead, CHAV.griddle, CHAV.measure];
+  // (the bearers set out: g2/tamid.js, its row of nine at 0.91 of the flaying, 3.4 min before)
+  const tPick = flay && Number.isFinite(flay.t0) ? flay.t0 + 0.91 * (flay.t1 - flay.t0) - 3.4 : w1 - 8;
+  const J = bakeChavitin(P.bench, seed, w0, tPick);
   const out = [...CHAV.door].reverse().concat([...PINCHAS].reverse());
-  const planFn = (k) => {
-    const S = posts[k];
+  const eps = [];
+  // (in this order: the griddle man's minutes follow the kneader's cakes, the breaking of the bread follows his)
+  for (const [k, who, at, face] of [[0, 'kneader', J.posts.K, 0], [1, 'griddle', J.posts.G, 262], [2, 'mixer', J.posts.M, 180]]) {
     const it = new Itin();
-    it.stand(Math.max(0.5, w0 + 0.3 + 0.2 * k - tIn), S.face, { at: S.at, pose: 'stand' });      // waiting in the dark
-    const t0w = it.T, min = Math.max(1, w1 - 0.6 - 0.3 * k - (tIn + t0w));
-    // the dough worked at the kneading table (people's knead, the dough KNEAD.reach before him on the table — Menachot
-    // 5:1–2: the chavitin of the Kohen Gadol, a matzah kneaded with warm water and oil)
-    if (k === 0) workAt(it, min, S.at, S.face, [['knead', null, 4, { cycle: 2.6 }], ['stand', null, 1]], seed, 'kn');
-    else if (k === 1) workAt(it, min, S.at, S.face, [['pour', 'oil_flask:oil', 2, null, [S.at[0] + Math.sin(S.face / 57.2958) * 0.9, S.at[1] + Math.cos(S.face / 57.2958) * 0.9, CHAV.tableTop]], ['kemitzah', 'chavitin', 2], ['stand', null, 1]], seed, 'gr');
-    else {
-      // the whole isaron measured and halved (Menachot 4:5: people's measure, the heaped isaron) — then the cakes from the
-      // griddle to the table; the morning six laid ready on the table for the tamid's bearer
-      const upto = Math.max(1, tLay - (tIn + it.T));
-      workAt(it, Math.min(upto, 14), S.at, S.face, [['carry', 'measure', 2], ['kemitzah', 'measure', 1], ['stand', 'measure', 1]], seed, 'me');
-      let n = 0;
-      while (tIn + it.T < tLay - 2 && n < 200) {
-        it.walkTo([S.at, [254.3, 318.0, 13.5]], 0.8, { prop: null });
-        it.stand(0.35, 200, { pose: 'stand' });
-        it.walkTo([[254.3, 318.0, 13.5], S.at], 0.8, { pose: 'carry_walk', prop: 'chavitin' });
-        it.stand(0.4 + rand(seed, 'cw', n), S.face, { pose: 'carry', prop: 'chavitin' });
-        it.stand(1.4 + 2 * rand(seed, 'cs', n), S.face, { pose: 'stand' });
-        n++;
-      }
-      it.stand(Math.max(0.2, tLay - (tIn + it.T)), S.face, { pose: 'carry', prop: 'chavitin' });
-      it.stand(0.3, S.face, { pose: 'bow', phase: (q) => q * 0.6 });       // laid on the table
-      workAt(it, Math.max(0.5, w1 - 0.6 - 0.6 - (tIn + it.T)), S.at, S.face, [['stand', null, 2], ['kemitzah', 'chavitin', 1]], seed, 'm2');
-    }
-    it.walkTo([S.at, ...out], 1.05);
+    it.stand(Math.max(0.5, w0 + 0.3 + 0.2 * k - tIn), face, { at, pose: 'stand' });      // waiting in the dark
+    J[who](it, tIn);
+    it.walkTo([[it.end.X, it.end.Y, it.end.Z], ...(k === 1 ? [] : k === 0 ? [[253.9, 317.95, 13.5]] : [[253.7, 320.95, 13.5]]), ...out], 1.05);
     it.done();
-    return [{ t0: tIn, T: it.T, it }];
-  };
-  state.troupes.push(new Troupe(state.bakers, { plan: planFn, legs: (e) => e.it }));
-  // the dough on the table while the kneader works it; the lamp lit from the inspection's torches (Tamid 1:3) ⚙
-  const K = P.ctx.people?.stations?.knead || KNEAD_FALLBACK;
-  const kn = CHAV.knead.at;
-  P.free.push({ name: 'dough', t0: tIn + 0.4, t1: w1 - 1, at: [kn[0], kn[1] + K.reach / AMAH, CHAV.tableTop], h: 0 });
-  P.lamps.push([LAMPS.chav, tIn + 0.2, w1]);
+    eps[k] = [{ t0: tIn, T: it.T, it }];
+  }
+  J.end();
+  state.troupes.push(new Troupe(state.bakers, { plan: (k) => eps[k], legs: (e) => e.it }));
+  P.chavOut = tPick + 3;
+  P.lamps.push([LAMPS.chav, tIn + 0.2, tPick + 4]);
 }
 
 // ------------------------------------------------------------------------------------------------ the wood store
 function wood(state, P, seed, sim, book) {
   const [w0, w1] = P.W.wood;
-  const n = tierCount(sim, 4, 3, 0.75);
-  const eps = [];
-  for (let k = 0; k < 4; k++) {
-    if (k >= n) { eps.push([]); continue; }
-    const tA = w0 + 0.5 * k, tL = w1 - 0.4 * k;
-    eps.push([booked(book, tA, (it) => visit(it, {
-      gate: 'ce', spur: 'en', v: 1.2,
-      build: (it) => {
-        const inWay = [[393, 332, 6], [378, 344, 6], ...WOOD.door];
-        if (k === 0) {
-          it.walkTo([...inWay, [369.4, 372.4, 6]], 1.1);
-          it.mark = it.T;
-          // sits on the low pile turning a log over, looking for worms (Middot 2:5) ⚙
-          it.stand(0.05, 180);
-          it.stand(Math.max(1, tL - tA - 0.2), WOOD.sit.face, { pose: 'sit', prop: 'gizrin_branch', at: [WOOD.sit.at[0], WOOD.sit.at[1], WOOD.sit.at[2] - 1.0 + 1.2], ease: 0.012 });
-          it.stand(0.1, 180, { at: [369.4, 372.4, 6], ease: 0.012 });
-          it.walkTo([[369.4, 372.4, 6], ...[...inWay].reverse().slice(0, -1), [393, 329, 6]], 1.1);
-        } else if (k === 1) {
-          it.walkTo([...inWay, WOOD.kneel.at], 1.1);
-          it.mark = it.T;
-          const at = WOOD.kneel.at;
-          let left = tL - tA, m = 0;
-          while (left > 0.3 && m < 400) {
-            const d = Math.min(left, 2 + 3 * rand(seed, 'wk', m));
-            it.stand(d, WOOD.kneel.face, { pose: 'kneel', prop: 'gizrin_branch', at, phase: (q, u) => (u < 0.12 ? (u / 0.12) * 0.5 : u > d - 0.12 ? 0.5 + ((u - d + 0.12) / 0.12) * 0.5 : 0.5), turn: m === 0 });
-            left -= d;
-            if (left > 0.4 && rand(seed, 'wt', m) < 0.25) {
-              // a wormy log: unfit for the altar — thrown aside onto the reject heap
-              it.stand(0.25, 220, { pose: 'toss', phase: (q) => q, prop: 'gizrin_branch', at });
-              left -= 0.25;
-            } else if (left > 0.2) { it.stand(0.15, WOOD.kneel.face, { at }); left -= 0.15; }
-            m++;
-          }
-          it.walkTo([at, ...[...inWay].reverse().slice(0, -1), [393, 329, 6]], 1.1);
-        } else {
-          // carriers: from the piles to the sorting floor (k 2) and the sorted logs to the east stacks (k 3)
-          // (the second takes the sorted logs from the floor's far end, not where the first lays them down)
-          const [from, to] = k === 2 ? [WOOD.pile, WOOD.floor] : [WOOD.floor2, WOOD.stack];
-          it.walkTo([...inWay, from], 1.1);
-          it.mark = it.T;
-          let left = tL - tA, m = 0;
-          while (left > 0.6 && m < 400) {
-            const t0 = it.T;
-            it.stand(0.18, 0, { pose: 'kneel', phase: (q) => q, at: from });
-            it.walkTo([from, to], 0.9, { pose: 'carry_shoulder_walk', prop: 'gizrin_branch' });
-            it.stand(0.18, 0, { pose: 'kneel', phase: (q) => q, prop: 'gizrin_branch', at: to });
-            it.walkTo([to, from], 1.0);
-            it.stand(0.3 + rand(seed, 'wc', k, m) * 1.5, 0, { at: from });
-            left -= it.T - t0; m++;
-          }
-          it.walkTo([from, ...[...inWay].reverse().slice(0, -1), [393, 329, 6]], 1.1);
-        }
-      },
-    }))]);
-  }
+  const n = 4, J = sortWood(P.bench, seed, w0 + 0.5, w1 - 1, 2);
+  const inWay = [[393, 332, 6], [378, 344, 6], ...WOOD.door], outWay = [...inWay].reverse().slice(0, -1).concat([[393, 329, 6]]);
+  // the sorter, the man who brings the loads, the man who carries them off, the second sorter
+  const eps = [0, 1, 2, 3].map((k) => (k >= n ? [] : [bookedAbs(book, w0 - 0.3 + 0.25 * k, (it, tIn) => visit(it, {
+    gate: 'ce', spur: 'en', v: 1.2,
+    build: (it) => {
+      const s = k === 3 ? 1 : 0, first = k === 0 || k === 3 ? J.step(s) : k === 1 ? [374, 391.5, 6] : [374.5, 370.2, 6];
+      it.walkTo([...inWay, first], 1.15);
+      it.mark = it.T;
+      const end = w1 - 0.4 * k;
+      if (k === 0 || k === 3) { it.stand(0.04, J.seats[s].face); J.sorter(it, tIn, s, end); it.stand(0.05, J.seats[s].face, { at: first, ease: 0.025 }); }
+      else J[k === 1 ? 'bringer' : 'remover'](it, tIn, end);
+      it.walkTo([[it.end.X, it.end.Y, 6], ...outWay], 1.1);
+    },
+  }))]));
   state.troupes.push(new Troupe(state.wood, { plan: (k) => eps[k], legs: (e) => e.it }));
 }
 
@@ -756,82 +705,47 @@ function parvah(state, P, seed, sim, ctx) {
   const G = geoOf(ctx);
   const inWay = graphPts(G, 'MOK_X', 'S_PAR', {});
   const outWay = graphPts(G, 'S_PAR', 'MOK_X', {});
-  const planFn = (k) => {
-    const it = new Itin();
-    if (k < 2) {
-      const S = PARVAH.salters[k];
-      it.walkTo([...inWay, ...PARVAH.door.slice(1), S.at], 1.15);
+  const J = saltHides(P.bench, w0, w1), P5 = g5PlanOf(ctx, sim);
+  hidesBrought(P.bench, [...(P5?.ok ? P5.insts.flatMap((i) => i.tracks) : []), ...P.sets.flatMap((B) => B.tracks)].filter((tr) => tr.slot == null || tr.slot >= 0));
+  const eps = [0, 1, 2].map((k) => {
+    const make = (tIn) => {
+      const it = new Itin(), first = k < 2 ? J.S[k].at : PARVAH.wait.at;
+      it.walkTo([...inWay, ...PARVAH.door.slice(1), first], 1.15);
       it.mark = it.T;
-      workAt(it, w1 - w0 - 0.4 * k, S.at, S.face, [['salt', 'salt', 4], ['stand', 'salt', 2]], seed, `pv${k}`);
-      it.walkTo([S.at, ...[...PARVAH.door].reverse(), ...outWay.slice(1)], 1.15);
-    } else {
-      // to and fro: salt from Lishkat HaMelach next door; a fresh hide thrown over a rack ⚙
-      it.walkTo([...inWay, ...PARVAH.door.slice(1), PARVAH.rack.at], 1.15);
-      it.mark = it.T;
-      let left = w1 - w0 - 1, n = 0;
-      while (left > 4 && n < 200) {
-        const t0 = it.T;
-        it.walkTo([PARVAH.rack.at, ...[...PARVAH.door].reverse(), ...PARVAH.melach], 1.0);
-        it.stand(0.4, 180, { pose: 'kneel', phase: (q) => q });
-        it.walkTo([...[...PARVAH.melach].reverse(), ...PARVAH.door, PARVAH.rack.at], 0.9, { pose: 'carry_walk', prop: 'salt' });
-        it.stand(0.5, 180, { pose: 'salt', prop: 'salt' });
-        it.stand(0.3, 180, { pose: 'raise_hands', prop: 'hide' });
-        it.stand(1.5 + 4 * rand(seed, 'pr', n), 180, { pose: 'salt', prop: 'salt' });
-        left -= it.T - t0; n++;
-      }
-      if (left > 0.2) it.stand(left, 180, { pose: 'stand' });
-      it.walkTo([PARVAH.rack.at, ...[...PARVAH.door].reverse(), ...outWay.slice(1)], 1.15);
-    }
-    it.done();
-    return [{ t0: w0 + 0.4 * k - it.mark, T: it.T, it }];
-  };
-  state.troupes.push(new Troupe(state.parvah, { plan: planFn, legs: (e) => e.it }));
+      if (k < 2) J.salter(it, tIn, k); else J.carrier(it, tIn, w1 - 1, PARVAH.melach, PARVAH.door, PARVAH.wait);
+      it.walkTo([[it.end.X, it.end.Y, 16], ...[...PARVAH.door].reverse(), ...outWay.slice(1)], 1.15);
+      it.done();
+      return it;
+    };
+    const probe = new Itin();
+    probe.walkTo([...inWay, ...PARVAH.door.slice(1), k < 2 ? J.S[k].at : PARVAH.wait.at], 1.15);
+    const t0 = w0 + 0.4 * k - probe.T, it = make(t0);
+    return [{ t0, T: it.T, it }];
+  });
+  state.troupes.push(new Troupe(state.parvah, { plan: (k) => eps[k], legs: (e) => e.it }));
 }
 
 // ------------------------------------------------------------------------------------------------ Beit Garmu
 function garmu(state, P, seed, sim) {
   const [w0, w1] = P.W.garmu;
   // the twelve loaves, kneaded one by one and baked two by two (Menachot 11:1): kneaded and shaped in the hall's chol
-  // half, baked in the showbread chamber's oven. Kohanim in the holy garments: they come out of Pinchas' chamber and
-  // through the court and the Moked gate into the hall, never over the Mount ⚙
-  const posts = [GARMU.oven, GARMU.kneaders[0], GARMU.kneaders[1], GARMU.shaper];
+  // half, baked in the showbread chamber's oven (g4/garmu.js). Kohanim in the holy garments: they come out of Pinchas'
+  // chamber and through the court and the Moked gate into the hall, never over the Mount ⚙
   P.lamps.push([LAMPS.garmu, w0, w1]);             // "a lamp in the bakery" (world-4): lit for the Friday baking ⚙
-  const planFn = (k) => {
-    const S = posts[k];
-    const it = new Itin();
-    const via = k === 0 ? [[214.0, 400.0, 16], GARMU.door, [217.0, 396.2, 16], [217.6, 395.0, 16]] : k === 3 ? [[214.6, 402.6, 16]] : [[212.2, 402.8, 16]];
-    it.walkTo([...TO_MOKED, ...via, S.at], 1.15);
-    it.mark = it.T;
-    const min = w1 - w0 - 0.5 * k;
-    if (k === 0) workAt(it, min, S.at, S.face, [['stoke', 'fork', 2], ['stand', 'fork', 1]], seed, 'ov');
-    else if (k < 3) {
-      it.stand(0.25, S.face, { pose: 'kneel', phase: (q) => q * 0.5 });
-      it.stand(Math.max(0.5, min - 0.5), S.face, { pose: 'kneel', phase: (q, u) => 0.5 + 0.02 * Math.sin(u * 380) * Math.max(0, Math.sin(u * 19)) ** 0.5, prop: 'bowl:flour/0.6' });
-      it.stand(0.25, S.face, { pose: 'kneel', phase: (q) => 0.5 + q * 0.5 });
-    } else {
-      // the shaper (north of the kodesh line: shaping is outside, Menachot 11:2) takes each dough from the kneaders into
-      // the mould and to the oven's door ⚙
-      let left = min, n = 0;
-      while (left > 1.5 && n < 300) {
-        const t0 = it.T;
-        const kn = GARMU.kneaders[n % 2].at;
-        it.walkTo([S.at, [kn[0] + (n % 2 ? -0.9 : 0.9), kn[1] - 0.6, 16]], 0.9, { prop: 'bowl' });
-        it.stand(0.4, n % 2 ? 80 : 280, { pose: 'carry', prop: 'bowl' });
-        it.walkTo([[kn[0] + (n % 2 ? -0.9 : 0.9), kn[1] - 0.6, 16], S.at], 0.85, { pose: 'carry_walk', prop: 'bowl:flour/0.5' });
-        it.stand(0.5, S.face, { pose: 'kemitzah', prop: 'bowl:flour/0.5' });
-        it.walkTo([S.at, [217.4, 400.4, 16]], 0.8, { pose: 'carry_walk', prop: 'bowl:flour/0.5' });
-        it.stand(0.3, 180, { pose: 'carry', prop: 'bowl:flour/0.5' });
-        it.walkTo([[217.4, 400.4, 16], S.at], 0.85, { prop: 'bowl' });
-        it.stand(1.0 + 2.2 * rand(seed, 'sh', n), S.face, { pose: 'stand', prop: 'bowl' });
-        left -= it.T - t0; n++;
-      }
-      if (left > 0.1) it.stand(left, S.face);
-    }
-    it.walkTo([S.at, ...[...via].reverse(), ...[...TO_MOKED].reverse()], 1.15);
+  const J = bakeShowbread(P.bench, seed, w0, w1), D = J.DOOR;
+  const ways = [[[214.0, 401.0, 16], ...D], [[216.0, 402.6, 16], [216.0, 406.0, 16]], [[216.0, 402.6, 16], [216.0, 405.4, 16]], [[213.6, 401.0, 16]]];
+  const firsts = [J.rest, J.tables[0].at, J.tables[1].at, J.wait], eps = [];
+  for (const k of [3, 1, 2, 0]) {                  // (the carrier's minutes first: the others keep them)
+    const go = (it) => { it.walkTo([...TO_MOKED, ...ways[k], firsts[k]], 1.15); it.mark = it.T; };
+    const probe = new Itin(); go(probe);
+    const t0 = w0 + 0.3 * k - probe.T, it = new Itin();
+    go(it);
+    if (k === 0) J.baker(it, t0); else if (k === 3) J.carrier(it, t0); else J.kneader(it, t0, k - 1);
+    it.walkTo([[it.end.X, it.end.Y, 16], ...[...ways[k]].reverse(), ...[...TO_MOKED].reverse()], 1.15);
     it.done();
-    return [{ t0: w0 + 0.4 * k - it.mark, T: it.T, it }];
-  };
-  state.troupes.push(new Troupe(state.garmu, { plan: planFn, legs: (e) => e.it }));
+    eps[k] = [{ t0, T: it.T, it }];
+  }
+  state.troupes.push(new Troupe(state.garmu, { plan: (k) => eps[k], legs: (e) => e.it }));
 }
 
 /** minutes into an itinerary (from `from`) at which it crosses Y 413 (the door to the chel) */
@@ -853,38 +767,27 @@ function seals(state, P, seed, sim, book, ctx) {
   // ---- the evening reckoning
   if (P.W.seals) {
     const [w0, w1] = P.W.seals;
-    [0, 1].forEach((k) => {
-      const S = k === 0 ? SEALS.achiyah : SEALS.yochanan;
-      let passIn = 0, passOut = 0;
-      const e = booked(book, w0 + 0.5 + 0.3 * k, (it) => visit(it, {
-        gate: 'ce', spur: 'moked', v: 1.15,
+    const J = reckon(P.bench, seed, w0 + 0.9, w1);
+    P.bench.place([214, 404.5, 16]).lie('work_table', HALL_TABLE[0], HALL_TABLE[1], 16, 0, ...BY_DAY);
+    [1, 0].forEach((k) => {                        // (Yochanan's minutes are kept by Achiyah's: both by the reckoning's own clock)
+      const S = k === 0 ? J.A : J.Y, walks = k ? [[212.2, 408.4, 16], [211.75, 405.6, 16], [212.0, 402.9, 16]] : [[214.4, 407.0, 16]], hold = k ? { prop: J.coins } : {};
+      const e = bookedAbs(book, w0 + 0.2 + 0.7 * k, (it, tIn) => visit(it, {
+        gate: 'ce', spur: 'moked', v: 1.15, ...hold, ...(k ? { propOut: 'seal_bowl' } : {}),
         build: (it) => {
-          passIn = it.T - 0.05;
-          it.walkTo([[214.5, 409, 16], [S.at[0], S.at[1] + 1.4, 16], S.at], 1.0);
+          it.pin = it.T - 0.05;
+          it.walkTo([[214.5, 409, 16], ...walks, S.at], 1.0, hold);
           it.mark = it.T;
-          const min = w1 - w0 - 1.2 - 0.3 * k;
-          if (k === 0) {
-            // Achiyah brings out the seals from the chamber (Tamid 3:3 — the chamber of seals) ⚙
-            it.stand(0.4, S.face);
-            it.walkTo([S.at, SEALS.door, SEALS.inside], 0.8);
-            it.stand(0.7, 20, { pose: 'stand' });
-            it.walkTo([SEALS.inside, SEALS.door, S.at], 0.8, { prop: 'bowl:coins/0.5', pose: 'carry_walk' });
-            workAt(it, Math.max(1, min - 2.6), S.at, S.face, [['carry', 'bowl:coins/0.5', 4], ['stand', 'bowl:coins/0.5', 1]], seed, 'ac');
-          } else {
-            // Yochanan counts out coin for each seal; a surplus to the Temple, a shortfall from his own (Shekalim 5:4) —
-            // people's coins, on his open palm and in his fist
-            it.stand(0.3, S.face, { at: S.at });
-            workAt(it, min - 0.6, S.at, S.face, [['carry_limbs', 'coins', 3], ['kemitzah', 'coins', 2], ['stand', 'coins', 1]], seed, 'yo');
-            it.stand(0.3, S.face, { at: S.at });
-          }
-          passOut = it.T;
-          it.walkTo([S.at, [S.at[0] - 1.2, S.at[1] + 2.2, 16], [207.5, 409, 16]], 1.0);
+          if (k === 0) J.achiyah(it, tIn); else J.yochanan(it, tIn);
+          it.pout = it.T;
+          const o = k ? { prop: 'seal_bowl' } : {};
+          it.walkTo([[it.end.X, it.end.Y, 16], ...(k ? [[212.0, 402.9, 16], [211.75, 405.6, 16]] : []), [212.2, 408.4, 16], [207.5, 409, 16]], 1.0, o);
         },
       }));
-      P.chelPass.push(e.t0 + passIn, e.t0 + passOut + doorCross(e.it, passOut));
+      P.chelPass.push(e.t0 + e.it.pin, e.t0 + e.it.pout + doorCross(e.it, e.it.pout));
       // (the day's episode ends long before: the sale stops with the private offerings, dayHour 8.3)
       if (!eps[k].length || eps[k][eps[k].length - 1].t0 + eps[k][eps[k].length - 1].T < e.t0) eps[k].push(e);
     });
+    J.finish();
     P.cues.push({ key: `seals:${Math.round(w0)}`, at: w0 + 4, pos: SEALS.door,
       text: { en: 'In the evening Achiyah brings out the day\'s seals and receives coin to match from Yochanan ben Pinchas; a surplus goes to the Temple, a shortfall Yochanan pays from his own house (Shekalim 5:4)', he: 'וְלָעֶרֶב בָּאִין זֶה אֵצֶל זֶה' } });
   }
@@ -1033,6 +936,7 @@ function sealsDay(state, P, seed, sim, book, ctx) {
       gate, spur: 'moked', v: 1.15,
       build: (it) => { passIn = it.T - 0.05; inside(it, d); passOut = it.T; },
     }));
+    d.mark = e.t0 + e.it.mark;            // (the register may have moved him: every hand that meets his goes by his own minute)
     // the kohen: from where G5's kohanim come and go in the hall to the line, the wine taken, to the silver table and
     // back (his own figure: who took the libations in is not recorded ⚙)
     const kT0 = d.mark - 0.05 - tFromX;
@@ -1077,13 +981,12 @@ function sealsDay(state, P, seed, sim, book, ctx) {
   const officer = (k) => {
     const S = k === 0 ? D.achiyah : D.yochanan;
     let passIn = 0, passOut = 0;
-    const e = booked(book, first + 0.3 * k, (it) => visit(it, {
+    const e = bookedAbs(book, first + 0.3 * k, (it, abs0) => visit(it, {
       gate, spur: 'moked', v: 1.1,
       build: (it) => {
         passIn = it.T - 0.05;
         it.walkTo([...D.in, [S.at[0] + 1.3, S.at[1], 16], S.at], 1.0);
         it.mark = it.T;
-        const abs0 = first + 0.3 * k - it.mark;              // clock minute of it.T = 0
         const until = (t, h, o) => { const dt = t - (abs0 + it.T); if (dt > 0.005) it.stand(dt, h, o); };
         for (const d of sold) {
           const OFF = offOf(d), jp = jugProps(d);

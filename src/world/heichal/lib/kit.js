@@ -15,7 +15,7 @@ import {
   Float32BufferAttribute, DynamicDrawUsage, SphereGeometry, LatheGeometry, Vector2, Color, MeshStandardMaterial,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { StaticBatcher, applyWorldUV } from '../../geom.js';
+import { StaticBatcher, applyWorldUV, leafRings, leafSwing } from '../../geom.js';
 import { AMAH, m2w } from '../../../core/units.js';
 import { Mesher } from './geo.js';
 
@@ -234,6 +234,7 @@ export function addDoor(kit, id, leaves, { open = 0, center, label, extra = {} }
     };
     spec.set.add(leaf);
     leaf.group = spec.group || 'all';
+    leaf.swing = leafSwing(spec.hinge, spec.along, spec.into, spec.w ?? 3, spec.face ?? 0.2, ang, leaf.group);
     return leaf;
   });
   const setOpen = (list, f) => {
@@ -244,7 +245,10 @@ export function addDoor(kit, id, leaves, { open = 0, center, label, extra = {} }
   };
   node.userData = {
     kind: 'door', id, label, leaves: L.length, ...extra,
-    get openAmount() { return L[0]?.f ?? 0; },
+    get openAmount() { let a = 0; for (const l of L) a += l.f; return L.length ? a / L.length : 0; },
+    swing: L.map((l) => l.swing),
+    /** one leaf alone (its man at its ring: sim/lib/leaf.js) */
+    openLeaf(i, f) { if (L[i]) setOpen([L[i]], f); },
     open(f) { return setOpen(L, f); },
     /** open only the leaves of one group (e.g. 'outer' / 'inner' of the great gate) */
     openGroup(group, f) { return setOpen(L.filter((l) => l.group === group), f); },
@@ -345,6 +349,7 @@ export function leafGeometry(w, h, t, style, detail) {
       }
     }
   }
+  if (w > 2.5) parts.push(...leafRings(w, t / 2 + (detail >= 1 ? 0.06 : 0)));   // the ring it is drawn by
   return finishLocal(parts);
 }
 

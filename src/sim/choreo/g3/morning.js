@@ -226,7 +226,7 @@ export function buildMorning(ctx, P, W, D) {
   // B (the Menorah's man) comes in from the north ta while the great gate is opened from within (gates.js); A (the inner
   // altar's man) is the gate's opener and turns from it as the clearing begins (Tamid 3:7–9)
   const B1 = Script.from(gg0 - 0.22, H.taIn, 180, 'B-clear', ['kuz', null]);
-  B1.walk([[152.8, 333.6, HE]], { speed: 0.8 });
+  B1.walk([[148.8, 335.2, HE]], { speed: 0.8 });       // (clear of the inner leaves' swing)
   B1.until(ic0, { pose: 'stand', heading: 95, sway: 6, seed: 11 });
   B1.walk([H.stoneFoot], { speed: 1.0 });
   B1.shift(H.stoneTop, 0.07, { heading: 180 });

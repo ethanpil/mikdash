@@ -799,7 +799,9 @@ function scriptAnimal(P, job, lane) {
     K2.step(L.flayer, { pose: 'walk', speed: 0.8, prop: 'knife' });
     K2.holdFor(0.12, { pose: 'flay', h: 0, prop: 'knife' });
     K2.walk(G, S.parSpot[lane], { speed: SPEED.carry, pose: 'carry_shoulder_walk', prop: CC.hide, prop2: 'knife' });
-    K2.holdFor(0.35, { pose: 'carry_shoulder', h: 180, prop: CC.hide, prop2: 'knife' });
+    // (laid on the hides that have come before it: chambers-daily draws them from this step's end, g4/hides.js)
+    K2.holdFor(0.05, { pose: 'lift_5', ph: part(0, 0.55), h: 180, prop: CC.hide, prop2: 'knife' });
+    K2.holdFor(0.04, { pose: 'lift_5', ph: part(0.55, 1), h: 180, prop2: 'knife' });
     tHideEnd = Math.max(K2.t, tO + minutes(type, 'or', r, [3, 6]) * 0.6);
     if (K2.t < tHideEnd) K2.hold(tHideEnd, { pose: 'stand', h: 180, prop2: 'knife' });
     mark(B, 'or', tO, tHideEnd, { zone: 'parvah', view: view(G.V.south) });

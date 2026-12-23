@@ -73,8 +73,8 @@ export async function build(ctx) {
     const set = C.leafSet(name, w, h), scale = leafScale(name, w, h);
     const P = (s) => (axis === 'x' ? [s, at, z0] : [at, s, z0]);
     const along = axis === 'x' ? [1, 0] : [0, 1];
-    const maxAngle = o.maxAngle;
-    return C.doors.addDoor(id, [{ set, scale, hinge: P(s0), along, into, maxAngle }, { set, scale, hinge: P(s1), along: [-along[0], -along[1]], into, maxAngle }],
+    const maxAngle = o.maxAngle, face = LEAF[name].t / 2 + (LEAF[name].style !== 'plank' && C.d >= 1 ? 0.14 : 0);
+    return C.doors.addDoor(id, [{ set, scale, w, face, hinge: P(s0), along, into, maxAngle }, { set, scale, w, face, hinge: P(s1), along: [-along[0], -along[1]], into, maxAngle }],
       { open: o.open ?? 1, center: P((s0 + s1) / 2), label: o.label });
   };
   C.doorSingle = (id, name, hinge, along, into, w, h, o = {}) => {

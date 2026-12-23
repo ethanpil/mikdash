@@ -422,7 +422,13 @@ function hides(C, r) {
       }
     }
   };
-  for (let i = 0; i < 3; i++) {
+  // two tables for the salting, before the racks (their men and what lies on them: sim/choreo/g4/hides.js TABLES) ⚙
+  const top = C.kit.m('cedar', true, true), leg = C.kit.m('cedar_v', true, true);
+  for (const x of [123.6, 136.9]) {
+    top.box([x - 1.75, 270.9, z + 1.58], [x + 1.75, 272.6, z + 1.7]);
+    for (const sx of [-1.55, 1.55]) for (const y of [271.05, 272.45]) leg.box([x + sx - 0.09, y - 0.09, z], [x + sx + 0.09, y + 0.09, z + 1.58]);
+  }
+  for (let i = 0; i < 2; i++) {
     const y = r.min[1] + 1.5 + i * 3, zr = z + 3.4;
     wood.box([r.min[0] + 1, y - 0.1, z + 3.2], [r.max[0] - 1, y + 0.1, zr]);
     for (const x of [r.min[0] + 1, r.max[0] - 1.2]) wood.box([x, y - 0.1, z], [x + 0.2, y + 0.1, zr]);

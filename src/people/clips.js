@@ -1527,23 +1527,26 @@ Object.assign(SERVICE_CLIPS, {
 // ---- a thing set down or taken up. The phases are the bow's (down by 0.4, there until 0.7, up again), so a script changes
 // hands at 0.4–0.7: reach_down to the floor (or a low step), reach_table to a table or ledge about 1.5–2 amot high
 // '_pan': a pan by its handle, the hand over it; '_kaf': the ladle, whose handle rises 19° from the level
-for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36, -32, -20, 0.2, -0.4], ['reach_table', 0.86, -0.04, -12, -16, -8, 0.05, -0.55]]) {
-  for (const sfx of ['', '_pan', '_kaf']) {
-    SERVICE_CLIPS[name + sfx] = {
-      frames: 32, loop: false, rate: 1 / 4, grip: 'fist', hand: 'r',
-      fn(P, r, ph) {
-        const k = r.dims.H / 1.67, e = smooth(0, 0.38, ph) * (1 - smooth(0.68, 0.98, ph));
-        stance(P, r, { noLegs: true, dy: dy * k * e, pz: pz * k * e, pp: pp * e, lean: ln * e, chest: ch * e, cy: 6 * e, neck: 8 * e, head: -6 * e });
-        for (const [s, sg] of [['r', 1], ['l', -1]]) { const w = r.dims.hipX * 1.02 + 0.012; P.leg(s, V(sg * (w + 0.05 * e * (dy < -0.2) * k), r.dims.ankleY, -0.03 * e * k), { yaw: 7, knee: [sg * 0.35 * e, 0.3 * e, -1] }); }
-        const a = sfx === '_kaf' ? 19 * D2R : 0;
-        const from = !sfx ? holdAt(P, r).lerp(V(0.2 * k, 0.8 * k, -0.12 * k), 0.35) : V(0.21 * k, (sfx === '_kaf' ? 0.47 : 0.52) * r.dims.H, -0.14 * k);
-        const at = V(0.1 * k, (y + (sfx === '_kaf' ? -0.03 : sfx ? -0.045 : 0)) * k, (z + (sfx ? 0.06 : 0)) * k);
-        fist(P, r, 'r', from.lerp(at, e), sfx ? V(0, -sin(a), -cos(a)) : V(0, 1, -0.04), sfx ? V(0, -cos(a), sin(a)) : V(-0.25, 0, -1), { ...(sfx ? {} : HOLD_GRIP), elbow: [0.6, -0.6, 0.5] });
-        armHang(P, 'l', { flex: 6 + 34 * e, elbow: 16 + 26 * e });
-      },
-    };
-  }
+// (_ring: a cage by the ring over it, 0.2 m from its floor)
+const reachClip = (y, dy, pp, ln, ch, pz, z, sfx = '') => ({
+  frames: 32, loop: false, rate: 1 / 4, grip: 'fist', hand: 'r',
+  fn(P, r, ph) {
+    const k = r.dims.H / 1.67, e = smooth(0, 0.38, ph) * (1 - smooth(0.68, 0.98, ph));
+    stance(P, r, { noLegs: true, dy: dy * k * e, pz: pz * k * e, pp: pp * e, lean: ln * e, chest: ch * e, cy: 6 * e, neck: 8 * e, head: -6 * e });
+    for (const [s, sg] of [['r', 1], ['l', -1]]) { const w = r.dims.hipX * 1.02 + 0.012; P.leg(s, V(sg * (w + 0.05 * e * (dy < -0.2) * k), r.dims.ankleY, -0.03 * e * k), { yaw: 7, knee: [sg * 0.35 * e, 0.3 * e, -1] }); }
+    const a = sfx === '_kaf' ? 19 * D2R : 0;
+    const from = !sfx ? holdAt(P, r).lerp(V(0.2 * k, 0.8 * k, -0.12 * k), 0.35) : V(0.21 * k, (sfx === '_kaf' ? 0.47 : 0.52) * r.dims.H, -0.14 * k);
+    const at = V(0.1 * k, (y + (sfx === '_kaf' ? -0.03 : sfx ? -0.045 : 0)) * k, (z + (sfx ? 0.06 : 0)) * k);
+    fist(P, r, 'r', from.lerp(at, e), sfx ? V(0, -sin(a), -cos(a)) : V(0, 1, -0.04), sfx ? V(0, -cos(a), sin(a)) : V(-0.25, 0, -1), { ...(sfx ? {} : HOLD_GRIP), elbow: [0.6, -0.6, 0.5] });
+    armHang(P, 'l', { flex: 6 + 34 * e, elbow: 16 + 26 * e });
+  },
+});
+for (const sfx of ['', '_pan', '_kaf']) {
+  SERVICE_CLIPS[`reach_down${sfx}`] = reachClip(0.115, -0.53, -36, -32, -20, 0.2, -0.4, sfx);
+  SERVICE_CLIPS[`reach_table${sfx}`] = reachClip(0.86, -0.04, -12, -16, -8, 0.05, -0.55, sfx);
 }
+SERVICE_CLIPS.reach_down_ring = reachClip(0.205, -0.47, -33, -29, -18, 0.19, -0.4);
+SERVICE_CLIPS.reach_table_ring = reachClip(1.02, 0, -8, -9, -5, 0.04, -0.5);
 // ---- Yom Kippur's own (Yoma 5:1; Rambam Avodat Yom HaKippurim 4:1). fill_hands: both hands gather a full double handful from a vessel
 // or a ladle standing on the floor, and lift it. lay_low: the double handful laid on the coals of a pan that stands on
 // the floor before him, sifted from the far side toward himself. Both bend from the hips over the vessel.
@@ -1875,6 +1878,24 @@ Object.assign(HUMAN_CLIPS, SERVICE_CLIPS);
 /** the working surface the knead pose assumes (m): its top KNEAD.surface above the floor, the dough KNEAD.reach ahead
  *  (at scale 1: give the kneader setScale(1), or scale the surface with him); the 'dough' prop lies there */
 export const KNEAD = { surface: 0.78, reach: 0.42 };
+/** the kneading pose over a surface `top` metres high */
+const kneadAt = (top) => ({
+  frames: 24, loop: true, rate: 0.5,
+  fn(P, r, ph) {
+    const d = r.dims, k = d.H / 1.67;
+    const push = smooth(0.02, 0.42, ph) * (1 - smooth(0.46, 0.72, ph));   // forward and down with the heels
+    const fold = smooth(0.46, 0.6, ph) * (1 - smooth(0.68, 0.8, ph));     // the fingers draw the far edge back
+    const press = smooth(0.78, 0.9, ph) * (1 - smooth(0.94, 1, ph));
+    stance(P, r, { dy: -0.02 * k, pz: 0.03 * k, pp: -8, lean: -14 - 8 * push, chest: -6 - 3 * push, head: -16, lz: 0.03 * k, rz: -0.03 * k });
+    const z0 = -KNEAD.reach * k;
+    for (const [s, sg] of [['r', 1], ['l', -1]]) {
+      const h = palmDown(s);
+      const w = V(sg * (0.1 - 0.015 * push) * k, top + 0.06 - 0.028 * push - 0.018 * press + 0.025 * fold, z0 + (0.08 - 0.13 * push + 0.04 * fold) * k);
+      openHand(P, s, w, h.thumb, V(-sg * 0.08, -0.5 - 0.35 * fold, -1), { curl: 18 + 62 * fold, icurl: 14 + 58 * fold, thumb: 16 + 20 * fold, elbow: [0.7, -0.7, 0.4] });
+    }
+    breathe(P, ph);
+  },
+});
 /** the eat pose: the bite at the lips at phase ≈ 0.36–0.42 */
 export const EAT = { bite: [0.3, 0.46], reach: 0.062 };   // reach: the piece's edge beyond the fist's centre (m)
 /** a loose fist holding a piece between thumb and fingers (the eat clip) */
@@ -1966,23 +1987,7 @@ export const PEOPLE4_CLIPS = {
       openFist(P, r, c0.lerp(c1, up), t0.lerp(t1, up).normalize(), f0.lerp(f1, up).normalize());
     },
   },
-  knead: {
-    frames: 24, loop: true, rate: 0.5,
-    fn(P, r, ph) {
-      const d = r.dims, k = d.H / 1.67;
-      const push = smooth(0.02, 0.42, ph) * (1 - smooth(0.46, 0.72, ph));   // forward and down with the heels
-      const fold = smooth(0.46, 0.6, ph) * (1 - smooth(0.68, 0.8, ph));     // the fingers draw the far edge back
-      const press = smooth(0.78, 0.9, ph) * (1 - smooth(0.94, 1, ph));
-      stance(P, r, { dy: -0.02 * k, pz: 0.03 * k, pp: -8, lean: -14 - 8 * push, chest: -6 - 3 * push, head: -16, lz: 0.03 * k, rz: -0.03 * k });
-      const top = KNEAD.surface, z0 = -KNEAD.reach * k;
-      for (const [s, sg] of [['r', 1], ['l', -1]]) {
-        const h = palmDown(s);
-        const w = V(sg * (0.1 - 0.015 * push) * k, top + 0.06 - 0.028 * push - 0.018 * press + 0.025 * fold, z0 + (0.08 - 0.13 * push + 0.04 * fold) * k);
-        openHand(P, s, w, h.thumb, V(-sg * 0.08, -0.5 - 0.35 * fold, -1), { curl: 18 + 62 * fold, icurl: 14 + 58 * fold, thumb: 16 + 20 * fold, elbow: [0.7, -0.7, 0.4] });
-      }
-      breathe(P, ph);
-    },
-  },
+  knead: kneadAt(KNEAD.surface),
   crank: {
     frames: 48, loop: true, rate: 0.25,
     fn(P, r, ph) {
@@ -2300,4 +2305,4 @@ export const LOAD_AT = 0.54;
 export const SERVICE_ANY = new Set(['sit_floor', 'warm', 'eat', 'reach_down', 'reach_table']);
 export { handQ, fist };
 /** what festival-clips.js builds its poses from */
-export const CLIP_KIT = { stance, armHang, fist, openHand, walkBody, breathe, glance, keyKneel, palmUp, feetCycle, keySitFloor };
+export const CLIP_KIT = { stance, armHang, fist, openHand, walkBody, breathe, glance, keyKneel, palmUp, feetCycle, keySitFloor, keySit, reachClip, kneadAt };

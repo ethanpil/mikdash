@@ -294,13 +294,14 @@ function woodStore(C, r) {
   // piles along the north and east walls, logs running along the walls
   for (let i = 0; i < 4; i++) roundPile(C, [r.min[0] + 2 + i * 8.5, r.max[1] - 4, z], [r.min[0] + 9.5 + i * 8.5, r.max[1] - 0.5, z + 3.2 - (i % 2) * 0.6], 'x', [-1], 10 + i);
   for (let i = 0; i < 3; i++) roundPile(C, [r.max[0] - 4, r.min[1] + 2 + i * 9, z], [r.max[0] - 0.5, r.min[1] + 9.5 + i * 9, z + 2.8 + (i % 2) * 0.5], 'y', [-1], 20 + i);
-  // the sorting floor: a low pile and scattered logs (detail ≥ 1)
+  // the sorting floor: a low pile, and logs that rolled from it (detail ≥ 1) — clear of the sorters' and the carriers' ways
+  // (sim/choreo/g4/woodstore.js)
   roundPile(C, [r.min[0] + 12, r.min[1] + 16, z], [r.min[0] + 17, r.min[1] + 18.5, z + 1.2], 'x', [-1, 1], 30);
   if (C.d >= 1) {
     let s = 7;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 14; i++) {
-      const x = r.min[0] + 10 + rnd() * 16, y = r.min[1] + 10 + rnd() * 14, h = rnd() * 180, l = 1.6 + rnd() * 1.2, rr = 0.13 + rnd() * 0.06;
+    for (let i = 0; i < 8; i++) {
+      const x = r.min[0] + 11.5 + rnd() * 5, y = r.min[1] + (i & 1 ? 19.3 + rnd() * 1.6 : 13.6 + rnd() * 1.6), h = rnd() * 180, l = 1.6 + rnd() * 1.2, rr = 0.13 + rnd() * 0.06;
       logAt(C, [x, y, z + rr], h, l, rr, { roll: rnd() * 6.283 });
     }
   }

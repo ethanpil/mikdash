@@ -15,6 +15,10 @@ import { LET_GO } from '../../lib/throw.js';
 import { wrap, span, rand, clamp } from '../../lib/core.js';
 import { CUE_LEAD } from '../../lib/cue.js';
 import { restOf } from '../../lib/hands.js';
+import { SLAB, TORCH } from '../../../people/chamber-clips.js';
+import { atHand } from '../g4/bench.js';
+import { addChamberPeople } from '../../../people/chamber.js';
+import { gateTimes } from '../gates.js';
 import { Track, SitePath, downHoldUp, lotHand, win, hTo, cycles, ramp } from './util.js';
 import { mokedPlaces, altarPlaces, gazitPlaces } from './places.js';
 import { AMAH } from '../../../core/units.js';
@@ -49,6 +53,7 @@ let CACHE = { gen: -1, ctx: null, plan: null };
 /** the night's plan for the current date (shared by every G1 module) */
 export function nightPlan(ctx, sim) {
   if (CACHE.plan && CACHE.gen === sim.generation && CACHE.ctx === ctx) return CACHE.plan;
+  addChamberPeople(ctx);
   const plan = build(ctx, sim);
   CACHE = { gen: sim.generation, ctx, plan };
   return plan;
@@ -77,10 +82,10 @@ function times(ctx, sim) {
   T.handG2 = wrap((mu ? mu.t0 : T.insp[1]) - 0.8);       // terumat-hadeshen's figures stand from muchni.t0 − 0.8
   const bl = ev('gates-blasts');
   T.blast = bl ? wrap(bl.t0 + CUE_LEAD) : wrap((z.sunrise ?? 360) - 7);  // gates.js: the blasts and the first gates
-  // gates.js opens the court gates from blast + 0.2, 0.12 apart (the Moked's is the 7th), the Mount's 0.15 apart (Kiponus
-  // the 4th); swings 0.45 / 0.6 — the residents leave when theirs is open
-  T.mokedGateOpen = wrap(T.blast + 0.2 + 0.12 * 6 + 0.5);
-  T.kiponusOpen = wrap(T.blast + 0.15 * 3 + 0.65);
+  // the residents leave when their gate is open (gates.js; the figures of a world without leaves to take hold of)
+  const GT = gateTimes(ctx, sim);
+  T.mokedGateOpen = GT['azarah.gate.moked'] ? wrap(GT['azarah.gate.moked'].openEnd + 0.12) : wrap(T.blast + 1.42);
+  T.kiponusOpen = GT['mount.gate.kiponus'] ? wrap(GT['mount.gate.kiponus'].openEnd + 0.12) : wrap(T.blast + 1.1);
   const eve = ev('evening-altar') || ev('friday-last-fats') || ev('shabbat-evening-altar');
   T.eve = eve ? { t0: eve.t0, t1: eve.t1, id: eve.id, n: eve.id === 'shabbat-evening-altar' ? 3 : 4, friday: eve.id === 'friday-last-fats' } : null;
   T.late = W('late-turning');
@@ -89,11 +94,11 @@ function times(ctx, sim) {
   T.sday = W('shabbat-altar-day');          // Shabbat between the services: the limbs burning, the pile tended now and then
   T.divide = W('showbread-divided');         // … whose groups stand east of the altar, across the tenders' way
   T.sunset = z.sunset; T.midnight = z.midnight; T.alot = z.alot;
-  // gates.js closes the court gates at the locking: CLOSE_AT court [0.2, 0.035] × window, order nikanor … korban (4) …
-  // moked (6), swing 0.45 — the locking kohen locks the Korban gate and is back inside the Moked gate before it shuts
+  // the three northern gates of the court: he shuts and locks them himself, from within (gates.js within: his shifts there)
   const L = span(T.lock[0], T.lock[1]) || 20;
-  T.closeKorban = T.lock[0] + (0.2 + 0.035 * 4) * L;
-  T.closeMoked = T.lock[0] + (0.2 + 0.035 * 6) * L;
+  T.within = ['nitzotz', 'korban', 'moked'].map((k) => GT[`azarah.gate.${k}`]?.within || null);
+  const at = (k, f) => (T.within[k] ? T.lock[0] + ((T.within[k].tShut - T.lock[0] + DAY) % DAY) : T.lock[0] + f * L);
+  T.closeNitzotz = at(0, 0.14); T.closeKorban = at(1, 0.34); T.closeMoked = at(2, 0.41);
   return T;
 }
 
@@ -471,10 +476,15 @@ function firstLottery(tr, P, T, M, key) {
   const bearer = P.insp.torch && (P.insp.torch.east === key || P.insp.torch.west === key);
   if (bearer) {
     const lightAt = M.byHearth(c.ang, 2.05);
-    tr.until(F + 3.15 + (key === P.insp.torch.west ? 0.3 : 0), { pose: 'stand', h: c.h });
-    tr.walk([lightAt], { speed: SLOW });
-    tr.hold(0.1, { face: M.hearth, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d) });
-    tr.hold(0.1, { face: M.hearth, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d), prop: 'torch' });
+    // his torch lies ready before him by the kerb ⚙: he takes it up and holds its head in the fire until it burns
+    tr.until(F + 2.95 + (key === P.insp.torch.west ? 0.3 : 0), { pose: 'stand', h: c.h });
+    const lie = atHand(c.at, c.h, TORCH.lie[0], TORCH.lie[2]);
+    tr.hold(0.045, { h: c.h, pose: 'torch_take', phase: ramp(0, 0.55) });
+    P.props.push({ name: 'torch_out', at: [lie[0], lie[1], M.Z], h: c.h, show: [wrap(T.lock[0] - 45), tr.now()], owner: 'moked' });
+    tr.hold(0.035, { h: c.h, pose: 'torch_take', phase: ramp(0.55, 1), prop: 'torch_out' });
+    tr.walk([lightAt], { speed: SLOW, pose: 'torch_walk', prop: 'torch_out' });
+    tr.hold(0.075, { face: M.hearth, pose: 'torch_light', phase: ramp(0, 0.6), prop: 'torch_out' });
+    tr.hold(0.05, { face: M.hearth, pose: 'torch_light', phase: ramp(0.6, 1), prop: 'torch' });
     tr.walk([c.at], { speed: SLOW, pose: 'torch_walk', prop: 'torch' });
     tr.until(T.insp[0], { h: c.h, pose: 'torch', prop: 'torch' });
   } else tr.until(T.insp[0], { pose: 'stand', h: c.h });
@@ -623,9 +633,14 @@ function inspection(tr, P, T, M, key) {
   const meet = P.meet;
   tr.until(meet.t, { pose, prop: torch, h: side === 'east' ? 180 : 0 });
   if (torch) {
-    if (side === 'west') tr.walk([[meet.officerAt[0], meet.officerAt[1] - 1.5, Z]], { until: meet.tGiveW - 0.05, pose: wpose, prop: torch });
-    tr.until(side === 'east' ? meet.tGiveE : meet.tGiveW, { face: meet.officerAt, pose: 'torch', prop: torch });
-    tr.hold(0.08, { face: meet.officerAt, pose: 'stand' });
+    // up to him, and from hand to hand
+    const tG = side === 'east' ? meet.tGiveE : meet.tGiveW;
+    const to = [[meet.officerAt[0], meet.officerAt[1] + (side === 'east' ? 1.5 : -1.5), Z]];
+    tr.until(tG - 0.05 - tr.walkMin(to, SLOW), { pose, prop: torch });
+    tr.walk(to, { until: tG - 0.05, pose: wpose, prop: torch });
+    tr.until(tG - 0.018, { face: meet.officerAt, pose: 'torch', prop: torch });
+    tr.hold(0.018, { face: meet.officerAt, pose: 'torch_give', phase: ramp(0, 0.5), prop: torch });
+    tr.hold(0.018, { face: meet.officerAt, pose: 'torch_give', phase: ramp(0.5, 1) });
   }
   tr.until(meet.tDisperse + 0.07 * VOLUNTEERS.indexOf(key), { pose: 'stand', face: meet.officerAt });
   tr.walk([R.g2[key]], { speed: SLOW });
@@ -639,12 +654,10 @@ function officerInspection(tr, P, T, M) {
   // he takes the key — the slab lifted by its ring (Middot 1:9; Tamid 1:3): the wicket's key alone off the chain
   // (world: setKeys(7) — the wicket key is the last of the eight) ⚙
   tr.hold(0.1, { h: 0, pose: 'kneel', phase: downHoldUp(0.06, 0, true) });
-  const k0 = tr.now();
-  tr.hold(0.12, { h: 0, pose: 'hold_legs' });
-  const kw = [tr.now() + 0.01, NaN, 7];
+  const up = slabUp(tr), took = slabKeys(tr, null, 'keys');
+  const kw = [took, NaN, 7];
   P.keysWin.push(kw);
-  tr.hold(0.08, { h: 0, pose: 'hold_legs', prop: 'keys' });
-  slabLift(P, k0 + 0.01, tr.now() + 0.06);
+  slabDown(P, tr, up, 'keys');
   tr.hold(0.08, { h: 0, pose: 'kneel', phase: (l, d) => 0.5 + 0.5 * clamp(l / d), prop: 'keys' });
   // the wicket in the Moked gate's east leaf (it swings into the hall): before it, its face LOCK_REACH ahead, the key
   // turned (people's 'lock'); a step back while it swings open
@@ -663,14 +676,18 @@ function officerInspection(tr, P, T, M) {
   const meet = P.meet;
   tr.until(meet.t, { h: 180, pose: 'stand' });
   if (R.torch) {
-    tr.until(meet.tGiveE, { h: 0, pose: 'stand' });
-    tr.until(meet.tGiveW - 0.08, { h: 0, pose: 'torch', prop: 'torch' });
-    tr.hold(0.08, { h: 180, pose: 'torch', prop: 'torch' });
-    tr.hold(0.14, { h: 180, pose: 'torch', props: ['torch', 'torch'] });
+    tr.until(meet.tGiveE - 0.018, { h: 0, pose: 'stand' });
+    tr.hold(0.018, { h: 0, pose: 'torch_get', phase: ramp(0, 0.5) });
+    tr.hold(0.018, { h: 0, pose: 'torch_get', phase: ramp(0.5, 1), prop: 'torch' });
+    tr.until(meet.tGiveW - 0.09, { h: 0, pose: 'torch', prop: 'torch' });
+    tr.until(meet.tGiveW - 0.018, { h: 180, pose: 'torch', prop: 'torch' });
+    tr.hold(0.018, { h: 180, pose: 'torch_get_l', phase: ramp(0, 0.5), props: ['torch', null] });
+    tr.hold(0.018, { h: 180, pose: 'torch_get_l', phase: ramp(0.5, 1), props: ['torch', 'torch'] });
+    tr.hold(0.1, { h: 180, pose: 'torch', props: ['torch', 'torch'] });
   } else tr.hold(0.5, { h: 180, pose: 'stand' });
   // down the duchan's steps to the chavitin chamber's door and in (Tamid 1:3; Middot 1:4 — beside Nikanor) ⚙; he stands
-  // just inside, the torches lighting the makers' work (chambers-daily stages the bakers round him), then lays them by
-  // the griddle — the makers' fire is lit from them ⚙ — and, the makers at work, walks out of the chamber and back
+  // just inside, the torches lighting the makers' work (chambers-daily stages the bakers round him), then lays them in
+  // the hearth under the griddle — the makers' fire is lit from them ⚙ — and, the makers at work, walks out of the chamber and back
   // through the court to Beit HaMoked by its wicket (never over the Mount in the holy garments; the court's gates are
   // still shut), where he waits inside the wicket until he goes to the Gazit for the second lottery (lotteries.js takes
   // him there at second-lottery − 4.75) ⚙
@@ -681,10 +698,13 @@ function officerInspection(tr, P, T, M) {
     { speed: SLOW, props });
   tr.until(meet.tGiveW + 2.4, { h: 90, pose: R.torch ? 'torch' : 'stand', props });
   if (R.torch) {
-    const lay = [door[0] + 3.4, door[1] - 0.9, door[2]];
+    // both pushed in at the mouth of the hearth under the griddle (courts/nikanor.js: its front at Y 317.5, X 251.75)
+    const lay = [door[0] + 3.75, 317.5 + 0.77 / AMAH, door[2]];
     tr.walk([lay], { speed: SLOW, pose: 'torch_walk', props });
-    tr.hold(0.14, { h: 120, pose: 'bow', phase: (l, d) => 0.5 * clamp(l / d), props });
-    tr.hold(0.1, { h: 120, pose: 'bow', phase: (l, d) => 0.5 + 0.5 * clamp(l / d) });
+    tr.hold(0.05, { h: 180, pose: 'torch', props });
+    tr.hold(0.055, { h: 180, pose: 'torch_feed', phase: ramp(0, 0.55), props });
+    P.fed = { t: tr.now(), at: lay };
+    tr.hold(0.045, { h: 180, pose: 'torch_feed', phase: ramp(0.55, 1) });
     tr.walk([inside], { speed: SLOW });
   }
   const tGo = (T.lot2 ? T.lot2[0] : T.insp[1] + 40) - 4.75;
@@ -698,17 +718,15 @@ function officerInspection(tr, P, T, M) {
   R.pishBack = [tPish - 0.12, tr.now() + 0.05];
   R.pishWins = [R.pishOpen, R.pishBack];
   // the wicket's key hung back on the chain under the slab ⚙ (the Mishnah says only that he took it)
-  const kneelAt = [M.slab[0], M.slab[1] - 0.65, Z];
+  const kneelAt = [M.slab[0], M.slab[1] - SLAB.kneel, Z];
   tr.walk([unlockAt], { speed: SLOW });
   tr.hold(0.04, { h: 180, pose: 'lock', phase: ramp(1, 0.7) });
   tr.hold(0.06, { h: 180, pose: 'lock', phase: ramp(0.7, 0), prop: 'keys' });
   tr.walk([[M.gateIn[0] - 0.4, M.ky - 2, Z], kneelAt], { speed: SLOW, prop: 'keys' });
   tr.hold(0.1, { h: 0, pose: 'kneel', phase: downHoldUp(0.06, 0, true), prop: 'keys' });
-  const r0 = tr.now();
-  tr.hold(0.14, { h: 0, pose: 'hold_legs' });
-  kw[1] = tr.now();
-  tr.hold(0.1, { h: 0, pose: 'hold_legs' });
-  slabLift(P, r0 + 0.01, tr.now());
+  const up1 = slabUp(tr, 'keys');
+  kw[1] = slabKeys(tr, 'keys', null);
+  slabDown(P, tr, up1);
   tr.hold(0.1, { h: 0, pose: 'kneel', phase: (l, d) => 0.5 + 0.5 * clamp(l / d) });
   // inside the wicket, a little aside, until he leaves for the Gazit; then back at the wicket facing it
   const wait = [M.gateIn[0] - 1.3, M.gateIn[1] + 1.6, Z];
@@ -859,13 +877,13 @@ function mokedExit(M) {
 // --------------------------------------------------------------------------------------------------- the locking
 /**
  * The locking (Middot 1:9): the kohen lifts the marble slab by its ring, takes the keys from the chain, locks from
- * within — here the Korban gate, then the Moked's own gate from inside the hall (gates.js swings the leaves; the other
- * gates are shut by their keepers ⚙) — hangs the keys back, sets the slab in its place, spreads his garment on it and
+ * within — the Nitzotz gate, the Korban gate, then the Moked's own gate from inside the hall: he takes each leaf by its ring and
+ * shuts it, then turns the key (lib/leaf.js; gates.js moves the leaves by the same plan; the other gates are shut by their keepers ⚙) — hangs the keys back, sets the slab in its place, spreads his garment on it and
  * sleeps on it. He is in his own clothes: locking is no service ⚙.
  */
 function lockingKohen(P, T, M, G, slabLie) {
   const Z = M.Z, L0 = T.lock[0];
-  const kneelAt = [M.slab[0], M.slab[1] - 0.65, Z];
+  const kneelAt = [M.slab[0], M.slab[1] - SLAB.kneel, Z];
   const tr = new Track(L0 - 2.4, G.eastIn, 90, 'moked', 'off');
   tr.walk([...northLane(G, M), [M.cx + 0.4, M.pish[1] + 3, Z], [M.cx + 0.2, M.ky - 2.5, Z], kneelAt], { until: L0 + 0.25 });
   // down on his knees; both hands to the slab's ring, the slab raised (world: azarah.moked.keys-slab lift(f)); the keys
@@ -873,47 +891,32 @@ function lockingKohen(P, T, M, G, slabLie) {
   // returned the keys to the chain and the tablet to its place" (Middot 1:9) — laid back fully open (world's lift 1,
   // 80°) so it stands by itself; one window from here to after the keys are back (below)
   tr.hold(0.12, { h: 0, pose: 'kneel', phase: downHoldUp(0.06, 0, true) });
-  const t0 = tr.now();
-  tr.hold(0.24, { h: 0, pose: 'hold_legs' });
-  P.keysWin.push([tr.now() + 0.01, NaN, false]);
-  const kw = P.keysWin[P.keysWin.length - 1];
-  tr.hold(0.16, { h: 0, pose: 'hold_legs', prop: 'keys' });
-  tr.hold(0.08, { h: 0, pose: 'hold_legs', prop: 'keys' });
-  tr.hold(0.06, { h: 0, pose: 'kneel', phase: 0.5, prop: 'keys' });
+  const up = slabUp(tr), kw = [slabKeys(tr, null, 'keys'), NaN, false];
+  P.keysWin.push(kw);
+  tr.hold(0.05, { h: 0, pose: 'kneel', phase: 0.5, prop: 'keys' });
   tr.hold(0.12, { h: 0, pose: 'kneel', phase: (l, d) => 0.5 + 0.5 * clamp(l / d), prop: 'keys' });
   P.cues.push({ key: `lock-keys:${Math.round(L0 * 10)}`, t: L0 + 0.6, id: 'keys', at: [M.slab[0], M.slab[1], Z + 1], caption: CAP.lockKeys, range: 45, owner: 'moked' });
-  // to the Korban gate, inside the court; once gates.js has swung its leaves shut (closeKorban … + 0.45) he steps into
-  // the gateway, the leaves' inner face LOCK_REACH before him, and turns the key at their meeting from within (Middot 1:9;
-  // people's 'lock') ⚙
-  const kg = [161.5, 396.2, 16];
-  const kl = korbanLeaf(P.ctx);
-  const lockK = [kl.x - 0.25, kl.y - LOCK_REACH, 16];
-  tr.walk([[M.cx + 1.4, M.ky - 6, Z], [M.cx + 1.4, M.pish[1] - 1.5, Z], [196, 385.5, 16], [168, 393.2, 16], kg], { speed: SLOW, prop: 'keys' });
-  tr.until(T.closeKorban + 0.47, { h: 15, pose: 'stand', prop: 'keys' });
-  tr.walk([[kg[0] - 0.25, 398.4, 16], lockK], { speed: SLOW, prop: 'keys' });
-  tr.hold(0.02, { h: 0, pose: 'stand', prop: 'keys' });
-  const tLockK = tr.now() + 0.035;
-  tr.hold(0.1, { h: 0, pose: 'lock', phase: ramp(0, 1), prop: 'keys' });
-  P.cues.push({ key: `lock-korban:${Math.round(tLockK * 10)}`, t: tLockK, id: 'keys', at: [kl.x, kl.y, 17], owner: 'moked' });
-  // back inside the Moked gate before it shuts; then, its leaves shut, into its gateway: the lock from within
-  tr.walk([[kg[0] - 0.25, 398.4, 16], [168, 393.2, 16], [196, 385.5, 16], [M.cx - 0.6, M.pish[1] - 1.5, Z], [M.cx - 0.6, M.pish[1] + 2.6, Z], [M.cx + 0.55, M.pish[1] + 2.0, Z]], { speed: WALK, prop: 'keys' });
-  const ml = mokedLeaf(P.ctx);
-  const lockM = [ml.x + 0.25, ml.y + LOCK_REACH, Z];
-  tr.until(T.closeMoked + 0.47, { h: 200, pose: 'stand', prop: 'keys' });
-  tr.walk([lockM], { speed: SLOW, prop: 'keys' });
-  tr.hold(0.02, { h: 180, pose: 'stand', prop: 'keys' });
-  const tLockM = tr.now() + 0.035;
-  tr.hold(0.1, { h: 180, pose: 'lock', phase: ramp(0, 1), prop: 'keys' });
-  P.cues.push({ key: `lock-moked:${Math.round(tLockM * 10)}`, t: tLockM, id: 'keys', at: [ml.x, ml.y, 17], owner: 'moked' });
+  // along the north side to the Nitzotz gate, back to the Korban gate, and into the hall before he shuts its own (Middot 1:9)
+  const W = T.within, wait = (k) => [W[k].from[0], W[k].from[1], 16], pr = { prop: 'keys' };
+  const lockCue = (key, x, y) => { const t = tr.now() - 0.1; P.cues.push({ key: `lock-${key}:${Math.round(t * 10)}`, t, id: 'keys', at: [x, y, 17], owner: 'moked' }); return t; };
+  let tLockK = NaN, tLockM = NaN;
+  tr.walk([[M.cx + 1.4, M.ky - 6, Z], [M.cx + 1.4, M.pish[1] - 1.5, Z], [196, 385.5, 16], [150, 388.5, 16]], { speed: 1.0, prop: 'keys' });
+  const shut = (k, before, key) => {
+    if (!W[k]) return NaN;
+    tr.walk([...before, wait(k)], { speed: 1.0, prop: 'keys' });
+    tr.until([T.closeNitzotz, T.closeKorban, T.closeMoked][k], { h: W[k].from[2], pose: 'stand', prop: 'keys' });
+    tr.shift(W[k].shut, pr);
+    return lockCue(key, tr.cur[0], tr.cur[1]);
+  };
+  shut(0, [[118, 387.5, 16], [112.25, 390.5, 16]], 'nitzotz');
+  tLockK = shut(1, [[112.25, 390.5, 16], [118, 387.5, 16], [156, 392.2, 16]], 'korban');
+  tLockM = shut(2, [[168, 393.2, 16], [196, 385.5, 16], [M.cx - 0.6, M.pish[1] - 1.5, Z], [M.cx - 0.6, M.pish[1] + 2.6, Z]], 'moked');
   // the keys back on the chain, the slab in its place
   tr.walk([[M.cx + 0.55, M.pish[1] + 2.0, Z], [M.cx - 0.3, M.ky - 2.5, Z], kneelAt], { speed: SLOW, prop: 'keys' });
   tr.hold(0.12, { h: 0, pose: 'kneel', phase: downHoldUp(0.06, 0, true), prop: 'keys' });
-  tr.hold(0.18, { h: 0, pose: 'hold_legs', prop: 'keys' });
-  const tBack = tr.now();
-  kw[1] = tBack;
-  tr.hold(0.24, { h: 0, pose: 'hold_legs' });
-  slabLift(P, t0 + 0.03, tBack + 0.1, 1);
-  tr.hold(0.06, { h: 0, pose: 'kneel', phase: 0.5 });
+  const tBack = kw[1] = slabKeys(tr, 'keys', null);
+  slabDown(P, tr, up);
+  tr.hold(0.04, { h: 0, pose: 'kneel', phase: 0.5 });
   P.cues.push({ key: `lock-back:${Math.round(tBack * 10)}`, t: tBack + 0.05, id: 'keys', at: [M.slab[0], M.slab[1], Z + 1], caption: CAP.lockBack, range: 45, owner: 'moked' });
   tr.hold(0.12, { h: 0, pose: 'kneel', phase: (l, d) => 0.5 + 0.5 * clamp(l / d) });
   // his garment spread over the slab; he lies down with his head on it (Middot 1:9)
@@ -925,12 +928,14 @@ function lockingKohen(P, T, M, G, slabLie) {
 }
 
 /**
- * The keys slab raised by its ring (world: 'azarah.moked.keys-slab' lift(f), 0 in place … 1 = 80°): up from t0 over
- * 0.1 min to SLAB_UP (or `up`), held, down over the 0.08 min ending at t1 (Middot 1:9) ⚙ — the windows P.slab
- * ([t0, up at, down from, t1, level?]), applied by moked-night.
+ * The keys slab raised by its ring and tipped up on its far edge (world: 'azarah.moked.keys-slab' lift(f), 0 in place … 1 = 80°), the
+ * keys taken from under it or hung there, the slab laid back (Middot 1:9; people's slab_lift, slab_keys: his hands go with it) ⚙. The
+ * windows P.slab [t0, up at, down from, t1] are applied by moked-night.
  */
-const SLAB_UP = 0.75;
-function slabLift(P, t0, t1, up = undefined) { P.slab.push([t0, t0 + 0.1, t1 - 0.08, t1, up]); }
+const RAISE = 0.1, KEYS = 0.09;
+const slabUp = (tr, prop = null) => { const t = tr.now(); tr.hold(RAISE, { h: 0, pose: 'slab_lift', phase: ramp(0, 1), prop }); return [t + SLAB.grip * RAISE, t + RAISE]; };
+const slabKeys = (tr, a, b) => { tr.hold(KEYS / 2, { h: 0, pose: 'slab_keys', phase: ramp(0, 0.5), prop: a }); const t = tr.now(); tr.hold(KEYS / 2, { h: 0, pose: 'slab_keys', phase: ramp(0.5, 1), prop: b }); return t; };
+const slabDown = (P, tr, up, prop = null) => { const t = tr.now(); tr.hold(RAISE, { h: 0, pose: 'slab_lift', phase: ramp(1, 0), prop }); P.slab.push([...up, t, t + (1 - SLAB.grip) * RAISE]); };
 
 /** the Korban gate's leaves when shut (courts' door: hinged at its outer face, swinging into the court): where they
  *  meet, and the inner (court) face — site.js azarah.gate.korban; the leaves 0.25 amah inside its outer face ⚙ */

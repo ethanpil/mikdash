@@ -11,7 +11,7 @@ import {
   Float32BufferAttribute, DynamicDrawUsage,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { StaticBatcher, applyWorldUV } from '../../geom.js';
+import { StaticBatcher, applyWorldUV, leafRings, leafSwing, RING } from '../../geom.js';
 import { AMAH, m2w } from '../../../core/units.js';
 import { Mesher, latheLocal } from './geo.js';
 
@@ -146,7 +146,7 @@ export class Doors {
       const want = [spec.into[0], -spec.into[1]];
       const score = (y) => Math.cos(y) * want[0] + -Math.sin(y) * want[1];
       const yaw1 = score(cand[0]) >= score(cand[1]) ? cand[0] : cand[1];
-      const leaf = { hinge, yaw0, yaw1, f: open, object: spec.object || null, scale: spec.scale ? new Vector3(...spec.scale) : null };
+      const leaf = { hinge, yaw0, yaw1, f: open, swing: leafSwing(spec.hinge, spec.along, spec.into, spec.w ?? 5, spec.face ?? 0.3, spec.maxAngle ?? Math.PI / 2), object: spec.object || null, scale: spec.scale ? new Vector3(...spec.scale) : null };
       leaf.apply = () => {
         const yaw = leaf.yaw0 + (leaf.yaw1 - leaf.yaw0) * leaf.f;
         if (leaf.object) {
@@ -165,7 +165,15 @@ export class Doors {
     node.userData = {
       kind, id, label,
       leaves: L.length,
-      get openAmount() { return L[0]?.f ?? 0; },
+      get openAmount() { let a = 0; for (const l of L) a += l.f; return L.length ? a / L.length : 0; },
+      swing: L.map((l) => l.swing),
+      /** one leaf alone (its man at its ring: sim/lib/leaf.js) */
+      openLeaf(i, f) {
+        const l = L[i];
+        if (!l) return;
+        l.f = Math.min(1, Math.max(0, +f || 0)); l.apply();
+        l.set?.mesh?.computeBoundingSphere();
+      },
       open(f) {
         const v = Math.min(1, Math.max(0, +f || 0));
         for (const l of L) { l.f = v; l.apply(); }
@@ -385,6 +393,8 @@ export function leafGeometry(w, h, t, style, detail, holes = [], o = {}) {
     const R = t / 2 + 0.14;
     parts.push(new CylinderGeometry(R * A, R * A, h * A, detail >= 2 ? 16 : 10, 1, true, Math.PI, Math.PI).translate(0, (h / 2) * A, 0));
   }
+  // the ring it is drawn by (not where a wicket's opening takes the stile)
+  if (w > 4 && !(holes[0] && holes[0][2] > w - RING.edge - 0.3)) parts.push(...leafRings(w, t / 2 + (detail >= 1 ? 0.14 : 0)));
   astragal();
   return roundEdges(finishLocal(parts), w * A, (t / 2 + (detail >= 1 ? 0.14 : 0)) * A);
 }

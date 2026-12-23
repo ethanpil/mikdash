@@ -2967,7 +2967,7 @@ for (const [poses, names] of [
   [held('hold_over'), ['magrefah', 'fork']],
   [held('hold_tool'), ['keys', 'migbaat', 'bird_cage', 'bird_cage_pigeons']],
   [held('hold_palm'), ['salt', 'coins', 'seal', 'bread_piece', 'wipe_cloth', 'palm_oil', 'palm_blood']],
-  [held('torch'), ['torch', 'torch_out']],
+  [{ ...held('torch'), torch: 'torch', torch_walk: 'torch_walk' }, ['torch', 'torch_out']],
   [held('carry_limb'), ['dove_held', 'measure']],
   [held('carry'), ['scroll', 'folded_garments', 'folded_garments_ledge', 'machavat', 'marcheshet', 'loaves_todah', 'clay_pot', 'lamb_carcass', 'lamb_dead', 'sal_matzot']],
   [held('carry_shoulder'), ['log', 'hide', 'hide_goat']],
@@ -3148,7 +3148,7 @@ export const PROP_NAMES = Object.keys(PROPS).filter((k) => k[0] !== '_');   // (
 export const _bedding = { sleeperField, coverHeights, sampleH, COVER };
 export { Color, Quaternion };
 /** what festival-props.js builds its things from */
-export const PROP_KIT = { S, vessel, rod, rodY, curve, sg, eul, PALM, ID, levelGrip };
+export const PROP_KIT = { S, vessel, rod, rodY, curve, sg, eul, PALM, ID, levelGrip, lathe, slab, showbreadLoaf, firewood, PAN_FIST, ISARON };
 
 /**
  * Which hand draws what: a the thing in his right (or only) hand, b the one in his left, or null; written to out as

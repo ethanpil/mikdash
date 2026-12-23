@@ -18,7 +18,7 @@
 // the hand leading it, the slain lamb carried in the arms, props, turning at a natural rate), on the calling module's
 // own pools. The free props hung on the hooks are spawned here.
 import { layThrown } from '../../lib/throw.js';
-import { buildGeo } from '../g5/geo.js';
+import { buildGeo, parvahSpot } from '../g5/geo.js';
 import { Track, dressSegs, one, part, fix, cyc, segAt, sampleSeg, phaseOf, HOLD, WALK, CARRIED, WALKPH, tableOrder, carcassOf, WAVE_P } from '../g5/track.js';
 import { createSource } from '../g5/dynamic.js';
 import { handOver, apart } from '../g5/plan.js';
@@ -78,7 +78,7 @@ function g4Places(ctx, G) {
     rings: [ringOf(16), ringOf(18)], metzoraRing: ringOf(11),
     hooks: [hook(0, 'S'), hook(7, 'S'), hook(0, 'W'), hook(7, 'E')],
     // inside the Parvah: where these sets' hides are laid, clear of G5's places and of chambers-daily's salters ⚙
-    hideSpots: [[124.6, 271.2, D16], [136.4, 271.6, D16]],
+    hideSpots: [[...parvahSpot(1), D16], [...parvahSpot(4), D16]],
     // in Lishkat HaMedichin: a third row of places for the stomach's rinsing, the aisle's south side facing the south
     // table, behind G5's two (S.medSpot; g5/geo.js medichin — qa-r2 SIM-R2-10: on the stair's treads and the table's top
     // before) ⚙
@@ -459,7 +459,9 @@ function animal(B, G, t, o) {
     K2.step(H.flayer, { pose: 'walk', speed: 0.8, prop: 'knife' });
     K2.holdFor(0.12, { pose: 'flay', h: H.fh, prop: 'knife' });
     K2.walk(G, o.hideSpot, { speed: SPEED.carry, pose: 'carry_shoulder_walk', prop: CC.hide, prop2: 'knife' });
-    K2.holdFor(0.35, { pose: 'carry_shoulder', h: 180, prop: CC.hide, prop2: 'knife' });
+    K2.holdFor(0.05, { pose: 'lift_5', ph: part(0, 0.55), h: 180, prop: CC.hide, prop2: 'knife' });
+    K2.holdFor(0.04, { pose: 'lift_5', ph: part(0.55, 1), h: 180, prop2: 'knife' });
+    K2.holdFor(0.2, { pose: 'stand', h: 180, prop2: 'knife' });
     mark(B, 'or', tO, K2.t, { type, zone: 'parvah', view: view(G.V.south), label: `${o.title}: its hide to the Parvah, to be salted` });
     o.out.orEnd = K2.t - 0.6;
     K2.walk(G, 'MOK_X', { speed: SPEED.kohen, prop2: 'knife' });
