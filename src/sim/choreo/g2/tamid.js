@@ -224,7 +224,7 @@ export function buildTamid(ctx, P, cfg) {
       s.act(0.1, { pose: 'stand', face: lambWater });
       s.walk([[M.wicketOut[0] - 1.2, 387.2, Z], ...toGazit], { speed: SPEED.walk });
     } else {
-      s.walk([M.lambDoor], { speed: SPEED.slow });
+      // (he waits before the door: two men and the lamb do not pass each other in it)
       s.until(t.ledFrom, { pose: 'stand', face: lambIn, sway: 12, seed: SEED + 6 });
       s.walk([[208.6, 396.2, Z], M.wicketIn, M.wicket, M.wicketOut, [waterAt[0] + 1.2, waterAt[1] - 1.8, Z]], { speed: SPEED.lamb });
       s.act(0.6, { pose: 'stand', face: lambWater });
@@ -363,10 +363,12 @@ export function buildTamid(ctx, P, cfg) {
   /** he comes to the hook and takes the part off it at the very minute it is cut: both hands under it */
   const takePart = (s, i, tm, had, has) => {
     const REACH = tm >= cut.lflank ? `reach_hook_limb${has[1] ? 's' : ''}` : 'reach_table';       // what is left hangs higher
-    s.walkBy(tm - 0.55 * clipMin('reach_table'), [[hook[0] - 2.6, hook[1] - 1.1, Z], takeStand(hook, Z, had && has[1] && had[0] === has[0] ? -1 : 0)], { pose: walkPose(had), props: had });
+    // to and fro behind those who stand in the row, not through them
+    const aisle = i > 0 ? [[rowAt(i)[0], hook[1] - 0.5, Z]] : [], inRow = Math.hypot(s.cur[0] - rowAt(i)[0], s.cur[1] - rowAt(i)[1]) < 0.3;
+    s.walkBy(tm - 0.55 * clipMin('reach_table'), [...(inRow ? aisle : []), [hook[0] - 2.6, hook[1] - 1.1, Z], takeStand(hook, Z, had && has[1] && had[0] === has[0] ? -1 : 0)], { pose: walkPose(had), props: had });
     s.once(REACH, { phase: [0, 0.55], heading: TAKE.h, props: had });
     s.once(REACH, { phase: [0.55, 1], heading: TAKE.h, props: has });
-    s.walk([[hook[0] - 2.6, hook[1] - 1.1, Z], rowAt(i)], { speed: SPEED.slow, pose: walkPose(has), props: has });
+    s.walk([[hook[0] - 2.6, hook[1] - 1.1, Z], ...aisle, rowAt(i)], { speed: SPEED.slow, pose: walkPose(has), props: has });
   };
   // round the bound lamb (Tamid 4:1 "those who won the limbs hold it"): two kneel holding it (carcass.js) — the others stand by, 2½–3 amot back; its head (south), its face
   // (west) and the slaughterer on its east stay open to the south-west ⚙
@@ -430,7 +432,7 @@ export function buildTamid(ctx, P, cfg) {
         s.act(0.12 * k, { pose: 'kneel', phase: [0.7, 1], heading: 125 });
         s.until(w1 - 0.75, { pose: 'stand', face: lambWater, sway: 8, seed: SEED + 20 });
       } else {
-        s.until(w1 - 0.75, { pose: aw[3], heading: aw[2], props: TORCH, sway: aw[3] === 'stand' ? 10 : 4, seed: SEED + 21 + i });
+        s.until(w1 - 0.75 + 0.03 * (i - 1), { pose: aw[3], heading: aw[2], props: TORCH, sway: aw[3] === 'stand' ? 10 : 4, seed: SEED + 21 + i });
       }
     }
     // after him to the slaughterhouse (Tamid 3:5); the torches put out ⚙; the cup back on the table
@@ -563,10 +565,10 @@ export function buildTamid(ctx, P, cfg) {
   // wine ⚙ (where the flour and wine were made ready is not shown); the duchan's steps up from Ezrat Yisrael are stairs
   const chav = [251, 319.5, 13.5];
   for (const [k, slotI, name] of [[6, CREW.F, 'solet'], [7, CREW.C, 'chavitin'], [8, CREW.WN, 'wine_jug']]) {
-    const s = Script.from(cut.row - 3.4 + 0.15 * (k - 6), [chav[0], chav[1] - 0.6 + 0.6 * (k - 6), chav[2]], 270, `bearer${k + 1}`).exact();
+    const s = Script.from(cut.row - 3.4 + 0.15 * (k - 6), [chav[0], chav[1] - 1.3 + 1.3 * (k - 6), chav[2]], 270, `bearer${k + 1}`).exact();
     const PR = { pose: 'carry_walk', props: [name, null] };
-    s.walk([[246, 319.5 + 0.4 * (k - 6), 13.5]], PR);
-    s.walk([[240.5, 320 + 0.4 * (k - 6), Z]], { ...PR, speed: 0.8, zExact: false });
+    s.walk([[246, 318.7 + 1.3 * (k - 6), 13.5]], PR);
+    s.walk([[240.5, 318.7 + 1.3 * (k - 6), Z]], { ...PR, speed: 0.8, zExact: false });
     s.walkAt(cut.row - 0.3, [[P.way.eastLine, 330 + (k - 6), Z], [P.way.eastLine, 360, Z], [P.way.eastLine - 2, 376.6, Z], [rowAt(k)[0] + 0.5, 376.6, Z], rowAt(k)], { ...PR, wait: { pose: 'carry', heading: 0, props: [name, null] } });
     s.until(cut.row, { pose: 'carry', heading: ROWH, props: [name, null] });
     crew[slotI] = s;
@@ -636,7 +638,8 @@ export function buildTamid(ctx, P, cfg) {
   // foot, a loose knot of men, clear of the amah's open channel ⚙
   const waitC = [R.box.max[0] + 5.2, R.foot - 5.6, Z];
   const waitSpot = (k) => {
-    const a = (k * 37 + jit(SEED, 12, 'wa', k)) / 57.2958, r = 1.7 + 0.55 * (k % 3) + jit(SEED, 0.2, 'wr', k);
+    // (37° a man comes round to the first again with the tenth: from him on, a ring farther out)
+    const a = (k * 37 + (k > 8 ? 18 : 0) + jit(SEED, 12, 'wa', k)) / 57.2958, r = 1.7 + 0.55 * (k % 3) + (k > 8 ? 1.5 : 0) + jit(SEED, 0.2, 'wr', k);
     return [waitC[0] + Math.sin(a) * r, waitC[1] + Math.cos(a) * r, Z];
   };
   for (let k = 0; k < 9; k++) {

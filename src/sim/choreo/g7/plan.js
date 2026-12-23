@@ -624,13 +624,15 @@ export function buildMusaf(ctx, sim, spec) {
       const fromRowToTop = [...toRamp(rowY), rampFootE(), ...upEast(R.east)];
       // the earliest the parts can be handed out, then pushed so the file reaches the top after eastFree
       const ready = a.flay0 + FLAY[a.kind];
-      const GAP = 0.17, PAIR = clipMin('reach_table');      // a man after the other at the hook; who takes two parts, one after the other
-      const takeDur = GAP * nf + 0.35;
+      const PAIR = clipMin('reach_table'), RANK = nf > 6 ? [3, 2, 6, 4, 5, 0, 1] : [2, 1, 5, 3, 4, 0];
+      // a man after the other at the hook, each once the place is free: who takes two parts, one after the other, needs it longer
+      const OFF = RANK.map((r) => RANK.reduce((d, q, j) => d + (j < nf && q > 0 && q <= r ? (j > 1 && j < 5 ? 0.215 : 0.13) : 0), 0)), LAST = Math.max(...OFF.slice(0, nf));
+      const takeDur = LAST + 0.52;
       const toTop = walkTo([rowAt(0), ...fromRowToTop], SP.file) + 0.2 + (onRamp ? RAMP_LAY : 0);
       let row0 = Math.max(ready, eastFree - takeDur - toTop + 0.2);
       // the parts come off in the order it is cut up (Tamid 4:2–3): the innards, the fore legs, the right leg (with the head,
       // which its winner has from the table), the breast and neck, the flanks, the tail part and left leg
-      const RANK = nf > 6 ? [3, 2, 6, 4, 5, 0, 1] : [2, 1, 5, 3, 4, 0], tw = (i) => row0 + GAP * RANK[i];
+      const tw = (i) => row0 + OFF[i];
       t.row[key] = row0;
       // the flayer until then; the carcass loses each part as it is taken
       const F = FLAY[a.kind];
@@ -646,13 +648,16 @@ export function buildMusaf(ctx, sim, spec) {
           // of the pillar
           if (s) s.walk([[laneNear(s.cur[0]), s.cur[1], Z], [laneNear(s.cur[0]), NP + 2.2, Z], [200, NP + 2.2, Z], ...backN], { speed: SPEED.walk });
           const laneX = a.hook[0] - 2;
-          const approach = [...north, [200, NP, Z], [laneX, NP, Z], [laneX, 382.6, Z], beside, tp];
-          const go = tw(i) - dt - walkTo([gz.inside, ...approach], SPEED.walk) - 0.05;
+          // (he waits his turn a few steps off, not at the shoulder of the man at the hook)
+          const turn = [laneX, 384.6, Z], last = [[laneX, 382.6, Z], beside, tp], approach = [...north, [200, NP, Z], [laneX, NP, Z], turn], step = walkTo([turn, ...last], SPEED.walk);
+          const go = tw(i) - dt - step - walkTo([gz.inside, ...approach], SPEED.walk) - 0.05;
           if (s) {
             if (s.now() > go - 0.1) warn.push(`${key} carrier ${ci} late from holding ${(s.now() - go).toFixed(2)}`);
             s.hide(Math.max(go, s.now() + 0.05), gz.inside, 90);
           } else s = Script.from(go, gz.inside, 90, `${key}-c${ci}`);
           s.walk(approach, { speed: SPEED.walk });
+          s.until(tw(i) - dt - step - 0.004, { pose: 'stand', heading: 170 });
+          s.walk(last, { speed: SPEED.walk });
           setCrew(a, ci, s);
         } else {
           // the flayer is its first carrier: his knife laid by, the head taken up from the table, then to the hook for the leg
@@ -660,7 +665,10 @@ export function buildMusaf(ctx, sim, spec) {
           lies('knife', a.table.knife, a.table.z, atTable(s, KNR, null), row0 + 12);
           s.walk([a.table.head], { speed: SPEED.slow });
           a.head.show[1] = atTable(s, null, [c.right, null]);
-          s.walk([[a.hook[0] - 0.6, a.hook[1] - 2.6, Z], beside, tp], { speed: SPEED.slow, pose: 'carry_walk', props: [c.right, null] });
+          const w0 = [a.hook[0] - 0.6, a.hook[1] - 2.6, Z];
+          s.walk([w0], { speed: SPEED.slow, pose: 'carry_walk', props: [c.right, null] });
+          s.until(tw(i) - dt - walkTo([w0, beside, tp], SPEED.slow) - 0.004, { pose: 'carry', heading: 0, props: [c.right, null] });
+          s.walk([beside, tp], { speed: SPEED.slow, pose: 'carry_walk', props: [c.right, null] });
         }
         const had = ci < 1 ? [c.right, null] : null;
         s.until(tw(i) - dt, { pose: had ? 'carry' : 'stand', heading: TAKE.h, props: had });
@@ -675,13 +683,13 @@ export function buildMusaf(ctx, sim, spec) {
         second[i] = s.now();
         s.once(REACH, { phase: [0.55, 1], heading: TAKE.h, props });
         // off south to the row, behind those who stand in it
-        s.walk([beside, [a.hook[0] - 2.4, rowY - 1.3, Z], [rowAt(i)[0], rowY - 1.3, Z], rowAt(i)], { speed: SPEED.slow, pose: PZ, props });
+        s.walk([beside, [a.hook[0] - 2.6, rowY - 1.3, Z], [rowAt(i)[0], rowY - 1.3, Z], rowAt(i)], { speed: SPEED.slow, pose: PZ, props });
         takes.push(s);
       });
       // … and the hook without it from the moment a hand has it
       const cuts = { hang: a.flay0, head: a.tHead, hide: a.flay0 + 0.72 * F, forelegs: second[1], rleg: second[0], breast: first[3], rflank: first[4], neck: second[3], lflank: second[4], tail: first[2], lleg: second[2] };
       items.push(...hungItems(a.kind, a.hook, cuts));
-      const rowEnd = row0 + GAP * (nf - 1) + 0.35;
+      const rowEnd = row0 + LAST + 0.35;
       t.rowEnd[key] = rowEnd;
       // the file: head first, 0.02 min apart (≈ 1.3 m) to the ramp, up its east half, along the south and east walk
       const tTop = [];

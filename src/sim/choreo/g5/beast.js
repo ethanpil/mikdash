@@ -145,19 +145,21 @@ export function cutUp(C, cutter, t0, { sp, hook, fh, last, hang, on, head, T }) 
   // a part: who, what he then holds, the hook after it ('' = the same)
   const L = [[1, ['limb_foreleg', 'limb_foreleg'], 'cut1'], [0, ['limb_head', 'limb'], 'cut2'], [5, ['entrails_bazach', null], ''], ...(C[6] ? [[6, ['entrails_bazach', null], '']] : []),
     [3, ['limb_chazeh', null], 'cut3'], [4, ['limb_dofen', null], 'cut4'], [3, ['limb_chazeh', 'limb_gerah'], 'cut5'], [4, ['limb_dofen', 'limb_dofen_l'], 'cut6'], [2, ['limb_oketz', null], 'cut7'], [2, ['limb_oketz', 'limb'], null]];
+  // to his place and from it by the open side of the rows, not through the men who stand in them
+  const lane = (i) => { const a = at(i); return fh ? [] : i % 2 ? [[px - 3.1, a[1] + 0.6, D16], [a[0], a[1] + 0.6, D16]] : [[px - 3.1, a[1], D16]]; };
   const at = (i) => waitAt([px, py], i), O = (P) => ({ prop: P?.[0] ?? null, prop2: P?.[1] ?? null });
   let t = t0 + 0.35;
   const TH = TAKE.h + fh;
   L.forEach(([i, want, after], n) => {
     const c = C[i], had = has[i], again = L[n - 1]?.[0] === i, s = takeStand(hook, D16, had && had[0] === want[0] ? -1 : 0, fh), w = after === 'cut6' || after === 'cut7' || after === null ? `reach_hook_limb${want[1] ? 's' : ''}` : 'reach_table';
-    const pts = again ? [s] : [...via, s];
+    const inRow = Math.hypot(c.p[0] - at(i)[0], c.p[1] - at(i)[1]) < 0.3, pts = again ? [s] : [...(inRow ? lane(i).reverse() : []), ...via, s];
     const go0 = t - 0.55 * REACH - lens(c.p, pts) / 0.8 / 60;
     if (go0 > c.t) c.hold(go0, { pose: holdPose(had), h: again ? TH : c.waitH ?? 0, ...O(had) });
     go(c, pts, { pose: walkPose(had), ...O(had) });
     const got = reach(c, TH, had, want, w);
     has[i] = want;
     if (after !== '') { last.t1 = got; if (after) last = hang(`carcass_${after}${k}`, got); }
-    if (L[n + 1]?.[0] !== i) go(c, [...[...via].reverse(), at(i)], { pose: walkPose(want), ...O(want) });
+    if (L[n + 1]?.[0] !== i) go(c, [...[...via].reverse(), ...lane(i), at(i)], { pose: walkPose(want), ...O(want) });
     t = Math.max(got + S, t + S);
   });
   cutter.hold(t - S + 0.1, { pose: 'flay', h: FLAY.h + fh, prop: 'knife' });

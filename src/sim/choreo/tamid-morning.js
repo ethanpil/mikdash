@@ -190,7 +190,7 @@ function plan(ctx, sim, state) {
     };
     const backGazit = [...[...north].reverse(), gz.inside];
     VESSEL_LOADS.forEach((loads, k) => {
-      const s = Script.from(v0 + 0.12 * k, gz.inside, 90, `vessels${k}`).exact();
+      const s = Script.from(v0 + 0.12 * (k + 1), gz.inside, 90, `vessels${k}`).exact();      // after the two who go for the lamb
       s.walk(toKelim, { speed: SPEED.walk });
       s.walk(downIn, { speed: SPEED.slow, zExact: false });
       loads.forEach((ld, j) => {
@@ -221,7 +221,7 @@ function plan(ctx, sim, state) {
     {
       const lamp = ctx.time?.dayType === 'shabbat' ? [null, null] : ['torch', null];
       const lp = lamp[0] ? 'torch_walk' : 'walk';
-      const s = Script.from(v0 + 0.05, gz.inside, 90, 'vessels3').exact();
+      const s = Script.from(v0 + 0.48, gz.inside, 90, 'vessels3').exact();
       s.walk(toKelim, { speed: SPEED.walk, pose: lp, props: lamp });
       s.walk(downIn, { speed: SPEED.slow, pose: lp, props: lamp, zExact: false });
       const tOut = Math.max(...V.map((x) => x.tEnd)) - 3.2;
