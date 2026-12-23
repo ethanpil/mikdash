@@ -277,7 +277,9 @@ void main() {
   float T = clamp(s.y * 1.1 + 0.5 * vLayer.x, 0.0, 1.0);
   float kE = inten * vEmit * uP * uFireGain;
   // (the cap in the flame's own colour: it may not wash out to white)
-  vec3 col = woodFire(T) * (0.3 + 1.0 * T);
+  // (a room's white balance, which the tone mapping applies to the whole picture, undone as in capEmission: it turned the
+  // flames green in every room lit by fire)
+  vec3 col = woodFire(T) * (0.3 + 1.0 * T) / mix(vec3(1.0), max(uWB, vec3(0.05)), 0.85);
   float lum = dot(col, vec3(0.2126, 0.7152, 0.0722)) * kE, cap = uCap * ${SIM_CAP};
   col *= kE * cap * (1.0 - exp(-lum / cap)) / max(lum, 1e-6);
   float softness = clamp(0.18 * vSize.x, 0.05, 0.4);

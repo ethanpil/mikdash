@@ -213,7 +213,7 @@ function lyreStrings(B, lod, L) {
 // ---------------------------------------------------------------------------------------------- catalogue
 export const PROPS = {
   torch: {
-    big: true, tip: [0, 0.47, 0],
+    big: true, tip: [0, 0.385, 0],      // (the flame clothes the pitch, it does not stand on it)
     build(B, lod) {
       S(B, 'wood'); rodY(B, -0.3, 0.3, 0.014, 0.017, sg(lod, 10, 6), { capA: 'flat' });
       S(B, 'pitch');
