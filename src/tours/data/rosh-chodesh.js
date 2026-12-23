@@ -35,7 +35,7 @@ export default [
     title: { en: 'Now it is your turn', he: 'עכשיו תור היחידים' },
     text: { en: 'Only when the offerings of the whole people are finished do single people come forward with their own. This one leans his hands on the head of his animal. Rosh Chodesh is a working day, and life in the court goes on.', he: 'רק כשנגמרים קרבנות הציבור ניגשים היחידים עם קרבנותיהם. האיש הזה סומך את ידיו על ראש הבהמה. ראש חודש מותר במלאכה, והחיים בעזרה נמשכים.' },
     sources: ['Menachot 9:8', 'Zevachim 10:1', 'Chagigah 18a'] },
-  { event: 'sanhedrin', t: 'd4.5',
+  { event: 'sanhedrin', t: 'd4.5', at: [49.6, 381, 16], look: [57.5, 381, 18],
     title: { en: 'Who makes the month?', he: 'מי מקדש את החודש?' },
     text: { en: 'The high court decides when a month begins. Witnesses who saw the thin new moon were questioned in a courtyard in the city, out of sight from here, and given a feast so that others would gladly come. Then the head of the court said, “It is holy,” and all the people answered, “Holy, holy!”', he: 'בית הדין הגדול קובע מתי מתחיל החודש. את העדים שראו את המולד בדקו בחצר בעיר, שאינה נראית מכאן, ועשו להם סעודות גדולות כדי שיהיו רגילים לבוא. אז אמר ראש בית הדין: ״מקודש!״ וכל העם ענו אחריו: ״מקודש, מקודש!״' },
     sources: ['Rosh HaShanah 2:5–7'] },
