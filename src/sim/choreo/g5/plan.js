@@ -15,6 +15,7 @@ import { SitePath } from '../../lib/path.js';
 import { restOf, standFor } from '../../lib/hands.js';
 import { flayStand, FLAY } from '../g2/carcass.js';
 import { clipMin } from '../g2/lib.js';
+import { LET_GO } from '../../lib/throw.js';
 import { landing } from '../../../people/contents.js';
 import { GIVE } from '../../../people/clips.js';
 import { vesselAt } from '../g4/metzora.js';
@@ -1279,7 +1280,12 @@ function scriptBird(P, job, lane) {
     K.holdFor(0.12, { pose: 'throw', ph: one(), h: headTo(SE.pos, [224, 321.5]), prop: 'dove_head', ...BODY });
     K.holdFor(0.15, { pose: 'melikah', h: SE.heading, prop: 'dove_held', hand: 'left' });
     K.holdFor(0.05, { pose: 'melikah', h: SE.heading, prop: 'dove_crop', prop2: 'dove_held' });
-    K.holdFor(0.12, { pose: 'throw', ph: one(), h: headTo(SE.pos, S.deshenTarget), prop: 'dove_crop', ...BODY });
+    { // (it flies some ten metres: "a man takes one bird in his hand and throws it", Zevachim 64a; it lies there a while)
+      const h = headTo(SE.pos, S.deshenTarget), a = (h * Math.PI) / 180, tc = K.t + 0.12 * LET_GO, q = Math.floor(tc * 10), D = S.deshenTarget, b = 6.283 * rand(P.seed, 'crop', q), r = 0.5 + 0.3 * rand(P.seed, 'crop', q, 1);
+      K.holdFor(0.12, { pose: 'throw', ph: one(), h, prop: 'dove_crop', ...BODY });
+      B.props.push({ kind: 'lie', lane, n: 1 + (P.crops = (P.crops || 0) + 1) % 4, name: 'dove_crop', t0: tc, t1: tc + 28, fly: 0.021, from: [SE.pos[0] + Math.sin(a) * 1.15, SE.pos[1] + Math.cos(a) * 1.15, SE.pos[2] + 2.5],
+        at: [D[0] + r * Math.cos(b), D[1] + r * Math.sin(b), D[2] - 0.52 + 0.4 * (1 - (r / 0.95) ** 2)], h: 360 * rand(P.seed, 'crop', q, 2) });     // (on the heap's side, clear of the fire on its crown)
+    }
     K.holdFor(0.14, { pose: 'throw', ph: one(), h: headTo(SE.pos, [224, 321.5]), prop: 'dove_held' });
     K.holdFor(0.07, { pose: 'reach_down', ph: part(0, 0.55), h: hCage });
     K.holdFor(0.05, { pose: 'reach_down', ph: part(0.55, 1), h: hCage, prop: cage });

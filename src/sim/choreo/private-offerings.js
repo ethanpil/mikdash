@@ -286,7 +286,10 @@ function poseFree(state, P, t) {
     const f = freeOf(state, p);
     if (!f) continue;
     on.add(f);
-    if (f.key !== p.key) { f.key = p.key; f.a.setSite(p.at[0], p.at[1], p.at[2]); f.a.setHeading(p.h); }
+    if (p.fly && t < p.t0 + p.fly) {          // thrown: on its way
+      const k = (t - p.t0) / p.fly, A = p.from, D = p.at;
+      f.key = null; f.a.setSite(A[0] + (D[0] - A[0]) * k, A[1] + (D[1] - A[1]) * k, A[2] + (D[2] - A[2]) * k + 7 * k * (1 - k)); f.a.setHeading(p.h + 500 * k);
+    } else if (f.key !== p.key) { f.key = p.key; f.a.setSite(p.at[0], p.at[1], p.at[2]); f.a.setHeading(p.h); }
     if (!f.on) { f.on = true; f.a.setVisible(true); }
   }
   for (const f of allFree(state)) if (f.on && !on.has(f)) { f.on = false; f.a.setVisible(false); }
