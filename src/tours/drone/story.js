@@ -139,6 +139,8 @@ export function* tellStory(ctx, probe, stop, { t0, speed = 1, n = 45, step = 0.5
   }
   // (only somebody far off who has nothing to do with it: the place itself)
   if (!tracks.some((tr) => tr.I.some((x) => x > 0.2))) { story.tracks = []; crowdsOf(ctx, entries, story); return story; }
+  // (the event's own people are a crowd there, and no single man of theirs: not somebody else's man in the next room)
+  if (!want && own && !tracks.some((tr) => tr.own && tr.I.some((x) => x > 0.2)) && own.crowds.some((c) => c.want && c.pos && hyp(c.pos.x - story.focus.x, c.pos.z - story.focus.z) < 16)) { story.tracks = []; crowdsOf(ctx, [own], story); return story; }
   choose(story);
   gather(story);
   if (!story.any) crowdsOf(ctx, entries, story);

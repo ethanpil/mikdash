@@ -49,6 +49,7 @@ before its end the next stretch is planned from the point where it will take ove
 - A feast's people may be made ready only when its day comes. In a stop's first 12 seconds, when people appear where a plan
   found none, it is planned again.
 - A stretch that begins with another man, more than 3.5 m away, begins with a cut and not with a flight to him.
+- Where the event's own module shows a crowd and no single man, the crowd is the subject (the court filling at night).
 - The moon (`find: { sky: 'moon' }`) is taken far away along its line, so it stays in the picture as the camera moves.
 - Nobody is followed while he stands within a door leaf, bathes or dresses.
 
