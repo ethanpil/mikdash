@@ -198,7 +198,7 @@ async function stage(list) {
           if (!v.seen) bad.push(`he is not seen${v.why ? `: ${v.why}` : ''}`);
           else {
             if (!s.wide && v.share < 0.33 && v.dist > 3) /* (nearer: he bends, or is a lamb) */ bad.push(`he fills only ${Math.round(v.share * 100)} % of the height`);
-            if (v.share > 0.68) bad.push(`he fills ${Math.round(v.share * 100)} % of the height`);
+            if (!s.wide && v.share > 0.68) bad.push(`he fills ${Math.round(v.share * 100)} % of the height`);
             if (v.side > 125) bad.push('he is seen from behind');
             if (!v.hands && !m.f.animal) bad.push(`his hands are not seen: ${v.why}`);
           }

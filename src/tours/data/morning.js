@@ -43,7 +43,7 @@ export default [
     title: { en: 'The daily offering', he: 'קרבן התמיד' },
     text: { en: 'This is the tamid, the offering of every single day: one lamb in the morning and one in the afternoon, for all the people together. A priest throws its blood on two corners of the altar, so that it touches all four sides.', he: 'זהו קרבן התמיד, הקרב בכל יום ויום: כבש אחד בבוקר וכבש אחד בין הערביים, בשם כל ישראל. כהן זורק את הדם על שתי קרנות המזבח, שתי מתנות שהן ארבע: הוא מגיע אל כל ארבעת הצדדים.' },
     sources: ['Bamidbar 28:3–4', 'Tamid 4:1'] },
-  { event: 'gazit-shema', t: 'sunrise+32.2',
+  { event: 'gazit-shema', t: 'sunrise+32.2', at: [81.9, 373, 16], look: [80.7, 378.3, 17.7],
     title: { en: 'Time to pray', he: 'זמן לתפילה' },
     text: { en: 'The limbs lie salted on the ramp and the work stops. In the Chamber of Hewn Stone the priests say a blessing, the Ten Commandments and “Hear, O Israel”, much as Jews still do every morning.', he: 'האברים מלוחים ומונחים על הכבש, והעבודה נעצרת. בלשכת הגזית מברכים הכהנים ברכה אחת וקוראים את עשרת הדיברות ואת ״שמע ישראל״, שיהודים קוראים בכל בוקר עד היום.' },
     sources: ['Tamid 4:3', 'Tamid 5:1'] },
