@@ -12,7 +12,7 @@ const settle = async () => { for (let i = 0; i < 60; i++) { await frames(2); if 
 ctx.engine && (ctx.engine.drawing = false);
 await import('/src/people/limbs.js').then((m) => m.loadLimbs());
 const wants = { weekday: ['tamid', 'night', 'private'], friday: ['tamid', 'night', 'private'], shabbat: ['tamid', 'night', 'musaf', 'bazichin'] };
-for (const [date, more] of [['2026-11-02', []], ['2026-11-06', []], ['2026-11-07', []], ['2026-11-11', ['rosh-chodesh']], ['2026-10-12', ['rosh-chodesh']]]) {
+for (const [date, more] of [['2026-11-02', []], ['2026-11-06', []], ['2026-11-07', []], ['2026-11-11', ['musaf:rc']], ['2026-10-12', ['musaf:rc']]]) {
   time.setDate(date);
   await see(time.zmanim.sunrise + 120); await settle();
   for (const t of [100, time.zmanim.sunrise - 40, 700, 1000, 1200]) await see(t);

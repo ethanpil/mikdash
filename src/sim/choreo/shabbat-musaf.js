@@ -38,6 +38,7 @@ const TEXT = {
 
 export default {
   id: 'shabbat-musaf',
+  lays: true,       // (runtime.js layQuietly)
   // inspect hooks (console-design §6.2): who each figure is and what it is doing; no behaviour change
   describe: inspectHooks.describe,
   locate: inspectHooks.locate,

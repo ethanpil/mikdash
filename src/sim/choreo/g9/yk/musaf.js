@@ -36,7 +36,7 @@ function bloodHorns(C, K, a) {
   K.walk([[202.5, 336.0, SOV], [231.5, 336.0, SOV], [231.5, 307.0, SOV], [226.0, 307.0, SOV], [226.0, 306.3, SOV], [226.0, 302.5, rsZ(302.5)]], { speed: 1.1, props: [`${VESSEL}:blood/0.7`, null] });
   K.walk([k(223.6, 301.6), k(217, 297), k(R.west, 290), k(R.west, 276), [207.5, 274.4, Z], [203.6, 279.5, Z], [203.4, 296, Z]], { speed: 1.05 });
   const ys = southernYesod(P.altar, Z);
-  K.walk([[ys.at[0] - 0.55, ys.at[1] - 0.95, Z]], { speed: 0.8 });
+  K.walk([ys.stand], { speed: 0.8 });
   pourBase(C, K, VESSEL, 0.7, ys, 600);
   return out;
 }

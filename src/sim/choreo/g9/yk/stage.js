@@ -277,7 +277,7 @@ export function bloodOlah(C, K, vessel, full, { gone = 720 } = {}) {
   K.walk([[A.yesod.max[0] - 1, A.yesod.max[1] + 1.7, Z], [P.apronX, A.yesod.max[1] + 0.8, Z], [P.apronX, 321, Z], [199.6, 309.2, Z], sw.stand], { speed: WALK });
   K.act(0.04, { pose: 'stand', face: sw.face });
   const b = cast(sw, 1);
-  K.walk([[ys.at[0] - 0.55, ys.at[1] - 0.95, Z]], { speed: 0.8 });
+  K.walk([ys.stand], { speed: 0.8 });
   const p = pourBase(C, K, vessel, lv[2], ys, gone);
   return { ne: a, sw: b, pour: p };
 }

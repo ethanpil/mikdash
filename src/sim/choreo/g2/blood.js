@@ -24,10 +24,11 @@ export function altarCorner(A, which, Z = 16) {
   };
 }
 
-/** the southern base at the south-west, where the rest is poured: he stands south-west of it, facing north-east */
+/** the southern base at the south-west, where the rest is poured: he stands south-west of it, facing north-east (stand: clear of the
+ *  low run of the ramp's branch along the altar's south face, which is as high as the base) */
 export function southernYesod(A, Z = 16) {
   const y = A.yesod, X = y.min[0] + 0.95, Y = y.min[1] + 0.45;
-  return { at: [X, Y, Z + 1], marks: [{ X, Y, Z: Z + 1.012, h: 60 }] };
+  return { at: [X, Y, Z + 1], stand: [y.min[0] - 0.62, Y - 0.6, Z], marks: [{ X, Y, Z: Z + 1.012, h: 60 }] };
 }
 
 /** free props (FreeProps items) for a mark left from tLand on: it stays the day long, until the altar is whitened */
