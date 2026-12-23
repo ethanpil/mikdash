@@ -615,6 +615,7 @@ export const HE = {
   'Near you': 'בקרבתכם',
   'in Explore: everyone and everything close by': 'בתוך ”לגלות“: כל מי וכל מה שקרוב',
   'Tours': 'סיורים',
+  'on a tour’s card: the view follows the action from the air': 'בכרטיס הסיור: המצלמה עוקבת אחר הפעולה מן האוויר',
   'each stop is read out; Next, Back and Pause are buttons': 'כל תחנה מוקראת; ”הבא“, ”חזרה“ ו”הפסקה“ הם כפתורים',
 
   // ---------------- Learn's subjects ----------------

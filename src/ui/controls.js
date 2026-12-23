@@ -57,7 +57,7 @@ export const CONTROLS = {
       [['Esc'], N('back, then close')], [['/'], N('search')],
     ] },
     { title: N('Learning'), rows: [[['E'], N('hear what is in front of you; Enter opens it')], [[N('Near you')], N('in Explore: everyone and everything close by')]] },
-    { title: N('Tours'), rows: [[[N('Guided tours')], N('each stop is read out; Next, Back and Pause are buttons')]] },
+    { title: N('Tours'), rows: [[[N('Guided tours')], N('each stop is read out; Next, Back and Pause are buttons')], [[N('Drone')], N('on a tour’s card: the view follows the action from the air')]] },
   ],
 };
 
