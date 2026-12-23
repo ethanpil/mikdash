@@ -548,8 +548,9 @@ The willows of the west side stand before the first man of the north side begins
 stop stands by the north-west corner and sees him from his side. A torch in the air (`torch_thrown`) burns larger than one in a hand,
 or eight of them do not read as fire at night. The north file sends its first
 man to the far end, so the last sets his down beside the visitor. The night's onlookers are crowds at given places (`standing`), the front
-rows first, so a short budget thins the back; `coarse: 0.5` draws them at the next level of detail sooner. Medium, triangles of the frame
-against the thin court of before (960×540, seven views): see the numbers below. Tour stops: check with `tourcheck.mjs --world`, find places with `viewfind.mjs`.
+rows first, so a short budget thins the back; `coarse: 0.5` draws them at the next level of detail sooner. Medium against
+the thin court of before (960×540, six views, SwiftShader): 368 people for 197, triangles of the frame +5 % on average (the dance +10,
+the steps +11, among the rows +14, the whole court −7), draw calls ±2 %; low 235 for 140. Not measured on a GPU. Tour stops: check with `tourcheck.mjs --world`, find places with `viewfind.mjs`.
 
 ## Rosh Hashana and Yom Kippur: what is built (g9)
 
