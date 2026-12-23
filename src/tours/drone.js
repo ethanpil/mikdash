@@ -23,6 +23,7 @@ const AGAIN = 9, LAP = 4;             // seconds before its end at which the nex
 const SLICE = 3, SLICE_FIRST = 7, SLICE_VEILED = 22; // ms of planning a frame (of a sixtieth of a second: slower frames take more)
 const LENS = 50, LENS_ROOM = 60, LENS_TALL = 62;      // degrees: outdoors, in a room, on an upright phone
 const ZOOM = [0.5, 2.4];
+const SWING = Math.cos(30 * DEG), LATE = 12; // the most a new stretch turns the view by gliding; seconds in which a stop's people may still arrive
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const wrapT = (d) => ((d % 1440) + 2160) % 1440 - 720;
 
@@ -40,9 +41,12 @@ export function createDrone(app) {
   // ---------------- planning, in slices
   function* work({ t0, from, opening, wasLead }) {
     const T = ctx.time, still = !!app.reducedMotion?.(), speed = T.paused ? 0 : clamp(T.speed || 1, 0, 60);
+    sight.from(stand);
     sight.refresh(stand, 60, true);
     const story = yield* tellStory(ctx, probe, stop, { t0, speed, n: N, step: STEP, stand, heading: standHeading, wasLead, inside: sight.inLeaf });
     const f = story.focus;
+    // (the next one to follow is somewhere else: a cut to him, no flight across the court)
+    if (from?.aim && story.kind === 'people' && story.any && story.tracks[story.lead[0]].key !== wasLead && hyp(story.chest[0] - from.aim.x, story.chest[2] - from.aim.z) > 3.5) from = null;
     sight.refresh(f, 60);
     // (what a place stop points at is often the middle of something solid: the side of it one sees from the stop)
     if (story.kind !== 'people') {
@@ -74,7 +78,13 @@ export function createDrone(app) {
     const plan = yield* planShot(story, sight, {
       fov: tall ? LENS_TALL : room ? LENS_ROOM : LENS, aspect: cam.aspect || 1.6, free: freeShare(), sun, still, from, opening, bodies,
     });
-    return { plan, story, bodies };
+    return { plan, story, bodies, company: story.kind === 'people' ? 0 : company(f) };
+  }
+  /** how many of the schedule's people stand within a dozen metres */
+  function company(f) {
+    let m = 0;
+    for (const e of ctx.schedule?.runtime?.entries || []) if (e.relevant) for (const p of e.pools) for (const q of p.slots) if (q.want && q.placed && Math.abs(q.pos.y - f.y) < 7 && hyp(q.pos.x - f.x, q.pos.z - f.z) < 12) m++;
+    return m;
   }
   function begin(o) {
     job?.resolve?.(false);
@@ -136,7 +146,10 @@ export function createDrone(app) {
       cur = next; next = null; s = c0.story.speed > 0 ? clampS(sinceStart(cur)) : 0;
       along(cur.plan, s);
       const d = hyp(x - pos.x, y - pos.y, z - pos.z);
-      slip.on = d < 5 && !app.reducedMotion?.() ? 1 : 0;
+      const ax = X - x, ay = Y - y, az = Z - z, bx = aim.x - pos.x, by = aim.y - pos.y, bz = aim.z - pos.z;
+      const face = (ax * bx + ay * by + az * bz) / (hyp(ax, ay, az) * hyp(bx, by, bz) || 1);
+      // (far off, or another way round: a cut and not a swing)
+      slip.on = d < 3 && face > SWING && !app.reducedMotion?.() ? 1 : 0;
       slip.x = x - pos.x; slip.y = y - pos.y; slip.z = z - pos.z; slip.X = X - aim.x; slip.Y = Y - aim.y; slip.Z = Z - aim.z;
     }
     else if (!next && !job && s > end - AGAIN) {
@@ -189,7 +202,14 @@ export function createDrone(app) {
       sight.refresh(S.focus, 60);
       if (sight.gap(pos.x, pos.y, pos.z) < 0.1) { next = null; begin({ t0: ctx.time.t, first: true, from: null, opening: false }); return; }
     }
-    if (S.kind !== 'people' || job?.first) return;
+    if (job?.first) return;
+    // (a feast's people may be made ready only when its day is come: once they stand there, they are the story)
+    if (S.kind !== 'people') {
+      if (clock > LATE || !stop.event || /^(thing|place)$/.test(S.hint?.subject || '') || /^(door|cue):/.test(stop.act || '')) return;
+      const m = company(S.focus);
+      if (m > cur.company && (!cur.company || m > cur.company + 2)) { next = null; begin({ t0: ctx.time.t, first: true, from: null, opening: false }); }
+      return;
+    }
     const k = clamp(Math.round(s / STEP), 0, N - 1), tr = S.tracks[S.lead[k]], sl = tr?.slot;
     let ok = true;
     if (sl?.actor && sl.want) {

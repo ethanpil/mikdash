@@ -311,7 +311,7 @@ export function* planShot(S, sight, o) {
         q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
       }
       if (c < bc) { bc = c; best = g; }
-      if (!(looked % 2)) yield;
+      yield;
     }
     const pos = new Float32Array(3 * m), aims = new Float32Array(3 * m), cut = new Uint8Array(m);
     let still = null;

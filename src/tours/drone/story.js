@@ -40,6 +40,8 @@ export function* tellStory(ctx, probe, stop, { t0, speed = 1, n = 45, step = 0.5
   // ---- where to look
   let focus = pointOf(ctx, hint.look || stop.look);
   const evAt = ev ? ctx.schedule.positionOf?.(ev) : null;
+  // (the moon: the stop gives a point on the way to it; it stays where it is however far the camera goes)
+  if (focus && stop.find?.sky) { const e = stand.clone(); e.y += 1.62; focus.sub(e).multiplyScalar(1500 / focus.length()).add(e); }
   if (!focus && evAt) { focus = evAt.clone(); focus.y += 1.2; }
   if (!focus) { focus = stand.clone(); focus.x += Math.sin(heading * Math.PI / 180) * 8; focus.z -= Math.cos(heading * Math.PI / 180) * 8; focus.y += 1.5; }
   const story = { kind: 'place', n, step, focus, stand: stand.clone(), t0, speed, radius: 3, face: null, tracks: [], hint };
@@ -55,7 +57,7 @@ export function* tellStory(ctx, probe, stop, { t0, speed = 1, n = 45, step = 0.5
       return story;
     }
   }
-  if ((!ev && !stop.find) || hint.subject === 'place' || !R) { story.radius = Math.max(1.5, far * 0.22); return story; }
+  if ((!ev && (!stop.find || stop.find.sky)) || hint.subject === 'place' || !R) { story.radius = Math.max(1.5, far * 0.22); return story; }
 
   // ---- whose people: the event's own module, and any other that has someone at work there
   const own = [stop.find?.in, ev?.choreo].map((id) => id && R.choreo(id)).find(Boolean) || null;

@@ -3,6 +3,7 @@
 //
 //   createSight(ctx) -> {
 //     refresh(near, r)            read the doors, curtains and fires round a world point again (they move)
+//     from(stand)                 where the visitor stands: a forbidden place he is in is open to the camera
 //     survey(center, r)           generator: what is drawn near by but is no wall (racks, jars, benches, the wheel)
 //     clear(ax, ay, az, bx, by, bz, slack = 0.12)   nothing solid between two world points (but the last `slack` metres)
 //     gap(x, y, z)                metres to the nearest wall, floor, leaf or curtain, at most GAP
@@ -25,7 +26,7 @@ const CRUMB = 5e-4;     // square metres: triangles smaller than this (hooks, ri
 
 export function createSight(ctx) {
   const ray = new Ray(), hit = { point: new Vector3(), distance: 0, faceIndex: 0 }, v = new Vector3(), m = new Matrix4();
-  let meshes = null, hinges = [], boxes = [], fires = [];
+  let meshes = null, guest = null, hinges = [], boxes = [], fires = [];
   const holy = [], shut = [];
   const site = (b, pad, top) => { const a = m2w(...b.min), c = m2w(...b.max); return new Box3().setFromPoints([a, c]).expandByVector(v.set(pad, top, pad)); };
   for (const id of VESSELS) { const b = ctx.elOpt?.(id)?.box; if (b) holy.push(site(b, 0.35, 0.9)); }
@@ -40,6 +41,8 @@ export function createSight(ctx) {
     const B = g.boundingBox, dx = B.max.x - B.min.x, dz = B.max.z - B.min.z, ax = dx >= dz ? 'x' : 'z', w = Math.max(dx, dz);
     const bins = Array.from({ length: BINS }, () => new Box3());
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); bins[Math.min(BINS - 1, Math.floor(((v[ax] - B.min[ax]) / (w || 1)) * BINS))].expandByPoint(v); }
+    // (neighbours meet half way: the cloth goes on between the last fold of one and the first of the next)
+    for (let i = 1; i < BINS; i++) { const a = bins[i - 1], b = bins[i]; if (!a.isEmpty() && !b.isEmpty() && b.min[ax] > a.max[ax]) a.max[ax] = b.min[ax] = (a.max[ax] + b.min[ax]) / 2; }
     // (a wide flat leaf has no vertices in its middle: only cloth, which has many, is cut up)
     const list = p.count > 400 ? bins.filter((b) => !b.isEmpty()) : [B.clone()];
     g.userData._parts = { ver: p.version, list };
@@ -50,6 +53,8 @@ export function createSight(ctx) {
     ctx.scene.traverse((o) => { if (o.isMesh && FLAT.test(o.name) && !NOT.test(o.name)) meshes.push(o); });
     ctx.movables?.forEach?.((o, id) => { if (/^(door|curtain):/.test(id)) o.traverse?.((c) => { if (c.isMesh && !meshes.includes(c)) meshes.push(c); }); });
   }
+  /** the forbidden place the stop itself stands in, if any (Yom Kippur's incense): there, and only then, the camera may be too */
+  function from(p) { guest = shut.find((b) => inBox(b, p.x, p.y + 1, p.z)) || null; }
   function refresh(by, r = 45, set = false) { // set: the hour has just been set, and nothing is drawn yet
     if (!meshes?.length) gather();
     boxes = []; hinges = [];
@@ -180,7 +185,7 @@ export function createSight(ctx) {
   }
   const inBox = (b, x, y, z) => x > b.min.x && x < b.max.x && y > b.min.y && y < b.max.y && z > b.min.z && z < b.max.z;
   function free(x, y, z) {
-    for (let i = 0; i < shut.length; i++) if (inBox(shut[i], x, y, z)) return false;
+    for (let i = 0; i < shut.length; i++) if (shut[i] !== guest && inBox(shut[i], x, y, z)) return false;
     for (let i = 0; i < holy.length; i++) if (inBox(holy[i], x, y, z)) return false;
     for (let i = 0; i < fires.length; i++) { const f = fires[i]; if (y > f.y - 1 && y < f.y + (f.smoke ? 60 : 2.2) && Math.hypot(x - f.x, z - f.z) < f.r) return false; }
     return !ctx.physics?.insideAt?.(x, y, z);
@@ -200,5 +205,5 @@ export function createSight(ctx) {
   }
   const at = { V: 1, vol: null, s: 0 }, q = new Vector3();
   const roomAt = (x, y, z) => { const I = ctx.env?.interiors; if (!I?.at) return null; I.at(q.set(x, y, z), at); return at.vol && at.s > 0.5 ? at.vol : null; };
-  return { refresh, survey, clear, gap, away, free, swept, inLeaf, smoke, roomAt, get boxes() { return boxes; }, get fires() { return fires; }, open: (id) => ctx.movables?.get?.(id)?.userData?.openAmount };
+  return { refresh, from, survey, clear, gap, away, free, swept, inLeaf, smoke, roomAt, get boxes() { return boxes; }, get fires() { return fires; }, open: (id) => ctx.movables?.get?.(id)?.userData?.openAmount };
 }
