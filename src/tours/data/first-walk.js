@@ -21,7 +21,7 @@ export default [
     title: { en: 'Inside the great gate', he: 'לפנים משער ניקנור' },
     text: { en: 'You have come through the Nikanor gate, with its doors of bronze. This narrow strip is as far as most people came. From here they watched the service.', he: 'עברתם בשער ניקנור, שדלתותיו נחושת. ברצועה הצרה הזאת עמד העם, ומכאן צפה בעבודה.' },
     sources: ['Middot 2:3', 'Middot 2:6', 'Kelim 1:8'] },
-  { t: 'd2.45', at: [249, 362, 16], look: [217, 322, 22], walk: true,
+  { t: 'd2.45', at: [243, 352, 16], look: [217, 322, 25], walk: true,
     title: { en: 'The altar', he: 'המזבח' },
     text: { en: 'The altar is built of whole stones that no iron has touched. A fire burns on it day and night. The priests go up by a long ramp on the south side, because the Torah does not allow steps.', he: 'המזבח בנוי אבנים שלמות שלא נגע בהן ברזל. האש יוקדת עליו יומם ולילה. הכהנים עולים בכבש ארוך שבדרום, כי התורה אסרה לעלות במעלות.' },
     sources: ['Middot 3:1', 'Middot 3:4', 'Vayikra 6:6', 'Shemot 20:22–23'] },

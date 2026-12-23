@@ -18,7 +18,7 @@
 //   find: { in: 'chambers-daily', cue: 'naz-hair', lead?: 20, maybe?: true (on some dates there is none) }
 // or for a moment of a list in its plan (the buyers of the libations):
 //   find: { in: 'chambers-daily', moment: 'sealsDay.buyers.mark', lead: 80 }
-//   (of: 'woman' takes only the entries that have this)
+//   (of: 'woman' takes only the entries that have this; legs: 'mourners' finds the place in the walks of that list)
 // The moon stands elsewhere every month:   find: { sky: 'moon' }     → `look` towards it at the stop's own hour;
 //   wait: 18, high: 8 lets the sky darken up to 18 minutes more while the moon keeps 8° of height
 // The stop's own `t` is right for the first of November (dev/tourcheck.mjs) and is used when nothing is found.
@@ -57,8 +57,12 @@ export function nextPose(ctx, f, t) {
     return q ? { t0: q.at, t1: q.at, at: q.pos || null } : null;
   }
   if (f.moment) {
-    const keys = f.moment.split('.'), k = keys.pop(), at = (keys.reduce((o, x) => o?.[x], P) || []).filter((x) => !f.of || x[f.of]).map((x) => x[k]).filter((x) => x >= t).sort((a, b) => a - b)[0];
-    return Number.isFinite(at) ? { t0: at, t1: at, at: null } : null;
+    const keys = f.moment.split('.'), k = keys.pop();
+    const e = (keys.reduce((o, x) => o?.[x], P) || []).filter((x) => (!f.of || x[f.of]) && x[k] >= t).sort((p, q) => p[k] - q[k])[0];
+    if (!e) return null;
+    // (where he stands then: the standing leg of one of the walks in `legs` that begins at this moment)
+    const g = f.legs && (P[f.legs] || []).flatMap((m) => m.it.legs.filter((l) => l.pose && Math.abs(m.t0 + l.t0 - e[k]) < 1e-3))[0];
+    return { t0: e[k], t1: e[k], at: g ? [g.X, g.Y, g.Z] : null, h: g?.h };
   }
   const tracks = P?.tracks || P?.sets?.flatMap((s) => s.tracks || []) || scripts(P);
   const poses = list(f.pose), types = list(f.type), kinds = list(f.species);

@@ -188,6 +188,14 @@ export function dressSteps(views) {
     // on the floor beside him when he bows down or kneels, his face turned from it again
     const prone = PRONE.test(v.pose) || PRONE.test(p.pose), pose = !prone && (views[i].table ?? !LOW.test(what)) ? 'reach_table' : 'reach_down';
     const long = (u) => u.still && u.d > (STILL.test(u.pose) ? 2 : 2.5) * (DOWN + UP), q = long(v) && STILL.test(v.pose) && (!p.still || STILL.test(p.pose)) ? v : long(p) && STILL.test(p.pose) ? p : long(v) && !BUSY.test(v.pose) ? v : long(p) && !BUSY.test(p.pose) ? p : null;
+    // both stand there: he goes down at the end of the one step and comes up in the next, so that the thing changes hands at
+    // the very minute the script gives it to the table, the hook or the floor
+    const spare = (u, d) => u.still && !BUSY.test(u.pose) && !isReach(u) && u.d > 2 * d;
+    if (!prone && spare(p, DOWN) && spare(v, UP) && p.pos && v.pos && Math.hypot(p.pos[0] - v.pos[0], p.pos[1] - v.pos[1]) < 0.05) {
+      P.push(reach(p, pose, 0, 0.55, DOWN, p.r, p.l)); p.d -= DOWN;
+      out[i] = [reach(v, pose, 0.55, 1, UP, v.r, v.l), v]; v.d -= UP;
+      continue;
+    }
     if (!q) continue;
     const two = [reach(q, pose, 0, 0.55, DOWN, p.r, p.l), reach(q, pose, 0.55, 1, UP, v.r, v.l)];
     if (prone && q.h != null) for (const u of two) { u.h = q.h + 80; u.turn = (q.h + 80) % 360; }
