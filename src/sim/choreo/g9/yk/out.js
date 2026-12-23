@@ -37,17 +37,18 @@ export function goatWay(C, away) {
   const go = [[240.4, 338, Z], [240.8, 331, Z], [246.8, 329.8, 13.5], [256, AX, 13.5], [269.6, AX, 13.5], [277.8, AX, 6], [300, AX, 6], [394, AX, 6], [D0, AX, 6], [D1, AX, 6], [D2, AX, 0], [509, AX, 0], [540, AX, -4]];
   const t = S.now();
   S.walk(go, { speed: W, pose: 'lead_walk' });
-  g.until(Math.max(g.now(), t + (1.5 * AMAH) / (W * 60)), { pose: 'stand_led' });
-  g.walk([[S.steps.at(-1).path.sample(0, {}).X, S.steps.at(-1).path.sample(0, {}).Y, Z], ...go.slice(0, -1), [537, AX, -3.6]], { speed: W, pose: 'walk_led' });
+  // three amot behind him on its rope: it stood 1.7 amot nearer the first corner
+  g.until(Math.max(g.now(), t + (4.7 * AMAH) / (W * 60)), { pose: 'stand_led' });
+  g.walk([...go.slice(0, -1), [537, AX, -3.6]], { speed: W, pose: 'walk_led' });
   rope.t1 = Math.min(S.now(), g.now());
   // when the leader is at a point of the way
   const at = (x) => { const st = S.steps.at(-1); let d = 0; const q = {}; while (d < st.L && st.path.sample(d, q).X < x) d += 0.3; return S.t0 + st.u0 + (d / st.L) * st.d; };
   const steps = at(277.8), deck = at(D0), gate = at(500);
   // the great men of Jerusalem join behind it at the foot of the fifteen steps
   for (let i = 0; i < 6; i++) {
-    const y = i % 2 ? 0.85 : -0.85, back = 5 + 2.1 * (i >> 1) + (i % 2) * 0.6;
+    const y = i % 2 ? 0.85 : -0.85, back = 6.2 + 2.1 * (i >> 1) + (i % 2) * 0.6;      // behind the leader
     const E = C.start('elders', i, steps - 3 + 0.2 * i, [283 + (i >> 1) * 1.6, AX + y * 5.2, 6], i % 2 ? 200 : 340, i === 0 ? ['staff', null] : null);
-    E.until(steps + (back * AMAH) / (W * 60), { pose: i ? 'stand' : 'staff', face: [274, AX], sway: 8, seed: i });
+    E.until(steps + ((back + 3.3) * AMAH) / (W * 60), { pose: i ? 'stand' : 'staff', face: [274, AX], sway: 8, seed: i });
     E.walk([[287 + (i >> 1), AX + y, 6], [394, AX + y, 6], [D0, AX + y, 6], [D1, AX + y, 6], [D2, AX + y, 0], [509, AX + y, 0], [534, AX + y, -3]], { speed: W, ...(i ? {} : { pose: 'staff_walk' }) });
   }
   return { steps, deck, slope: at(D1), gate, end: S.now() };
@@ -80,12 +81,12 @@ export function bodiesOut(C, t0, bull, goat) {
   const men = [[M.H[2], f, a], [M.H[3], f, -a], [M.H[4], -f, a], [M.H[5], -f, -a]];
   men.forEach(([s, fw, r], i) => gather(s, A, fw, r, [x + (i % 2), 404 - 0.8 * i, Z]));
   go(A, t0 + 0.9, [[188.6, 362, Z]]);
-  C.gang({ S: A, men, beast: ['bull', 0], prop: 'litter_bull', lift: 0.95, z, flip: true });
+  C.gang({ S: A, men, beast: ['bull', 0], prop: 'litter_bull', lift: 0.5, z, flip: true });
   const B = Script.from(t0 + 1.4, goat, 0, 'goat-litter');
   const two = [[M.T[4], 1.35, 0], [M.T[5], -1.35, 0]];
   two.forEach(([s, fw, r], i) => gather(s, B, fw, r, [x + i, 399 - 0.8 * i, Z]));
   go(B, t0 + 1.9, [[goat[0] - 0.6, goat[1] + 9, Z]]);
-  C.gang({ S: B, men: two, beast: ['goat', 0], prop: 'litter_goat', lift: 0.8, z, flip: true });
+  C.gang({ S: B, men: two, beast: ['goat', 0], prop: 'litter_goat', lift: 0.9, z, flip: true });
   return { end: Math.max(A.now(), B.now()) };
 }
 

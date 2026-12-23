@@ -46,7 +46,7 @@ export default {
       S.C.finish();
       layThrown(ctx, 'yom-kippur', S.C.lines());
       const he = S.plan?.heichal;
-      ctx.__ykHeichal = he ? (D) => he.merge(D) : null;           // its incense and lamps are shown by ketoret-morning, whose they are
+      ctx.__ykHeichal = he ? (D) => { he.merge(D); D.ashAside = S.plan?.ashAside; } : null;           // its incense and lamps are shown by ketoret-morning, whose they are
       const km = ctx.schedule?.runtime?.choreo?.('ketoret-morning')?.state;
       if (km && (S.plan?.heichal || S.had)) km.planGen = -1;
       S.had = !!he;
