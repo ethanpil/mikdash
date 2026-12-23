@@ -5,7 +5,7 @@
 // The limbs of the bull that two or three men must carry are lifted onto the fire by them as he stands with them ⚙.
 import { ANIMALS, CREWS, buildMusaf } from '../../g7/plan.js';
 import { createMusafStage } from '../../g7/stage.js';
-import { Z, S1, WALK, M, headingOf, once, give, facing, loopOf, slaughter, bloodOlah, pourBase, southernYesod, landing, AMAH } from './stage.js';
+import { Z, S1, WALK, M, headingOf, once, give, across, facing, loopOf, slaughter, bloodOlah, pourBase, southernYesod, landing, AMAH } from './stage.js';
 import { markItems, thrown } from '../../g2/blood.js';
 import { landMin } from '../../g2/lib.js';
 import { dishLeft } from '../../../lib/hands.js';
@@ -23,6 +23,7 @@ function bloodHorns(C, K, a) {
   const full = [null, `${VESSEL}:blood/0.8`], E = P.way.eastLine, k = (x, y) => [x, y, R.kevZ(y)];
   K.walk([[a.lane, 343.6, Z], [E, 340, Z], [E, 301, Z], [234.5, 297.5, Z], [228, 285, Z], [R.east, 274.3, Z], k(R.east, 282), k(223.6, 301.6)], { speed: WALK, props: [`${VESSEL}:blood/0.8`, null] });
   K.walk([[226.0, 302.5, rsZ(302.5)], [226.0, 306.3, SOV], [226.0, 307.0, SOV]], { speed: 0.8 });
+  across(K, [full[1], null], full);
   const out = [];
   [[231.5, 307.0, 135], [231.5, 336.0, 45], [202.5, 336.0, 315], [202.5, 307.0, 225]].forEach(([X, Y, h], j) => {
     K.walk([[X, Y, SOV]], { speed: 0.95, props: full });
@@ -31,6 +32,7 @@ function bloodHorns(C, K, a) {
     C.marks(markItems([{ X: X + Math.sin(rad) * 0.69, Y: Y + Math.cos(rad) * 0.69, Z: 25.2, h }], false, t + 0.12, t + 600));
     out.push(t + 0.05); void j;
   });
+  across(K, full, [full[1], null]);
   K.walk([[202.5, 336.0, SOV], [231.5, 336.0, SOV], [231.5, 307.0, SOV], [226.0, 307.0, SOV], [226.0, 306.3, SOV], [226.0, 302.5, rsZ(302.5)]], { speed: 1.1, props: [`${VESSEL}:blood/0.7`, null] });
   K.walk([k(223.6, 301.6), k(217, 297), k(R.west, 290), k(R.west, 276), [207.5, 274.4, Z], [203.6, 279.5, Z], [203.4, 296, Z]], { speed: 1.05 });
   const ys = southernYesod(P.altar, Z);

@@ -420,7 +420,7 @@ ctx.audio = {
   state,                                // 'locked' | 'running' | 'suspended' | 'disabled' | 'unsupported'
   unlock() -> Promise<bool>,            // create/resume the AudioContext; call from a user gesture. Also self-unlocks on the first pointerdown/keydown/touchend and on bus 'audio:unlock'.
   cue(id, worldPos?, opts?) -> { id, stop(fade=0.15), setPosition(p), setGain(g, t), ended: Promise<bool>, duration },
-      // id: trumpet-tekiah trumpet-teruah trumpet-set gate-boom great-gate-open magrefah muchni knock barkai gevini shalom-call cymbal choir-psalm kinnor nevel chalil bells grinder-chant sheep doves songbird swifts crowd-prostrate footsteps keys
+      // id: trumpet-tekiah trumpet-teruah trumpet-set shofar-set gate-boom great-gate-open magrefah muchni knock barkai gevini shalom-call cymbal choir-psalm kinnor nevel chalil bells grinder-chant sheep doves songbird swifts crowd-prostrate footsteps keys
       //   aliases accepted: tekiah, teruah, trumpet, trumpets, trumpets-3, tekiah-teruah-tekiah, great-gate, gate, gate-open, gate-close, shalom, choir, psalm, song, levites-song, prostration, cymbal-crash, muchni-creak, kg-bells
       // worldPos: THREE.Vector3 (world m) | [X,Y,Z] (site amot) | Object3D | omitted (non-spatial)
       // opts: { gain, levelDb, delay (s), rate, variant (number, or 'hebron' for barkai, 'all-well' for shalom-call),

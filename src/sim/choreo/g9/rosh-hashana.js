@@ -2,6 +2,7 @@
 // (sanhedrin.js seats it, from the beginning of rh-new-moon), and the shofar between two trumpets before the Nikanor gate.
 import { festivalModule, CourtCrowd } from '../festival/kit.js';
 import { Script, evalScript, walkPhaseFn } from '../g3/script.js';
+import { SHOFAR_SET } from '../../../audio/timeline.js';
 
 // ------------------------------------------------------------------------------------------------ the new moon
 const JUDGES = [32.6, 381, 3.2];                  // the front row, on the steps of the Gazit's flight
@@ -39,7 +40,10 @@ function witnesses(t0) {
 
 // ------------------------------------------------------------------------------------------------ the shofar
 const AT = [268.6, 330.5, 13.5];                 // the head of the fifteen steps, where the women's court sees them ⚙
-const BLASTS = [0.7, 4, 7.5], LONG = 1.5;         // minutes into the event (FESTIVAL_ACTIONS 'rh-shofar')
+const MOUTH = [AT[0], AT[1], AT[2] + 3.2];
+// Each time one set, teki'ah teru'ah teki'ah: three of three (Rosh Hashana 4:9). Minutes into the event (FESTIVAL_ACTIONS
+// 'rh-shofar'); the figures blow for as long as the set is heard (audio/timeline.js), at the clock's own pace.
+const BLASTS = [0.7, 4, 7.5], RAISE = 0.03, END = SHOFAR_SET.at(-1), LONG = (END.t1 + 0.4) / 60, SHORT = (END.brass[1] + 0.4) / 60;
 const TEXT = { en: 'The shofar sounds long and the trumpets short, for the commandment of the day is the shofar (Rosh Hashana 3:3)', he: 'שׁוֹפָר מַאֲרִיךְ וַחֲצוֹצְרוֹת מְקַצְּרוֹת, שֶׁמִּצְוַת הַיּוֹם בַּשּׁוֹפָר' };
 
 export default festivalModule({
@@ -79,14 +83,13 @@ export default festivalModule({
         people: [new CourtCrowd(sim, 'israelSouth', { count: 40, seed: 60 }), new CourtCrowd(sim, 'israelNorth', { count: 40, seed: 61 }), new CourtCrowd(sim, 'womenWest', { count: 60, seed: 62, roles: { israelite: 3, woman: 3, child: 1 } })],
       }),
       update({ say }, m, S, ev) {
-        const k = BLASTS.findIndex((b) => m >= b && m < b + LONG);
-        // the shofar goes on after the trumpets have stopped
-        const horn = k >= 0, trumpet = k >= 0 && m < BLASTS[k] + LONG * 0.4;
+        const k = BLASTS.findIndex((b) => m >= b - RAISE && m < b + LONG);
+        // in the last teki'ah the trumpets are let down while the shofar goes on
+        const horn = k >= 0, trumpet = k >= 0 && m < BLASTS[k] + SHORT;
         S.shofar.slot(0).show(true).place(AT[0], AT[1], AT[2]).heading(90).prop('shofar_gold').pose(horn ? 'blow_shofar' : 'stand');
         for (let i = 0; i < 2; i++) S.trumpets.slot(i).show(true).place(AT[0], AT[1] + (i ? 1.9 : -1.9), AT[2]).heading(90).prop('trumpet').pose(trumpet ? 'blow_trumpet' : 'stand');
         for (const c of S.people) c.show('stand');
-        // the audio has no shofar yet: the trumpets are heard (docs/decisions/festivals.md "Sounds")
-        BLASTS.forEach((b, i) => say(`rh-shofar-${i}`, ev.t0 + b, AT, i ? null : TEXT, { id: 'rh-shofar', dur: 10, range: 120, sound: ['trumpet-set', AT] }));
+        BLASTS.forEach((b, i) => say(`rh-shofar-${i}`, ev.t0 + b, AT, i ? null : TEXT, { id: 'rh-shofar', dur: 10, range: 120, sound: ['shofar-set', MOUTH] }));
       },
     },
   },

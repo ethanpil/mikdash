@@ -15,7 +15,7 @@
 // plus alpha-tested strand shells at LOD0. Optional parts shown by the pose (mask groups): halter with a short
 // lead end, and the akedah cord (foreleg to hindleg).
 import { Vector3, Matrix4 } from 'three';
-import { MeshBuilder, envelope, normW, CLS, PAT } from './builder.js';
+import { MeshBuilder, lin, envelope, normW, CLS, PAT } from './builder.js';
 import { useBeast } from './prepared.js';
 import { smooth, lerp, clamp } from './util.js';
 
@@ -546,7 +546,7 @@ function head(B, rig, lod, kind, faceSet, bodySet, def = {}) {
     B.ellipsoid(cran.clone().addScaledVector(up, hw * 0.65), [hw * 0.55, hw * 0.18, hw * 0.4], { nu: 10, nv: 5, bone: hb, lat: [0, 0.6] });
   }
   if (def.crown) { // the ox before the first fruits: its horns overlaid with gold, a wreath of olive on its head (Bikkurim 3:3)
-    const c = cran.clone().addScaledVector(up, hw * 0.5), n = lod ? 14 : 38, R0 = hw * 0.92;
+    const c = cran.clone().addScaledVector(up, hw * 0.5), n = lod ? 14 : 38, R0 = hw * 0.92, from = B.count;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2, j = i % 3, lean = 0.5 + 0.35 * Math.sin(i * 2.7);
       const at = c.clone().add(V(Math.cos(a) * R0, 0.012 * Math.sin(i * 5.1) + (j - 1) * 0.012, Math.sin(a) * R0 * 0.62));
@@ -558,6 +558,7 @@ function head(B, rig, lod, kind, faceSet, bodySet, def = {}) {
     B.set({ cls: CLS.FIX, pat: PAT.CORD, rough: 0.9, metal: 0, color: '#5a4a30', grp: 0 });
     const ring = Array.from({ length: 21 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return c.clone().add(V(Math.cos(a) * R0, 0, Math.sin(a) * R0 * 0.62)); });
     tubeAlong(B, ring, ring.map(() => 0.007), 5, { bone: hb });
+    B.wreath = [from, B.count];
   }
   if (goat) { // beard: a tuft growing from the underside of the chin (its root sunk in the jaw), hanging down and a
     // little back, flattened side to side, tapering to a few locks
@@ -782,15 +783,18 @@ function bird(B, rig, lod, kind) {
   }
 }
 
+const GILT = { rough: 0.2, rgb: lin('#e0b34c') };
 /** lib: the prepared parts of this LOD (prepared.js), or null — the carcasses and carried animals (props.js) pass none */
 export function buildAnimalGeometry(def, rig, lod, lib = null) {
   const B = new MeshBuilder(rig);
-  if (def.crown) lib = null;            // (its horns are drawn here, gilded)
   B.lib = lib;
   const kind = def.part;
-  if (lib && kind && useBeast(B, kind)) {
+  const gild = def.crown ? (name, from) => {  // the horns of the ox before the first fruits, overlaid with gold
+    if (/horn/.test(name)) for (let i = from; i < B.count; i++) { B.mat.splice(i * 4, 3, GILT.rough, 1, PAT.METAL); B.col.splice(i * 3, 3, ...GILT.rgb); }
+  } : null;
+  if (lib && kind && useBeast(B, kind, gild)) {
     // the halter, lead and akedah cord (mask groups) are laid over it from the procedural build
-    if (def.build !== 'dove') { const X = new MeshBuilder(rig); quad(X, rig, lod, def.build, def); B.mergeGroups(X); }
+    if (def.build !== 'dove') { const X = new MeshBuilder(rig); quad(X, rig, lod, def.build, def); B.mergeGroups(X, ...(X.wreath || [])); }
     return B.build();
   }
   if (def.build === 'dove') bird(B, rig, lod, def.kind || 'pigeon');

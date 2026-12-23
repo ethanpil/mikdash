@@ -6,6 +6,7 @@
 // mixer's per-cue levels are meaningful; loops are cross-faded seamless, sparse ones normalised like cues.
 import { Rng, Biquad, hash, finish, loopify, secs, toDb, db, analyze } from './dsp.js';
 import { trumpets, cymbal, kinnorPhrase, nevelPhrase, chalilPhrase, bells } from './instruments.js';
+import { shofarSet } from './shofar.js';
 import { gateBoom, greatGateOpen, magrefah, muchni, knock, footsteps, keys, crowdProstrate, potBreak } from './foley.js';
 import { barkai, gevini, shalomCall, grinderChant } from './calls.js';
 import { fire, torch, water, wind } from './nature.js';
@@ -43,6 +44,7 @@ export const CUES = {
   'trumpet-tekiah': (sr, r, o) => mono(trumpets(sr, r, { ...o, pattern: 'tekiah' })),
   'trumpet-teruah': (sr, r, o) => mono(trumpets(sr, r, { ...o, pattern: 'teruah' })),
   'trumpet-set': (sr, r, o) => mono(trumpets(sr, r, { ...o, pattern: 'set' })),
+  'shofar-set': (sr, r, o) => mono(shofarSet(sr, r, o)),
   'gate-boom': (sr, r, o) => mono(gateBoom(sr, r, o)),
   'great-gate-open': (sr, r, o) => mono(greatGateOpen(sr, r, o)),
   magrefah: (sr, r, o) => mono(magrefah(sr, r, o)),

@@ -87,7 +87,8 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   `public/assets/audio/`, `src/audio/recordings.js`), because the synthesised one was heard as moaning; the service's own
   sounds are synthesised in module Workers (`src/audio/worker.js`). Never bring back a bed that holds a tone at
   100–900 Hz: `node src/audio/dev/recordings-test.mjs`; `mixdown.mjs --out DIR` writes a minute of each hour to listen to.
-  Weakest synthesised sound: the Levites' voices, kept under the lyres (docs/decisions/sound-recordings.md).
+  Weakest synthesised sound: the Levites' voices, kept under the lyres (docs/decisions/sound-recordings.md). The shofar and the two trumpets
+  beside it are one synthesised buffer (`shofar-set`, times in timeline.js `SHOFAR_SET`; no free recording was found).
 - `?debug=audio` opens an audition panel. Psalm melodies, choir size on low/medium, which birds and when, insect season:
   reconstruction (docs/decisions/audio.md).
 - Wind bed gain = daylight × `windShape` (ambience.js): sim-time value-noise gusts (flat at ≥ 30× clock), an afternoon

@@ -145,6 +145,13 @@ Cast.prototype._gang = function gang(g, t) {
 export const clipMin = (pose) => S1 / HUMAN_CLIPS[pose].rate;
 /** a one-shot (or part of it) at its own pace */
 export const once = (S, pose, o = {}) => { const a = o.from ?? 0, b = o.to ?? 1; return S.act(((b - a) * clipMin(pose)) / (o.tempo || 1), { ...o, pose, phase: [a, b] }); };
+/** the thing in his one hand passed across before him to the other: from, to = his hands [right, left] before and after */
+export function across(S, from, to, o = {}) {
+  const f = to[0] ? [1, 0.5, 0] : [0, 0.5, 1];
+  S.act(PASS, { ...o, pose: 'change_hands', phase: [f[0], f[1]], props: from });
+  return S.act(PASS, { ...o, turn: 0, pose: 'change_hands', phase: [f[1], f[2]], props: to });
+}
+const PASS = 0.014;
 /** something set down (props: what stays in his hands) or taken up, at the floor or a table; returns when it changes hands */
 export function reach(S, props, { table = false, ...o } = {}) {
   const pose = table ? 'reach_table' : 'reach_down';

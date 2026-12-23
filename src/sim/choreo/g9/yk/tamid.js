@@ -4,7 +4,7 @@
 // is bound; from that moment they are shown here, with the same faces.
 import { buildTamid, cfgFor, tamidWindows, kohenGadol, SEEDS } from '../../g2/tamid.js';
 import { evalScript } from '../../g2/lib.js';
-import { Z, M, facing, give, slaughter, bloodOlah, loopOf } from './stage.js';
+import { Z, M, facing, give, reach, slaughter, bloodOlah, loopOf } from './stage.js';
 
 const at = (S, t) => { const o = evalScript(S, t, {}, null); return { p: [o.X, o.Y, o.Z], h: o.h, props: [o.pr, o.pl] }; };
 /** the crew's slots in the men's pool: the slaughterer, the receiver, the six, the flour, the chavitin, the wine */
@@ -39,9 +39,10 @@ export function buildYkTamid(C, sim, kind, K, o) {
   give(K, B, null, ['mizrak_silver', null]);
   const rs = crew[1].steps.find((x) => x.kind === 'act' && crew[1].t0 + x.u0 >= put - 0.2), VT = [rs.pos[0], rs.pos[1], Z];
   B.walk([[200.4, 302, Z], N.SW, N.AS, [P.apronX, 338, Z], [205, 345.5, Z], [205, 376.2, Z], VT], { speed: 1.25 });
+  const laid = reach(B, null, { table: true, heading: rs.h ?? 180 });
   const later = Math.max(B.now() + 0.05, t.hidePick - 0.4);
   B.until(later, { pose: 'stand', heading: 180, sway: 8, seed: 4, props: null });
-  T.use.mizrak_silver[0][1] = B.now();
+  T.use.mizrak_silver[0][1] = laid;
   show(M.BAS, crew[1], later, crew[1].tEnd);
 
   // ---- the others, the lamb

@@ -17,7 +17,7 @@ import { inHands, PROPS, HELD_VESSELS, buildPropGeometry, propAttach, propTip, p
 import { LYRES, sounding, stringAt } from './lyres.js';
 import * as GW from './giveway.js';
 import { isRun, stridePhase, watchFeet, poseFor, placeFeet } from './footwork.js';
-import { parseProp, baseProp, CONTENTS, INSIDE, surface, fillAt, flow, flowing, flicked, releasePhase } from './contents.js';
+import { PINCHED, parseProp, baseProp, CONTENTS, INSIDE, surface, fillAt, flow, flowing, flicked, releasePhase } from './contents.js';
 import { createPeopleMaterial, createPeopleDepthMaterials, HUMAN_RIG_ID, EMBER } from './material.js';
 import { ContactShadows, poseFootprint, hoofPrints } from './contact.js';
 import { figuresCastShadows } from '../core/quality.js';
@@ -138,7 +138,7 @@ const _mv = new Matrix4();
 const FEET_M = 32;       // nearer than this (m) a man who turns or shifts on the spot steps (footwork.js)
 const CONTENTS_M = 45;
 const _sa = new Vector3(), _sb = new Vector3();
-const PINCH = { name: '_pinch', side: 'r', c: parseProp('_pinch:salt/1>0') };   // what he strews from the bowl in his left hand (clip salt)   // beyond this (m) what a vessel holds is not drawn: a few pixels
+// beyond this (m) what a vessel holds is not drawn: a few pixels
 const _e2 = new Float32Array(16);
 
 // distinct prop batches (draw calls) per frame by tier (low … ultra); see the draw loop
@@ -848,6 +848,7 @@ export class Crowd {
     }
     this.visible = true;
     this.prop = opts.prop && PROPS[opts.prop] ? { name: opts.prop, side: 'r' } : null;
+    this.prop2 = opts.prop2 && PROPS[opts.prop2] ? { name: opts.prop2, side: 'l' } : null;   // in every left hand (the etrog beside the lulav)
     this.flames = [];
     this.flow = 0;
     this._rr = 0;
@@ -903,6 +904,12 @@ export class Crowd {
     this.prop = name && PROPS[name] ? { name, side: /^l/i.test(hand) ? 'l' : 'r' } : null;
     this.sys._syncFlames(this);
     return this;
+  }
+  /** one thing in every right hand and another in every left (the lulav and the etrog); null = empty */
+  setProps(right, left) {
+    left = baseProp(left);
+    this.prop2 = left && PROPS[left] ? { name: left, side: 'l' } : null;
+    return this.setProp(right || null);
   }
   setVisible(b) { this.visible = !!b; this.sys._syncFlames(this); return this; }
   /** every person in the crowd in 'black' | 'white' garments, or null = each as his role has it (people-4); flags as
@@ -1627,14 +1634,15 @@ export class PeopleSystem {
       else b.push(e16, _fa[0], _fa[1], _fa[2], wA, rid, mA, mB, mask, t0, t1, t2, t3);
       if (lod === 0 && b === arch.batches[0]) arch.shadowProxy()?.push(e16, _fa[0], _fa[1], _fa[2], wA, rid, 0, 0, mask, t0, t1, t2, t3);
       // props (none on LOD3 silhouettes except the big ones); a second prop (setProps) in the left hand
-      const prop2 = crowd ? null : owner.prop2;
+      const prop2 = owner.prop2;
       // ritual vessels in an actor's hands stay drawn at LOD 2 (crowds keep only the big props there)
       const actorV = !crowd;
       // (props do not dither: a figure fading at the camera lets go of them first)
       const s1 = showProp(prop, lod, alpha, near, actorV), s2 = showProp(prop2, lod, alpha, near, actorV);
       if (s1 || s2) {
         const np = inHands(clip, s1 ? prop : null, s2 ? prop2 : null, PL);
-        if (clip.name === 'salt' && lod < 2 && dist < 14) this._pushContents(PINCH, 'palm', clip, phase, e16, _fa, propAttach('_pinch', 'palm', 'r', arch.rig), lod, 'r', arch);
+        const pinch = PINCHED[clip.name];
+        if (pinch && lod < 2 && dist < 14) this._pushContents(pinch, 'palm', clip, phase, e16, _fa, propAttach('_pinch', 'palm', 'r', arch.rig), lod, 'r', arch);
         if (lod < 2 && dist < 20) {      // (the finger's drops: sprinkling)
           const T = flicked(prop2 || prop, clip, phase);
           if (T) this._pushDrops(T, 'palm', clip, phase, T.R.at[0] + 0.02, e16, propAttach('_finger', 'palm', 'r', arch.rig), lod, 'r', arch, T.R);
