@@ -14,7 +14,7 @@
 //   knead_high, knead_hide   dough kneaded, a hide rubbed with salt, on a table 1.7 amot high; reach_table_high: a jug there
 //   torch_*     a torch taken from the floor, held into the fire until it catches, given from hand to hand (0.5), two of them
 //               pushed into the mouth of a hearth; torch_2: one in each hand (TORCH)
-//   pestle_take, pound, grind   the pestle that leans in the mortar taken in both hands (0.5; back = left leaning in it), brought down
+//   pestle_take, pound, grind_pestle   the pestle that leans in the mortar taken in both hands (0.5; back = left leaning in it), brought down
 //               on the spices, and led round in the bowl under his weight (PESTLE; one man, scale 1)
 import { Vector3 } from 'three';
 import { smooth } from './util.js';
@@ -392,7 +392,7 @@ export function chamberClips({ bladeL, stance, fist, openHand, palmUp, breathe, 
       const up = smooth(0.08, 0.6, ph) * (1 - Math.min(1, Math.max(0, (ph - 0.64) / 0.14)) ** 2);
       onPestle(P, r, 0, PESTLE.y + PESTLE.up * up, PESTLE.z, 0, 4, 1, smooth(0.66, 0.8, ph) * (1 - smooth(0.88, 1, ph)));
     } },
-    grind: { frames: 24, loop: true, rate: 0.7, grip: 'fist', hand: 'r', fn(P, r, ph) {
+    grind_pestle: { frames: 24, loop: true, rate: 0.7, grip: 'fist', hand: 'r', fn(P, r, ph) {
       const a = ph * Math.PI * 2, x = PESTLE.ring * Math.sin(a), z = PESTLE.ring * Math.cos(a);
       onPestle(P, r, x, PESTLE.y + 0.004, PESTLE.z + z, -x * 150, 4 - z * 150, 1, 0.7);
     } },

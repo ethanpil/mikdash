@@ -420,8 +420,8 @@ export const PROPS = {
   },
   // the showbread table's half-reeds of gold, three as they are drawn from under a loaf, and a stack's fourteen together
   // (Menachot 11:6; Rambam BhB 3:14–15), and one of its four forked props (world/heichal/vessels.js has the same forms)
-  reeds: { build(B, lod) { reeds(B, lod, 3); }, grips: { fist: { grip: [0, 0.045, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.01, 0] } } },
-  reeds_bundle: { build(B, lod) { reeds(B, lod, 14); }, grips: { fist: { grip: [0, 0.06, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.02, 0] } } },
+  kanim_layer: { build(B, lod) { reeds(B, lod, 3); }, grips: { fist: { grip: [0, 0.045, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.01, 0] } } },
+  kanim_bundle: { build(B, lod) { reeds(B, lod, 14); }, grips: { fist: { grip: [0, 0.06, 0], rot: ID() }, free: { rot: eul(0, 0, 90), pos: [0, 0.02, 0] } } },
   snif: { big: true, build(B) {
     S(B, 'gold');
     const H = 1.6, half = 0.108, rK = AMAH / 24;

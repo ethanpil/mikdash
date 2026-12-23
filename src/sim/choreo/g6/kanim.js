@@ -9,7 +9,7 @@ import { places } from '../g2/places.js';
 import { snifAside } from '../../../world/heichal/vessels.js';
 import { g6places, ZH } from './common.js';
 
-const REEDS = 'reeds', BUNDLE = 'reeds_bundle', SNIF = 'snif';
+const REEDS = 'kanim_layer', BUNDLE = 'kanim_bundle', SNIF = 'snif';
 const REACH = 0.495 / 0.48;          // from the table's north edge: the reeds' ends in his hand (people reed_pull_*)
 const PROP = [0.24, 0.2];            // a snif in his right fist: metres before him, to his right (people hold_jug)
 const at = (P, h) => { const p = ahead(P, h, -PROP[0], -PROP[1]); return [p[0], p[1], ZH]; };

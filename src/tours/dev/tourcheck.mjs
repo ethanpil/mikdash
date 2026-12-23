@@ -291,13 +291,15 @@ async function action({ stop, t }) {
   const ctx = globalThis.__mikdash, T = ctx.time, R = ctx.schedule.runtime, [, how, what] = stop.act.match(/^(\w+):(.*)$/);
   const A = 0.48, eye = ctx.player.position, h = ctx.player.heading * Math.PI / 180;
   const inView = (p) => { const dx = p.x - eye.x, dz = p.z - eye.z, d = Math.hypot(dx, dz); return d < 25 && (d < 2 || (dx * Math.sin(h) - dz * Math.cos(h)) / d > 0.55); };
+  // (the same act at another beast's height counts: find.js samePose)
+  const same = (pose) => pose === what || /^(semichah|slaughter|hold_legs)$/.test(what) && !!pose?.startsWith(`${what}_`);
   const doing = () => {
     const s = new Set();
     for (const e of R.entries) {
       e.nextAt = 0;
       if (!e.relevant) continue;
-      e.pools.forEach((pool, p) => pool.slots.forEach((f, i) => { f._dueAt = 0; if (f.want && f.placed && f._pose === what && inView(f.pos)) s.add(`${e.id}/${p}.${i}`); }));
-      e.crowds.forEach((c, i) => { if (c.want && (c._pose || c.poseName || c.crowd?.poseName) === what && (!c.pos || inView(c.pos))) s.add(`${e.id}/crowd${i}`); });
+      e.pools.forEach((pool, p) => pool.slots.forEach((f, i) => { f._dueAt = 0; if (f.want && f.placed && same(f._pose) && inView(f.pos)) s.add(`${e.id}/${p}.${i}`); }));
+      e.crowds.forEach((c, i) => { if (c.want && same(c._pose || c.poseName || c.crowd?.poseName) && (!c.pos || inView(c.pos))) s.add(`${e.id}/crowd${i}`); });
     }
     return s;
   };

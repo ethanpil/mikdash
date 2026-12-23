@@ -21,7 +21,6 @@ export function festivalProps({ S, vessel, rod, rodY, curve, sg, eul, ID, PROPS,
   CONTENTS.barley = { h: 0.32, color: '#c9a55c', rough: 0.9, drop: 0.0042, n: 46 };
   CONTENTS.ears = { h: 0.55, color: '#cba95c', rough: 0.9, drop: 0.0085, n: 60 };
   CONTENTS.meal = { h: 0.3, color: '#e0cfa2', rough: 0.97, drop: 0.0032, n: 46 };      // barley ground and sifted
-  CONTENTS.levonah = { h: 0.4, color: '#e9dcb4', rough: 0.6, drop: 0.0052, n: 26 };    // frankincense
   RELEASE.tip_basket = { at: [0.42, 0.72], kind: 'pour', fall: [0.12, 0.9] };
   RELEASE.lay_handful = { at: [0.5, 0.68], kind: 'pour', fall: [0, 0.05] };
   PINCHED.lay_handful = { name: '_pinch', side: 'r', c: parseProp('_pinch:meal/1>0') };
@@ -81,7 +80,7 @@ export function festivalProps({ S, vessel, rod, rodY, curve, sg, eul, ID, PROPS,
   });
 
   return {
-    ...Object.fromEntries(['barley', 'ears', 'meal', 'levonah'].flatMap((k) => [[`_s_${k}`, all[`_s_${k}`]], [`_d_${k}`, all[`_d_${k}`]]])),
+    ...Object.fromEntries(['barley', 'ears', 'meal'].flatMap((k) => [[`_s_${k}`, all[`_s_${k}`]], [`_d_${k}`, all[`_d_${k}`]]])),
     // ---- the eve of Pesach
     staff_smooth: { // "thin smooth staffs": on his shoulder and on his fellow's (Pesachim 5:9); lies along its own x
       big: true, grips: { free: FREE },

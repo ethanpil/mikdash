@@ -205,7 +205,7 @@ export function festivalClips({ stance, armHang, fist, openHand, walkBody, breat
         openHand(P, 'l', V(-0.16 * k, 0.5 * k, -0.2 * k), V(0, 0.2, -1), V(0, -1, -0.35), { curl: 22, elbow: [0.5, -0.5, 1] });
       },
     },
-    pour_high: {                               // a jug or bowl tipped into a vessel another man holds before him (its rim ≈ 1.13 m)
+    pour_into: {                               // a jug or bowl tipped into a vessel another man holds before him (its rim ≈ 1.13 m)
       frames: 40, loop: false, rate: 1 / 5, grip: 'pour', hand: 'r',
       fn(P, r, ph) {
         const k = r.dims.H / 1.67, D = Math.PI / 180;

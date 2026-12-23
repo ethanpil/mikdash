@@ -216,7 +216,6 @@ export const HE = {
   'Happening here now': 'קורה כאן עכשיו',
   'The whole Mount': 'הר הבית כולו',
   'The courts': 'העזרות',
-  'Rooms': 'הלשכות',
   'Inside the rooms': 'בתוך הלשכות',
   'Closest': 'הכי קרוב',
   'You': 'אתם',

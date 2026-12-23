@@ -19,8 +19,8 @@ const SEED = 0x6176;
 const STAIR_HEAD = [223.0, 261.6, 36];
 const WAY = [STAIR_HEAD, [221.6, 261.7, 36], [216.6, 261.7, 36], [214.2, 261.6, 36]];
 const POSTS = [
-  { at: [198.75, 260.05, 36], face: 180, poses: ['pound', 'pound', 'pound', 'grind'] },   // pounding at a mortar
-  { at: [205.95, 260.05, 36], face: 180, poses: ['grind', 'pound', 'grind', 'pound'] },
+  { at: [198.75, 260.05, 36], face: 180, poses: ['pound', 'pound', 'pound', 'grind_pestle'] },   // pounding at a mortar
+  { at: [205.95, 260.05, 36], face: 180, poses: ['grind_pestle', 'pound', 'grind_pestle', 'pound'] },
   { at: [202.0, 261.34, 35.9 + 0.0], face: 180, sit: true },          // sorting on the bench
 ];
 
