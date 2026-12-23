@@ -1,7 +1,7 @@
 // Reusable architectural parts for the courts: chamber shells, straight flights, newel stairs, round logs, lamps.
 import { gridSolid, B, lathe, latheLocal } from './geo.js';
-import { CylinderGeometry, CircleGeometry, TorusGeometry, Matrix4, Quaternion, Vector3 } from 'three';
-import { masonryLayout } from '../../materials/gen/layout.js';
+import { BufferGeometry, BufferAttribute, TorusGeometry, Matrix4, Quaternion, Vector3 } from 'three';
+import { makeLog, stream } from '../../altar/woodpile.js';
 import { classify, WALL } from '../masonry.js';
 import { placeAt, mergeGeometries, boxAt, finishLocal } from './kit.js';
 import { AMAH, m2w } from '../../../core/units.js';
@@ -186,69 +186,32 @@ export function spiral(C, { c, r0 = 0.5, r1, z0, z1, rise = 0.5, perTurn = 14, a
 }
 
 // ------------------------------------------------------------------------------------------------- logs
-// Round logs (fig, walnut, pine — Tamid 2:3) as one instanced set: bark sides (timber_rough) and sawn ends whose UVs
-// sit on one log end of the timber_pile_end texture, so each end shows its rings and bark rim ⚙
-const LOG_NOM = { len: 1.2 * 1.8, r: 0.075 * 1.8 };   // the unit log's nominal size (m) × 1.8: bark plates of a few cm on 15-cm logs
-let LOG_END_UV = null;
-// the material generator's integer PCG hash (materials gen/glsl.js), to find where it draws each log end
-const pcg = (v) => {
-  const s = (Math.imul(v >>> 0, 747796405) + 2891336453) >>> 0;
-  const w = Math.imul(((s >>> ((s >>> 28) + 4)) ^ s) >>> 0, 277803737) >>> 0;
-  return ((w >>> 22) ^ w) >>> 0;
-};
-const h3 = (x, y, seed) => {
-  const a = pcg((x + pcg((y ^ Math.imul(seed, 2654435761)) >>> 0)) >>> 0), b = pcg(a);
-  return [a * 2.3283064e-10, b * 2.3283064e-10, pcg(b) * 2.3283064e-10];
-};
-/** two whole (unsplit) log ends of the timber_pile_end tile (materials sets.js 'logend'): [{ c: [u, v], r }] */
-function logEndUV() {
-  if (LOG_END_UV) return LOG_END_UV;
-  const ends = [];
-  try {
-    const seed = 143, rowH = 0.16, W = 0.96;
-    const L = masonryLayout({ W, H: 0.96, seed, rowH, q: 0.04, minL: 0.16, maxL: 0.2, gap: 0.06 });
-    L.list.forEach((s, row) => {
-      for (let k = 0; k + 1 < s.length; k++) {
-        const len = s[k + 1] - s[k];
-        const bh = h3(row * 64 + k, 709, seed), bk = h3(row * 64 + k, 711, seed);
-        if (bh[2] >= 0.72) continue;                                   // a split billet
-        const R = Math.min(len, L.rowH) * 0.5 * (0.74 + 0.26 * bh[1]);
-        const cx = len * 0.5 + (bk[0] - 0.5) * (len - 2 * R), cy = L.rowH * 0.5 + (bk[1] - 0.5) * (L.rowH - 2 * R);
-        ends.push({ c: [s[k] + cx, row * L.rowH + cy], r: R * 0.97 });
-      }
-    });
-    ends.sort((p, q) => q.r - p.r);
-  } catch { /* fall back below */ }
-  while (ends.length < 2) ends.push({ c: [0.48, 0.4], r: 0.06 });
-  LOG_END_UV = ends.slice(0, 2);
-  return LOG_END_UV;
-}
-/** unit log (LOCAL meters): axis +x from −0.5 to 0.5, radius 1 tapering to 0.93; groups: 0 bark, 1 the two ends */
-export function logGeometry(seg = 9) {
-  const side = new CylinderGeometry(0.93, 1, 1, seg, 1, true);
-  const suv = side.attributes.uv;
-  for (let i = 0; i < suv.count; i++) suv.setXY(i, suv.getY(i) * LOG_NOM.len, suv.getX(i) * 2 * Math.PI * LOG_NOM.r);
-  side.rotateZ(-Math.PI / 2);
-  const [e0, e1] = logEndUV();
-  const cap = (x, r, face, { c: [uc, vc], r: ruv }) => {
-    const g = new CircleGeometry(r, seg);
-    const uv = g.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uc + (uv.getX(i) - 0.5) * 2 * ruv, vc + (uv.getY(i) - 0.5) * 2 * ruv);
-    g.rotateY(face * Math.PI / 2);
-    g.translate(x, 0, 0);
-    return g;
-  };
-  const ends = mergeGeometries([cap(0.5, 0.93, 1, e0), cap(-0.5, 1, -1, e1)]);
-  const g = mergeGeometries([side, ends], true);
+// The same logs as the altar's (world/altar/woodpile.js: bark, knots, riven faces, ends sawn or hewn, on the one wood atlas):
+// for each wood (fig, walnut, oil-tree — Tamid 2:3) a round one and a riven one, drawn as instanced sets ⚙
+const LOG_NOM = { len: 2.6, r: 0.16 };        // the unit log's nominal size (amot): what its bark and its lumps are scaled for
+/** unit log (LOCAL meters): axis +x from −0.5 to 0.5, radius ≈ 1 */
+function logGeometry(sp, riven, [seg, rows]) {
+  const L = makeLog({ ...LOG_NOM, kind: riven ? 'half' : 'round', sp, seg, rows, taper: 0.93, fine: true }, stream(4001 + 17 * sp + riven)), n = L.p.length / 3;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), { len, r } = LOG_NOM;
+  for (let i = 0; i < n * 3; i += 3) {
+    pos[i] = L.p[i] / len; pos[i + 1] = L.p[i + 2] / r; pos[i + 2] = -L.p[i + 1] / r;
+    const x = L.n[i] * len, y = L.n[i + 2] * r, z = -L.n[i + 1] * r, l = Math.hypot(x, y, z) || 1;
+    nor[i] = x / l; nor[i + 1] = y / l; nor[i + 2] = z / l;
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(pos, 3));
+  g.setAttribute('normal', new BufferAttribute(nor, 3));
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(L.uv), 2));
+  g.setIndex(L.idx);
   g.computeBoundingSphere();
   return g;
 }
-/** the firewood's bark, one species per log: fig, walnut and oil-tree (pine) — never olive or vine (Tamid 2:3) */
-export const BARK_KEYS = ['timber_bark_fig', 'timber_bark_walnut', 'timber_bark_pine'];
-/** register the log set of one bark species (0 fig, 1 walnut, 2 pine) once: an instanced set per species, the ends shared */
-export function logSet(C, species = 1) {
-  const sp = Math.max(0, Math.min(2, species | 0));
-  return C.kit.set(`logs:${sp}`, () => logGeometry(C.d >= 2 ? 10 : 8), [C.kit.mat(BARK_KEYS[sp], 'timber_rough'), C.kit.mat('timber_pile_end', 'timber_rough')]);
+/** register the log set of one wood (0 fig, 1 walnut, 2 pine), round or riven, once; `group`: a set of its own for the logs of
+ *  one place, so that it is drawn only when that place is in view */
+function logSet(C, sp, riven, group = '') {
+  const name = `logs:${group}${sp}${riven ? 'r' : ''}`;
+  C.kit.set(name, () => logGeometry(sp, riven, group ? [[7, 2], [9, 4], [12, 6], [14, 8]][C.d] : [[9, 4], [12, 6], [14, 8], [16, 10]][C.d]), C.kit.mat('firewood', 'timber_rough'));
+  return name;
 }
 /** a log's species from its place (stable: the same log keeps its bark whatever else is built) */
 export function barkSpecies(X, Y, Z, heading = 0) {
@@ -261,14 +224,13 @@ const _q = new Quaternion(), _q2 = new Quaternion(), _s = new Vector3();
 const UP = new Vector3(0, 1, 0), X_AX = new Vector3(1, 0, 0), Z_AX = new Vector3(0, 0, 1);
 /** a log centred at site [X, Y, Z] (its axis), running toward compass heading `heading` (deg), tilted up by pitch (deg),
  *  length and radius in amot, rolled about its axis by roll (rad); species 0 fig, 1 walnut, 2 pine (default: from its place) */
-export function logAt(C, [X, Y, Z], heading, len, r, { pitch = 0, roll = 0, species = null } = {}) {
-  // detail 0 has only the sticks in the fire pits (the piles are boxes there): one species, two draw calls instead of six
-  const sp = C.d >= 1 ? (species ?? barkSpecies(X, Y, Z, heading)) : 1;
-  logSet(C, sp);
+export function logAt(C, [X, Y, Z], heading, len, r, { pitch = 0, roll = 0, species = null, riven = false, group = '' } = {}) {
+  // detail 0: one species for the fire pits' few sticks (a draw call for each)
+  const name = logSet(C, C.d >= 1 || group ? (species ?? barkSpecies(X, Y, Z, heading)) : 1, riven, group);
   const yaw = ((90 - heading) * Math.PI) / 180;
   _q.setFromAxisAngle(UP, yaw).multiply(_q2.setFromAxisAngle(Z_AX, (pitch * Math.PI) / 180)).multiply(new Quaternion().setFromAxisAngle(X_AX, roll));
   _s.set(len * AMAH, r * AMAH, r * AMAH);
-  C.kit.inst(`logs:${Math.max(0, Math.min(2, sp | 0))}`, new Matrix4().compose(m2w(X, Y, Z), _q, _s));
+  C.kit.inst(name, new Matrix4().compose(m2w(X, Y, Z), _q, _s));
 }
 /** a star fire: n logs pushed in from round the hearth, inner ends on the embers (zIn), outer ends on the kerb (zOut) */
 export function starFire(C, [X, Y], zIn, zOut, rOut, n = 5, seed = 1, r = 0.16) {

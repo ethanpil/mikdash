@@ -97,7 +97,7 @@ class Live {
       const c = Math.round(lev(i) * LEVELS) / LEVELS;
       if (c === this.level[i]) continue;
       this.level[i] = c; any = true;
-      for (let q = this.v[i] * 3; q < this.v[i + 1] * 3; q++) a[q] = f[q] * c;
+      for (let q = this.v[i] * 4; q < this.v[i + 1] * 4; q += 4) { a[q] = f[q] * c; a[q + 1] = f[q + 1] * c; a[q + 2] = f[q + 2] * c; }   // (the fourth: how open it lies)
     }
     if (any) this.burn.needsUpdate = true;
   }

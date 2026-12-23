@@ -724,13 +724,19 @@ if (pat == 1 || pat == 19 || pat == 25 || pat == 34 || pat == 41) {
     float fur = pNoise(vec2(uv.x * 85.0, uv.y * 6.0) + vec2(pNoise(uv * vec2(9.0, 2.0)) * 3.0, 0.0));
     float ridge = mix(0.5, 1.0 - abs(2.0 * fur - 1.0), P_NY(0.012));
     float mot = pNoise(uv * vec2(14.0, 5.0) + 1.7);
+    // plates a hand's breadth long, split by dark cracks; in patches the bark is off and the bast shows, red-brown
+    float pn = pNoise(vec2(uv.x * 62.0 + 2.6 * mot, uv.y * 15.0) + 11.0), pl = clamp((pn - 0.5) * 2.1 + 0.5, 0.0, 1.0);
+    float crk = smoothstep(0.0, 0.11, abs(pNoise(vec2(uv.x * 40.0 + 2.0 * mot, uv.y * 9.0) + 31.0) - 0.5));
+    mot = clamp((mot - 0.5) * 1.8 + 0.5, 0.0, 1.0);
+    float off = smoothstep(0.72, 0.8, pNoise(uv * vec2(7.0, 3.2) + 23.0) + 0.25 * (pl - 0.5));
     float len = smoothstep(0.86, 0.94, pNoise(vec2(uv.x * 160.0, uv.y * 500.0))) * P_NY(0.005) * (1.0 - deep);
     float rings = mix(0.5, pNoise(vec2(uv.x * 4.0, uv.y * 60.0)), P_NY(0.01)) * (1.0 - deep);
-    pCol *= mix(0.9 + 0.2 * mot + 0.06 * (rings - 0.5), 0.55 + 0.6 * ridge, deep);
+    pCol *= mix(0.62 + 0.55 * mot + 0.22 * pl + 0.1 * (rings - 0.5), (0.6 + 0.7 * ridge) * (0.42 + 0.58 * crk) * (0.56 + 0.9 * pl) * (0.8 + 0.4 * mot), deep);
+    pCol = mix(pCol, vec3(0.19, 0.12, 0.075) * (0.7 + 0.5 * pl), off * 0.7);
     pCol = mix(pCol, pCol * vec3(0.78, 0.76, 0.72), len);                      // lenticels: small faint dashes
     pCol = mix(pCol, pCol * vec3(0.92, 1.02, 0.9), smoothstep(0.7, 0.85, mot) * 0.5);   // a greenish film in places
     pRough = mix(0.72, 0.9, deep);
-    pH += mix(0.0002 * (mot - 0.5) - 0.0003 * len, 0.0018 * (ridge - 0.5), deep);
+    pH += mix(0.0002 * (mot - 0.5) - 0.0003 * len, 0.0018 * (ridge - 0.5) + 0.0022 * (crk - 0.7), deep) * (1.0 - 0.7 * off);
   }
 #endif
 #if defined(P_G_BEAST) || defined(P_G_FLESH) || defined(P_G_PROP)
@@ -936,6 +942,14 @@ if (pat == 1 || pat == 19 || pat == 25 || pat == 34 || pat == 41) {
     pSheen = 0.2;
   }
 #endif
+}
+#endif
+#if defined(P_PROP) && !defined(P_DETAIL)
+if (pat == 40) { // bark at a few steps' distance (low's nearest too): the plates, the cracks between them, bare patches
+  float deep = smoothstep(0.82, 0.92, vPMat.x), pl = clamp((pNoise(vec2(vPUv.x * 62.0, vPUv.y * 15.0) + 11.0) - 0.5) * 2.1 + 0.5, 0.0, 1.0), fur = pNoise(vec2(vPUv.x * 85.0, vPUv.y * 6.0) + 3.0);
+  float crk = smoothstep(0.0, 0.11, abs(pNoise(vec2(vPUv.x * 40.0, vPUv.y * 9.0) + 31.0) - 0.5));
+  pCol *= mix(0.6 + 0.8 * pl, (0.65 + 0.6 * mix(0.5, fur, P_NY(0.02))) * (0.42 + 0.58 * crk) * (0.56 + 0.9 * pl), deep);
+  pCol = mix(pCol, vec3(0.19, 0.12, 0.075) * (0.7 + 0.5 * pl), 0.7 * smoothstep(0.72, 0.8, pNoise(vPUv * vec2(7.0, 3.2) + 23.0) + 0.25 * (pl - 0.5)));
 }
 #endif
 #if defined(P_G_FIG)

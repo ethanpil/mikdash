@@ -1732,15 +1732,15 @@ function psachter(B, lod, inverted = false) {
 /** bark on a branch tube (PAT.BARK, people material): the roughness channel selects the bark — ≤ 0.8 the smooth grey
  *  bark of the fig with lenticels, ≥ 0.92 the furrowed bark of walnut and oil-wood (Tamid 2:3) */
 const BARK = {
-  fig: { color: '#7c766d', rough: 0.78, pat: PAT.BARK },
-  walnut: { color: '#5c5248', rough: 0.95, pat: PAT.BARK },
-  oil: { color: '#6a5f50', rough: 0.93, pat: PAT.BARK },
+  fig: { color: '#948674', rough: 0.78, pat: PAT.BARK },
+  walnut: { color: '#857a6e', rough: 0.95, pat: PAT.BARK },
+  oil: { color: '#7d6c5a', rough: 0.93, pat: PAT.BARK },
 };
 const hash1 = (i) => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
 /** a round branch along z from a to b (bent through `bow`), tapering r0 → r1, with bark and pale cut ends */
 function branch(B, lod, o) {
   const { a, b, r0, r1, bark, seed = 1 } = o;
-  const n = sg(lod, o.rows ?? 9, 3);
+  const n = sg(lod, o.rows ?? 12, 5);
   const dir = b.clone().sub(a), L = dir.length();
   const side = V(-dir.z, 0, dir.x).normalize(), up = new Vector3().crossVectors(side, dir).normalize();
   const pts = [], rad = [];
@@ -1750,25 +1750,26 @@ function branch(B, lod, o) {
     const wob = 0.006 * Math.sin(t * 7.3 + seed) * L;
     pts.push(a.clone().addScaledVector(dir, t).addScaledVector(up, (o.bow || 0) * L * bend + wob).addScaledVector(side, (o.sway || 0) * L * bend));
     // taper, with a swelling at the collars where shoots were lopped
-    let r = lerp(r0, r1, t) * (1 + 0.07 * Math.exp(-(((t - 0.3) / 0.06) ** 2)) + 0.05 * Math.exp(-(((t - 0.72) / 0.05) ** 2)));
+    let r = lerp(r0, r1, t) * (1 + 0.035 * Math.sin(t * 11 + seed * 5) + 0.07 * Math.exp(-(((t - 0.3) / 0.06) ** 2)) + 0.05 * Math.exp(-(((t - 0.72) / 0.05) ** 2)));
     rad.push(r);
   }
   S(B, 'wood', BARK[bark]);
   const deep = bark !== 'fig';
-  const rings = curve(B, pts, rad, sg(lod, deep ? 16 : 14, 6), {
-    radial: lod === 0 ? (th, j) => 1 + (deep ? 0.06 * (Math.abs(Math.sin(th * 7 + j * 0.4 + seed)) - 0.6) : 0.012 * Math.sin(th * 5 + j * 1.9 + seed)) + 0.02 * Math.sin(th * 2 + seed * 3) : null,
-    shade: (th, j) => (deep ? 0.86 + 0.14 * Math.abs(Math.sin(th * 7 + j * 0.4 + seed)) : 0.92 + 0.08 * Math.sin(th * 3 + j + seed)),
-  });
-  void rings;
+  // no stem is round or of one colour: it is broader one way, lumpy where shoots were, its plates light and dark, here and
+  // there the bark is off and the red-brown bast shows (the pile's own logs: world/altar/woodpile.js)
+  const lump = (th, j) => 0.05 * Math.sin(th * 2 + seed * 3 + 0.12 * j) + 0.03 * Math.sin(th * 3 - 0.5 * j + seed * 7) + 0.022 * Math.sin(th * 5 + 1.1 * j + seed);
+  const tone = (th, j) => (deep ? 0.66 + 0.4 * Math.abs(Math.sin(th * 4 + 0.7 * Math.sin(j * 1.3 + seed) + seed)) : 0.86 + 0.16 * Math.sin(th * 3 + 0.9 * Math.sin(j * 1.7) + seed)) * (1 + 0.14 * Math.sin(j * 2.3 + th + seed * 2) + 0.08 * Math.sin(j * 4.1 - 2 * th));
+  curve(B, pts, rad, sg(lod, 18, 9), { radial: (th, j) => 1 + lump(th, j) + (deep && lod === 0 ? 0.045 * (Math.abs(Math.sin(th * 7 + j * 0.4 + seed)) - 0.6) : 0), shade: tone });
   // the cut ends: pale wood with growth rings inside a dark rim of bark
   for (const [end, sgn] of [[0, -1], [n, 1]]) {
-    const c = pts[end], R0 = rad[end] * 0.96, m = sg(lod, 14, 7);
+    const c = pts[end], R0 = rad[end] * 1.005, m = sg(lod, 18, 9), cr = seed * 2.3 + end;
     const ax = (end ? pts[n].clone().sub(pts[n - 1]) : pts[0].clone().sub(pts[1])).normalize();
     const e1 = V(0, 1, 0).addScaledVector(ax, -ax.y).normalize(), e2 = new Vector3().crossVectors(ax, e1);
-    S(B, 'wood', { color: bark === 'walnut' ? '#9c7a55' : '#c7a676', rough: 0.8 });
-    B.grid(m, 2, (i, j) => {
-      const an = (i / m) * Math.PI * 2, rr = R0 * (j / 2);
-      return { p: c.clone().addScaledVector(e1, Math.cos(an) * rr).addScaledVector(e2, Math.sin(an) * rr).addScaledVector(ax, 0.0008), u: rr + 0.003 * Math.sin(an * 3), v: an * 0.01, w: 0, shade: j === 2 ? 0.55 : 1 };
+    S(B, 'wood', { color: bark === 'walnut' ? '#94795c' : bark === 'fig' ? '#b8a582' : '#b59a70', rough: 0.85 });
+    // (rings, the darker heart, a crack from the heart to the rim)
+    B.grid(m, sg(lod, 5, 2), (i, j) => {
+      const an = (i / m) * Math.PI * 2, jn = sg(lod, 5, 2), q = j / jn, rr = R0 * q * (1 + 0.05 * Math.sin(an * 2 + seed * 3 + 0.12 * end) + 0.03 * Math.sin(an * 3 - 0.5 * end + seed * 7));
+      return { p: c.clone().addScaledVector(e1, Math.cos(an) * rr).addScaledVector(e2, Math.sin(an) * rr).addScaledVector(ax, 0.0008), u: rr + 0.003 * Math.sin(an * 3), v: an * 0.01, w: 0, shade: (q > 0.95 ? 0.42 : q < 0.3 ? 0.68 : 0.9 + 0.1 * Math.sin(q * 16)) * (q > 0.1 && Math.abs(Math.sin((an - cr) / 2)) < 0.12 ? 0.45 : 1) };
     }, { wrap: true, inside: c.clone().addScaledVector(ax, -1) });
     void sgn;
   }

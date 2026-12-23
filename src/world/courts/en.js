@@ -250,42 +250,46 @@ function cornerChambers(C) {
   }
 }
 
-/** a stacked log pile as a box: long faces + top in timber_pile, end faces in timber_pile_end (logs along `axis`) */
-function logPile(C, min, max, axis) {
-  const side = C.kit.m(C.kit.mat('timber_pile', 'timber_rough'), true, true), end = C.kit.m(C.kit.mat('timber_pile_end', 'timber_rough'), true, true);
-  if (axis === 'x') { side.box(min, max, 'yYZ'); end.box(min, max, 'xX'); } else { side.box(min, max, 'xXZ'); end.box(min, max, 'yY'); }
-}
-
 /**
- * A log pile: at detail 0 the box; from detail 1 its exposed long faces (`exposed`: −1 / +1 on the cross axis) and its
- * top are a course of round logs laid end to end over a box core, so the silhouette and the log ends read as wood.
+ * A stack of firewood: rows of logs along `axis`, those of its open faces (`exposed`: −1 / +1 on the cross axis), its ends and
+ * its top each a log by itself, lying in the hollows of the row beneath; what is hidden behind them is a dark core (the collider).
  */
 function roundPile(C, min, max, axis, exposed, seed) {
-  if (C.d < 1) { logPile(C, min, max, axis); return; }
-  const r = 0.16, step = 2 * r;
-  const ai = axis === 'x' ? 0 : 1, ci = 1 - ai;
+  const r = C.d < 1 ? 0.19 : 0.16, ai = axis === 'x' ? 0 : 1, ci = 1 - ai, dz = 1.76 * r, rowsN = Math.max(1, Math.floor((max[2] - min[2] - 2 * r) / dz) + 1);
   const lo = [...min], hi = [...max];
-  if (exposed.includes(-1)) lo[ci] += r;
-  if (exposed.includes(1)) hi[ci] -= r;
-  hi[2] -= r;
-  logPile(C, lo, hi, axis);
+  lo[ai] += 0.45; hi[ai] -= 0.45;
+  if (exposed.includes(-1)) lo[ci] += 1.7 * r;
+  if (exposed.includes(1)) hi[ci] -= 1.7 * r;
+  hi[2] = min[2] + (rowsN - 1) * dz + 0.4 * r;
+  C.kit.m(C.kit.mat('timber_charred', 'timber_rough'), true, true).box(lo, hi);
   let s = seed * 7919 + 13;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const P = (a, c, zz) => (axis === 'x' ? [a, c, zz] : [c, a, zz]);
   const heading = axis === 'x' ? 90 : 0;
-  const run = (c, zz) => {             // one row of logs laid end to end along the pile
-    let a = min[ai] - 0.12 + rnd() * 0.24;
-    while (a < max[ai] - 0.6) {
-      const len = Math.min(max[ai] + 0.12 - a, 2.1 + rnd() * 1.3), rr = r * (0.82 + rnd() * 0.32);
-      logAt(C, P(a + len / 2, c + (rnd() - 0.5) * 0.05, zz + (rr - r)), heading, len - 0.05, rr, { roll: rnd() * 6.283 });
-      a += len;
+  const log = (a, c, z, len, rr, o = {}) => logAt(C, axis === 'x' ? [a, c, z] : [c, a, z], heading + (rnd() - 0.5) * 2.4, len, rr, { roll: rnd() * 6.283, group: 'store:', ...o });
+  const cols = Math.max(2, Math.floor((max[ci] - min[ci]) / (2 * r)));
+  for (let k = 0; k < rowsN; k++) {
+    const z = min[2] + r + k * dz, top = k === rowsN - 1, sh = k % 2 ? r : 0;
+    for (let i = 0; i < cols - (k % 2); i++) {
+      const c = min[ci] + r + sh + i * 2 * r, face = (exposed.includes(-1) && i === 0) || (exposed.includes(1) && i === cols - 1 - (k % 2));
+      const rr = () => r * (0.88 + rnd() * 0.17);
+      if (face || top) {                       // a whole row of logs, end to end
+        let a = min[ai] - 0.1 + rnd() * 0.2;
+        while (a < max[ai] - 0.5) {
+          const left = max[ai] + 0.12 - a, len = left < 2.6 ? left - rnd() * 0.18 : 1.7 + rnd() * 0.9;
+          log(a + len / 2, c + (rnd() - 0.5) * 0.04, z, len - 0.04, rr(), { riven: rnd() < 0.3 });
+          a += len;
+        }
+      } else for (const e of [0, 1]) {           // only its ends show
+        const len = 0.8, out = rnd() * 0.22 - 0.08;
+        log(e ? max[ai] - len / 2 + out : min[ai] + len / 2 - out, c, z, len, rr(), { riven: rnd() < 0.3 });
+      }
     }
-  };
-  for (const side of exposed) {
-    const c = side < 0 ? min[ci] + r : max[ci] - r;
-    for (let zz = min[2] + r; zz <= hi[2] + 0.01; zz += step * 0.9) run(c, zz);
   }
-  for (let c = min[ci] + r; c <= max[ci] - r + 0.01; c += step) run(c, hi[2] + rnd() * 0.05);
+  // a few thrown on top, not yet put straight
+  for (let i = 0; i < 2 + (seed % 2); i++) {
+    const len = 1.5 + rnd() * 0.7, a = min[ai] + 1.2 + rnd() * (max[ai] - min[ai] - 2.4), c = (min[ci] + max[ci]) / 2 + (rnd() - 0.5) * 0.8;
+    logAt(C, axis === 'x' ? [a, c, min[2] + rowsN * dz + r * 1.05] : [c, a, min[2] + rowsN * dz + r * 1.05], heading + (rnd() < 0.5 ? 14 : -17) + rnd() * 6, len, r * 0.95, { roll: rnd() * 6.283, group: 'store:' });
+  }
 }
 
 // NE — Lishkat Dir HaEtzim (Middot 2:5): wood stacked for the altar; blemished kohanim sort out wormy pieces.
@@ -294,15 +298,15 @@ function woodStore(C, r) {
   // piles along the north and east walls, logs running along the walls
   for (let i = 0; i < 4; i++) roundPile(C, [r.min[0] + 2 + i * 8.5, r.max[1] - 4, z], [r.min[0] + 9.5 + i * 8.5, r.max[1] - 0.5, z + 3.2 - (i % 2) * 0.6], 'x', [-1], 10 + i);
   for (let i = 0; i < 3; i++) roundPile(C, [r.max[0] - 4, r.min[1] + 2 + i * 9, z], [r.max[0] - 0.5, r.min[1] + 9.5 + i * 9, z + 2.8 + (i % 2) * 0.5], 'y', [-1], 20 + i);
-  // the sorting floor: a low pile, and logs that rolled from it (detail ≥ 1) — clear of the sorters' and the carriers' ways
+  // the sorting floor: a low pile, and logs that rolled from it — clear of the sorters' and the carriers' ways
   // (sim/choreo/g4/woodstore.js)
   roundPile(C, [r.min[0] + 12, r.min[1] + 16, z], [r.min[0] + 17, r.min[1] + 18.5, z + 1.2], 'x', [-1, 1], 30);
-  if (C.d >= 1) {
+  {
     let s = 7;
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 8; i++) {
       const x = r.min[0] + 11.5 + rnd() * 5, y = r.min[1] + (i & 1 ? 19.3 + rnd() * 1.6 : 13.6 + rnd() * 1.6), h = rnd() * 180, l = 1.6 + rnd() * 1.2, rr = 0.13 + rnd() * 0.06;
-      logAt(C, [x, y, z + rr], h, l, rr, { roll: rnd() * 6.283 });
+      logAt(C, [x, y, z + rr * 0.97], h, l, rr, { roll: rnd() * 6.283, group: 'store:' });
     }
   }
   // Shekalim 6:2: "a paving block different from its fellows" — the tradition of the Aron hidden beneath this chamber

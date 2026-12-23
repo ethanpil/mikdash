@@ -13,7 +13,7 @@ const load = async (name, srgb, aniso) => {
   t.wrapS = RepeatWrapping; t.wrapT = ClampToEdgeWrapping;
   t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter;
   t.anisotropy = aniso;
-  t.repeat.set(1 / WOOD.size, 1 / WOOD.size);
+  t.repeat.set(1 / WOOD.size, 1 / WOOD.high);
   t.needsUpdate = true;
   return t;
 };
@@ -23,8 +23,9 @@ export function dressWood(ctx, m) {
   let tex = null;
   const put = () => { if (tex) { [m.map, m.normalMap] = tex; m.roughnessMap = m.aoMap = tex[2]; } };
   const go = () => {
-    const a = Math.min(4, ctx.quality?.anisotropy || 2);
-    return Promise.all([load('wood-col', true, a), load('wood-nrm', false, a), load('wood-orm', false, 1)]).then((t) => { tex = t; put(); }, (e) => console.warn('[altar] firewood textures', e));
+    // (the finer tiers: half as fine again)
+    const a = Math.min(8, ctx.quality?.anisotropy || 2), f = (ctx.quality?.textureSize || 0) >= 2048 ? 'wood2' : 'wood';
+    return Promise.all([load(`${f}-col`, true, a), load(`${f}-nrm`, false, a), load('wood-orm', false, 1)]).then((t) => { tex = t; put(); }, (e) => console.warn('[altar] firewood textures', e));
   };
   ctx.bus?.on?.('quality:change', () => setTimeout(put, 0));   // (the library sets its own maps again)
   if (ctx.params?.shot) return go();
