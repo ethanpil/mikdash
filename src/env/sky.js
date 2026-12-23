@@ -2,18 +2,28 @@
 // floor (airglow + unresolved starlight), fair-weather clouds from prepared textures (clouds.js; the visible dome only), and on
 // high+ a procedural Milky Way.
 // The same shader (ENV_PASS) renders the sky-only cube that is prefiltered into the PMREM environment.
-import { ShaderMaterial, BackSide, Matrix3, Vector3, Vector4 } from 'three';
+import { ShaderMaterial, BufferGeometry, Float32BufferAttribute, DoubleSide, Matrix3, Vector3, Vector4 } from 'three';
 import { ATMO_GLSL, NIGHT_FLOOR_GLSL } from './atmosphere.js';
 import { CLOUD_GLSL, createCloudUniforms } from './clouds.js';
 
+// One triangle over the whole picture, on the far plane: drawn only where nothing else is. (It was a box round the eye put on
+// the far plane by z = w: its faces that pass behind the eye were clipped at w = 0, where a rasteriser may do as it likes, and
+// a white patch of sky lay over the floor of the Kodesh in some views.)
 const SKY_VERT = /* glsl */`
 varying vec3 vDir;
 void main() {
-  vDir = position;
-  vec4 p = projectionMatrix * vec4( mat3( viewMatrix ) * position, 1.0 );
-  gl_Position = p.xyww; // on the far plane: drawn only where nothing else is
+  // the view ray through this corner, from the projection's own terms (a shifted or mirrored one too)
+  vec3 v = vec3( ( position.xy + projectionMatrix[ 2 ].xy ) / vec2( projectionMatrix[ 0 ][ 0 ], projectionMatrix[ 1 ][ 1 ] ), - 1.0 );
+  vDir = transpose( mat3( viewMatrix ) ) * v;
+  gl_Position = vec4( position.xy, 1.0, 1.0 );
 }
 `;
+/** what a sky material is drawn on */
+export function skyGeometry() {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  return g;
+}
 
 const NOISE_GLSL = /* glsl */`
 float hash13( vec3 p ) { p = fract( p * 0.1031 ); p += dot( p, p.zyx + 31.32 ); return fract( ( p.x + p.y ) * p.z ); }
@@ -310,7 +320,7 @@ export function createSkyMaterial(uniforms, opts = {}) {
     vertexShader: SKY_VERT,
     fragmentShader: SKY_FRAG,
     defines,
-    side: BackSide,
+    side: DoubleSide,
     depthWrite: false,
     depthTest: !opts.envPass,
     fog: false,

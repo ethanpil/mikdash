@@ -6,14 +6,14 @@
 // to noon. Anything else that emits light (fires, lamps, emissive) must multiply its physical value
 // (candela, cd/m²) by ctx.env.preExposure. ctx.env.exposure is what the tone mapper applies on top (≈1).
 import {
-  DirectionalLight, Mesh, BoxGeometry, Scene, CubeCamera, WebGLCubeRenderTarget, HalfFloatType, LinearFilter,
+  DirectionalLight, Mesh, Scene, CubeCamera, WebGLCubeRenderTarget, HalfFloatType, LinearFilter,
   PMREMGenerator, FogExp2, Color, Vector2, Vector3, Matrix3, MathUtils, ShaderChunk, BufferGeometry, Float32BufferAttribute,
 } from 'three';
 import { PRIORITY } from '../core/engine.js';
 import { prepassLight } from '../render/prepass.js';
 import { ATMO, mieCoefficients, transmittanceCPU, zenithOpticalDepth, luminance, nightFloorShape } from './atmosphere.js';
 import { AtmosphereLUTs, LUT_SCALE } from './luts.js';
-import { createSkyUniforms, createSkyMaterial, setSkyFeatures } from './sky.js';
+import { createSkyUniforms, createSkyMaterial, setSkyFeatures, skyGeometry } from './sky.js';
 import { createStarfield, EQ_TO_GAL, precessionFromJ2000 } from './stars.js';
 import { installFogChunks, FogUniforms } from './fog.js';
 import { createGI } from './gi.js';
@@ -241,7 +241,7 @@ export async function init(ctx) {
   const clouds = createClouds(ctx, skyU, { ATMO, mie, size: cloudSize(ctx.quality) });
   if (ctx.params?.shot) await clouds.ready; // a screenshot waits for the clouds (in play they fade in when they land)
   const skyMat = createSkyMaterial(skyU, domeFeatures(tier));
-  const sky = new Mesh(new BoxGeometry(2, 2, 2), skyMat);
+  const sky = new Mesh(skyGeometry(), skyMat);
   sky.name = 'env.sky';
   sky.frustumCulled = false;
   sky.renderOrder = 1e6; // last opaque: early-z rejects every pixel covered by the world
@@ -251,7 +251,7 @@ export async function init(ctx) {
 
   const envMat = createSkyMaterial(skyU, { envPass: true, ...envFeatures(tier) });
   const envScene = new Scene();
-  const envSky = new Mesh(new BoxGeometry(2, 2, 2), envMat);
+  const envSky = new Mesh(skyGeometry(), envMat);
   envSky.frustumCulled = false;
   envScene.add(envSky);
   const CUBE_OPTS = { type: HalfFloatType, generateMipmaps: false, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false };
