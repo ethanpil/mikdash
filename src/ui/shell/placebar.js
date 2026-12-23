@@ -6,6 +6,7 @@ import { RESTRICTED_RUNG, LADDER } from '../data.js';
 import { t, L } from '../i18n/index.js';
 import { placeName, placeOther, partOfDay, headline, isSimple } from '../plain.js';
 import { accessLead } from '../format.js';
+import { speedControl } from './speed.js';
 
 const DWELL = 700, NOTE_MS = 9000, NOTE_REPEAT = 120000;
 
@@ -18,7 +19,8 @@ export function createPlaceBar(app) {
     h('span.mk-place__l1', name, other), when);
   const note = h('p.mk-place__note', { hidden: true });
   const mod = h('button.mk-btn.mk-place__mod', { type: 'button', hidden: true });
-  const el = h('header.mk-place.mk-live', { 'aria-label': t('Where you are') }, btn, note, mod);
+  const speed = speedControl({ get: () => app.rate(), set: (r) => app.setRate(r), pause: true, cls: '.mk-place__speed' });
+  const el = h('header.mk-place', { 'aria-label': t('Where you are') }, h('div.mk-place__row.mk-live', btn, speed.btn), h('div.mk-live', speed.row), note, mod);
   const live = h('div.sr-only', { 'aria-live': 'polite' });
   const log = [];
   let zone = null, pend = null, last = '', noteT = 0, prevRung = null, flash = null, acc = 1;
@@ -80,11 +82,14 @@ export function createPlaceBar(app) {
     },
     get list() { return log.slice(); },
     get note() { return note.hidden ? '' : note.textContent; },
+    /** the speed's choices, open or not */
+    speed,
     refresh() { last = ''; paint(); },
     tick(dt) {
       acc += dt;
       if (acc < 0.25) return;
       acc = 0;
+      speed.paint();
       const id = data.currentZoneId();
       // a place counts after a moment in it: a step over a line and back names nothing
       if (id !== zone) {

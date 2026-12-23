@@ -54,8 +54,11 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
   };
   const invert = () => { const v = setting('invertY', 'invertMouse', 'invert'); return v === true || v === 'true' || v === 1; };
   const dragMode = () => setting('lookMode') !== 'lock';
-  // the thumb stick is an option (Settings): without it one finger anywhere looks round and a tap on the ground walks
-  const stick = () => { const v = setting('joystick'); return v === true || v === 'true'; };
+  // the thumb stick: on where fingers are the first way to point (ui/settings.js), and from the first touch on a computer whose
+  // screen can be touched too, unless Settings say otherwise. Without it one finger anywhere looks round
+  const stick = () => { const v = setting('joystick'); return v === true || v === 'true' || (state.usingTouch && !ctx.settings?.isSet?.('joystick')); };
+  let zone = null; // setStick: the part of the screen that is free for the two thumbs { l, r } (client px)
+  const leftHand = (x) => { const l = zone?.l ?? 0, r = zone?.r ?? innerWidth; return x < l + (r - l) * 0.45; };
 
   const look = (dx, dy, base) => {
     const k = base * sens();
@@ -214,7 +217,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
     try { canvas.setPointerCapture?.(e.pointerId); } catch { /* the pointer is already up (a stalled frame) */ }
     const t = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: stamp(e), held: 0, role: 'look', multi: touches.size > 0, moved: false };
     for (const o of touches.values()) o.multi = true;
-    if (stick() && joyId === null && e.clientX < innerWidth * 0.45 && ![...touches.values()].some((o) => o.role === 'joy-pending')) t.role = 'joy-pending';
+    if (stick() && joyId === null && leftHand(e.clientX) && ![...touches.values()].some((o) => o.role === 'joy-pending')) t.role = 'joy-pending';
     touches.set(e.pointerId, t);
     // two-finger tap detection
     if (touches.size === 2) {
@@ -247,7 +250,7 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
       if (tapCandidate.up === 2) {
         if (stick() && !tapCandidate.moved && stamp(e) - tapCandidate.t0 < 350) {
           state.touchRun = !state.touchRun;
-          touchUI.flash(state.touchRun ? 'Run' : 'Walk');
+          touchUI.flash(ctx.settings?.get?.('language') === 'he' ? (state.touchRun ? 'ריצה' : 'הליכה') : state.touchRun ? 'Run' : 'Walk');
         }
         tapCandidate = null;
       }
@@ -365,20 +368,23 @@ export function createInput(ctx, { onLook, onToggleFly, onIntent, onInspect = ()
     vertical = n;
   }
 
+  /** where the stick waits for the thumb ({ x, y }, or null: not shown) and the part of the screen the thumbs have ({ l, r }) */
+  function setStick(rest, free = null) { zone = free; touchUI.rest(stick() && rest ? { ...rest, r: joyRadius() } : null); }
+
   function dispose() { listeners.forEach((f) => f()); touchUI.dispose(); }
 
   return {
-    state, update, setEnabled, setVertical, dispose,
+    state, update, setEnabled, setVertical, setStick, dispose,
     get enabled() { return { ...en }; },
     setLockFilter: (fn) => { lockFilter = typeof fn === 'function' ? fn : null; },
     unlock: () => doc.exitPointerLock?.(),
   };
 }
 
-/** Minimal joystick visual (owned by player/): base ring + knob, shown only while the left thumb is down. */
+/** The thumb stick: a base ring and a knob. It waits, faint, in the lower left (setStick) and comes under the thumb. */
 function createTouchUI(ctx) {
   if (ctx.params?.shot || typeof document === 'undefined') {
-    return { show() {}, hide() {}, knob() {}, flash() {}, dispose() {} };
+    return { show() {}, hide() {}, rest() {}, knob() {}, flash() {}, dispose() {} };
   }
   const root = document.createElement('div');
   root.id = 'player-touch';
@@ -397,10 +403,22 @@ function createTouchUI(ctx) {
     + 'font:600 17px/1 Assistant,system-ui,sans-serif;color:#fff;'
     + 'background:#211c14;padding:10px 16px;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .3s;z-index:4;';
   document.body.append(root, label);
-  let r = 50, flashT = 0;
+  let r = 50, flashT = 0, waits = null, held = false;
+  const wait = () => {
+    if (held) return;
+    if (waits) {
+      base.style.width = base.style.height = `${waits.r * 2}px`;
+      base.style.left = `${waits.x}px`; base.style.top = `${waits.y}px`;
+      knob.style.left = knob.style.top = '50%';
+      knob.style.background = 'rgba(255,253,248,.92)';
+    }
+    root.style.opacity = waits ? '.6' : '0';
+  };
   return {
+    rest(p) { waits = p; wait(); },
     show(x, y, radius) {
       r = radius;
+      held = true;
       base.style.width = base.style.height = `${r * 2}px`;
       base.style.left = `${x}px`; base.style.top = `${y}px`;
       knob.style.left = knob.style.top = '50%';
@@ -410,7 +428,7 @@ function createTouchUI(ctx) {
       knob.style.left = `calc(50% + ${dx}px)`; knob.style.top = `calc(50% + ${dy}px)`;
       knob.style.background = run ? '#e3b341' : 'rgba(255,253,248,.92)';
     },
-    hide() { root.style.opacity = '0'; },
+    hide() { held = false; wait(); },
     flash(text) {
       label.textContent = text;
       label.style.opacity = '1';

@@ -1,5 +1,6 @@
 // Explore: the place you stand in as a picture card with two or three plain sentences ("Read more" opens its full
-// card), then the ways on: the tours, the places to go, the people and things near you. Its pages: Places to go, Near you.
+// card), then the ways on: the moments, the places to go, the people and things near you. Its pages: Places to go, Near you.
+// Tours: all of them with their pictures, how to see them, and each one's stops.
 import { h, he, setText } from '../dom.js';
 import { t, tn, L, isHe, enProps, N } from '../i18n/index.js';
 import { placeName, placeNames, placeOther, placeText, MAIN_PLACES, isSimple } from '../plain.js';
@@ -31,7 +32,7 @@ export function exploreSection(app) {
         const nearSub = h('span');
         const near = link('person', t('People and things near you'), nearSub, () => app.open('nearby', { from: 'nav' }));
         el.append(here, evBox, links(
-          link('show', t('Guided tours'), t('Sit back and be shown round'), () => app.open('tours', { from: 'nav' })),
+          link('time', t('Pick a moment'), t('Every service of the day and the year'), () => app.open('moments', { from: 'nav' })),
           link('place', t('Places to go'), t('The altar, the Sanctuary, the courts and more'), () => app.open('places', { from: 'nav' })),
           near));
         let zone = null, evId = null, row = null, acc = 1;
@@ -70,22 +71,47 @@ export function exploreSection(app) {
 }
 
 const TOUR_GROUPS = [['day', N('Hours of the day'), 'sun'], ['special', N('Special days'), 'cal'], ['topic', N('Themes'), 'show']];
+/** the tours in their groups: [heading, icon, tours] */
+export const tourGroups = () => TOUR_GROUPS.map(([g, label, icon]) => [label, icon, TOURS.filter((r) => (TOUR_GROUPS.some(([x]) => x === r.group) ? r.group : 'topic') === g)]).filter(([, , list]) => list.length);
+/** a tour's stops behind one press, each a button that goes straight to it. o: what is handed to the tour (engine.js start) */
+export function stopsFold(app, r, label, o = {}) {
+  const list = h('ol.mk-stops');
+  const fold = h('details.mk-stopsfold', h('summary', label), list);
+  let asked = false;
+  fold.addEventListener('toggle', async () => {
+    if (!fold.open || asked) return;
+    asked = true;
+    try {
+      const stops = (await r.load()).default;
+      list.replaceChildren(...stops.map((s, i) => h('li', h('button.mk-stop', { type: 'button', on: { click: () => app.startTour(r.id, { ...o, at: s }) } },
+        h('span.mk-stop__n', String(i + 1)), h('span.mk-stop__t', L(s.title))))));
+    } catch (e) { asked = false; console.error('[ui] stops', e); fold.open = false; app.toast(t('The tour could not be loaded. Check the connection and try again.')); }
+  });
+  return fold;
+}
 export function toursSection(app) {
+  const S = app.settings;
   return {
     id: 'tours', builtin: true,
     section: {
-      id: 'tours', label: { en: 'Guided tours', he: 'סיורים מודרכים' }, icon: 'show', order: 100, page: true, fullDetent: true,
+      id: 'tours', label: { en: 'Tours', he: 'סיורים' }, icon: 'tour', order: 15, fullDetent: true,
       mount(el) {
-        const groupOf = (r) => (TOUR_GROUPS.some(([g]) => g === r.group) ? r.group : 'topic');
-        // the whole row starts its tour
-        const row = (r, icon) => h('button.mk-tourrow', { type: 'button', 'data-tour': r.id, on: { click: () => app.startTour(r.id) } },
-          picture(`tour-${r.id}`, 'mk-tourrow__pic') || h('span.mk-tourrow__pic.mk-tourrow__none', ico(icon)),
-          h('span.mk-tourrow__b', h('span.mk-tourrow__t', L(r.title)), h('span.mk-tourrow__l', L(r.lead)),
-            h('span.mk-tourrow__m', ico('play'), h('span', [tn(r.minutes, 'About one minute', 'About {n} minutes'), tn(r.stops, 'One stop', '{n} stops')].map((x) => x.replace(/ /g, '\u00a0')).join('\u00a0· ')))));
-        const groups = TOUR_GROUPS.map(([g, label, icon]) => [label, icon, TOURS.filter((r) => groupOf(r) === g)]).filter(([, , list]) => list.length);
-        el.append(h('p.mk-p.mk-muted', t('Each tour takes you from place to place. You can look round, pause, or leave whenever you like.')),
-          ...groups.map(([label, icon, list]) => block(groups.length > 1 ? t(label) : null, h('div.mk-tourrows', list.map((r) => row(r, icon))))));
-        return { show() {}, hide() {} };
+        // the picture and the words start the tour; under them its stops, to begin at any of them
+        const card = (r, icon) => h('article.mk-tourcard',
+          h('button.mk-tourcard__go', { type: 'button', 'data-tour': r.id, on: { click: () => app.startTour(r.id) } },
+            picture(`tour-${r.id}`, 'mk-tourcard__pic') || h('span.mk-tourcard__pic.mk-tourrow__none', ico(icon)),
+            h('span.mk-tourrow__b', h('span.mk-tourrow__t', L(r.title)), h('span.mk-tourrow__l', L(r.lead)),
+              h('span.mk-tourrow__m', ico('play'), h('span', tn(r.minutes, 'Start: about one minute', 'Start: about {n} minutes'))))),
+          stopsFold(app, r, tn(r.stops, 'One stop', '{n} stops')));
+        const how = [[false, 'person', t('Standing there')], [true, 'drone', t('Drone view')]].map(([v, icon, label]) => h('button', { type: 'button', 'data-drone': String(v), on: { click: () => { S.set('tourDrone', v); paint(); } } }, ico(icon), h('span', label)));
+        const groups = tourGroups(), secs = groups.map(([label, icon, list]) => block(t(label), h('div.mk-tourcards', list.map((r) => card(r, icon)))));
+        const paint = () => { for (const b of how) b.setAttribute('aria-pressed', String(b.dataset.drone === String(!!S.get('tourDrone')))); };
+        el.append(h('p.mk-p.mk-muted', t('Each tour takes you from place to place and explains what you see. Pause, look round or leave whenever you like.')),
+          h('div.mk-tourhow', h('span.mk-set__label', t('How do you want to see it?')), h('div.mk-seg', { role: 'group', 'aria-label': t('How do you want to see it?') }, how)),
+          h('div.mk-chips', groups.map(([label], i) => h('button.mk-chip', { type: 'button', on: { click: () => { const g = secs[i]; g.scrollIntoView({ block: 'start', behavior: app.reducedMotion() ? 'auto' : 'smooth' }); g.querySelector('button')?.focus({ preventScroll: true }); } } }, t(label)))),
+          ...secs);
+        paint();
+        return { show: paint, hide() {} };
       },
     },
   };

@@ -8,6 +8,7 @@ import { partOfDay, isSimple } from '../plain.js';
 import { clock, seasonal, hebrewAt, civilDate, occasionName } from '../format.js';
 import { MOMENTS } from '../../tours/moments.js';
 import { link, links, block, picture } from './parts.js';
+import { tourGroups, stopsFold } from './explore.js';
 
 const FEW = 3, NEXT = 2;
 
@@ -25,7 +26,7 @@ export function nowSection(app) {
         const nextBox = h('div.mk-evs');
         const nextSec = block(t('Next'), nextBox);
         el.append(head, backBtn, block(t('Happening now'), nowBox, more), nextSec, links(
-          link('time', t('Pick a moment'), t('Dawn, the incense, the Menorah, Shabbat…'), () => app.open('moments', { from: 'nav' })),
+          link('time', t('Pick a moment'), t('Every service of the day and the year'), () => app.open('moments', { from: 'nav' })),
           link('event', t('Today’s order'), t('The main services, from morning to night'), () => app.open('order', { from: 'nav' }))));
         let all = false, key = '', rows = [];
         const open = new Set();
@@ -112,8 +113,11 @@ export function momentsSection(app) {
       id: 'moments', label: { en: 'Pick a moment', he: 'בחירת רגע' }, icon: 'time', order: 111, page: true, fullDetent: true,
       mount(el) {
         el.append(h('p.mk-p.mk-muted', t('Each one takes you to the right place at the right time.')),
+          h('h3.mk-h', t('Favourites')),
           h('div.mk-moments', MOMENTS.map((m) => h('button.mk-moment', { type: 'button', 'data-moment': m.id, on: { click: () => app.goMoment(m.id) } },
             picture(`moment-${m.id}`), h('span.mk-moment__b', h('span.mk-moment__t', L(m.title)), h('span.mk-moment__s', L(m.text)))))),
+          // every moment of every tour: the visitor stands in it with its card, and is not taken on
+          ...tourGroups().map(([label, , list]) => block(t(label), h('div.mk-folds', list.map((r) => stopsFold(app, r, [h('span.mk-stopsfold__t', L(r.title)), h('span.mk-stopsfold__n', tn(r.stops, 'One moment', '{n} moments'))], { auto: false }))))),
           links(link('cal', t('Choose exact time'), ' ', () => app.open('time', { from: 'nav' }))));
         const sub = el.querySelector('.mk-links .mk-link__s');
         const paint = () => {

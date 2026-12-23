@@ -9,8 +9,10 @@ see it", travel, search and the module registry are specified in [interface-core
 
 A newcomer of any age, on a phone or a computer, should understand it at once.
 
-- Four buttons, always in the same place, each with a word: **Explore, Now, Map, More**.
-- At the top, only where you are and what time of day it is, in words.
+- One circle with the logo, always in the same corner. Pressed, a strip comes out of it with five buttons, each with a word:
+  **Explore, Tours, Now, Map, More**. It is out when the visitor arrives (so that it is seen), folds away after 90 seconds
+  unused, and never while the mouse or the keyboard's focus is on it or a panel is open.
+- At the top, only where you are and what time of day it is, in words, and beside it how fast time runs (1, 1.5, 2, 4, 8 ×).
 - Nothing else on screen in play. What a moment needs (a walk's bar, a tour's card, a caption) comes and goes by itself.
 - A panel's first level shows about seven things. Detail is one press further.
 - One main button for each thing: "Take me there". Buttons say what will happen.
@@ -22,14 +24,14 @@ A newcomer of any age, on a phone or a computer, should understand it at once.
 |---|---|---|---|
 | `dock` | at least 960 × 560 | bottom corner, at the start side | above the bar, 26 rem wide, never more than 46 % of the width; the map 60 % of the width and the full height |
 | `sheet-portrait` | narrower, taller than wide | the bottom edge, inside the safe area | a sheet above the bar, at 60 % or full height; the handle drags it, down closes it |
-| `sheet-landscape` | otherwise | down the start side | beside the bar |
+| `sheet-landscape` | otherwise | bottom corner, at the start side, in one line | above the bar; the map takes the whole height |
 
 The start side is the left in English and the right in Hebrew. The bar stays pressable while a panel is open. The free
 part of the view is published as `--mk-free-l/r/t/b` and to `ctx.inspect.setViewInset`, so that what you are taken to
 see is framed beside the panel. Heights use `100dvh`; edges add `env(safe-area-inset-*)`.
 
-The panel is a stack: a tab (one of the four), pages over it, cards, the search. Back goes one level up, and so does
-the browser's Back; Close, Esc at the first level, or the lit button puts it away. On phones it closes by itself when a
+The panel is a stack: a tab (one of the five), pages over it, cards, the search. Back goes one level up, and so does
+the browser's Back; Close, Esc at the first level, or the lit button puts it away; the logo puts away the panel and the strip together. On phones it closes by itself when a
 walk or a "Take me there" starts.
 
 ## What is where (`pages/`)
@@ -83,12 +85,20 @@ A stop is one to three short sentences and names a primary source; nothing may b
 not support. It moves on after the time it takes to read it (2.3 words a second) and four seconds to look. Looking round
 or walking holds the tour; "Go on" returns to the stop's view.
 
-The card: a small map (the whole Mount, then the place, then live), the title, the hour ("Sunrise (6:35am today)"), the
-text, the sources; Back, Pause, Walk there, Next and End tour. On the way to a stop: where to and how far, Stop here,
-Faster, Go straight there. It replaces the four buttons while the tour runs. Keys: Space, `N`, `B`, `M` (the map), Esc.
+The card: a small map (the whole Mount, then the place, then live), the tour's name with "Stop 3 of 15" (press: all stops,
+to go to any of them), the title, the hour ("Sunrise (6:35am today)"), the
+text, the sources; a countdown to the next stop and the switch "Go on by itself" (`tourAuto`; on phones the countdown is on
+Next and the switch among the tools); the tools Drone view, Speed, Map, Sound; Back, Pause, Walk there, Next and End tour.
+A faster speed runs the service and shortens the stay by as much, the time to read by no more than half. Pause stops the
+clock too. The card gets out of the way (`cardmoves.js`): "–" makes it one line (`tourMini`) with Pause, the countdown and
+Next; in a wide window it is dragged by its head and stays there; on a phone a stroke down makes it small, up large. On the way to a stop: where to and how far, Stop here,
+Faster, Go straight there. It replaces the menu while the tour runs. Keys: Space, `N`, `B`,
+`M` (the map), `V` (drone view), `H` (small or large), `<` `>` (speed), Esc.
 How the hour, the day, the map and the walk work: `docs/decisions/tours-2.md`.
 
-"Pick a moment" (`moments.js`) uses the same engine without the card.
+The Tours page lists every tour with its picture, asks once how to see it (standing there or by drone, `tourDrone`), and
+opens any tour's stops to begin there. "Pick a moment" has nine favourites and then every stop of every tour: the same
+engine, staying at that stop until Next.
 
 ## Words
 
@@ -123,7 +133,7 @@ the scene's hour); there is also a high-contrast one. Only `transform` and `opac
 
 - Every control has a name, a visible focus ring and at least 44 px on touch, 36 px with a mouse.
 - Contrast is at least 4.5 : 1 for all text, in both themes.
-- Tab order: the place, the four buttons, the panel, what the moment brought, the marks in the world.
+- Tab order: the place, the speed, the logo, its buttons, the panel, what the moment brought, the marks in the world.
 - A change of place, a walk's start and end, a tour's stop and a search's count are announced.
 - Reduced motion (the system's or the setting) shortens fades, stops ambient motion and turns the view at once.
 - Captions can be shown for every call and song, and read again in Sound.
@@ -177,5 +187,6 @@ One plan, five steps; each kind of detail fades in as one comes nearer (px an am
 - Nothing of the interface runs before `firstFrame`; the map's raster, the search index and the texts load after the
   boot's compiles have drained.
 - `ctx.ui` stays the same object across a change of language (a proxy over the current mount).
-- The place, the hour and the four buttons are the only fixed pieces. A new feature is a page, a card section or a
+- The place with the hour, the speed, and the logo with its strip are the only fixed pieces. On a touch screen the thumb
+  stick waits in the lower left (`joystick`, on by itself where the pointer is coarse or at the first touch). A new feature is a page, a card section or a
   module, not another button on the view.

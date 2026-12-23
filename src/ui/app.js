@@ -1,5 +1,5 @@
-// The interface (docs/console-design.md): the place strip at the top, the bar with its four buttons and the panel they
-// open (shell/), the pages (pages/), cards, search, travel, activity markers, pointing at people and things, captions,
+// The interface (docs/console-design.md): the place strip at the top, the logo that opens into the bar's five buttons and the
+// panel they open (shell/), the pages (pages/), cards, search, travel, activity markers, pointing at people and things, captions,
 // notices, the veil, the welcome, the guided tours, the gamepad — one throttled ticker. The inspect core (ctx.inspect)
 // is feature-detected: it is absent with ?inspect=0, and then cards for places, rites, words, offerings, roles and
 // elements come from the interface's own describer (console/describe.js).
@@ -33,6 +33,7 @@ import { createShell, TABS } from './shell/shell.js';
 import { createPlaceBar } from './shell/placebar.js';
 import { createWelcome } from './shell/welcome.js';
 import { createGoal } from './shell/goal.js';
+import { stepRate, rateText } from './shell/speed.js';
 import { createBirdseye } from './shell/birdseye.js';
 import { createTours } from '../tours/engine.js';
 import { exploreSection, toursSection, placesSection, nearbySection } from './pages/explore.js';
@@ -192,6 +193,14 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
     requestAnimationFrame(() => { shell?.relayout(); app.updateCaptionGap?.(); });
   };
 
+  /** how fast time runs: the tour's own speed while there is one, else the clock's (0: stopped) */
+  app.rate = () => (app.tours?.running ? app.tours.rate : !ctx.time || ctx.time.paused ? 0 : ctx.time.speed);
+  app.setRate = (r) => {
+    if (app.tours.running) app.tours.setRate(r);
+    else if (ctx.time) { ctx.time.pause(r === 0); if (r) ctx.time.setSpeed(r); }
+    app.announce(r ? t('Speed: {n} times', { n: r }) : t('The clock is stopped'));
+  };
+
   // ---------------- the parts ----------------
   app.travel = createTravel(app);
   app.captions = createCaptions(app);
@@ -293,7 +302,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
   app.showSearch = () => app.search();
   app.whatsAhead = () => pick.pickAt(NaN, NaN, { source: 'key', announceOnly: true });
   app.cardRef = () => (shell.isOpen && shell.view?.type === 'card' ? shell.view.ref : null);
-  app.startTour = (id) => tours.start(id);
+  app.startTour = (id, o) => tours.start(id, o);
   app.goMoment = (id) => tours.moment(id);
   app.setLanguage = (v) => { if (v !== getLang()) { ctx.settings.set('language', v); remount(state()); } };
   app.setLevel = (v) => { if (v !== ctx.settings.get('level')) { ctx.settings.set('level', v); remount(state()); } };
@@ -408,6 +417,15 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
     pick.pickAt(e?.x ?? NaN, e?.y ?? NaN, { source: e?.source || 'key' });
   });
 
+  /** how to move, said once a visit, when the first screen is left for a walk */
+  let told = false;
+  app.tellHow = () => {
+    if (told) return;
+    told = true;
+    toast(app.coarse ? (ctx.settings.get('joystick') ? t('Left thumb: walk. Right thumb: look round. Or tap the ground to go there.') : t('Drag to look round. Tap the ground to walk there.')) : t('Drag to look round. Click the ground to walk there.'), 7000);
+  };
+  app.onWelcomeClosed = () => { shell.unfold(true); shell.updateFree(); };
+
   // ---------------- keyboard ----------------
   const typing = (el) => !!el?.closest?.('input:not([type=range]):not([type=button]), textarea, select, [contenteditable=""], [contenteditable="true"]');
   const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea, [tabindex]:not([tabindex="-1"])';
@@ -436,12 +454,15 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
       return;
     }
     if (typing(e.target) || e.repeat) return;
+    if ((e.key === '>' || e.key === '<') && !shell.fullScreen()) { e.preventDefault(); const r = stepRate(app.rate() || 1, e.key === '>' ? 1 : -1); app.setRate(r); toast(t('Speed: {n}', { n: rateText(r) }), 1500, { id: 'rate' }); return; }
     if (tours.running) {
       const onBtn = e.target.closest?.('button, a');
       if (e.key === ' ' && !onBtn) { e.preventDefault(); e.stopImmediatePropagation(); tours.toggle(); return; }
       if (e.key === 'n' || e.key === 'N' || e.key === 'PageDown') { e.preventDefault(); tours.step(1); return; }
       if (e.key === 'b' || e.key === 'B' || e.key === 'PageUp') { e.preventDefault(); tours.step(-1); return; }
-      if (e.code === 'KeyM') { e.preventDefault(); tours.toggleMap(); }
+      if (e.code === 'KeyM') { e.preventDefault(); tours.toggleMap(); return; }
+      if (e.code === 'KeyV') { e.preventDefault(); tours.toggleDrone(); return; }
+      if (e.code === 'KeyH') { e.preventDefault(); tours.toggleMini(); }
       return;
     }
     // speed during a walk (the map keeps + and − for its zoom)
@@ -459,7 +480,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
   }, true);
 
   // ---------------- view changes ----------------
-  app.onView = () => { root.classList.toggle('mk-full', shell.fullScreen()); requestAnimationFrame(() => app.updateCaptionGap()); };
+  app.onView = () => { if (app.layout.isSheet) place.speed.open(false); root.classList.toggle('mk-full', shell.fullScreen()); requestAnimationFrame(() => app.updateCaptionGap()); };
   app.onClose = () => { root.classList.remove('mk-full'); requestAnimationFrame(() => app.updateCaptionGap()); };
   app.onFree = () => {
     root.classList.toggle('mk-full', shell.fullScreen());
@@ -467,10 +488,10 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
     refreshFrame();
   };
   // a walk is watched in the world: a phone's sheet gets out of its way, the side panel of a wide window stays
-  app.onTripStart = () => { app.showbar.noteTrip(); if (app.layout.isSheet && shell.isOpen) shell.close(); };
+  app.onTripStart = () => { app.showbar.noteTrip(); if (app.layout.isSheet && shell.isOpen) shell.close(); shell.updateFree(); };
   /** a Show me is starting: a phone's sheet closes first, so the director frames its subject in the whole view */
   app.onShowStart = () => { if (app.layout.isSheet && shell.isOpen) shell.close(); };
-  app.onTripEnd = () => {};
+  app.onTripEnd = () => { shell.updateFree(); };
   app.onTour = () => { shell.updateFree(); shell.applyInput(); requestAnimationFrame(() => app.updateCaptionGap()); };
 
   // a focus frame round something large (the map) only for those who move by keys
@@ -481,6 +502,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
   ctx.bus.on('settings:change', (e) => {
     if (['theme', 'textSize', 'contrast', 'reducedMotion'].includes(e?.key)) applyLooks();
     if (e?.key === 'labels' || e?.key === 'aggadah') markers.refresh();
+    if (e?.key === 'joystick') shell.updateFree();
   });
   ctx.bus.on('time:date', () => { markers.refresh(); place.refresh(); });
 
@@ -517,6 +539,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
       boot.drawn = true;
       root.classList.remove('mk-booting');
       shell.updateFree();
+      shell.unfold(true);
       if (!resume) welcome.show(true); else if (resumeMenu) app.open(resumeMenu, { from: 'nav' });
       setTimeout(settle, 4000); // (no warm-up queue: a build without main.js's signal)
       // no ambient animation runs until the boot's background compiles are done: a compositor animation keeps the GPU
@@ -561,7 +584,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
     part('pick', pick.tick, dt);
     if (ctx.player?.mode !== 'fly') app.birdseye.onFoot();
     const v = ctx.player?.mode === 'fly' && !tours.running && !welcome.open;
-    if (v !== vertOn) { vertOn = v; flyBar.hidden = !v; photo.hidden = !ctx.photo?.available; app.updateCaptionGap(); }
+    if (v !== vertOn) { vertOn = v; flyBar.hidden = !v; photo.hidden = !ctx.photo?.available; shell.updateFree(); app.updateCaptionGap(); }
     if ((themeAcc += dt) > 1) { themeAcc = 0; applyTheme(); }
     const ms = performance.now() - t0;
     stats.tickMs = stats.tickMs * 0.95 + ms * 0.05;
@@ -576,6 +599,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
   });
   if (keep) {
     for (const def of keep.modules || []) app.modules.register(def);
+    shell.unfold(true);
     shell.updateFree();
     loadRest();
     if (keep.welcome) welcome.show(true);
@@ -614,6 +638,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
       tap: (x, y) => tapAt(x, y, 'touch'),
       birdseye: () => app.birdseye.toggle(),
       welcome: () => { if (!welcome.open) welcome.show(true); },
+      bar: { get out() { return shell.unfolded; }, idle: (s) => shell.idle(s), unfold: (on) => shell.unfold(on) },
       tours,
       markers: () => markers.list(),
       free: () => ({ ...app.layout.free }),

@@ -31,11 +31,15 @@ export const SETTING_DEFS = {
   /** a tour's map, as the visitor left it, and how it goes on by itself: on foot after "Walk there" was chosen, until "Next" is */
   tourMap: { type: 'enum', values: ['small', 'large', 'off'], def: 'small' },
   tourDrone: { type: 'bool', def: false }, // the view follows the action from the air (src/tours/drone.js)
+  /** a tour goes on by itself when a stop's time is up; its card made small, out of the way of the view */
+  tourAuto: { type: 'bool', def: true },
+  tourMini: { type: 'bool', def: false },
   tourWay: { type: 'enum', values: ['auto', 'walk'], def: 'auto' },
   /** read by the player: 'drag' never captures the mouse; 'lock' (pointer lock) is an option */
   lookMode: { type: 'enum', values: ['drag', 'lock'], def: 'drag' },
-  /** a thumb stick on touch screens; without it a finger anywhere looks round and a tap on the ground walks there */
-  joystick: { type: 'bool', def: false },
+  /** a thumb stick (left walks, right looks round): on by itself where fingers are the first way to point; without it a finger
+   * anywhere looks round. A tap on the ground walks there in both */
+  joystick: { type: 'bool', def: () => mq('(pointer: coarse)') },
   restrictedNotices: { type: 'bool', def: true },
   /** the look: 'auto' follows the scene's own hour (light by day, dark by night) */
   theme: { type: 'enum', values: ['light', 'dark', 'auto'], def: 'light' },

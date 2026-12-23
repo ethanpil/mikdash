@@ -21,7 +21,7 @@ const GLYPH_R = 162; // the marks of sunrise, midday, sunset, midnight, dawn and
 const LONG = 2; // events longer than this (seasonal hours) are drawn as a thin underlay
 const TRIM = 0.04; // seasonal hours cut from both ends of an arc so neighbours stay apart
 const MIN_SPAN = 0.1; // shortest drawn arc
-const SPEEDS = [1, 10, 60, 600];
+const SPEEDS = [1, 1.5, 2, 4, 8, 60, 600];
 
 const svgEl = (tag, attrs = {}) => {
   const el = document.createElementNS(NS, tag);

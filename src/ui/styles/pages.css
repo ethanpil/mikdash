@@ -20,11 +20,43 @@
 .mk-here .mk-btn { margin-top: .45rem; }
 .mk-cards { display: grid; gap: .85rem; }
 .mk-placerow { border-radius: var(--mk-r); overflow: hidden; background: var(--mk-bg2); }
-/* a tour: picture, name, what it shows, how long; the whole row is the button */
-.mk-tourrows { display: grid; gap: .7rem; }
-#ui-root button.mk-tourrow { display: flex; align-items: stretch; width: 100%; min-height: 6.4rem; border-radius: var(--mk-r); overflow: hidden; background: var(--mk-bg2); }
-#ui-root button.mk-tourrow:hover { background: var(--mk-weak); }
-.mk-tourrow__pic { flex: none; width: 7.6rem; height: auto; aspect-ratio: auto; object-fit: cover; }
+/* a tour: picture, name, what it shows, how long: all of it starts the tour; under it, its stops */
+.mk-tourhow { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; }
+.mk-tourcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr)); gap: .85rem; align-items: start; }
+.mk-tourcard { border-radius: var(--mk-r); overflow: hidden; background: var(--mk-bg2); }
+#ui-root button.mk-tourcard__go { display: flex; flex-direction: column; width: 100%; }
+#ui-root button.mk-tourcard__go:hover { background: var(--mk-weak); }
+#ui-root button.mk-tourcard__go:focus-visible { outline-offset: -3px; }
+.mk-tourcard__pic { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+#ui-root button.mk-tourcard__go:hover .mk-tourrow__t { text-decoration: underline; text-underline-offset: .18em; }
+.mk-stopsfold > summary { display: flex; align-items: center; justify-content: space-between; gap: .8rem; min-height: max(44px, 2.8rem); padding-inline: .9rem .8rem; font-weight: 600; color: var(--mk-accent); cursor: pointer; list-style: none; }
+.mk-stopsfold > summary::-webkit-details-marker { display: none; }
+.mk-stopsfold > summary:hover { background: var(--mk-weak); }
+.mk-stopsfold > summary:focus-visible { outline-offset: -3px !important; }
+.mk-stopsfold > summary::after { content: ''; flex: none; width: .5rem; height: .5rem; margin-inline-end: .3rem; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); margin-top: -.25rem; }
+.mk-stopsfold[open] > summary::after { transform: rotate(225deg); margin-top: .25rem; }
+.mk-stops { padding: 0 .4rem .5rem !important; }
+.mk-folds { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr)); gap: .55rem; align-items: start; }
+.mk-folds > .mk-stopsfold { border-radius: var(--mk-r); overflow: hidden; background: var(--mk-bg2); }
+.mk-folds .mk-stopsfold > summary { min-height: 3.3rem; padding-block: .3rem; line-height: 1.25; }
+.mk-stopsfold__t { flex: 1 1 auto; font-weight: 700; color: var(--mk-ink); }
+.mk-stopsfold__n { flex: none; font-size: .94rem; }
+.mk-folds > .mk-stopsfold[open] { grid-column: 1 / -1; }
+.mk-folds .mk-stops { grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
+/* a narrow panel: the picture beside the words, so that more of them are seen at once */
+@container panel (max-width: 30rem) {
+  .mk-tourcards { gap: .65rem; }
+  #ui-root button.mk-tourcard__go { flex-direction: row; align-items: stretch; }
+  .mk-tourcard__pic { width: 38%; max-width: 9rem; aspect-ratio: auto; }
+}
+@container panel (max-width: 19rem) {
+  #ui-root button.mk-tourcard__go { flex-direction: column; }
+  .mk-tourcard__pic { width: 100%; max-width: none; height: 6.5rem; }
+}
+/* the switches wanted most */
+.mk-quicks { display: flex; flex-wrap: wrap; gap: .5rem; }
+#ui-root button.mk-quick { flex: 1 1 6rem; display: grid; justify-items: center; align-content: center; gap: .15rem; min-height: 4.2rem; padding: .5rem .4rem; border-radius: var(--mk-r); background: var(--mk-bg2); color: var(--mk-accent); font-weight: 600; line-height: 1.2; text-align: center; }
+#ui-root button.mk-quick:hover { background: var(--mk-weak); }
 .mk-tourrow__none { display: grid; place-items: center; background: var(--mk-weak); color: var(--mk-accent); }
 .mk-tourrow__none .ico { width: 2.2rem; height: 2.2rem; }
 .mk-tourrow__b { flex: 1 1 auto; min-width: 0; display: grid; align-content: center; gap: .15rem; padding: .65rem .9rem .7rem; }
@@ -41,8 +73,6 @@
 @container panel (max-width: 19rem) {
   .mk-placerow { flex-direction: column; }
   .mk-placerow__pic { width: 100%; height: 6.5rem; }
-  #ui-root button.mk-tourrow { flex-direction: column; }
-  .mk-tourrow__pic { width: 100%; height: 6.5rem; }
 }
 .mk-placerow__he { color: var(--mk-ink2); font-size: 1rem; }
 .mk-near, .mk-near__g { display: grid; gap: .45rem; }

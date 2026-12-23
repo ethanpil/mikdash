@@ -31,10 +31,12 @@ tests) and `node tools/shot.mjs "<query>"` (headless screenshots). See [ARCHITEC
 
 ## Controls
 
-Four buttons are always on screen. **Explore**: the place you are in, guided tours, places to go, people and things near
-you. **Now**: what is happening and what comes next, each with "Take me there", and moments of the day to jump to.
-**Map**: tap a place to walk there or be there at once, or look down from above. **More**: search, a dictionary, sound,
-settings, help and credits. The strip at the top names the place and the time of day.
+The circle with the logo, in the corner, is the menu: press it and a strip of five buttons comes out beside it; it folds
+away by itself when it has not been used for a minute and a half. **Explore**: the place you are in, places to go, people
+and things near you. **Tours**: all the guided tours, watched standing there or from a drone. **Now**: what is happening and what comes next, each with "Take me there", and every moment of
+every tour to jump to. **Map**: tap a place to walk there or be there at once, or look down from above. **More**: search, a dictionary, sound,
+settings, help and credits. The strip at the top names the place and the time of day;
+beside it is the speed: time as it is, or 1.5, 2, 4 or 8 times as fast.
 
 **Tap or click the ground to walk there. Drag to look round. Tap a person or a thing to learn about it.**
 
@@ -51,15 +53,17 @@ reading level is Simple (plain words) or Scholar (the Hebrew terms, measures, so
 | `Esc` | back one level, then close; opens the panel when it is closed |
 | `I` · `N` · `M` · `G` | Explore · Now · Map · Settings |
 | `/` or `Ctrl` `K` | search places, services, people, things and words in English, Hebrew or transliteration |
-| `T` · `P` | exact time · stop the clock or let it run |
+| `T` · `P` · `<` `>` | exact time · stop the clock or let it run · slower, faster |
 | Click, or `E` | learn about a person, an animal or a thing |
 | `+` `−` | faster / slower during a walk |
 | On the map | drag, wheel or pinch; a double click or `+` `−` zooms, `0` shows all; the nearer, the more it shows |
 | `?` | help |
-| `Space` · `N` · `B` · `M` | on a tour: pause · next · back · its map |
-| **Drone**, on a tour's card | the view follows the action from the air; the wheel or two fingers bring it nearer |
+| `Space` · `N` · `B` · `M` · `V` · `H` | on a tour: pause · next · back · its map · drone view · the card small or large |
+| Drag the tour's card by its head | put it where it is not in the way; a double click brings it back |
+| **Drone view**, on a tour's card | the view follows the action from the air; the wheel or two fingers bring it nearer |
 
-**Touch:** tap the ground to walk, drag to look; a thumb stick is in Settings. **Gamepad:** sticks walk and look, LT
+**Touch:** the left thumb walks (the stick is there by itself on a touch screen; Settings can turn it off), the right thumb
+looks round, or tap the ground to walk there. A stroke down on a tour's card makes it small, up large again. **Gamepad:** sticks walk and look, LT
 runs, Y is the bird's-eye view, Start opens the panel, View the map, X tells about what you face; in the panel the D-pad
 moves, A chooses, B goes back, LB/RB change the button.
 

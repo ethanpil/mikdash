@@ -193,6 +193,8 @@ export async function init(ctx) {
     setLockFilter: (fn) => input.setLockFilter(fn),
     /** held fly up (1) / down (-1) / release (0): touch Rise / Sink */
     setVertical: (v) => input.setVertical(v),
+    /** where the thumb stick waits on a touch screen, and the part of the screen the thumbs have (input.js) */
+    setStick: (rest, free) => input.setStick(rest, free),
     unlock: () => input.unlock(),
     /** floor the observer would stand on at site (X, Y) — world y or null */
     floorAtSite: (X, Y) => { const t = resolveTarget(ctx, physics, { at: [X, Y] }); return t ? t.feet.y : null; },

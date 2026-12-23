@@ -24,10 +24,10 @@ export function audit({ touch = false } = {}) {
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1 || r.bottom <= 0 || r.top >= H || r.right <= 0 || r.left >= W) return null;
     if (!el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true })) return null;
-    if (el.closest('.sr-only')) return null;
+    if (el.closest('.sr-only') || getComputedStyle(el).clipPath === 'inset(50%)') return null; // (for screen readers only)
     return r;
   };
-  const scroller = (el) => el.closest('.mk-scroll, .mk-tour__body, .mk-welcome, .mk-mapcard, .mk-pop, .mk-bar');
+  const scroller = (el) => el.closest('.mk-scroll, .mk-tour__body, .mk-tour__stops, .mk-welcome, .mk-mapcard, .mk-pop, .mk-bar');
   /** is the element's middle inside its scroller's own window? */
   const shown = (el, r) => { const s = scroller(el); if (!s || s === el) return true; const q = s.getBoundingClientRect(); const y = (r.top + r.bottom) / 2; return y > q.top + 2 && y < q.bottom - 2; };
   const CONTROL = 'button, a[href], input, summary, [role="button"], [role="option"], [role="switch"], [role="slider"]';
@@ -44,7 +44,7 @@ export function audit({ touch = false } = {}) {
         const fg = rgb(cs.color), c = Math.min(...grounds(el).map((g) => ratio(over(fg, g), g)));
         if (c < 4.5) say('contrast', el, c.toFixed(2));
       }
-      if (cs.overflowX === 'hidden' && el.scrollWidth > el.clientWidth + 1) say('cut off', el);
+      if (cs.overflowX === 'hidden' && el.scrollWidth > el.clientWidth + 1 && !(el.title && cs.textOverflow === 'ellipsis')) say('cut off', el);
     }
     if ((r.left < -1 || r.right > W + 1) && !el.closest('.mk-markers, .mk-picklayer, .mk-goal, .mk-mapv__stage, .mk-tmap__stage') && cs.position !== 'fixed') say('outside the screen', el, `${Math.round(r.left)}..${Math.round(r.right)} of ${W}`);
     if (!el.matches(CONTROL) || el.closest('.mk-dial__events') || el.classList.contains('mk-dial__ring') || cs.pointerEvents === 'none') continue;

@@ -99,7 +99,7 @@ export function settingsSection(app) {
           block(t('Moving and looking'),
             seg('travelWay', t('When you choose a place, or tap the ground'), [['walk', t('Walk')], ['run', t('Run')]]),
             seg('lookMode', app.coarse ? null : t('Drag with the mouse, or click once and just move it (Esc lets it go)'), [['drag', t('Drag')], ['lock', t('Move the mouse')]]),
-            app.touch ? sw('joystick', t('A stick under your left thumb; the right thumb looks round')) : null,
+            app.touch ? sw('joystick', t('The left thumb walks, the right thumb looks round. On by itself on a touch screen.')) : null,
             rng('mouseSensitivity', null, { min: 0.2, max: 3, step: 0.05, fmt: (v) => `${v.toFixed(2)}×` }),
             sw('invertY', null), sw('reducedMotion', t('Fewer animations, no sway')), sw('headBob', null)),
           block(t('What is shown'),

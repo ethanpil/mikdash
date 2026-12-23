@@ -183,7 +183,8 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   `#include <lights_physical_fragment>` and writes the surface down instead of lighting it; the same twins drawn as points
   read back every vertex (skinned, instanced). A lit material whose shader loses that include or `mvPosition` breaks it.
   Check the tracer with `node src/photo/dev/check.mjs` (known answers, minutes, no app boot; docs/decisions/photo-mode.md).
-- The interface is four labelled buttons (Explore, Now, Map, More), the place strip and nothing else on screen in play
+- The interface is a circle with the logo whose strip holds five labelled buttons (Explore, Tours, Now, Map, More; it folds
+  by itself after 90 s unused), the place strip with the speed beside it, and nothing else on screen in play
   (docs/console-design.md; the cores under it in docs/interface-core.md). A new feature is a page, a card section or a
   module of the registry, never another button on the view. Nothing of it runs before `firstFrame`; the map's raster, the
   search index and the card texts wait for the boot's compile queue to drain. Inspect is CPU picking (no GPU queries).
@@ -198,7 +199,7 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
 - Simple is the default reading level: plain names and texts come from `src/data/plain.js`, no badges, no transliteration
   without its meaning. Scholar shows the full data.
 - A tap or click on open ground walks there (`app.walkTo`), on a person or a thing opens its card, on a wall names it.
-  Dragging looks; the captured mouse and the thumb stick are settings. A phone's sheet closes when a walk or a Show me
+  Dragging looks; the captured mouse is a setting. The thumb stick is on by itself on touch screens (left walks, right looks). A phone's sheet closes when a walk or a Show me
   starts. Anything that opens over the view must respect `app.layout.free`.
 - Tours (`src/tours/data/`) say only what the project's data supports, each stop with a primary source. A stop that names
   an action arrives a few seconds before it (`act`, `stay`, and `find` where the minute depends on the date): the

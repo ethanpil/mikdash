@@ -1,6 +1,9 @@
-// More: search, learning, sound, settings, help and the credits, and the sections modules add. Six rows, each a page.
-import { h } from '../dom.js';
-import { t, L } from '../i18n/index.js';
+// More: the switches wanted most (sound, full screen, language), then search, learning, sound, settings, help and the credits,
+// each a page, and the sections modules add.
+import { h, listen } from '../dom.js';
+import { t, L, getLang } from '../i18n/index.js';
+import { ico } from '../console/icons.js';
+import { soundOn, soundToggle } from '../shell/sound.js';
 import { link } from './parts.js';
 import { TABS } from '../shell/shell.js';
 
@@ -13,7 +16,19 @@ export function moreSection(app) {
       mount(el) {
         const page = (icon, title, sub, id) => link(icon, title, sub, () => app.open(id, { from: 'nav' }), { 'data-open': id });
         const box = h('div.mk-links');
-        el.append(box);
+        const quick = (label, icon, run, cls = '') => h(`button.mk-quick${cls}`, { type: 'button', on: { click: run } }, h('span.mk-ib', ico(icon)), h('span', label));
+        const snd = quick('', 'soundOn', () => { soundToggle(ctx); paintQuick(); }, '.mk-quick--snd');
+        const full = document.fullscreenEnabled ? quick('', 'full', () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); }) : null;
+        const lang = quick(getLang() === 'he' ? 'English' : 'עברית', 'word', () => app.setLanguage(getLang() === 'he' ? 'en' : 'he'));
+        lang.lang = getLang() === 'he' ? 'en' : 'he';
+        const paintQuick = () => {
+          const on = soundOn(ctx);
+          snd.firstChild.replaceChildren(ico(on ? 'soundOn' : 'soundOff'));
+          snd.lastChild.textContent = on ? t('Sound is on') : t('Sound is off');
+          if (full) full.lastChild.textContent = document.fullscreenElement ? t('Leave full screen') : t('Full screen');
+        };
+        listen(document, 'fullscreenchange', paintQuick);
+        el.append(h('div.mk-quicks', snd, full, lang), box);
         function paint() {
           const extra = app.modules.sections().map((r) => r.def).filter((d) => !d.builtin && !TABS.includes(d.section.id));
           box.replaceChildren(...[
@@ -29,7 +44,7 @@ export function moreSection(app) {
         }
         app.modules.onChange(paint);
         paint();
-        return { show() { if (!!ctx.photo?.available !== !!box.querySelector('[data-open="photo"]')) paint(); }, hide() {} }; // (it is offered only where the picture quality carries it)
+        return { show() { paintQuick(); if (!!ctx.photo?.available !== !!box.querySelector('[data-open="photo"]')) paint(); }, hide() {} }; // (it is offered only where the picture quality carries it)
       },
     },
   };

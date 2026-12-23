@@ -3,7 +3,7 @@
 // headless browser, in play:
 //   audit      every view × 6 window sizes × English / Hebrew × light / dark × 100 / 150 % text: contrast, letter and
 //              target sizes, names, overflow, things lying on controls (audit.js)
-//   behave     the four buttons, keys, Back, search, tap to walk, bird's-eye, the map, tours, moments, languages, levels,
+//   behave     the logo and its buttons, the speed, the thumbs, keys, Back, search, tap to walk, bird's-eye, the map, tours, moments, languages, levels,
 //              modules, focus
 // Prints PASS / FAIL; exit 1 on any failure.
 //   node src/ui/dev/consoletest.mjs [--only audit,behave] [--sizes 390x844,1366x768] [--quick] [--q low] [--out dir]
@@ -50,7 +50,9 @@ const st = (pg) => run(pg, () => __mikdash.ui.console.state());
 /** the views: how to open each one (in the page) */
 const VIEWS = {
   welcome: () => { __mikdash.ui.close(); document.querySelector('.mk-tour:not([hidden]) .mk-tour__end')?.click(); return __mikdash.ui.console.welcome(); },
-  play: () => { __mikdash.ui.enter(); __mikdash.ui.close(); },
+  play: () => { __mikdash.ui.enter(); __mikdash.ui.close(); __mikdash.ui.console.bar.unfold(true); },
+  folded: () => { __mikdash.ui.console.bar.unfold(false); },
+  speed: () => { document.querySelector('.mk-place__speed').click(); },
   explore: () => __mikdash.ui.open('explore'),
   now: () => __mikdash.ui.open('now'),
   map: () => __mikdash.ui.open('map'),
@@ -73,7 +75,10 @@ const VIEWS = {
   search: () => __mikdash.ui.search('menorah'),
   tour: async () => { __mikdash.settings.set('tourMap', 'small'); await __mikdash.ui.tour('morning'); },
   tourdrone: async () => { __mikdash.settings.set('tourMap', 'small'); __mikdash.settings.set('tourDrone', true); await __mikdash.ui.tour('morning'); __mikdash.settings.set('tourDrone', false); },
-  tourmap: () => { document.querySelector('.mk-tmap__size').click(); },
+  tourlist: () => { __mikdash.settings.set('tourMap', 'small'); document.querySelector('.mk-tour__n').click(); },
+  tourspeed: () => { document.querySelector('.mk-tour__n').click(); document.querySelector('.mk-tour__speed').click(); },
+  tourmini: () => { document.querySelector('.mk-tour__min').click(); },
+  tourmap: () => { __mikdash.settings.set('tourMini', false); document.querySelector('.mk-tour__full')?.click(); document.querySelector('.mk-tmap__size').click(); },
   // (on foot, stopped on the way: the walk's own card shows for a moment before)
   tourwalk: async () => { __mikdash.settings.set('tourMap', 'small'); await __mikdash.ui.tour('morning'); for (let i = 0; i < 80 && document.querySelector('.mk-tour__walk').disabled; i++) await new Promise((r) => { setTimeout(r, 100); }); document.querySelector('.mk-tour__walk').click(); __mikdash.settings.set('tourWay', 'auto'); },
 };
@@ -121,12 +126,81 @@ async function behave(page, touch) {
   s = await st(page);
   ok('"Walk freely" enters the scene', !s.welcome && !s.open);
   ok('the walk begins before dawn, on the Mount before the Chel steps', await run(page, () => { const c = __mikdash, z = c.time.zmanim; return c.time.t < z.alot && c.time.t > z.alot - 60; }));
-  ok('in play only the place strip and the four buttons are pressable', await run(page, () => {
+  ok('in play only the place strip, the speed, the logo and its five buttons are pressable', await run(page, () => {
     const v = [...document.querySelectorAll('#ui-root button, #ui-root a')].filter((b) => b.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !b.closest('.mk-markers'));
-    return v.length === 5 && v.filter((b) => b.matches('.mk-bar__b')).length === 4;
+    return v.length === 8 && v.filter((b) => b.matches('.mk-bar__b')).length === 5;
   }), await run(page, () => [...document.querySelectorAll('#ui-root button')].filter((b) => b.checkVisibility({ visibilityProperty: true })).map((b) => b.className).join(' | ')));
 
-  for (const id of ['explore', 'now', 'map', 'more']) {
+  // the strip folds into the logo, by a press and by itself, and comes out again
+  const out = () => run(page, () => [__mikdash.ui.console.bar.out, document.querySelector('.mk-bar__b').checkVisibility({ visibilityProperty: true })]);
+  await press('.mk-bar__logo');
+  await sleep(page, 300);
+  ok('the logo folds the strip away', (await out()).join() === 'false,false', String(await out()));
+  await press('.mk-bar__logo');
+  await sleep(page, 300);
+  ok('and brings it out', (await out()).join() === 'true,true', String(await out()));
+  await run(page, () => { document.activeElement?.blur(); });
+  if (!touch) await page.mouse.move(700, 300);
+  await run(page, () => __mikdash.ui.console.bar.idle(60));
+  await sleep(page, 1200);
+  ok('unused for a minute it still stands', (await out())[0]);
+  await run(page, () => __mikdash.ui.console.bar.idle(31));
+  ok('after a minute and a half it folds by itself', await until(() => !__mikdash.ui.console.bar.out, null, 8000));
+  await run(page, () => __mikdash.ui.open('now'));
+  await run(page, () => __mikdash.ui.console.bar.idle(500));
+  await sleep(page, 800);
+  ok('never under an open panel', (await out())[0]);
+  await reset();
+
+  // how fast time runs
+  const clockRate = () => run(page, () => __mikdash.time.speed);
+  await press('.mk-place__speed');
+  await press('.mk-place [data-rate="4"]');
+  ok('the speed beside the place makes time run four times as fast', (await clockRate()) === 4 && await run(page, () => document.querySelector('.mk-place__speed').textContent.includes('4×') && document.querySelector('.mk-place .mk-speed__row').hidden));
+  if (!touch) {
+    await page.keyboard.press('>'); ok('> is one step faster', (await clockRate()) === 8);
+    for (let i = 0; i < 4; i++) await page.keyboard.press('<');
+    ok('< goes back to the real pace', (await clockRate()) === 1);
+  } else await run(page, () => __mikdash.time.setSpeed(1));
+
+  if (touch) {
+    // the two thumbs
+    ok('on a touch screen the thumb stick is on by itself, and waits in the lower left', await run(page, () => __mikdash.settings.get('joystick') === true && !__mikdash.settings.isSet('joystick') && +document.querySelector('#player-touch').style.opacity > 0.4 && parseFloat(document.querySelector('#player-touch > div').style.left) < innerWidth * 0.4));
+    await run(page, () => { __mikdash.player.teleport({ at: [420, 330.5, 0] }); __mikdash.player.setLook(270, 0); });
+    await sleep(page, 400);
+    const t = await page.context().newCDPSession(page), vp0 = page.viewportSize(), a = await pos(), hd = await run(page, () => __mikdash.player.heading);
+    const L0 = { x: 80, y: vp0.height - 170, id: 1 }, R0 = { x: vp0.width - 90, y: vp0.height * 0.5, id: 2 };
+    await t.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [L0] });
+    await t.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...L0, y: L0.y - 50 }] });
+    await sleep(page, 900);
+    await t.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...L0, y: L0.y - 50 }, R0] });
+    for (let i = 1; i <= 5; i++) await t.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...L0, y: L0.y - 50 }, { ...R0, x: R0.x - 14 * i }] });
+    await sleep(page, 500);
+    const b = await pos(), hd2 = await run(page, () => __mikdash.player.heading);
+    await t.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    ok('the left thumb walks while the right one looks round', Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.4 && Math.abs(hd2 - hd) > 3, JSON.stringify([a, b, hd, hd2]));
+    await run(page, () => { __mikdash.settings.set('joystick', false); });
+    ok('and Settings can do without it', await run(page, () => +document.querySelector('#player-touch').style.opacity === 0));
+    await run(page, () => { __mikdash.settings.set('joystick', true); });
+  }
+
+  // the tours, and every moment of them
+  await press('.mk-bar__b[data-section="tours"]');
+  ok('every tour is on the Tours page', await run(page, async () => { const { TOURS } = await import('/src/tours/index.js'); return document.querySelectorAll('.mk-view.is-current .mk-tourcard').length === TOURS.length; }));
+  await press('.mk-tourhow [data-drone="true"]');
+  ok('the drone can be chosen before a tour', await run(page, () => __mikdash.settings.get('tourDrone') === true));
+  await press('.mk-tourhow [data-drone="false"]');
+  await run(page, () => __mikdash.ui.open('moments'));
+  ok('Pick a moment has every tour too', await run(page, async () => { const { TOURS } = await import('/src/tours/index.js'); return document.querySelectorAll('.mk-view.is-current .mk-stopsfold').length === TOURS.length; }));
+  await run(page, () => document.querySelectorAll('.mk-view.is-current .mk-stopsfold summary')[1].click());
+  await until(() => document.querySelectorAll('.mk-view.is-current .mk-stopsfold[open] .mk-stop').length > 5, null, 8000);
+  await run(page, () => document.querySelectorAll('.mk-view.is-current .mk-stopsfold[open] .mk-stop')[4].click());
+  ok('a moment of a tour is gone to at once, and stays', await until(() => { const s = __mikdash.ui.console.state().tour; return s?.state === 'on' && s.i === 4 && s.auto === false; }), JSON.stringify((await st(page)).tour));
+  await run(page, () => __mikdash.ui.console.tours.end({ quiet: true }));
+  await run(page, () => { __mikdash.time.set(__mikdash.time.parse('alot-30')); });
+  await reset();
+
+  for (const id of ['explore', 'tours', 'now', 'map', 'more']) {
     await press(`.mk-bar__b[data-section="${id}"]`);
     s = await st(page);
     ok(`the ${id} button opens ${id}`, s.open && s.section === id, JSON.stringify(s));
@@ -293,7 +367,7 @@ async function behave(page, touch) {
   await until(() => __mikdash.ui.console.state().tour?.state === 'on');
   s = await st(page);
   ok('a tour starts at its first stop', s.tour?.i === 0 && s.tour.state === 'on', JSON.stringify(s.tour));
-  ok('the four buttons make way for it', await run(page, () => getComputedStyle(document.querySelector('.mk-bar')).visibility === 'hidden'));
+  ok('the bar makes way for it', await run(page, () => getComputedStyle(document.querySelector('.mk-bar')).visibility === 'hidden'));
   const card = () => run(page, () => ({ t: document.querySelector('.mk-tour__t').textContent, h: document.querySelector('.mk-tour__h').checkVisibility() ? document.querySelector('.mk-tour__h').textContent : '', p: document.querySelector('.mk-tour__p').textContent, b: [...document.querySelectorAll('.mk-tour__acts .mk-btn')].filter((b) => b.checkVisibility()).map((b) => b.textContent) }));
   const tourIs = (state, ms) => until((x) => __mikdash.ui.console.state().tour?.state === x, state, ms);
   let c = await card();
@@ -308,7 +382,48 @@ async function behave(page, touch) {
   await press('.mk-tour__map');
   ok('the map can be put away', await run(page, () => !document.querySelector('.mk-tour__mapbox').checkVisibility()));
   await press('.mk-tour__map');
-  // on foot to the next stop
+  // when it goes on, how fast, all its stops, small and moved
+  const tour = async () => (await st(page)).tour;
+  await run(page, () => { __mikdash.settings.set('tourAuto', true); });
+  let left0 = (await tour()).left;
+  await sleep(page, 1500);
+  ok('it counts down to the next stop', (await tour()).left < left0 && await run(page, () => /\d:\d\d/.test([...document.querySelectorAll('.mk-tour__left, .mk-tour__in')].filter((e) => e.checkVisibility()).map((e) => e.textContent).join(' '))));
+  await press(touch ? '.mk-tour__tauto' : '.mk-tour__auto');
+  ok('the switch keeps it here', (await tour()).auto === false && await run(page, () => __mikdash.settings.get('tourAuto') === false));
+  await press(touch ? '.mk-tour__tauto' : '.mk-tour__auto');
+  left0 = (await tour()).left;
+  await press('.mk-tour__speed');
+  await press('.mk-tour .mk-speed__row [data-rate="2"]');
+  ok('twice the speed: the clock runs so, and the stop is over sooner', (await clockRate()) === 2 && (await tour()).left < left0 * 0.62, `${left0} → ${(await tour()).left}`);
+  await run(page, () => __mikdash.ui.console.tours.setRate(1));
+  await press('.mk-tour__n');
+  ok('the stop\'s number opens all of them', await run(page, () => document.querySelectorAll('.mk-tour__stops .mk-stop').length) === (await tour()).n && await run(page, () => !document.querySelector('.mk-tour__body').checkVisibility()));
+  await press('.mk-tour__n');
+  await press('.mk-tour__min');
+  const small = await run(page, () => { const r = document.querySelector('.mk-tour').getBoundingClientRect(); return [r.width, r.height, r.left, r.top]; });
+  ok('small, it is one line', small[1] < 80 && await run(page, () => !document.querySelector('.mk-tour__mapbox').checkVisibility()), String(small));
+  if (!touch) {
+    const grab = [small[2] + 130, small[3] + small[1] / 2];
+    await page.mouse.move(...grab); await page.mouse.down(); await page.mouse.move(grab[0] + 300, grab[1] - 200, { steps: 6 }); await page.mouse.up(); await sleep(page, 200);
+    const to = await run(page, () => { const r = document.querySelector('.mk-tour').getBoundingClientRect(); return [r.left, r.top]; });
+    ok('it can be put anywhere', Math.abs(to[0] - small[2] - 300) < 3 && Math.abs(to[1] - small[3] + 200) < 3 && await run(page, () => document.querySelector('.mk-tour').classList.contains('is-mini')), String(to));
+    await press('.mk-tour__full');
+    ok('large again it is whole on the screen', await run(page, () => { const r = document.querySelector('.mk-tour').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.height > 200; }), await run(page, () => JSON.stringify(document.querySelector('.mk-tour').getBoundingClientRect())));
+    await page.keyboard.press('h'); ok('H makes it small', await run(page, () => document.querySelector('.mk-tour').classList.contains('is-mini')));
+    await page.keyboard.press('h');
+  } else {
+    await press('.mk-tour__full');
+    const t = await page.context().newCDPSession(page), g = await run(page, () => { const r = document.querySelector('.mk-tour__grip').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 10]; });
+    await t.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: g[0], y: g[1] }] });
+    for (let i = 1; i <= 5; i++) await t.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: g[0], y: g[1] + 22 * i }] });
+    await t.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await sleep(page, 300);
+    ok('a stroke down makes it small', await run(page, () => document.querySelector('.mk-tour').classList.contains('is-mini')));
+    await sleep(page, 1200); // (Chrome drops a tap while the flick before it is still running out)
+    await press('.mk-tour__full');
+  }
+  // on foot to the next stop (it does not go on by itself while this looks at it)
+  await press(touch ? '.mk-tour__tauto' : '.mk-tour__auto');
   const w0 = await pos();
   ok('there is a way on foot to the second stop', c.b.includes('Walk there') && await until(() => !document.querySelector('.mk-tour__walk').disabled), c.b.join(' | '));
   await press('.mk-tour__walk');
@@ -349,11 +464,11 @@ async function behave(page, touch) {
   await tourIs('on');
   ok('Next goes to the second stop', (await st(page)).tour?.i === 1);
   await press('.mk-tour__acts .mk-btn:nth-child(2)');
-  ok('Pause holds it', (await st(page)).tour?.state === 'paused');
+  ok('Pause holds it, and time with it', (await st(page)).tour?.state === 'paused' && await run(page, () => __mikdash.time.paused));
   await run(page, () => __mikdash.bus.emit('player:intent', { kind: 'look' }));
   await press('.mk-tour__acts .mk-btn:nth-child(2)');
   await sleep(page, 900);
-  ok('Go on resumes it', (await st(page)).tour?.state === 'on', JSON.stringify((await st(page)).tour));
+  ok('Go on resumes it', (await st(page)).tour?.state === 'on' && !(await run(page, () => __mikdash.time.paused)), JSON.stringify((await st(page)).tour));
   await run(page, () => __mikdash.ui.setLanguage('he'));
   await sleep(page, 1500);
   await tourIs('on');
@@ -419,8 +534,8 @@ async function behave(page, touch) {
     ok('Esc closes it', !(await st(page)).open);
     await run(page, () => document.activeElement?.blur());
     const seen = [];
-    for (let i = 0; i < 9; i++) { await page.keyboard.press('Tab'); seen.push(await run(page, () => document.activeElement?.dataset?.section || (document.activeElement?.closest('.mk-place') ? 'place' : document.activeElement?.className || ''))); }
-    ok('Tab reaches the place strip and the four buttons', ['explore', 'now', 'map', 'more'].every((x) => seen.includes(x)) && seen.includes('place'), seen.join(', '));
+    for (let i = 0; i < 11; i++) { await page.keyboard.press('Tab'); seen.push(await run(page, () => document.activeElement?.dataset?.section || (document.activeElement?.closest('.mk-place') ? 'place' : document.activeElement?.className || ''))); }
+    ok('Tab reaches the place strip and the buttons', ['explore', 'tours', 'now', 'map', 'more'].every((x) => seen.includes(x)) && seen.includes('place'), seen.join(', '));
     await run(page, () => document.activeElement?.blur());
     for (const [k, id] of [['i', 'explore'], ['n', 'now'], ['m', 'map'], ['t', 'time'], ['g', 'settings'], ['?', 'help']]) {
       await page.keyboard.press(k);
@@ -449,12 +564,15 @@ async function behave(page, touch) {
 }
 
 try {
-  if (only.has('behave')) {
-    let page = await boot('desktop', 1366, 768, false);
+  const who = arg('--who', 'desktop,phone'); // (the two are independent: run them side by side)
+  if (only.has('behave') && who.includes('desktop')) {
+    const page = await boot('desktop', 1366, 768, false);
     await run(page, () => { __mikdash.engine.drawing = false; });
     await behave(page, false);
     await page.context().close();
-    page = await boot('phone', 390, 844, true);
+  }
+  if (only.has('behave') && who.includes('phone')) {
+    const page = await boot('phone', 390, 844, true);
     await run(page, () => { __mikdash.engine.drawing = false; });
     await behave(page, true);
     await page.context().close();

@@ -1,9 +1,10 @@
-// The frame of the interface: the bar with its four buttons (Explore, Now, Map, More) and the one panel they open.
-//   dock (wide windows)     the bar in the bottom corner, the panel above it: the middle of the view stays free
-//   sheet-portrait (phones) the bar along the bottom edge, the panel a sheet above it (half or full height; its handle
-//                           drags it, and down closes it)
-//   sheet-landscape         the bar down one side, the panel beside it
-// The panel holds a stack of views: a tab (one of the four), pages opened from it, cards, the search. "Back" goes one
+// The frame of the interface: the logo in the bottom corner, which opens into a strip of buttons (Explore, Tours, Now, Map, More),
+// and the one panel they open. The strip folds back into the logo when it has not been used for FOLD seconds, or at a press.
+//   dock (wide windows)     the strip in the bottom corner, the panel above it: the middle of the view stays free
+//   sheet-portrait (phones) the strip along the bottom, the panel a sheet above it (half or full height; its handle drags
+//                           it, and down closes it)
+//   sheet-landscape         the strip along the bottom, the panel above it at the start side
+// The panel holds a stack of views: a tab (one of the five), pages opened from it, cards, the search. "Back" goes one
 // level up, Close (or the lit button of the bar) puts the panel away, and the browser's own Back does the same: each
 // level is one history entry, cleaned up when the panel closes.
 import { h, fill, listen } from '../dom.js';
@@ -13,16 +14,36 @@ import { renderCard } from '../console/card.js';
 import { parseRef, refStr } from '../console/describe.js';
 import { t } from '../i18n/index.js';
 import { hist } from './history.js';
+import { logo } from './logo.js';
 
-export const TABS = ['explore', 'now', 'map', 'more'];
-const FULL = new Set(['map']); // on phones these open at full height
+export const TABS = ['explore', 'tours', 'now', 'map', 'more'];
+const FOLD = 90; // seconds unused until the strip folds into the logo
+const WIDE = new Set(['map', 'tours', 'moments']);
+const FULL = new Set(['map', 'tours']); // on phones these open at full height
 
 export function createShell(app) {
   const { ctx } = app;
 
   // ---------------- the bar ----------------
-  const nav = h('nav.mk-bar.mk-live', { 'aria-label': t('Main buttons') });
+  const strip = h('div.mk-bar__strip', { id: 'mk-strip' });
+  const logoBtn = h('button.mk-bar__logo', { type: 'button', 'aria-controls': 'mk-strip', on: { click: () => { if (isOpen) { close(); unfold(false); } else unfold(!unfolded); } } }, logo('mk-bar__mark'));
+  const nav = h('nav.mk-bar.mk-live', { 'aria-label': t('Main buttons') }, logoBtn, strip);
   const tabBtn = new Map();
+  let unfolded = false, unused = 0, over = false;
+  /** the strip out of the logo, or back into it */
+  function unfold(on, quiet = false) {
+    unused = 0;
+    if (on === unfolded && !quiet) return;
+    unfolded = on;
+    nav.classList.toggle('is-out', on);
+    strip.inert = !on;
+    logoBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    logoBtn.setAttribute('aria-label', on ? t('Fold the menu') : t('Menu'));
+    logoBtn.title = logoBtn.getAttribute('aria-label');
+    if (!on && strip.contains(document.activeElement)) logoBtn.focus({ preventScroll: true });
+    if (!quiet) updateFree();
+  }
+  for (const [k, v] of [['pointerenter', true], ['pointerleave', false]]) nav.addEventListener(k, (e) => { if (e.pointerType === 'mouse') over = v; });
 
   // ---------------- the panel ----------------
   const title = h('h2.mk-panel__title', { tabindex: '-1' });
@@ -49,7 +70,7 @@ export function createShell(app) {
       body.append(vel);
       views.set(s.id, { rec, el: vel, inst: null });
     }
-    fill(nav, TABS.filter((id) => views.has(id)).map((id) => {
+    fill(strip, TABS.filter((id) => views.has(id)).map((id) => {
       const s = views.get(id).rec.def.section;
       const b = h('button.mk-bar__b', { type: 'button', 'data-section': id, 'aria-expanded': 'false', 'aria-controls': 'mk-panel', on: { click: () => (isOpen && stack[0]?.id === id && stack.length === 1 ? close() : open(id, { from: 'nav' })) } },
         ico(s.icon), h('span.mk-bar__t', app.modules.t(s.label)));
@@ -83,8 +104,8 @@ export function createShell(app) {
     const sid = e?.type === 'section' ? e.id : null;
     el.dataset.view = e?.type || '';
     el.dataset.section = sid || '';
-    // the map gets a wider panel (before its show hook, which fits the plan to its size)
-    el.classList.toggle('is-wide', sid === 'map');
+    // the map and the lists of pictures get a wider panel (before the map's show hook, which fits the plan to its size)
+    el.classList.toggle('is-wide', WIDE.has(sid));
     if (app.layout.isSheet) setDetent(opts.detent || (FULL.has(sid) || e?.type === 'search' || views.get(sid)?.rec.def.section.fullDetent ? 'full' : opts.back || opts.keepDetent ? detent : stack.length > 1 && detent === 'full' ? 'full' : 'half'), true);
     if (shown && shown !== sid) { try { views.get(shown)?.inst?.hide?.(); } catch (err) { console.error('[ui] section hide', err); } }
     if (sid) {
@@ -113,6 +134,8 @@ export function createShell(app) {
 
   // ---------------- the phone sheet's height ----------------
   const barH = () => (app.layout.mode === 'sheet-portrait' ? nav.offsetHeight : 0);
+  /** the strip's height, which grows with the letters, for what stands above it (CSS) */
+  function measure() { const v = `${nav.offsetHeight}px`; if (nav.offsetHeight && app.root.style.getPropertyValue('--mk-bar-h') !== v) app.root.style.setProperty('--mk-bar-h', v); }
   function offsets() {
     const H = el.offsetHeight || innerHeight * 0.9;
     return { full: 0, half: Math.max(0, H - (innerHeight - barH()) * 0.6) };
@@ -135,17 +158,15 @@ export function createShell(app) {
 
   // ---------------- what the panel leaves free ----------------
   function updateFree() {
-    const b = nav.getBoundingClientRect(), rail = app.layout.mode === 'sheet-landscape';
+    measure();
+    const b = nav.getBoundingClientRect(), beside = app.layout.mode === 'sheet-landscape', hidden = nav.hidden || app.barHidden?.();
     const f = { l: 0, r: 0, t: 0, b: 0 };
-    if (!nav.hidden && !app.barHidden?.()) {
-      if (rail) { if (b.left < innerWidth / 2) f.l = b.right; else f.r = innerWidth - b.left; }
-      // (a wide window's bar stands in the corner: it takes height only where the view is too narrow beside it)
-      else if (app.layout.mode === 'sheet-portrait' || (!isOpen && innerWidth < b.width * 3.4)) f.b = innerHeight - b.top;
-    }
+    // (folded, only the logo stands in the corner; in a wide window the strip takes height only where the view is too narrow beside it)
+    if (!hidden && (unfolded || isOpen) && (app.layout.mode === 'sheet-portrait' || (!isOpen && innerWidth < b.width * 3.4))) f.b = innerHeight - b.top;
     const tour = app.tours?.running ? app.tours.el.getBoundingClientRect() : null;
-    if (tour?.width) {
+    if (tour?.width && !app.tours.mini) {
       // (in a wide window the card stands in the corner: the middle is free)
-      if (rail) { if (tour.left < innerWidth / 2) f.l = tour.right; else f.r = innerWidth - tour.left; }
+      if (beside) { if (tour.left < innerWidth / 2) f.l = tour.right; else f.r = innerWidth - tour.left; }
       else if (app.layout.mode === 'sheet-portrait') {
         f.b = innerHeight - tour.top;
         // (the tour's map, made large, takes the top of a phone)
@@ -161,6 +182,11 @@ export function createShell(app) {
       }
     }
     app.layout.setFree(f);
+    // the thumb stick waits in the lower left of what is free, over the logo; not under a full sheet, nor in the drone's picture
+    const r = Math.max(44, Math.min(70, Math.min(innerWidth, innerHeight) * 0.12));
+    const low = Math.max(f.b, app.root.dir === 'rtl' || hidden ? 0 : innerHeight - b.top, tour?.width && app.tours.mini ? innerHeight - tour.top : 0);
+    const room = innerHeight - low - f.t > r * 2 + 90 && !app.welcomeOpen?.() && !fullScreen() && !app.tours?.flying && !app.travel?.trip;
+    ctx.player?.setStick?.(room ? { x: f.l + r + 22, y: innerHeight - low - r - 18 } : null, { l: f.l, r: innerWidth - f.r });
     app.onFree?.();
   }
   /** the panel covers (nearly) the whole screen: a phone's full sheet */
@@ -186,6 +212,7 @@ export function createShell(app) {
   function ensureOpen(opts) {
     if (isOpen) return false;
     isOpen = true;
+    unfold(true);
     const a = document.activeElement;
     invoker = (opts.from instanceof Element ? opts.from : null) || (a && a !== document.body && app.root.contains(a) ? a : null);
     el.hidden = false;
@@ -263,6 +290,7 @@ export function createShell(app) {
   function close({ fromHistory = false } = {}) {
     if (!isOpen) return false;
     isOpen = false;
+    unused = 0;
     if (shown) { try { views.get(shown)?.inst?.hide?.(); } catch { /* ignore */ } shown = null; }
     const cards = stack.some((e) => e.type === 'card');
     stack = [];
@@ -298,6 +326,11 @@ export function createShell(app) {
   // ---------------- 4 Hz ----------------
   let slow = 1;
   function tick(dt) {
+    if (unfolded && !isOpen) {
+      // (it stays while it is looked at: the mouse on it, or a keyboard's place in it)
+      if (over || nav.contains(document.activeElement) || app.barHidden?.() || app.welcomeOpen?.()) unused = 0;
+      else if ((unused += Math.min(dt, 1)) > FOLD) unfold(false);
+    }
     if (!isOpen) return;
     const e = top();
     const inst = e?.type === 'section' ? views.get(e.id)?.inst : null;
@@ -310,10 +343,16 @@ export function createShell(app) {
   }
 
   const offMods = app.modules.onChange(rebuild);
+  unfold(false, true);
+  const barRo = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+  barRo?.observe(nav);
   listen(window, 'resize', () => { requestAnimationFrame(() => { if (isOpen && app.layout.isSheet) setDetent(detent, true); updateFree(); }); });
 
   return {
-    el, nav, searchView, cardView,
+    el, nav, searchView, cardView, unfold,
+    get unfolded() { return unfolded; },
+    /** as if the strip had not been used for so many seconds (the checks) */
+    idle(s) { unused += s; },
     rebuild, open, close, back, pushView, openCard, tick, setDetent, updateFree, applyInput, fullScreen, sectionInst,
     get isOpen() { return isOpen; },
     get view() { return top(); },
@@ -323,6 +362,6 @@ export function createShell(app) {
     sectionIds: () => [...views.keys()],
     /** the text size changed: the sheet's height and the free area with it */
     relayout() { if (isOpen && app.layout.isSheet) setDetent(detent, true); updateFree(); },
-    dispose() { offMods(); hist.clear(); for (const v of views.values()) { try { v.inst?.dispose?.(); } catch { /* ignore */ } } },
+    dispose() { offMods(); barRo?.disconnect(); hist.clear(); for (const v of views.values()) { try { v.inst?.dispose?.(); } catch { /* ignore */ } } },
   };
 }
