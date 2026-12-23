@@ -10,7 +10,9 @@ setting `tourDrone` (off by default), and it works at every stop of every tour w
 
 1. **`probe.js`, looking ahead.** The simulation is a pure function of the minute, so a choreography can be asked where its
    people will be. The module's own `update` runs for another minute with stand-ins for its figures (no sound, no fire, no
-   interface), every field of the slots is put back, and the real update of the same frame follows. A read costs 1 to 8 ms,
+   interface), every field of the slots and crowds is put back, and the real update of the same frame follows. `ctx.fx` and
+   `ctx.audio` are null meanwhile, so a choreography may only mark an effect as made after it has checked that it can be
+   made; and anything new that a slot or a crowd remembers must be an own field of it, or the real one misses it. A read costs 1 to 8 ms,
    so there is at most one a slice, always before the simulation's own update (`PRIORITY.sim - 1`). Head and hands are taken
    from the figures' baked clips at that phase, not guessed from a height.
 2. **`story.js`, whom to follow.** 45 half seconds are read. Each man is weighed by what he does (his pose), what he holds,
@@ -19,7 +21,9 @@ setting `tourDrone` (off by default), and it works at every stop of every tour w
    every change, so the view stays with a man through his work and passes on when the rite does. A stop about a door, a
    place or a crowd has a fixed middle instead.
 3. **`sight.js`, what is in the way.** Walls are the collision mesh. Door leaves and curtains are not in it: their boxes
-   are read from the drawn meshes at each plan. Flames, the pillar of smoke and the holy vessels keep the camera off, and the
+   are read from the drawn meshes at each plan. Furniture is drawn and no collider either: its triangles near the subject
+   make a small tree (`survey`). So do the structures of one date (`festival/kit.js datedSet`: lampstands, ladders), which are
+   marked `userData.dated`; they are looked for again when the date or what stands there changes. One that men carry is left out. Flames, the pillar of smoke and the holy vessels keep the camera off, and the
    Holy of Holies is closed to it, unless the stop itself stands there (Yom Kippur's incense and blood).
 4. **`plan.js`, the way.** Every 1.5 seconds some 200 to 250 places round the man are weighed: three-quarter front, face and
    hands both seen, nobody and nothing between, the size of the picture (wide, the man, his hands), a height a little over
@@ -38,8 +42,12 @@ before its end the next stretch is planned from the point where it will take ove
 - Nothing is allocated in the follow loop.
 - The first stretch is planned behind the tour's veil (`engine.js takeOff`), so the visitor does not see the ground first.
 - `player.position` and the heading are the camera's: exposure, rooms, sound and the map's arrow follow by themselves.
-- A look, a step or a drag ends it (`player:intent`, state 'held'); "Go on" glides back from there. The wheel and two fingers
-  are its own: nearer or farther (×0.5 to ×2.4) along the same line of sight.
+- A look, a step or a drag ends it (`player:intent`, state 'held'); "Go on" glides back from there. F (or the pad's button)
+  brings the visitor down at the stop, held; "Go on" takes him up again. Wherever the drone brought him up, the end of the
+  tour puts him on his feet at the stop (`aloft`), also after he had taken the view over; the end card has no Drone button.
+- Going up and coming down take time behind the veil: only one of them runs, and it looks at the setting again when it is
+  done (`settleDrone`). A second press in the meantime is never lost.
+- The wheel and two fingers are its own: nearer or farther (×0.5 to ×2.4) along the same line of sight.
 - Reduced motion: no flight, only still pictures with cuts between them.
 - `app.layout.free` moves the picture's middle to the part the card leaves free, and the sizes of picture count only that part.
 - A man who walks into the camera, or a turn too fast for the eye, becomes one cut to where the view is good again.
@@ -51,6 +59,7 @@ before its end the next stretch is planned from the point where it will take ove
 - A stretch that begins with another man, more than 3.5 m away, begins with a cut and not with a flight to him.
 - Where the event's own module shows a crowd and no single man, the crowd is the subject (the court filling at night).
 - The moon (`find: { sky: 'moon' }`) is taken far away along its line, so it stays in the picture as the camera moves.
+  Whatever is looked at from more than 25 m away, the camera stays about the stop: doors, furniture and people are read there.
 - Nobody is followed while he stands within a door leaf, bathes or dresses.
 
 ## What a stop can carry
@@ -80,5 +89,5 @@ stepped by hand and measures, from the figures as they are (not as planned): the
 hand are in the free part of the picture with nothing before them, frames inside something solid, the least distance to
 walls and people, the greatest speed and turn. Look at the sheets too: numbers do not see a dull picture.
 
-`node src/tours/dev/droneui.mjs` tries the button, the look round and "Go on"; `node src/tours/dev/dronewalk.mjs` walks to a stop
+`node src/tours/dev/droneui.mjs` tries the button (quick presses too), the look round, F, "Go on" and the tour's end; `node src/tours/dev/dronewalk.mjs` walks to a stop
 found by its action and to one on another kind of day, with the drone off and on.
