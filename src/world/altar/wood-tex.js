@@ -1,6 +1,6 @@
 // The firewood's prepared atlas (tools/bake/firewood.py → public/assets/fire/): put on the 'firewood' material after the first
 // view (a screenshot: at once). Until then, and if a file fails, the generated walnut bark stays.
-import { Texture, SRGBColorSpace, NoColorSpace, RepeatWrapping, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter } from 'three';
+import { Texture, RGFormat, SRGBColorSpace, NoColorSpace, RepeatWrapping, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter } from 'three';
 import { WOOD } from './woodpile.js';
 
 const load = async (name, srgb, aniso) => {
@@ -10,6 +10,7 @@ const load = async (name, srgb, aniso) => {
   t.name = `fire:${name}`;
   t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
   t.flipY = false;
+  if (/-nrm$/.test(name)) t.format = RGFormat;      // (two channels, as the baked normals are: four would be a second program)
   t.wrapS = RepeatWrapping; t.wrapT = ClampToEdgeWrapping;
   t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter;
   t.anisotropy = aniso;

@@ -9,6 +9,7 @@
 //     .night(l)   [{ t, from, h, x }]: the night's wood, each in the place of one of `last`, burnt away before it
 //   new LiveBoards(…)  the two gizrin: .lay([{ k, t, from, h, burn }])
 import { Mesh, BufferGeometry, Quaternion, Vector3, Matrix4, Group, OctahedronGeometry } from 'three';
+import { singleInstance } from '../../render/warmup.js';
 import { mergeGeometries } from '../geom.js';
 
 const DAY = 1440, mod = (x) => ((x % DAY) + DAY) % DAY;
@@ -81,6 +82,7 @@ class Live {
     g.boundingSphere = this.g.boundingSphere;
     const m = this.part(g, this.mesh.name);
     m.visible = false; m.frustumCulled = false;
+    if (this.mesh.userData.mkSingle) singleInstance(m);      // (made after the boot: drawn as the others are, or the wood compiles a second program)
     return m;
   }
   show(m, i, matrix) {
