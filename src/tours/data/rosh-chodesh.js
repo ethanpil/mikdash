@@ -18,7 +18,7 @@ export default [
     title: { en: 'Four corners', he: 'ארבע קרנות' },
     text: { en: 'The goat is different: it atones for the people. The priest walks round the ledge of the altar from corner to corner, and with his finger puts the blood on each of the four horns.', he: 'השעיר שונה: הוא בא לכפר על העם. הכהן מקיף את הסובב מקרן לקרן, ובאצבעו נותן מן הדם על כל אחת מארבע הקרנות.' },
     sources: ['Bamidbar 28:15', 'Zevachim 5:3'] },
-  { event: 'rc-musaf-limbs', t: 'sunrise+140.4', stay: 42, act: 'pose:carry_heavy_walk', at: [217, 354.1, 16], look: [216.9, 363.1, 18],
+  { event: 'rc-musaf-limbs', t: 'sunrise+138.89', stay: 42, act: 'pose:carry_heavy_walk', at: [217.6, 355.4, 16], look: [216.6, 364.6, 18],
     title: { en: 'Twenty-four men and a bull', he: 'עשרים וארבעה כהנים ופר אחד' },
     text: { en: 'One priest can carry a leg of lamb. A bull needs twenty-four: one for the head, two for each hind leg, three for the neck, and so on down to the flour and the wine. They go up the ramp in a line.', he: 'רגל של כבש נושא כהן אחד. פר צריך עשרים וארבעה: אחד לראש, שניים לכל רגל, שלושה לצוואר, וכן הלאה עד הסולת והיין. הם עולים בכבש בשורה.' },
     sources: ['Yoma 2:7'] },

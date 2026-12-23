@@ -241,7 +241,8 @@ export function buildMusaf(ctx, sim, spec) {
     leader.walk([...up, ...route], { speed: SPEED.lamb, pose: 'lead_walk', props: null });
     const lb = Script.from(t0 + 0.02, [x, KB.mount[1] + (a.kind === 'bull' ? 3.0 : 1.6), KB.mount[2]], 180, a.key);
     lb.walk(behind([...up, ...route], a.kind === 'bull' ? 2.6 : 1.4), { speed: SPEED.lamb, pose: 'walk_led' });
-    lb.walk([a.spot], { speed: 0.4, pose: 'walk_led' });
+    // (a lamb round the man who has led it, who stands north of its way)
+    lb.walk([...(a.kind === 'lamb' ? [[a.spot[0] + 0.95, a.spot[1] - 0.45, Z]] : []), a.spot], { speed: 0.4, pose: 'walk_led' });
     a.arrive = lb.now();
     leads.push([t0, NaN, a.pool, a.slot, a.crew, a.c0 || 0]);
     leader.walk([[a.spot[0] + (a.lane < a.spot[0] ? -1.2 : 1.2) * 1.6, a.spot[1] + 0.9, Z]], { speed: 0.5, pose: 'lead_walk' });
@@ -411,6 +412,7 @@ export function buildMusaf(ctx, sim, spec) {
         const at = [a.spot[0] - 2.0, a.spot[1] + (c ? 1.1 : -0.9), Z];      // both on its west side; the parts are given east
         // each his knife from the marble table north of the bull, where they lay ready ⚙
         const tb = P.slaughter.tables[a.key === 'bullB' ? 4 : 2], kn = [(tb.min[0] + tb.max[0]) / 2 + (c ? 0.2 : -0.75), tb.max[1] + 0.54, Z];
+        if (c) s.until(s.now() + 0.05, { pose: 'stand', face: a.spot });     // one behind the other to the table
         s.walk([[at[0] - 0.8 + 0.5 * c, a.spot[1] + 2.6, Z], [kn[0] - 1.6, tb.max[1] + 1.2, Z], kn], { speed: SPEED.walk });
         lies('knife', kn, tb.max[2], m(-8), atTable(s, null, KNR));
         s.walk([[kn[0] - 1.6, tb.max[1] + 1.2, Z], [at[0] - 0.8 + 0.5 * c, a.spot[1] + 2.6, Z], at], { speed: SPEED.walk, props: KNR });
@@ -474,9 +476,9 @@ export function buildMusaf(ctx, sim, spec) {
     const laneX = a.spot[0] + 4.2;
     // the row south of the rings, facing east, and the line south of it the groups walk to their places; groups apart by
     // their reach (a turning group sweeps its ext)
-    const rowY = a.ring[1] - 2.6, yW = rowY - 3.4;
+    const rowY = a.ring[1] - 2.6, yW = rowY - 4.6;
     const gapTo = (g) => gs[g].ext + gs[g + 1].ext + 1.15;
-    const rowX = [laneX];
+    const rowX = [tpS[0] - gs[0].ext - 2.4];              // west of the way down from the takes
     for (let g = 1; g < ng; g++) rowX[g] = rowX[g - 1] - gapTo(g - 1);
     const slotY = [wk.N - 1.6 - gs[0].ext];
     for (let g = 1; g < ng; g++) slotY[g] = slotY[g - 1] - gapTo(g - 1);
@@ -485,12 +487,12 @@ export function buildMusaf(ctx, sim, spec) {
     const onTop = (g) => [[wk.E - gs[g].ext, wk.S + gs[g].ext, ZT], [wk.E - 0.2 - gs[g].ext, slotY[g], ZT]];
     const layG = (g) => { const y = R.halfY - 1.6 - 2.1 * (g >> 1); return [g % 2 ? R.mid + 1.9 : R.mid + 5.9, y, R.kevZ(y)]; };
     const LAY_X = wk.E - 0.4;                            // the lead faces east here: his part goes on the walk's outer half
-    // timing: the takes 0.16 min apart, the row pushed so the file reaches the top when the east walk is free
-    const takeDur = 0.16 * ng + 0.45;
+    // timing: the takes by twos, the south one then the north one behind it, the row pushed so the file reaches the top when the east walk is free
+    const AFTER = (g) => 0.48 * (g >> 1) + 0.12 * (g % 2), takeDur = AFTER(ng - 1) + 0.61;
     const toTop = walkTo([[rowX[0], rowY, Z], ...toFoot, ...upEast(R.east), ...onTop(0)], SP.file) + 0.2 + (onRamp ? RAMP_LAY + 0.4 : 0);
     const row0 = Math.max(a.flay0 + FLAY.bull, eastFree - takeDur - toTop + 0.2);
     t.row[key] = row0;
-    const tw = (g) => row0 + 0.16 * g;
+    const tw = (g) => row0 + AFTER(g);
     const rowEnd = tw(ng - 1) + 0.45;
     t.rowEnd[key] = rowEnd;
     a.dressed.show[1] = tw(ng - 1);
@@ -501,8 +503,8 @@ export function buildMusaf(ctx, sim, spec) {
       const s = C[g], props = [gr.c.right, null], h0 = hT(g);
       s.act(0.1, { pose: 'lay_heavy', phase: [1, 0.5], heading: h0 });           // down to it …
       s.act(0.12, { pose: 'lay_heavy', phase: [0.5, 0], heading: h0, props });   // … and up with it
-      // from the north take point east first, round the group at the south one
-      const via = g % 2 ? [[a.spot[0] + 5.6, tpN[1], Z], [a.spot[0] + 5.6, yW, Z]] : [[tpS[0], yW, Z]];
+      // straight down: the group at the south one has gone when the one at the north one comes past
+      const via = [[tpS[0], yW, Z]];
       s.walk([...via, [rowX[g], yW, Z], [rowX[g], rowY, Z]], { speed: SPEED.slow, pose: 'carry_heavy_walk', props });
       s.until(rowEnd + 0.03 * g, { pose: 'carry_heavy', heading: 90, props, sway: 2, seed: 0x7b20 + g });
       s.walk(toFoot, { speed: SP.file, pose: 'carry_heavy_walk', props });
@@ -584,7 +586,8 @@ export function buildMusaf(ctx, sim, spec) {
         } else {
           // out of the Gazit (a holder first back into it), by the north passage and down the lane east of the bull
           if (s) s.walk([[laneNear(s.cur[0]), s.cur[1], Z], [laneNear(s.cur[0]), NP + 2.2, Z], [200, NP + 2.2, Z], ...backN], { speed: SPEED.walk });
-          const approach = [...north, [200, NP, Z], [laneX, NP, Z], [laneX, a.spot[1] + 4.5, Z], [laneX, side[1], Z], side];
+          const lx = laneX - 1.65;      // between the pillars and clear of the lambs' rows
+          const approach = [...north, [200, NP, Z], [lx, NP, Z], [lx, a.spot[1] + 4.5, Z], [laneX, side[1], Z], side];
           // a group's men leave the Gazit one after another (≈ 2.5 m apart on the way), the later ones wait at the take
           const go = tw(g) - walkTo([gz.inside, ...approach], SPEED.walk) - 0.05 - 0.035 * m;
           if (s) {
@@ -814,7 +817,8 @@ export function buildMusaf(ctx, sim, spec) {
       const wait = [R.west - 1.6 - 1.1 * j, R.foot - 2.6, Z];
       const pts = [[246, 320.4, 13.5], [240.5, 320.8, Z], [P.way.eastLine - 0.4, 301, Z], ...P.way.eastBend.slice(1), [231.2, Y_WINE + 0.3 * j, Z], [R.west + 2, Y_WINE, Z], wait];
       // the west half's west lane, while the file's men come down its east lane (8 amot to a half; Zevachim 6:3 ⚙)
-      const tUp = Math.max(t.top[key][0] + 0.2, swFree) + 0.05;
+      // (a bull's many men first past the SW horn, where he will stand and pour)
+      const tUp = Math.max(isBull && !solo ? tFlourEnd : t.top[key][0] + 0.2, swFree) + 0.05;
       const s = Script.from(tUp - walkMin(from, pts, SPEED.carry) - 0.8 - 0.2 * j, from, 270, `${key}-wine${j}`);
       s.walk(pts, { speed: SPEED.carry, pose: 'carry_walk', props: ['wine_jug', null] });
       setCrew(a, ci, s);
