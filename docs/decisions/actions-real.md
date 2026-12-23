@@ -78,6 +78,11 @@ bar. `play_kinnor`, `play_nevel` (and the seated ones).
   head of the file says what each means). Look at the number of samples too: a choreography that fails to load is silent
   otherwise. `node-sim.mjs` runs the simulation without a browser and must send `firstFrame`: seven choreographies plan
   only after it.
+- `node src/people/dev/touch-check.mjs --date <d> [--only scene] [--clip regex] [--ok] [--json file]`: does the hand, the tool, the
+  vessel MEET what it works on? The day runs on the built world (`world-node.mjs`: the app's own builders in Node, about 2 s, moving
+  parts included), and each act is measured at its moment of contact against the building, the props, the beasts and the other
+  men: gap, deep, bare, apart; things that float, sink or hang; men off the floor; acts of over 20 s in which nothing changes. A
+  new clip that works on something needs a line in its `WORK` table. What it cannot judge it lists as such. About 2 minutes.
 - `node src/people/dev/feet-check.mjs [--raw]`: the drift of the bearing foot, frame by frame, with and without footwork.
 - `node src/people/dev/props-build.mjs`: every prop at every level and grip is built (a builder that throws stops all the
   figures at the moment the prop is first shown).
