@@ -127,15 +127,15 @@ function planShare(e) {
   const men = Array.from({ length: SHARERS }, (_, i) => {
     const side = i % 2, r = i >> 1, tk = T0 + i * step, home = [at[0] + 0.9 + (r % 2) * 0.9 - (side ? 0.4 : 0), side ? at[1] + 1.8 + r * 1.05 : at[1] - 3.8 - r * 1.05, Z], spot = spots[side], M = S16(e + 1.3 + i * 0.04, [241.6 - (i % 2) * 0.8, side ? 326 : 279, Z], side ? 180 : 0, 'watch');
     M.walk([home], { speed: 0.95 }).walkAt(tk - 0.06, [spot], { speed: 0.9, wait: { pose: 'stand', face: at, sway: 8, seed: i } });
-    M.act(g * 0.6, { pose: 'give', phase: [0, 0.6], face: Dp }); M.act(g * 0.4, { pose: 'give', phase: [0.6, 1], face: Dp, props: ['bread_piece', null] });
+    M.act(g * 0.6, { pose: 'give', phase: [0, 0.6], face: Dp }); M.act(g * 0.4, { pose: 'give', phase: [0.6, 1], face: Dp, props: ['loaf_piece', null] });
     const eat = side ? [at[0] - 3.4 - (r % 2) * 1.6, at[1] + 3.4 + (r % 4) * 1.6, Z] : [at[0] - 6.2 - (r % 2) * 1.6, at[1] - 5 - (r % 4) * 1.6, Z];      // (clear of the hearth)
-    M.walk([[spot[0] - 0.9, spot[1] + (side ? 1 : -0.4), Z], ...(side ? [] : [[234.4, at[1] - 2.4, Z]]), eat], { speed: 0.9, props: ['bread_piece', null] });
-    M.until(M.now() + 1.4, { pose: 'eat', face: [Bp[0] - 2, Bp[1]], props: ['bread_piece', null] });
+    M.walk([[spot[0] - 0.9, spot[1] + (side ? 1 : -0.4), Z], ...(side ? [] : [[234.4, at[1] - 2.4, Z]]), eat], { speed: 0.9, props: ['loaf_piece', null] });
+    M.until(M.now() + 1.4, { pose: 'eat', face: [Bp[0] - 2, Bp[1]], props: ['loaf_piece', null] });
     M.walk([[234.6, eat[1], Z], [235, side ? 328 : 277, Z]], { speed: 0.9 });
     return M;
   });
   for (let i = 0; i < SHARERS; i++) {
-    const tk = T0 + i * step, F = [spots[i % 2][0], spots[i % 2][1]], P = { props: ['bread_piece', null] };
+    const tk = T0 + i * step, F = [spots[i % 2][0], spots[i % 2][1]], P = { props: ['loaf_piece', null] };
     D.until(tk - 0.09 - g, { pose: 'stand', heading: 240 });
     D.act(g * 0.6, { pose: 'give', phase: [0, 0.6], heading: 240 }).act(g * 0.4, { pose: 'give', phase: [0.6, 1], heading: 240, ...P });
     D.until(tk - 0.06, { pose: 'stand', face: F, ...P });

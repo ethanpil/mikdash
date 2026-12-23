@@ -8,7 +8,7 @@
 //   hearth     squared hearth stones (one course, ≈ 26 cm) in an open rectangle on the pavement, a stoking mouth on the
 //              east (the cook's side), an ash-and-charcoal bed inside — "set on the pot" on the hearth stones
 //              (Yechezkel 24:3)
-//   cauldron   a copper cauldron (dud) with a lid, seated on the stones over the north half, its belly blackened where
+//   cauldron   a copper cauldron (dud), open (its lid lies on the pavement by the basin), seated on the stones over the north half, its belly blackened where
 //              the flames lick it — copper, because a copper vessel a sin-offering was cooked in is scoured and rinsed,
 //              not broken (Vayikra 6:21; Zevachim 11:7)
 //   griddle    a copper machavat (flat, with a low rim and a handle) over the south half (Menachot 5:8)
@@ -141,7 +141,7 @@ export function buildKitchen(A) {
   const nb = [4, 10, 16, 22][d];
   B.geo(heightField(ix0, iy0, ix1, iy1, nb, Math.round(nb * 1.6), bed), ASH, { collide: false, cast: false });
 
-  // ---------------------------------------------------------------- the copper cauldron and its lid, on the stones
+  // ---------------------------------------------------------------- the copper cauldron on the stones, and its lid by the basin
   const seg = [10, 16, 24, 32][d];
   const potC = [cx, cy + hy - tw - 0.45];
   // its belly seated on the stones' inner arrises (the profile's r 0.4 is at z ≈ 0.12), the bottom ≈ 0.2 m over the bed
@@ -170,7 +170,7 @@ export function buildKitchen(A) {
   const shell = [[0, 0], [0.18, 0.006], [0.32, 0.05], [0.42, 0.14], [0.46, 0.26], [0.45, 0.38], [0.4, 0.48], [0.36, 0.53],
     [0.375, 0.57], [0.395, 0.585], [0.375, 0.59], [0.35, 0.56], [0.0, 0.56]];
   const lid = [[0.385, 0.585], [0.405, 0.592], [0.38, 0.604], [0.26, 0.632], [0.11, 0.664], [0.04, 0.676], [0.055, 0.705], [0.045, 0.735], [0, 0.738]];
-  const vessels = [lathe(shell, [potC[0], potC[1], zb], seg), lathe(lid, [potC[0], potC[1], zb], seg)];
+  const vessels = [lathe(shell, [potC[0], potC[1], zb], seg), lathe(lid, [cx - 0.55, cy - hy - 1.0, Z - 0.585], seg)];
   if (d >= 1) {
     // two ring handles on lugs at the shoulder, east and west
     for (const s of [-1, 1]) {

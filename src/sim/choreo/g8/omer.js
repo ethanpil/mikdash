@@ -247,9 +247,9 @@ function planHandful(e, P) {
   K.walk([[202.7, 290, Z], [203.4, 275, Z], [206, 268.6, Z]], { speed: 0.85, pose: 'carry_two_walk', props: [V, null] });
   const eaters = Array.from({ length: EATERS }, (_, i) => {
     const p = [197.4 + (i % 5) * 1.75 + (i > 4 ? 0.8 : 0), 288.6 - (i > 4 ? 2.6 : 0) - ((i % 5) - 2) ** 2 * -0.2, Z], c = [201, 291, Z];
-    const S = S16(e + 4.4 + i * 0.07, [206 + (i % 3), 270 - (i % 2), Z], 300, 'eater').walk([[203.4, 275 + (i % 2), Z], p], { speed: 0.9, props: ['bread_piece', null] });
-    S.until(e + 5.5 + i * 0.05, { pose: 'stand', face: c, sway: 9, seed: i, props: ['bread_piece', null] });
-    S.until(e + 11.4 + i * 0.05, { pose: 'eat', face: c, props: ['bread_piece', null] });
+    const S = S16(e + 4.4 + i * 0.07, [206 + (i % 3), 270 - (i % 2), Z], 300, 'eater').walk([[203.4, 275 + (i % 2), Z], p], { speed: 0.9, props: ['matzah_piece', null] });
+    S.until(e + 5.5 + i * 0.05, { pose: 'stand', face: c, sway: 9, seed: i, props: ['matzah_piece', null] });
+    S.until(e + 11.4 + i * 0.05, { pose: 'eat', face: c, props: ['matzah_piece', null] });
     S.walk([[204, 274, Z], [207 + (i % 3), 268.8, Z]], { speed: 0.9 });
     return S;
   });

@@ -8,7 +8,7 @@ import { clamp } from './core.js';
 import { LET_GO, emptied } from './throw.js';
 
 const LIMB = /^(limb|entrails|eimurim|solet$|chavitin$)/, LONG = /^(log|gizrin|branch|fork|magrefah|torch|shovel)/;
-const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|fork)$/.test(n || '') ? '_tool' : '');
+const SUFFIX = (n, m) => (LIMB.test(n || m || '') ? (n && m ? '_limbs' : '_limb') : /^machtah/.test(n || '') ? '_pan' : /^kaf(_covered)?$/.test(n || '') ? '_kaf' : /^(magrefah|(flesh_)?fork)$/.test(n || '') ? '_tool' : '');
 const isReach = (st) => /^(reach_(down|table)|give)$/.test(st.pose || '');
 /** a part of a bow is no bow: it is a man bending to set down or take up (a whole one, [0, 1] or left to itself, is) */
 const PART = (ph) => typeof ph === 'number' || (Array.isArray(ph) && Math.abs(ph[1] - ph[0]) < 0.75);
@@ -127,7 +127,7 @@ export function standFor(prop, at, heading, z = at[2], table = false) {
 }
 
 /** what he may have about him without a thing being taken up or put down where he stands */
-const ABOUT_HIM = /^(handful|kometz|palm_oil|palm_blood|lot|coins|seal|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|wipe_cloth|scroll|reed_pen)$/;
+const ABOUT_HIM = /^(handful|kometz|palm_oil|palm_blood|lot|coins|seal|sudar|staff|torch|taper|cymbal|kinnor|nevel|trumpet|shofar|chalil|migbaat|bread_piece|matzah_piece|loaf_piece|wipe_cloth|scroll|reed_pen|etrog|etrog_eaten)$/;
 const STILL = /^(stand|stand_hold|carry|carry_limbs|carry_limb|carry_shoulder|carry_heavy|sway|torch)$/, LOW = /^(basket|bird_cage|wine_jug|kuz|teni|folded|log|wood|clay_pot|sal_)/;
 const STANDING = /^(stand|stand_hold|carry|hold_\w+)$/, PASS = 0.028;      // … and to pass a thing from hand to hand
 const PRONE = /^(prostrate|kneel)/, BUSY = /^(throw|toss|pour_out|receive|give|sprinkle|daub_horn|palm_out|sprinkle_palm|anoint_\w+|change_hands|reach|lift_mitre|lead|slaughter|lay_heavy|lay_wood|take_load|shoulder_load|scoop_shovel|cast_shovel|bow$)/;

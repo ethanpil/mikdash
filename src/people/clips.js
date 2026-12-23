@@ -1464,6 +1464,8 @@ function cupArms(P, r, c, part = 0, tilt = 0.3) {
     openHand(P, s, V(c.x + sg * (0.044 + part) * k, c.y, c.z + 0.075 * k), V(sg, tilt, -0.12), V(-0.12 * sg, 0.12, -1), { curl: 26, icurl: 20, thumb: 18, elbow: [0.5, -1, 0.35] });
   }
 }
+/** drop_coins: the moment the coins leave the hand */
+export const COINS_FALL = 0.48;
 const CUP = (r) => { const k = r.dims.H / 1.67; return V(0, r.dims.H * 0.6, -0.33 * k); };
 Object.assign(SERVICE_CLIPS, {
   // the handful of a meal-offering put into the vessel another holds before him (Zevachim 6:1): his right hand, closed on
@@ -1528,8 +1530,11 @@ Object.assign(SERVICE_CLIPS, {
 // ---- a thing set down or taken up. The phases are the bow's (down by 0.4, there until 0.7, up again), so a script changes
 // hands at 0.4–0.7: reach_down to the floor (or a low step), reach_table to a table or ledge about 1.5–2 amot high
 // '_pan': a pan by its handle, the hand over it; '_kaf': the ladle, whose handle rises 19° from the level
-for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36, -32, -20, 0.2, -0.4], ['reach_table', 0.86, -0.04, -12, -16, -8, 0.05, -0.55]]) {
-  for (const sfx of ['', '_pan', '_kaf']) {
+for (const [name, y, dy, pp, ln, ch, pz, z] of [['reach_down', 0.115, -0.53, -36, -32, -20, 0.2, -0.4], ['reach_table', 0.86, -0.04, -12, -16, -8, 0.05, -0.55],
+  // (what hangs below his hand: so many cm higher, so that it is its underside that comes to the floor; props.js `poses`)
+  ['reach_pot', 0.555, -0.16, -24, -24, -13, 0.1, -0.62],                 // … into the cauldron on the hearth
+  ['reach_down_6', 0.17, -0.49, -36, -32, -20, 0.2, -0.4], ['reach_down_10', 0.215, -0.47, -36, -31, -18, 0.2, -0.4], ['reach_down_20', 0.31, -0.42, -34, -28, -16, 0.18, -0.42]]) {
+  for (const sfx of /\d$|pot/.test(name) ? [''] : ['', '_pan', '_kaf']) {
     SERVICE_CLIPS[name + sfx] = {
       frames: 32, loop: false, rate: 1 / 4, grip: 'fist', hand: 'r',
       fn(P, r, ph) {
@@ -1972,6 +1977,24 @@ const eating = (bowl) => ({
 export const PEOPLE4_CLIPS = {
   eat: eating(false),
   eat_bowl: eating(true),
+  drop_coins: { // into the narrow mouth of a chest (a shofar) before him: the fist over it, and it opens at COINS_FALL
+    frames: 40, loop: false, rate: 1 / 5, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, up = smooth(0, 0.34, ph) * (1 - smooth(0.7, 1, ph)), open = smooth(COINS_FALL - 0.04, COINS_FALL + 0.08, ph) * (1 - smooth(0.74, 0.95, ph));
+      stance(P, r, { lean: -3 - 5 * up, chest: -3 * up, neck: -4, head: -8 - 10 * up });
+      fist(P, r, 'r', V(0.15 * k, 0.99 * k, -0.24 * k).lerp(V(0.02 * k, 1.21, -0.375), up), V(-1, 0, -0.1), V(0, -0.35 - 0.65 * up, -1 + 0.8 * up), { curl: 84 - 50 * open, icurl: 80 - 52 * open, thumb: 44 - 26 * open, elbow: [0.8, -0.8, 0.3] });
+      armHang(P, 'l');
+    },
+  },
+  stir_pot: { // the flesh-fork going round in the cauldron on the hearth before him
+    frames: 24, loop: true, rate: 0.4, grip: 'fist', hand: 'r',
+    fn(P, r, ph) {
+      const k = r.dims.H / 1.67, w = ph * TAU, c = cos(w), s = sin(w), at = V((0.1 + 0.035 * c) * k, (1.08 + 0.008 * s) * k, (-0.36 + 0.03 * s) * k), tip = V(0.06 * c, 0.47, -0.65 + 0.055 * s);
+      stance(P, r, { lean: -7, chest: -4, neck: -4, head: -20, cy: 2 * c });
+      fist(P, r, 'r', at.clone(), at.sub(tip).normalize(), V(-1, -0.1, 0.1), { elbow: [0.7, -0.8, 0.4] });
+      armHang(P, 'l', { flex: 10, elbow: 26 }); breathe(P, ph);
+    },
+  },
   scour: {
     frames: 24, loop: true, rate: 0.9, grip: 'palm', hand: 'r',
     fn(P, r, ph) {
