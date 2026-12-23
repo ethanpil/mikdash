@@ -20,7 +20,7 @@ import { add, win, cue, SRV } from './day.js';
 import { CUE_LEAD, PROSTRATE_S, BLESS_DOWN } from './plan.js';
 import { rand, clamp } from '../../lib/core.js';
 import { restOf, standFor } from '../../lib/hands.js';
-import { HUMAN_CLIPS, GIVE } from '../../../people/clips.js';
+import { HUMAN_CLIPS, GIVE, STEP_AT } from '../../../people/clips.js';
 import { RELEASE, landing } from '../../../people/contents.js';
 
 const PR = PROSTRATE_S / 60;            // minutes of one prostration
@@ -62,12 +62,14 @@ export function stoopPour(S, A) {
   return { down, pour: down + RELEASE.pour_low.at[0] * min('pour_low'), full: down + RELEASE.pour_low.at[1] * min('pour_low') };
 }
 
+/** amot: how high the levelled coals lie on the golden altar's top (people INSIDE.coal_bed) */
+const BED_TOP = 0.075;
 const min = (pose) => 1 / (HUMAN_CLIPS[pose].rate * 60);      // a one-shot clip's own length, minutes
 /** a one-shot at its own pace (or part of it: from, to), which is what gives it weight */
 const once = (S, pose, o = {}) => S.act((o.to ?? 1) * min(pose) - (o.from ?? 0) * min(pose), { ...o, pose, phase: [o.from ?? 0, o.to ?? 1] });
 /** a thing set down (props after it: what stays in his hands) or taken up; returns the moment it changes hands */
 export function setDown(S, o = {}) {
-  once(S, o.pose || 'reach_down', { ...o, props: undefined, from: 0, to: 0.5 });
+  once(S, o.pose || 'reach_down', { turn: 0.022, ...o, props: undefined, from: 0, to: 0.5 });
   const t = S.now();
   once(S, o.pose || 'reach_down', { ...o, turn: 0, from: 0.5, to: 1, props: o.props === undefined ? null : o.props });
   return t;
@@ -79,6 +81,71 @@ export function toOtherHand(S, prop, back = false, face) {
   S.act(m, { pose: 'change_hands', phase: [f[2], f[3]], face, props: back ? R : L });
 }
 export const takeUp = (S, props, o = {}) => setDown(S, { ...o, props });
+
+// ------------------------------------------------------------------------------------------------ the Menorah's lamps
+const SHUFFLE = 0.011;      // min: from lamp to lamp, a small step along the stone ⚙
+/** where he stands on the stone, his back to the lamps, to reach the tools (the tongs and the kuz) or the oil on the second step */
+const stepStand = (H, oil) => [H.step2[0] + (oil ? 0.25 : -0.2) / 0.48, H.step2[1] - 0.42 / 0.48, H.stoneTop[2]];
+/** where a thing stands on the second step ⚙ (the vessels of the oil and the tongs are laid on the stone: Rambam BhB 3:11) */
+export const onStep = (H, name) => { const p = stepStand(H, /oil|wick/.test(name)), q = STEP_AT[name]; return [p[0] + q[0] / 0.48, p[1] - q[1] / 0.48, H.step2[2]]; };
+/** bent to the second step, both hands: what he holds from then on; the time they change */
+function atStep(S, H, oil, props) {
+  const pose = oil ? 'step_oil' : 'step_tools';
+  S.shift(stepStand(H, oil), SHUFFLE * 2, { heading: 0, pose, phase: 0 });
+  once(S, pose, { heading: 0, turn: 0, from: 0, to: 0.52 });
+  const t = S.now();
+  once(S, pose, { heading: 0, turn: 0, from: 0.52, to: 1, props });
+  return t;
+}
+/** before lamp i, his feet where its wick lies straight before him */
+const toLamp = (S, H, i, pose, props, first) => { const st = H.lampStand(i); S.shift(st.at, first ? 2.2 * SHUFFLE : SHUFFLE, { heading: st.h, pose, phase: 0, props }); return st.h; };
+/**
+ * The lamps of `list` dressed (Tamid 3:9; Rambam Temidin uMusafin 3:12: "he removes the wick and all the oil in the lamp … and puts
+ * in it another wick and other oil, by measure"): with the tongs the old wick and what clings to it out of each into the kuz
+ * in his left hand; then a new wick laid in each and the oil poured on it. He is on the stone; kuz: in his left hand
+ * already, or null: it stands on the second step. D.lampOut: the flame goes out as the tongs take the wick; D.lampFill: { out, in }
+ * the lamp empty between. Returns { up, down }: the kuz taken from the step (NaN) and set on it.
+ */
+export function dressLamps(S, H, D, list, kuz = null, full = 'kuz:ash/0.3') {
+  const n = list.length, m = min('lamp_pick'), f = min('lamp_fill');
+  let k = kuz || full;
+  const up = atStep(S, H, false, ['tongs', k]);
+  list.forEach((i, q) => {
+    const h = toLamp(S, H, i, 'lamp_pick', ['tongs', k], !q), t = S.now(), next = kuz && q + 1 < n / 2 ? 'kuz:ash/0.12' : 'kuz:ash/0.3';
+    once(S, 'lamp_pick', { heading: h, turn: 0, from: 0, to: 0.38 });
+    D.lampOut[i] = t + 0.22 * m;
+    (D.lampFill[i] ||= {}).out = S.now();
+    once(S, 'lamp_pick', { heading: h, turn: 0, from: 0.38, to: 0.77, props: ['tongs_wick', k] });
+    once(S, 'lamp_pick', { heading: h, turn: 0, from: 0.77, to: 1, props: ['tongs', k = next] });
+  });
+  const down = atStep(S, H, false, null);
+  const o0 = atStep(S, H, true, ['oil_flask:oil/0.90', 'wicks']);
+  list.forEach((i, q) => {
+    const h = toLamp(S, H, i, 'lamp_fill', undefined, !q), t = S.now(), B = H.bowl(i), a = 0.9 - (0.5 * q) / n, b = a - 0.5 / n;
+    once(S, 'lamp_fill', { heading: h, turn: 0, from: 0, to: 0.26 });
+    D.lampFill[i].in = S.now();
+    D.lampFill[i].pour = [t + RELEASE.lamp_fill.at[0] * f, t + RELEASE.lamp_fill.at[1] * f];
+    once(S, 'lamp_fill', { heading: h, turn: 0, from: 0.26, to: 1, props: [landing(`oil_flask:oil/${a.toFixed(2)}>${b.toFixed(2)}`, B[0], B[1], B[2] + 0.06), 'wicks'] });
+    S.act(0.001, { pose: 'lamp_fill', phase: 1, heading: h, turn: 0, props: [`oil_flask:oil/${b.toFixed(2)}`, 'wicks'] });
+  });
+  const o1 = atStep(S, H, true, null);
+  D.stepTools.push(['tongs', up, down], ['oil_flask', o0, o1], ['wicks', o0, o1]);
+  return { up, down };
+}
+/** the lamps lit from the western one (Tamid 6:1), one after another outward from it: each a touch of the taper; D.lampLight */
+export function lightLamps(S, H, D) {
+  const nm = H.nerMaaravi, order = [], m = min('tend_lamp');
+  for (let d = 1; d < H.nLamps; d++) { if (nm - d >= 0) order.push(nm - d); if (nm + d < H.nLamps) order.push(nm + d); }
+  const h0 = toLamp(S, H, nm, 'tend_lamp', ['taper_out', null], true);
+  once(S, 'tend_lamp', { heading: h0, turn: 0, from: 0, to: 0.5 });
+  once(S, 'tend_lamp', { heading: h0, turn: 0, from: 0.5, to: 1, props: ['taper', null] });
+  for (const i of order) {
+    const h = toLamp(S, H, i, 'tend_lamp', ['taper', null]), t = S.now();
+    once(S, 'tend_lamp', { heading: h, turn: 0 });
+    D.lampLight[i] = t + 0.46 * m;       // (it has touched the wick from 0.3 of the gesture on)
+  }
+  return order;
+}
 
 /** "he cleared the coals this way and that, and scooped" (Tamid 5:5): twice through the heap, then the pan full; the time */
 export function scoopCoals(S, heading) {
@@ -180,14 +247,14 @@ export function incenseService(I, F, t, H, D, at) {
   I.until(t.burn - 0.05, { pose: 'cup_hands', heading: 270 });
   I.shift(H.goldNear, 0.04, { pose: 'cup_hands', heading: 270 });
   const tl = I.now(), L = min('lay_incense');
-  once(I, 'lay_incense', { heading: 270, props: [landing('handful:incense/0.95>0', C[0], C[1], C[2] + 0.12), null] });
+  once(I, 'lay_incense', { heading: 270, props: [landing('handful:incense/0.95>0', C[0], C[1], C[2] + BED_TOP + 0.01), null] });
   I.act(0.02, { pose: 'stand', heading: 270, props: null });
   const burn = tl + RELEASE.lay_incense.at[0] * L, laid = tl + RELEASE.lay_incense.at[1] * L;
   D.incense.push({ t0: burn, t1: burn + 9 });
   D.coals[D.coals.length - 1].burn = burn;
   // on the coals: it spreads from the far side over all of them, and is slowly consumed
   const f = (m) => { const a = (t0, t1) => clamp((m - t0) / (t1 - t0)); return Math.round(20 * (m < laid - burn ? 0.75 * a(0, laid - burn) : 0.75 * (1 - a(laid - burn + 0.5, 7)))) / 20; };
-  win(D, 'incense_bed', burn, burn + 7.2, [C[0], C[1], C[2] + 0.075], 0, (m) => `incense_bed:incense/${f(m).toFixed(2)}`);
+  win(D, 'incense_bed', burn, burn + 7.2, [C[0], C[1], C[2] + BED_TOP], 0, (m) => `incense_bed:incense/${f(m).toFixed(2)}`);
   // a few steps back, and he prostrates (Tamid 6:3 "and he prostrated and went out"); the ladle taken up, covered
   const kI = [iAt[0] + 3.6, iAt[1] + 0.2, HE];
   I.shift(kI, 0.09, { pose: 'stand', heading: 270 });
@@ -228,24 +295,11 @@ export function buildMorning(ctx, P, W, D) {
   const B1 = Script.from(gg0 - 0.22, H.taIn, 180, 'B-clear', ['kuz', null]);
   B1.walk([[152.8, 333.6, HE]], { speed: 0.8 });
   B1.until(ic0, { pose: 'stand', heading: 95, sway: 6, seed: 11 });
-  B1.walk([H.stoneFoot], { speed: 1.0 });
-  B1.shift(H.stoneTop, 0.07, { heading: 180 });
-  // each lamp dressed (Tamid 3:9): the old wick and oil out, a new wick — people's tend_lamp, his right hand at the lamp's
-  // mouth, the kuz in his left; the lamps are dark by morning (lit in the afternoon — world-3), so no flame in his hand
-  toOtherHand(B1, 'kuz', false, lampAt(6));
-  for (const i of [6, 5, 4, 3, 2]) {
-    const L = lampAt(i);
-    B1.act(0.06, { pose: 'stand', face: L, props: [null, i === 6 ? 'kuz' : 'kuz:ash/0.3'] });      // (the wicks and ash of each lamp into it, Tamid 3:9)
-    B1.act(0.3, { pose: 'tend_lamp', phase: { cycle: 1 / 0.3, off: rand(SEED, 'lp', i) }, face: L });
-    D.lampOut[i] = B1.now() - 0.12;
-  }
-  B1.act(0.04, { pose: 'stand', heading: 0 });
-  toOtherHand(B1, 'kuz:ash/0.3', true);
-  B1.act(0.1, { pose: 'reach_down', phase: [0, 0.4] });
-  const tKuzDown = B1.now();
-  B1.act(0.08, { pose: 'reach_down', phase: [0.7, 1], props: null });
-  B1.shift(H.stoneFoot, 0.07, { heading: 0 });
-  B1.walk([[146, 334.8, HE], ...outOfKodesh(P, 337.6), ...downAt(337.6).slice(1), ...toGazit], { speed: WALK });
+  B1.walk([H.stoneFoot, H.stoneTop], { speed: 0.9 });
+  // each of the five lamps dressed (Tamid 3:9), the kuz in his left hand and then on the stone's second step
+  toOtherHand(B1, 'kuz', false, lampAt(3));
+  const tKuzDown = dressLamps(B1, H, D, [6, 5, 4, 3, 2], 'kuz').down;
+  B1.walk([H.stoneFoot, [146, 334.8, HE], ...outOfKodesh(P, 337.6), ...downAt(337.6).slice(1), ...toGazit], { speed: WALK });
   B1.hide(B1.now() + 0.01);
   add(D, 'clearing', 1, B1);
 
@@ -477,16 +531,14 @@ export function buildMorning(ctx, P, W, D) {
   // B: the eastern lamp cleaned, the western left; the Kuz from the second step (Tamid 6:1)
   B2.until(ih0 + 1.2, { pose: 'stand', heading: 270, sway: 6, seed: SEED + 9 });
   B2.walk([...upSteps(P, 324.6, 328.6), ...intoKodesh(P, 330.0), [143, 328.6, HE], H.stoneFoot], { speed: WALK });
-  B2.shift(H.stoneTop, 0.07, { heading: 180 });
-  B2.act(0.06, { pose: 'stand', face: lampAt(0) });
-  B2.act(0.32, { pose: 'tend_lamp', phase: { cycle: 1 / 0.3 }, face: lampAt(0) });
-  D.lampOut[0] = B2.now() - 0.12;
-  const tLamp0 = D.lampOut[0];
-  B2.act(0.06, { pose: 'stand', heading: 0 });
-  B2.act(0.08, { pose: 'reach_down', phase: [0, 0.42] });
+  B2.walk([H.stoneTop], { speed: 0.8 });
+  const L0 = dressLamps(B2, H, D, [0]), tKuzUp0 = L0.up, tKuzDown0 = L0.down, tLamp0 = D.lampOut[0];
+  // the kuz by its handle, off the second step
+  B2.shift([H.kuzAt[0], H.kuzAt[1] - 0.41 / 0.48, H.stoneTop[2]], 0.02, { heading: 0 });
+  B2.act(0.07, { pose: 'reach_down', phase: [0, 0.45], heading: 0 });
   const tKuzUp = B2.now();
-  B2.act(0.07, { pose: 'reach_down', phase: [0.7, 1], props: ['kuz:ash/0.3', null] });
-  B2.shift(H.stoneFoot, 0.07, { heading: 0 });
+  B2.act(0.05, { pose: 'reach_down', phase: [0.55, 1], props: ['kuz:ash/0.3', null] });
+  B2.walk([H.stoneFoot], { speed: 0.8 });
   B2.walk([kB], { speed: 0.9 });
   B2.act(0.06, { pose: 'reach_down', phase: [0, 0.4], heading: 160 });
   const tKuzBeside = B2.now();
@@ -498,7 +550,8 @@ export function buildMorning(ctx, P, W, D) {
   B2.act(0.05, { pose: 'reach_down', phase: [0.7, 1], props: ['kuz:ash/0.3', null] });
   const bTop = [topX, 323.9, HE];
   B2.walk([[150, 329.0, HE], ...outOfKodesh(P, 324.6), bTop], { speed: WALK });
-  win(D, 'kuz:ash/0.3', tKuzDown, tKuzUp, H.kuzAt, 90);
+  win(D, 'kuz:ash/0.3', tKuzDown, tKuzUp0, H.kuzAt, 0);
+  win(D, 'kuz:ash/0.3', tKuzDown0, tKuzUp, H.kuzAt, 0);
   win(D, 'kuz:ash/0.3', tKuzBeside, tKuzBeside1, besideB.at, besideB.h);
   cue(D, 'lamp0', tLamp0, { caption: TEXT.lamp, at: [H.stoneTop[0], H.stoneTop[1] + 3, HE], range: 26, id: 'into-heichal-lamp' });
 

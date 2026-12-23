@@ -10,7 +10,7 @@ import { Script, headingOf } from './script.js';
 import { upSteps, intoKodesh, outOfKodesh } from './places.js';
 import { add, win, cue, SRV } from './day.js';
 import { CUE_LEAD, PROSTRATE_S } from './plan.js';
-import { TEXT as AM, stoopPour, scoopCoals, sweepCoals, heapCoals, incenseService, filling } from './morning.js';
+import { TEXT as AM, stoopPour, scoopCoals, sweepCoals, heapCoals, incenseService, filling, lightLamps } from './morning.js';
 import { restOf } from '../../lib/hands.js';
 
 const PR = PROSTRATE_S / 60;
@@ -191,23 +191,13 @@ export function buildAfternoon(ctx, P, W, D, m) {
   B.walk([...fromGazit.slice(0, -1), [199.8, 345.2, AZ], [205.0, 342.6, AZ], P.north[5]], { speed: WALK });
   B.until(ml0 + 0.15, { pose: 'stand', heading: 250, sway: 8, seed: SEED + 8 });
   B.walk([[P.apronX + 0.4, 339.6, AZ], [steps.foot, 335.0, AZ], ...upSteps(P, 335.0, 331.0).slice(1), ...intoKodesh(P, 330.6), [143, 328.6, HE], H.stoneFoot], { speed: WALK });
-  B.shift(H.stoneTop, 0.07, { heading: 180 });
-  const nm = H.nerMaaravi;
-  // a taper lit at the western lamp, left burning since the morning (Tamid 6:1), and each lamp lit from it (people's
-  // tend_lamp with the taper: a splinter with a linen wick, its small flame) ⚙ the tool
-  B.act(0.06, { pose: 'stand', face: H.lamp(nm) });
-  B.act(0.14, { pose: 'tend_lamp', phase: { cycle: 1 / 0.3 }, face: H.lamp(nm) });
-  B.act(0.01, { pose: 'tend_lamp', phase: { cycle: 1 / 0.3, off: 0.4667 }, face: H.lamp(nm), props: ['taper', null] });
-  const order = [];
-  for (let d = 1; d < H.nLamps; d++) { if (nm - d >= 0) order.push(nm - d); if (nm + d < H.nLamps) order.push(nm + d); }
-  for (const i of order) {
-    const L = H.lamp(i);
-    B.act(0.05, { pose: 'stand', face: L });
-    B.act(0.22, { pose: 'tend_lamp', phase: { cycle: 1 / 0.3 }, face: L });
-    D.lampLight[i] = B.now() - 0.08;
-  }
-  B.act(0.05, { pose: 'stand', heading: 0, props: ['taper_out', null] });
-  B.shift(H.stoneFoot, 0.07, { heading: 0 });
+  B.walk([H.stoneTop], { speed: 0.8 });
+  // a taper lit at the western lamp, left burning since the morning (Tamid 6:1), and each lamp lit from it ⚙ the tool
+  const order = lightLamps(B, H, D);
+  // he steps down and looks back at the seven; then he bows down to the ground
+  B.act(0.02, { pose: 'stand', heading: 0, props: ['taper_out', null] });
+  B.walk([H.stoneFoot, [H.stoneFoot[0] + 1.6, H.stoneFoot[1] + 2.4, HE]], { speed: 0.8 });
+  B.act(0.09, { pose: 'stand', face: H.lamp(3) });
   B.walk([[137.8, 328.4, HE]], { speed: 0.9 });
   B.act(0.05, { pose: 'stand', heading: 270 });
   B.act(PR, { pose: 'prostrate', phase: [0, 1], heading: 270 });
