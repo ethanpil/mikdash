@@ -4,6 +4,7 @@
 // kohen holds them, before it lays the day's offerings — so both read the same pure itinerary from here.
 import { landing } from '../../../people/contents.js';
 import { Itin } from './lib.js';
+import { altarCorner, southernYesod, thrown } from '../g2/blood.js';
 
 /** the rite's clock, minutes from the metzora event's start — the sources give the order, the minutes are ⚙ */
 export const METZORA_T = { atGate: 15, wave: [16, 17.5], lean: [17.6, 19.0], lead: 19.1, slaughter: 19.6, blood: 20.4, bohen: [22.7, 24.7], oil: [25.1, 29.5] };
@@ -13,10 +14,12 @@ export const PINCHAS = [[251.5, 341.5, 13.5], [246.6, 341.5, 13.5], [246.2, 337.
 // the asham: from Nikanor over the duchan to its ring in the north ⚙
 export const TO_RING = [[253.4, 330.0, 13.5], [246.0, 334.6, 13.5], [244.4, 335.0, 13.5], [241.6, 336.2, 16], [234.5, 345.5, 16], [230.6, 352.4, 16], [229.8, 354.4, 16]];
 // the asham's blood to the altar: the NE corner and the SW corner below the red line, the rest on the southern yesod
-export const NE = [233.9, 338.6, 16], SW = [200.2, 304.6, 16];
+// (g2/blood.js: where every offering's blood is thrown from)
+const BASE = { yesod: { min: [201, 305.5], max: [233, 337.5] } }, cNE = altarCorner(BASE, 'ne'), cSW = altarCorner(BASE, 'sw'), YS = southernYesod(BASE);
+export const NE = cNE.stand, SW = cSW.stand;
 export const BLOOD_WAY = [[230.2, 356.6, 16], [235.6, 345, 16], NE];
 export const NE_TO_SW = [NE, [236.2, 318, 16], [236.2, 273.0, 16], [206.5, 273.0, 16], [203.6, 279, 16], [199.4, 300.6, 16], SW];
-export const SW_BACK = [SW, [199.4, 300.6, 16], [203.6, 279, 16], [206.5, 273.0, 16], [236.2, 273.0, 16], [236.2, 318, 16], [241.6, 326.6, 16], [244.4, 327.0, 13.5], [252.2, 328.4, 13.5]];
+export const SW_BACK = [YS.stand, [199.4, 300.6, 16], [203.6, 279, 16], [206.5, 273.0, 16], [236.2, 273.0, 16], [236.2, 318, 16], [241.6, 326.6, 16], [244.4, 327.0, 13.5], [252.2, 328.4, 13.5]];
 
 /** where the log of oil stands while the blood is brought: the man who set it down stood here, facing so ⚙ */
 export const FLASK = { at: [252.2, 328.4, 13.5], h: 250 };
@@ -42,11 +45,15 @@ export function vesselKohen(T = METZORA_T) {
   KB.stand(Math.max(0.2, T.slaughter - T.lead - 0.15 - (bRing - bArr)), 180, { at: [229.0, 353.8, 16], prop: 'mizrak_silver' });
   KB.stand(T.blood - T.slaughter, 180, { at: [229.0, 353.8, 16], pose: 'receive', prop: 'mizrak_silver' });
   const bBlood = KB.T;
-  KB.walkTo(BLOOD_WAY, 1.1, { prop: 'mizrak_silver' });
-  KB.stand(0.3, 225, { pose: 'throw', phase: (q) => q, prop: 'mizrak_silver' });
-  KB.walkTo(NE_TO_SW, 1.15, { prop: 'mizrak_silver' });
-  KB.stand(0.3, 45, { pose: 'throw', phase: (q) => q, prop: 'mizrak_silver' });
-  KB.stand(0.3, 20, { at: [200.6, 304.9, 16], pose: 'pour', phase: (q) => q, prop: 'mizrak_silver' });
+  const MZ = (f) => ({ prop: `mizrak_silver:blood/${f}` }), one = (q) => q;
+  KB.walkTo(BLOOD_WAY, 1.1, MZ(0.8));
+  KB.stand(0.12, cNE.h, { pose: 'throw', phase: one, prop: thrown('mizrak_silver', 0.8, 0.5, cNE.at) });
+  KB.stand(0.1, cNE.h, MZ(0.5));
+  KB.walkTo(NE_TO_SW, 1.15, MZ(0.5));
+  KB.stand(0.12, cSW.h, { pose: 'throw', phase: one, prop: thrown('mizrak_silver', 0.5, 0.3, cSW.at) });
+  KB.stand(0.1, cSW.h, MZ(0.3));
+  KB.walkTo([SW, YS.stand], 0.7, MZ(0.3));
+  KB.stand(0.14, (Math.atan2(YS.at[0] - YS.stand[0], YS.at[1] - YS.stand[1]) * 180) / Math.PI, { pose: 'pour_out', phase: one, prop: thrown('mizrak_silver', 0.3, 0, YS.at) });
   // the emptied vessel in his left hand; at the gate he takes up the log of oil from where his colleague stood it
   KB.walkTo(SW_BACK, 1.15, { prop: 'mizrak_silver:none' });
   const bBack = KB.T;

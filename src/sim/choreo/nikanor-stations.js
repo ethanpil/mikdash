@@ -548,6 +548,13 @@ function purificationsG5(state, P, seed, sim, g5) {
       return it;
     });
     const it = r.it, t0 = r.t0;
+    // the lanes over the Mount may bring her a few seconds off the minute: she waits so much the less (or more) before she
+    // holds the cage out, so that it leaves her hand as his takes it, and so much the longer after
+    const off = Math.min(0.25, Math.max(-0.5, t0 + it.mark - j.tHand));
+    const L = it.legs, k0 = L.findIndex((g) => g.t0 >= it.mark - 1e-6);
+    let k1 = k0 + 1;
+    while (k1 < L.length - 1 && L[k1].t1 - L[k1].t0 < 0.7) k1++;                  // (where she stands until her birds are offered)
+    for (let k = k0; k <= k1; k++) { if (k > k0) L[k].t0 -= off; if (k < k1) L[k].t1 -= off; }
     if (t0 + it.T > w1 + 25) { release(it.mp); continue; }
     const slots = freeAt[pool];
     let k = -1;

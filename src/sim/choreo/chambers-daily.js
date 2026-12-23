@@ -614,6 +614,7 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
     wave = wPl.B;
     bookSet(wave, book, P5, wPl.hot, WHO, wPl.H, wPl.own);
     state.cast.assign(wave, new Map());
+    sy.onTable.forEach((p, q) => { p.t1 = wave.s + wave.sync.tTable[q]; });     // (taken from the marble table for the waving)
     tUp = wave.s + wave.sync.tTake;               // the kohen has the foreleg and the loaves: they go up
     tW = wave.s + wave.sync.tW;
     tBack = tW + wave.sync.dur;
@@ -626,13 +627,22 @@ function chamber(state, P, seed, sim, ctx, book, G, P5, B, i, k3, ep) {
     const up = [backN, ...[...TO_NAZ].reverse().slice(1), ...graphPts(G, STEP_FOOT, wave.sync.ownerIn, { to: 'E_M' }).slice(1), wave.sync.owner];
     const upIt = new Itin(); upIt.walkTo(up, 1.0);
     // a pace behind the kohen, arriving as the waving begins
-    sh.stand(Math.max(0.05, tW - 0.1 - upIt.T - (tShaved + sh.T)), 80, { pose: 'stand' });
+    const tG = wave.s + wave.sync.tGive;
+    sh.stand(Math.max(0.05, tG - 0.05 - upIt.T - (tShaved + sh.T)), 80, { pose: 'stand' });
     sh.walkTo(up, 1.0);
-    sh.stand(Math.max(0.1, tW - (tShaved + sh.T)), 270, { pose: 'stand' });
+    // the foreleg, the loaf and the wafer laid on his palms (g4/sets.js scriptWaving's give, on the same minute)
+    sh.stand(Math.max(0.01, tG - (tShaved + sh.T)), 270, { pose: 'stand' });
+    sh.stand(0.045, 270, { pose: 'give_limbs', phase: (q) => q * GIVE.at });
+    sh.stand(0.035, 270, { pose: 'give_limbs', phase: (q) => GIVE.at + q * (1 - GIVE.at), prop: 'limb_foreleg', left: 'chavitin' });
+    sh.stand(Math.max(0.01, tW - (tShaved + sh.T)), 270, { pose: 'carry_limbs', prop: 'limb_foreleg', left: 'chavitin' });
     sh.stand(wave.sync.dur, 270, { pose: 'wave', prop: 'limb_foreleg', left: 'chavitin', phase: (q, u) => { const x = (u * 60) * WAVE_RATE; return x - Math.floor(x); } });
     P.cues.push({ key: `naz-wave:${Math.round(tW)}`, at: tW + 0.3, pos: wave.sync.owner,
       text: { en: 'The kohen puts the cooked foreleg, a loaf and a wafer on the nazir\'s palms with the breast, the thigh and the eimurim, his own hands beneath, and waves them; now the nazir may drink wine (Nazir 6:9; Rambam MK 9:9)', he: 'וְנוֹתֵן עַל כַּפֵּי הַנָּזִיר וּמְנִיפָן' } });
-    sh.stand(0.4, 270, { pose: 'bow', phase: (q) => q });
+    // given back into the kohen's hands: they are his (Bamidbar 6:20)
+    sh.stand(0.06, 270, { pose: 'carry_limbs', prop: 'limb_foreleg', left: 'chavitin' });
+    sh.stand(0.045, 270, { pose: 'give_limbs', phase: (q) => q * GIVE.at, prop: 'limb_foreleg', left: 'chavitin' });
+    sh.stand(0.035, 270, { pose: 'give_limbs', phase: (q) => GIVE.at + q * (1 - GIVE.at) });
+    sh.stand(0.2, 270, {});
     // back down to his chamber
     const down = [wave.sync.owner, wave.sync.ownerIn, ...graphPts(G, wave.sync.ownerIn, STEP_FOOT, { from: 'E_M' }).slice(1), ...TO_NAZ.slice(1), backN];
     sh.walkTo(down, 1.05);
