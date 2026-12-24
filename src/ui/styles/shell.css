@@ -160,11 +160,11 @@ html:not(.mk-contrast) .mk-tour.is-more { --mk-glass: rgba(24, 19, 12, .9); }
 .is-more .mk-tour__top > :is(.mk-tour__t, .mk-tour__h) { grid-column: 1 / -1; }
 .is-list .mk-tour__top > :is(.mk-tour__t, .mk-tour__h) { display: none; }
 .mk-tour__top > .mk-tour__t { padding-top: .3rem; }
-[data-layout="dock"] :is(.mk-tour__head, .mk-tour__mini) { cursor: grab; }
-[data-layout="dock"] .is-moved :is(.mk-tour__head, .mk-tour__mini) { cursor: grabbing; }
-.mk-tour__grip { display: none; position: absolute; top: .3rem; left: 50%; width: 2.6rem; height: .28rem; margin-left: -1.3rem; border-radius: .2rem; background: var(--mk-edge); opacity: .7; }
-.is-more .mk-tour__grip { display: block; }
-[data-layout="sheet-landscape"] .mk-tour__grip { display: none; }
+.mk-tour :is(.mk-tour__head, .mk-tour__mini) { cursor: grab; }
+.mk-tour:not(.can-scroll) > .mk-tour__body { touch-action: none; }
+.is-moved :is(.mk-tour__head, .mk-tour__mini, button) { cursor: grabbing; }
+.mk-tour__grip { position: absolute; top: .3rem; left: 50%; width: 2.6rem; height: .28rem; margin-left: -1.3rem; border-radius: .2rem; background: var(--mk-edge); opacity: .7; }
+[data-layout="sheet-landscape"] .mk-tour:not(.is-more) .mk-tour__grip { left: 1rem; margin: 0; }
 .mk-tour__headb { flex: none; display: flex; align-items: center; }
 #ui-root .mk-tour__headb :is(.mk-panel__btn, .mk-round) { width: auto; padding-inline: .5rem; min-width: 44px; justify-content: center; }
 .mk-tour:not(.is-more) :is(.mk-tour__n, .mk-tour__src, .mk-tour__goes, .mk-tour__tools, .mk-tour__end > span:first-child) { display: none !important; }
@@ -297,3 +297,7 @@ html[data-theme="dark"] .mk-tmap__goal > i { border-color: var(--mk-gold-fill); 
 [dir="rtl"][data-layout="sheet-landscape"] .mk-tour__mapbox { inset-inline: auto calc(.6rem + max(var(--mk-sa-l), var(--mk-sa-r))); }
 [data-layout="sheet-portrait"] .mk-tour__mapbox[data-size="large"] { width: calc(100vw - 1.2rem); height: min(40dvh, 100vw); }
 [data-layout="sheet-landscape"] .mk-tour__mapbox[data-size="large"] { width: min(60vw, 34rem); height: calc(100dvh - 5.6rem); }
+/* (the card was put into the map's corner: the map takes the lower one, away from the thumb stick) */
+[data-layout] .mk-tour__mapbox.is-low { top: auto; bottom: calc(.6rem + var(--mk-sa-b)); }
+[data-layout="sheet-landscape"] .mk-tour__mapbox.is-low { inset-inline: auto .6rem; }
+[dir="rtl"][data-layout="sheet-landscape"] .mk-tour__mapbox.is-low { inset-inline: .6rem auto; }

@@ -483,8 +483,30 @@ async function behave(page, touch) {
     await t.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await sleep(page, 300);
     ok('a stroke down makes it small', await run(page, () => document.querySelector('.mk-tour').classList.contains('is-mini')));
-    await sleep(page, 1200); // (Chrome drops a tap while the flick before it is still running out)
+    // (at once: a flick must not swallow the next tap)
     await press('.mk-tour__full');
+    // it is put anywhere: up to the top by a finger on its words, the map and the stick keep clear of it, and back
+    const drag = async (sel, dy) => {
+      const p = await run(page, (q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left + r.width / 3, r.top + r.height / 2]; }, sel);
+      await t.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p[0], y: p[1] }] });
+      for (let i = 1; i <= 8; i++) await t.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: p[0], y: p[1] + (dy * i) / 8 }] });
+      await sleep(page, 60);
+      await t.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await sleep(page, 250);
+    };
+    const boxes = () => run(page, () => { const q = (e) => { const r = e.getBoundingClientRect(); return [r.top, r.bottom, r.left, r.right].map(Math.round); }; return { card: q(document.querySelector('.mk-tour')), low: document.querySelector('.mk-tour__mapbox').classList.contains('is-low'), H: innerHeight }; });
+    const b0 = await boxes();
+    await drag('.mk-tour__p', -900);
+    const b1 = await boxes();
+    ok('a finger puts it at the top, and the map leaves that corner', b1.card[0] === 8 && b1.low, JSON.stringify(b1));
+    await press('.mk-tour__min');
+    ok('folded it stays there', (await boxes()).card[0] === 8 && (await boxes()).card[1] < 80, JSON.stringify([await boxes(), (await st(page)).tour, await run(page, () => [document.querySelector('.mk-tour').className, __mikdash.settings.get('tourMini')])]));
+    await press('.mk-tour__full');
+    await drag('.mk-tour__head', 300);
+    const b2 = await boxes();
+    ok('and anywhere between', Math.abs(b2.card[0] - 308) < 4, JSON.stringify(b2));
+    await drag('.mk-tour__head', b0.card[0] - b2.card[0] - 12);
+    ok('near its own place it goes back into it', (await boxes()).card[0] === b0.card[0], JSON.stringify([b0, await boxes()]));
   }
   if (!touch) ok('captions stand beside the card, on the screen', await run(page, () => { const c = document.createElement('div'); c.className = 'mk-cap in'; c.textContent = 'A call from the wall of the court, in some words'; const box = document.querySelector('.mk-captions'); box.append(c); __mikdash.ui.console.app?.updateCaptionGap?.(); const r = c.getBoundingClientRect(), t = document.querySelector('.mk-tour').getBoundingClientRect(); c.remove(); return r.top > 0 && r.bottom <= innerHeight && (r.left >= t.right || r.right <= t.left || r.top > t.bottom); }));
   // on foot to the next stop (it does not go on by itself while this looks at it)

@@ -95,8 +95,9 @@ shows them), the switch "Go on by itself" (`tourAuto`), Speed, Map, Sound, End t
 the place, then live) stands in the upper corner, comes on the way and on arriving, and goes after five seconds (`tourMapShow`:
 brief, stay, off). A phone held sideways has the caption along the bottom beside the thumb stick's corner, and the map over the stick.
 A faster speed runs the service and shortens the stay by as much, the time to read by no more than half. Pause stops the
-clock too. By hand (`cardmoves.js`): the arrow keeps it one line at every stop (`tourMini`); in a wide window it is dragged by its
-head and stays there; on a phone a stroke down folds it, up opens it. On the way to a stop: where to and how far, Stop here,
+clock too. By hand (`cardmoves.js`): the arrow keeps it one line at every stop (`tourMini`); it is dragged by its head, by the one line,
+or with a finger by its words, on every screen, and stays there; near its own place it goes back into it; on a phone a push over
+the lower edge folds it. The map and the thumb stick keep out of its way (`updateFree`). On the way to a stop: where to and how far, Stop here,
 Faster, Go straight there. It replaces the menu while the tour runs. Keys: Space, `N`, `B`,
 `M` (the map), `V` (drone view), `H` (one line, or the words), `<` `>` (speed), Esc.
 How the hour, the day, the map and the walk work: `docs/decisions/tours-2.md`.

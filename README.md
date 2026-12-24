@@ -63,7 +63,7 @@ reading level is Simple (plain words) or Scholar (the Hebrew terms, measures, so
 | **Drone view**, on a tour's card | the view follows the action from the air; the wheel or two fingers bring it nearer |
 
 **Touch:** the left thumb walks, and runs when pushed further (the stick is there by itself on a touch screen; Settings can turn
-it off; a tap with two fingers runs faster still), the right thumb looks round, or tap the ground to walk there. A tour's words fold into one line once they are read; tap the line, or stroke up on it, to have them back, stroke down to fold them sooner. **Gamepad:** sticks walk and look, LT
+it off; a tap with two fingers runs faster still), the right thumb looks round, or tap the ground to walk there. A tour's words fold into one line once they are read; tap the line to have them back. Drag the card wherever it is not in the way; pushed over the lower edge it folds. **Gamepad:** sticks walk and look, LT
 runs, Y is the bird's-eye view, Start opens the panel, View the map, X tells about what you face; in the panel the D-pad
 moves, A chooses, B goes back, LB/RB change the button.
 

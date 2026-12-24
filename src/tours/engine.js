@@ -276,9 +276,8 @@ export function createTours(app) {
   const el = h('section.mk-tour.mk-live', { hidden: true, 'aria-label': t('Guided tour'), 'data-arrows': 'walk' },
     miniBar, h('div.mk-tour__head', h('span.mk-tour__grip', { 'aria-hidden': 'true' }), h('div.mk-tour__top', count, title, hour), h('span.mk-tour__headb', bMini, bEnd)),
     h('div.mk-tour__body', text, src), stopsBox, prog, goesOn, tools, speed.row, acts);
-  // moved by its head in a wide window; on a phone a stroke down makes it small, and up large again
   el.classList.toggle('is-scholar', S.get('level') === 'scholar'); // (the sources always in sight)
-  const moves = createCardMoves(app, el, { mini: () => mini, setMini: (v) => setMini(v), enabled: () => tour?.state !== 'end' });
+  const moves = createCardMoves(app, el, { mini: () => mini, setMini: (v) => setMini(v), enabled: () => !!tour, onPut: () => { app.shell?.updateFree(); app.updateCaptionGap?.(); } });
   /** by the visitor's hand: one line at every stop (remembered), or the words, which then stay up at this stop */
   function setMini(on) { S.set('tourMini', on); folded = false; held = !on; upFor = 0; if (!on && lowWide()) mapBig = false; shape(); }
   /** a phone held sideways: no room for a large map and the words too */
