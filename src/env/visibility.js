@@ -136,7 +136,7 @@ export function createVisibility(ctx, volumes, { rooms = true, ao = true } = {})
     const msg = {
       type: 'rooms', dims: pack.dims,
       rooms: defs.map((d) => ({
-        min: d.min, cell: d.cell, n: d.n, origin: d.origin,
+        min: d.min, cell: d.cell, n: d.n, origin: d.origin, lo: d.v.min.toArray(), hi: d.v.max.toArray(),
         aps: d.v.apertures.slice(0, 4).map((a) => {
           const wo = [0, 1, 2].filter((k) => k !== a.axis);
           return { cx: a.centre.x, cy: a.centre.y, cz: a.centre.z, axis: a.axis, sign: a.sign, u: wo[0], v: wo[1], hx: a.hx, hy: a.hy };

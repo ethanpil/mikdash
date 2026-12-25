@@ -289,7 +289,10 @@ MkApF mkApFrame( float code ) {
 // how far the foot of p lies beyond the rectangle (env/interiors.js keeps the exact four-atan form on the CPU).
 float mkAperture( vec3 d, vec2 he, MkApF F, float w ) {
   float h = dot( d, F.n );
-  if ( h <= 0.0 ) return 0.0;
+  // on the opening's plane and in the room's margin just beyond it: as from the plane itself (interiors.js APERTURE_BEYOND).
+  // It was 0 there while the room still counted: a dark band down every column and across the floor on a stoa's open side
+  if ( h <= - 3.0 ) return 0.0;
+  h = max( h, 1e-3 );
   vec2 cc = vec2( dot( d, F.u ), dot( d, F.v ) );
   float h2 = h * h, a = 4.0 * he.x * he.y;
   vec2 e = max( abs( cc ) - he, vec2( 0.0 ) );

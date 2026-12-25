@@ -413,8 +413,9 @@ export function createInteriors(ctx, opts = {}) {
     if (!a) return out;
     const w = (u8(a.openness) / 255) * (u8(a.beyond) / 255);
     const c = a.centre, d = [c.x - p.x, c.y - p.y, c.z - p.z];
-    const h = d[a.axis] * a.sign;
-    if (!(w > 0) || h <= 0) return out;
+    let h = d[a.axis] * a.sign;
+    if (!(w > 0) || h <= -APERTURE_BEYOND) return out;
+    h = Math.max(h, 1e-3);
     const o = a.axis === 0 ? [1, 2] : a.axis === 1 ? [0, 2] : [0, 1];
     const ex = Math.max(Math.abs(d[o[0]]) - a.hx, 0), ey = Math.max(Math.abs(d[o[1]]) - a.hy, 0);
     const h2 = h * h, k = h2 / (h2 + ex * ex + ey * ey);

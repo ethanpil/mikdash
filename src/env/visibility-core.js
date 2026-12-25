@@ -18,8 +18,9 @@ export function toHalf(v) {
 /** the shader's cheap aperture form (interiors-glsl.js mkAperture) with weight 1, from point (px, py, pz) */
 export function cheapAperture(px, py, pz, a) {
   const dx = a.cx - px, dy = a.cy - py, dz = a.cz - pz;
-  const h = (a.axis === 0 ? dx : a.axis === 1 ? dy : dz) * a.sign;
-  if (h <= 0) return 0;
+  let h = (a.axis === 0 ? dx : a.axis === 1 ? dy : dz) * a.sign;
+  if (h <= -3) return 0;
+  h = Math.max(h, 1e-3); // (on the plane and just beyond it: as from the plane)
   const u = a.u === 0 ? dx : a.u === 1 ? dy : dz, v = a.v === 0 ? dx : a.v === 1 ? dy : dz;
   const ex = Math.max(Math.abs(u) - a.hx, 0), ey = Math.max(Math.abs(v) - a.hy, 0);
   const h2 = h * h, area = 4 * a.hx * a.hy;
@@ -27,10 +28,14 @@ export function cheapAperture(px, py, pz, a) {
   return (1 - h / Math.sqrt(h2 + area * 0.3183099)) * k * Math.sqrt(k);
 }
 
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
 /**
  * Room bricks. msg: { dims: [W, H, D] (atlas texels), rooms: [{ min: [x,y,z], cell: [cx,cy,cz], n: [nx,ny,nz],
  * origin: [ox,oy,oz] (atlas texel of the brick's first texel), aps: [{ cx,cy,cz, axis, sign, u, v, hx, hy }] (≤ 4) }] }.
  * Returns the atlas: Uint16Array W × H × D × 4 half floats — per texel the share of each opening (RGBA = openings 0..3).
+ * A texel beyond the room (lo, hi: its box) holds what its wall sees: a texel is up to 8 m long, and the wall read half of
+ * what lay behind it (a dark corner in the stoas).
  */
 export function computeRooms(msg) {
   const [W, H, D] = msg.dims;
@@ -38,12 +43,12 @@ export function computeRooms(msg) {
   for (const r of msg.rooms) {
     const aps = r.aps.slice(0, 4);
     for (let k = 0; k < r.n[2]; k++) {
-      const z = r.min[2] + k * r.cell[2];
+      const z = clamp(r.min[2] + k * r.cell[2], r.lo[2], r.hi[2]);
       for (let j = 0; j < r.n[1]; j++) {
-        const y = r.min[1] + j * r.cell[1];
+        const y = clamp(r.min[1] + j * r.cell[1], r.lo[1], r.hi[1]);
         let o = (((r.origin[2] + k) * H + r.origin[1] + j) * W + r.origin[0]) * 4;
         for (let i = 0; i < r.n[0]; i++, o += 4) {
-          const x = r.min[0] + i * r.cell[0];
+          const x = clamp(r.min[0] + i * r.cell[0], r.lo[0], r.hi[0]);
           for (let q = 0; q < aps.length; q++) out[o + q] = toHalf(cheapAperture(x, y, z, aps[q]));
         }
       }
