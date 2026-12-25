@@ -106,9 +106,39 @@ export function createBurning(A) {
     }
     return s;
   };
-  const plan = new BurnPlan(area, shape);
+  let last = NaN;
+  // The plan is worked out in a worker (burn.worker.js): on the page's own thread it held up every frame for seconds after
+  // the boot and after each change of the day, and everything that moves with it, the map first of all. Until the new plan
+  // has come as far as the hour, the old one of the same day is drawn. Without a worker (Node, a picture) it is done here.
+  let plan = new BurnPlan(area, shape), next = null, worker = null, jobs = 0, fresh = false;
+  const sent = new Set();
+  const covers = (P, t) => P.solved >= P.items.length || P.items[P.solved].t > t;
+  try {
+    if (typeof Worker === 'function' && !ctx.params?.shot) worker = new Worker(new URL('./burn.worker.js', import.meta.url), { type: 'module', name: 'mikdash-burning' });
+  } catch { worker = null; }
+  if (worker) {
+    worker.onmessage = ({ data }) => {
+      const P = next || plan;
+      if (P.job !== data.id) return;
+      for (const [k, r] of data.done) { const it = P.items[k]; if (!it.pose) Object.assign(it, r, { pose: r.keys[0], under: [] }); }
+      if (data.done.length) P.kept = true;
+      while (P.solved < P.items.length && P.items[P.solved].pose) P.solved++;
+      last = NaN;
+    };
+    worker.onerror = (e) => { e.preventDefault?.(); console.warn('[altar] the burning is worked out on the page itself', e.message || ''); worker = null; last = NaN; };
+  }
+  /** hand the day's list to the worker */
+  function ask(P, items) {
+    const names = [...new Set(P.items.map((it) => it.name))].filter((n) => !sent.has(n));
+    P.job = ++jobs;
+    worker.postMessage({ id: P.job, area, items, fresh, shapes: names.map((n) => [n, shape(n)]) });
+    names.forEach((n) => sent.add(n));
+    fresh = false;
+  }
+  /** the plan of the list as it is now, whether or not it is drawn yet */
+  const newest = () => { if (next) { plan = next; next = null; last = NaN; } return plan; };
   const moves = new Map(), seedOf = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return h & 0xffff; };
-  let day = null, dirty = false, last = NaN, licks = null, live = !!ctx.params?.shot;
+  let day = null, dirty = false, licks = null, live = !!ctx.params?.shot;
   const burning = [];
   const _o = {}, _s = {}, _m = new Matrix4(), _k = new Vector3(), _bx = new Vector3(), _by = new Vector3(), _bz = new Vector3();
 
@@ -162,7 +192,8 @@ export function createBurning(A) {
     mat.userData.U.bnTime.value = time;
     mat.userData.U.bnGlow.value = 900 * (ctx.fx?.emissionScale ?? ctx.env?.preExposure ?? 1);
     const date = ctx.time?.dateString;
-    if (date !== day) { day = date; dirty = true; }
+    let other = false;
+    if (date !== day) { day = date; dirty = true; other = true; }
     if (dirty) {
       dirty = false; last = NaN;
       const all = [];
@@ -175,8 +206,14 @@ export function createBurning(A) {
       for (const it of asides) it.aside = moves.get(it.tag);
       // (the same part before midnight, `<tag>~`: it burns at the pace it will have after it)
       for (const it of all) { const S = it.tag?.endsWith('~') && moves.get(it.tag.slice(0, -1)); if (S) it.burn = (S.off + 1440 - it.t - FLIGHT) / LEFTOVER; }
-      plan.set(all);
+      if (worker) {
+        const P = new BurnPlan(area, shape);
+        P.set(all);
+        if (other || !plan.items.length) { plan = P; next = null; } else next = P;
+        try { ask(P, all); } catch (e) { console.warn('[altar] burning', e); worker = null; }
+      } else { next = null; plan.set(all); }
     }
+    if (next && (covers(next, t) || !worker)) newest();
     if (!licks && ctx.fx?.licks) { licks = ctx.fx.licks(LICKS); last = NaN; }
     const was = level, lv = lod();
     if (t === last && lv === was) return;
@@ -184,7 +221,7 @@ export function createBurning(A) {
     last = t;
     if (moved) {
       // (after a jump of the clock, over a few frames)
-      if (!plan.upTo(t, live && !ctx.params?.shot ? 25 : Infinity)) last = NaN;
+      if (!worker && !plan.upTo(t, live && !ctx.params?.shot ? 25 : Infinity)) last = NaN;
       for (const d of draws.values()) d.n = 0;
       let nl = 0;
       burning.length = 0;
@@ -230,6 +267,7 @@ export function createBurning(A) {
     clear(owner) { if (owners.delete(owner)) dirty = true; },
     aim(owner, i) {
       if (dirty) update(Number.isFinite(last) ? last : 0, 0);
+      newest();
       const k = plan.items.findIndex((it) => it.owner === owner && it.i === i);
       if (k < 0) return null;
       plan.upTo(plan.items[k].t);
@@ -238,22 +276,24 @@ export function createBurning(A) {
     },
     list(t = ctx.time?.t ?? 0) {
       if (dirty) update(t, 0);
-      plan.upTo(t);
+      newest().upTo(t);
       const out = [];
       for (let k = 0; k < plan.solved; k++) { const it = plan.items[k], o = plan.at(k, t, {}); if (o) { const s = burnState(Math.max(0, o.age), it.burn, {}); out.push({ owner: it.owner, name: it.name, X: o.X, Y: o.Y, Z: o.Z, air: o.air, off: o.off, age: o.age, char: s.char, size: s.size, flame: s.flame }); } }
       return out;
     },
-    plan, area, root, material: mat,
+    get plan() { return newest(); }, area, root, material: mat,
+    /** the plan has come as far as the hour */
+    get ready() { return !dirty && !next && covers(plan, ctx.time?.t ?? 0); },
   };
   // the parts have come (people/limbs.js): the same things, in their full shapes
   ctx.bus?.on?.('limbs:ready', () => {
     for (const d of draws.values()) { if (d.mesh) { root.remove(d.mesh); d.mesh.dispose(); } d.g.dispose(); }
-    draws.clear(); shapes.clear(); dirty = true;
+    draws.clear(); shapes.clear(); sent.clear(); fresh = true; dirty = true;
   });
   let time = 0;
   // (the rest of the day's parts are laid ahead of time, one a frame, so that a jump of the clock finds them lying)
   ctx.bus?.on?.('firstFrame', () => { live = true; });
-  const ahead = () => { if (live && !dirty && plan.solved < plan.items.length) plan._solve(plan.solved++); };
+  const ahead = () => { if (!worker && live && !dirty && plan.solved < plan.items.length) plan._solve(plan.solved++); };
   ctx.engine?.onUpdate?.((dt) => { time += dt; if (Number.isFinite(ctx.time?.t)) { update(ctx.time.t, time); ahead(); } }, 45);
   ctx.altarFire = api;
   return api;

@@ -18,6 +18,7 @@ import { peopleMarks, KINDS } from './map/people.js';
 import { t, isHe } from './i18n/index.js';
 import { placeName, isSimple } from './plain.js';
 import { createCard } from './map/card.js';
+import { nearView, alongPath } from './map/near.js';
 
 const STILL = 150, HELD = 300; // ms without movement before the plan is drawn again: hands off it, and with a finger still down
 const ASIDE = [0, -20, 20, -40, 40, -60, 60, -80, 80];
@@ -119,7 +120,7 @@ export function createMapPanel(app) {
     model = app.mapModel(); // (a place's middle is worked out when it is first asked for: placeOf)
     things = app.mapThings();
     view = createView({
-      el: stage, size: () => size, insets: () => pads, bounds, home, kMax: 72,
+      el: stage, size: () => size, insets: () => pads, bounds, home, least: 0.8, kMax: 72,
       reduced: () => app.reducedMotion(),
       onChange: () => { moved = true; lastChange = performance.now(); if (job) { job = null; stale = true; stats.dropped++; } hideTip(); wake(); },
       onTap: tap, onZoomTap: () => clearTimeout(tapTimer), onHover: hoverAt,
@@ -253,7 +254,8 @@ export function createMapPanel(app) {
   // (from here on the Sanctuary shows its own rooms; before, it is one plain block)
   const partsK = (f = farK()) => Math.max(1.9, f * 1.56);
   const partsOf = (k) => { const p = partsK(); return Math.max(0, Math.min(1, (k / p - 0.93) / 0.07)); };
-  const farness = (k) => { const f = farK(); return Math.max(0, Math.min(1, (f * 1.06 - k) / (f * 0.14))); };
+  // (the Temple as one plain block only where its courts would be smaller than a thumb: never an empty square)
+  const farness = (k) => Math.max(0, Math.min(1, (0.42 - k) / 0.08));
   function fitK(r) {
     return Math.min((W - 28) / (r[1][0] - r[0][0]), (H - top - 28) / (r[1][1] - r[0][1]));
   }
@@ -464,10 +466,10 @@ export function createMapPanel(app) {
     return { open: openTo, clearOf: openGround, bars, lead: Math.round((W * H) / 45000) + 1, room };
   }
   function keepNames(T, scale, least, how) {
-    const sw = switchBox(), out = [];
+    const sw = switchBox(), out = [], me0 = mine.off ? [] : [{ l: mine.x - 11, r: mine.x + 11, t: mine.y - 13, b: mine.y + 11, c: 4 }];
     for (const it of wanted(2)) {
       if (it.id !== 'heichal' && it.id !== 'mizbeach') continue;
-      const [L] = layoutLabels([it], T, out.concat(sw ? [{ ...sw, c: 6 }] : []), scale, how);
+      const [L] = layoutLabels([it], T, out.concat(me0, sw ? [{ ...sw, c: 6 }] : []), scale, how);
       if (!L) continue;
       // where every badge in its way would go
       const to = groups.map((g) => {
@@ -536,8 +538,10 @@ export function createMapPanel(app) {
     };
     if (sel?.id) add(sel.id, 2, { beside: true, force: true });
     if (s === 1) {
+      const k0 = v0.k;
       const r = model.temple;
-      out.push({ id: '~temple', tier: 3, name: t('The Temple'), main: r, anchor: [(r[0][0] + r[1][0]) / 2, (r[0][1] + r[1][1]) / 2], grid: null, inside: true, beside: true, force: true });
+      if (farness(k0) < 0.5) for (const id of COURTS.slice(0, 4)) add(id, id === 'heichal' ? 2 : 1, { beside: true, edge: 5, lead: true });
+      else out.push({ id: '~temple', tier: 3, name: t('The Temple'), main: r, anchor: [(r[0][0] + r[1][0]) / 2, (r[0][1] + r[1][1]) / 2], grid: null, inside: true, beside: true, force: true });
       add('har-habayit', 3);
       for (const id of FAR_GATES) add(id, 1, { beside: true, force: true });
       if (view.state.k < 0.8 * fitK(model.presets.mount.rect)) for (const id of AROUND) if (id !== 'outside') add(id, 2);
@@ -553,6 +557,9 @@ export function createMapPanel(app) {
     rooms.sort((a, b) => rank(b) - rank(a));
     // from the courts a room is named only on its own floor; nearer, also right beside it
     for (const z of rooms) add(z.id, 1, s === 2 ? { beside: false } : {});
+    // out on the Mount: its name and its gates
+    for (const id of FAR_GATES) add(id, 1, { beside: true });
+    add('har-habayit', 1);
     if (s === 3) wantedThings(s, out);
     if (s > 3) for (const z of model.stacked) if (!z.standless && z.level === 'below') { add(z.id, 1); const it = out[out.length - 1]; if (it.id === z.id) it.name = `${it.name} (${t('underground')})`; }
     return out;
@@ -627,7 +634,7 @@ export function createMapPanel(app) {
     // the switch follows the zoom by itself
     const c = model.presets.sanctuary.rect, sanct = 0.8 * fitK(c);
     const vis = view.visible(), X = (vis.cx - W / 2) / v0.k + v0.cx, Y = v0.cy - (vis.cy - H / 2) / v0.k;
-    const on = s === 1 ? 'mount' : v0.k >= sanct && inBox(c, X, Y) ? 'sanctuary' : inBox(model.temple, X, Y) ? 'courts' : 'mount';
+    const on = s === 1 ? 'mount' : v0.k >= sanct && inBox(c, X, Y) ? 'sanctuary' : inBox(model.temple, X, Y) ? 'courts' : '';
     for (const b of presetSeg.children) { const v = b.dataset.preset === on ? 'true' : 'false'; if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v); }
     if (keyWho.hidden !== v0.k < PEOPLE_FROM) { keyWho.hidden = v0.k < PEOPLE_FROM; keyNow.hidden = !keyWho.hidden; }
     if (s !== step) {
@@ -742,11 +749,12 @@ export function createMapPanel(app) {
   function centerOnMe(focus = true) {
     if (!ctx.player?.position) return;
     readMe();
-    view.centerOn(mine.X, mine.Y, Math.max(view.target.k, 2.4));
+    handed = -1e9;
+    view.centerOn(mine.X, mine.Y, Math.max(view.target.k, aroundMe().k));
     if (focus) stage.focus({ preventScroll: true });
   }
-  const fitPreset = (k, animate = true) => view.fit(model.presets[k].rect, { pad: 14, animate });
-  function zoomStep(f) { const vis = view.visible(); view.zoomAt(vis.cx, vis.cy, f, true); }
+  const fitPreset = (k, animate = true) => { hand(); view.fit(model.presets[k].rect, { pad: 14, animate }); };
+  function zoomStep(f) { hand(); const vis = view.visible(); view.zoomAt(vis.cx, vis.cy, f, true); }
 
   stage.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || !view) return;
@@ -774,11 +782,38 @@ export function createMapPanel(app) {
   }
 
   // ---------------- open, close ----------------
+  /** as it opens: where the visitor is, near enough to read what lies round them; among the courts all the courts, if they fit with their names */
   function initialView() {
-    const zid = data.currentZoneId(), g = zid ? model.get(zid)?.group : null;
-    const key = g === 'sanctuary' ? 'sanctuary' : ['en', 'azarah', 'chambers'].includes(g) || zid === 'chel' || zid === 'soreg' ? 'courts' : 'mount';
-    fitPreset(key, false);
+    readMe();
+    const t0 = model.temple, on = mine.X > t0[0][0] - 45 && mine.X < t0[1][0] + 45 && mine.Y > t0[0][1] - 45 && mine.Y < t0[1][1] + 45;
+    if (on) { const r = model.presets.courts.rect; view.fit([[Math.min(r[0][0], mine.X - 12), Math.min(r[0][1], mine.Y - 12)], [Math.max(r[1][0], mine.X + 12), Math.max(r[1][1], mine.Y + 12)]], { pad: 14, animate: false }); } else { const v = aroundMe(); view.centerOn(v.X, v.Y, v.k, false); }
   }
+
+  // ---------------- with the visitor ----------------
+  // While the visitor walks with the map open (beside the view, or under half a sheet), it comes near and goes with them:
+  // it stays still while they cross it and is moved on before they reach its edge, so it is drawn only now and then.
+  // A hand on the map stops that; it begins again some seconds after they walk on, or with "Where I am".
+  let seenAt = [0, 0], handed = -1e9, base = null, away = 0, near = false;
+  const HAND = 7000;
+  function aroundMe() {
+    const vis = view.visible(), half = Math.min(vis.r - vis.l, vis.b - vis.t) / 2, n = nearView(model, mine.X, mine.Y, half, Math.min(3, Math.max(1.8, half / 90))), k = n.k;
+    let a = null;
+    if (trip?.path?.length > 1) a = alongPath([[mine.X, mine.Y], ...trip.path.slice(nearestOnPath(trip.path))], (half * 0.9) / k);
+    return a ? { X: (mine.X + a[0]) / 2, Y: (mine.Y + a[1]) / 2, k } : n;
+  }
+  function keepUp() {
+    if (!base || Math.hypot(mine.X - base[0], mine.Y - base[1]) > 300) { base = [mine.X, mine.Y]; return; }
+    away = Math.hypot(mine.X - base[0], mine.Y - base[1]);
+    if (away < 2.5 || sel || view.held || view.gliding || ctx.player?.mode === 'fly' || performance.now() - handed < HAND) { if (away < 2.5 && !trip) near = false; return; }
+    const vis = view.visible(), T = view.tf(), x = T.x(mine.X), y = T.y(mine.Y), hw = (vis.r - vis.l) / 2, hh = (vis.b - vis.t) / 2, v = aroundMe();
+    const out = Math.abs(x - vis.cx) > hw * 0.62 || Math.abs(y - vis.cy) > hh * 0.62, k = view.state.k;
+    if (!near ? k < v.k * 0.8 || out : out || k < v.k * 0.7 || k > v.k * 2.2) view.centerOn(v.X, v.Y, near || k < v.k * 0.8 ? v.k : k);
+    near = true;
+    base = [mine.X, mine.Y];
+  }
+  const hand = () => { handed = performance.now(); near = false; };
+  for (const e of ['pointerdown', 'wheel', 'keydown']) stage.addEventListener(e, hand, { passive: true });
+
   /**
    * Prepare the places in idle time after the first view, a few at a time, so the first opening is quick. The map can be
    * opened before that: it then works out what it shows, and the rest goes on here between gestures.
@@ -847,7 +882,10 @@ export function createMapPanel(app) {
       paintWay();
       stale = true;
       lastChange = 0;
-      if (firstOpen && W) { initialView(); firstOpen = false; }
+      readMe();
+      base = [mine.X, mine.Y];
+      if (W && (firstOpen || Math.hypot(mine.X - seenAt[0], mine.Y - seenAt[1]) > 12)) { initialView(); firstOpen = false; }
+      seenAt = [mine.X, mine.Y];
       lastChange = 0;
       if (opts.zone && model.get(opts.zone)) select(opts.zone, { fly: true });
       else if (sel) card.show(sel.id, { spot: sel.spot });
@@ -862,6 +900,7 @@ export function createMapPanel(app) {
     hide() {
       if (!isOpen) return;
       isOpen = false;
+      seenAt = [mine.X, mine.Y];
       cancelAnimationFrame(raf);
       raf = 0;
       job = null;
@@ -890,6 +929,7 @@ export function createMapPanel(app) {
       if (!job && computeActivity()) { relabel = true; wake(); }
       card.update();
       syncTrip();
+      keepUp();
       paintWay();
       if (figs && !job && !stale && !view.gliding && !view.held) people();
     },

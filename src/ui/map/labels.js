@@ -73,7 +73,8 @@ function orderOf(grid, main, anchor) {
 
 /**
  * items, the most important first: { id, name, tier, main: [[x0,y0],[x1,y1]], anchor: [X,Y], grid? (model.js: its own
- *   ground; without one the whole box is its own), inside, beside: may it stand there?, gap? px from its mark, edge? amot of wall round it, force }
+ *   ground; without one the whole box is its own), inside, on? (without a grid): (X, Y) → may it lie on this ground?,
+ *   beside: may it stand there?, gap? px from its mark, edge? amot of wall round it, force }
  * T: view.tf(); taken: [{ l, t, r, b, c }] what is there already (c: px to keep clear of it)
  * bars: Float32Array of [l, t, r, b, solid] px: what no name may run across (plan.js obstacles)
  * lead: how many names may stand off with a line; room(it) → { id, area } of the room a thing stands in: its names take a fifth of it at most
@@ -135,7 +136,8 @@ export function labelPlacer(items, T, taken, scale, { open, bars = NONE, lead = 
           }
         } else {
           const ax = T.x(it.anchor[0]), ay = T.y(it.anchor[1]), rx = sw / 2 - a, ry = sh / 2 - b, mx = (sx0 + sx1) / 2, my = (sy0 + sy1) / 2;
-          const fit = (x, y) => put(Math.max(mx - rx, Math.min(mx + rx, x)), Math.max(my - ry, Math.min(my + ry, y)), rot);
+          const own = it.on && ((x, y) => ALONG.every((f) => [-0.3, 0.3].every((g) => it.on(T.X(x + (rot ? g * h : f * w)), T.Y(y + (rot ? f * w : g * h))))));
+          const fit = (x, y) => put(Math.max(mx - rx, Math.min(mx + rx, x)), Math.max(my - ry, Math.min(my + ry, y)), rot, own);
           if (!fit(ax, ay)) for (let n = 1; n <= 6 && !hit; n++) for (const [u, v] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) if (fit(mx + (u * rx * n) / 6, my + (v * ry * n) / 6)) break;
         }
       }
@@ -148,9 +150,9 @@ export function labelPlacer(items, T, taken, scale, { open, bars = NONE, lead = 
       if (dy > 8) spots.push([sx1 + g + w / 2, my - dy], [sx1 + g + w / 2, my + dy], [sx0 - g - w / 2, my - dy], [sx0 - g - w / 2, my + dy]);
       // a name wider than a narrow mark may lean to one side of it
       if (w > sw + 16) { const s = (w - sw) / 2 - 4; spots.push([mx + s, sy1 + g + h / 2], [mx - s, sy1 + g + h / 2], [mx + s, sy0 - g - h / 2], [mx - s, sy0 - g - h / 2]); }
-      // or stand off to a corner of it
+      // or stand off to a corner of it (a small one: past the corner of a court it would read as its neighbour's)
       const cx = (sw + w) / 2 - Math.min(10, sw * 0.6);
-      spots.push([mx + cx, sy1 + g + h / 2], [mx - cx, sy1 + g + h / 2], [mx + cx, sy0 - g - h / 2], [mx - cx, sy0 - g - h / 2]);
+      if (sw < w * 1.5) spots.push([mx + cx, sy1 + g + h / 2], [mx - cx, sy1 + g + h / 2], [mx + cx, sy0 - g - h / 2], [mx - cx, sy0 - g - h / 2]);
       const ground = open && ((x, y) => {
         for (const f of ALONG) { const X = T.X(x + f * w); if (!open(it.id, X, T.Y(y - h * 0.35)) || !open(it.id, X, T.Y(y + h * 0.35))) return false; }
         return true;

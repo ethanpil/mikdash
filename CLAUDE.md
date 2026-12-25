@@ -206,6 +206,9 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   small steps once the view is still. Detail comes by scale, only from `site.js` or the built scene. A name or badge that
   cannot keep 12 px clear is left out, never squeezed in. Speed is pass/fail: run `node src/ui/dev/maptest.mjs` after any
   change (docs/console-design.md "The map").
+- Neither map may show a bare square of the Mount: both stand near the visitor (`ui/map/near.js`), name what is round them and go with
+  them on a walk. When the map is slow, profile the page: what held it up was the altar's burning plan, now in
+  `world/altar/burn.worker.js` (docs/decisions/altar-fire-real.md, tours-2.md "The map").
 - Every interface string goes through `t()` (`src/ui/i18n/`): the English is the key, the Hebrew in `he.js`;
   `node src/ui/dev/i18ntest.mjs` fails on a missing one. A change of language or reading level mounts the interface again
   in place, so parts take their bus and engine from the scoped `app.ctx`, and `ctx.ui` is a proxy: never keep a reference

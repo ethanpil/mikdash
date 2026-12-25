@@ -30,8 +30,11 @@ export class Field {
   /** raise the field to a triangle's top (site amot) */
   tri(ax, ay, az, bx, by, bz, cx, cy, cz) {
     const { x0, y0, c, nx, ny, h } = this;
-    const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - x0) / c)), i1 = Math.min(nx - 1, Math.floor((Math.max(ax, bx, cx) - x0) / c));
-    const j0 = Math.max(0, Math.ceil((Math.min(ay, by, cy) - y0) / c)), j1 = Math.min(ny - 1, Math.floor((Math.max(ay, by, cy) - y0) / c));
+    // (most of a limb's triangles are finer than the grid and hold no point of it: out as early as may be)
+    const i0 = Math.max(0, Math.ceil(((ax < bx ? (ax < cx ? ax : cx) : bx < cx ? bx : cx) - x0) / c)), i1 = Math.min(nx - 1, Math.floor(((ax > bx ? (ax > cx ? ax : cx) : bx > cx ? bx : cx) - x0) / c));
+    if (i0 > i1) return;
+    const j0 = Math.max(0, Math.ceil(((ay < by ? (ay < cy ? ay : cy) : by < cy ? by : cy) - y0) / c)), j1 = Math.min(ny - 1, Math.floor(((ay > by ? (ay > cy ? ay : cy) : by > cy ? by : cy) - y0) / c));
+    if (j0 > j1) return;
     const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
     if (Math.abs(d) < 1e-9) return;
     for (let j = j0; j <= j1; j++) {

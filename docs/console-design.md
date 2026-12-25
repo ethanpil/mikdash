@@ -91,8 +91,8 @@ Pause, Walk there, Drone view, More, Next with its countdown. Once there was tim
 stop), the words fold into one line (title, stop, countdown, Pause, Next) until the next stop; a press on the line brings
 them back for that stop. It does not fold under a mouse, while "More" is open, or when Settings say so (`tourFold`).
 "More" opens the rest: the tour's name with "Stop 3 of 15" (press: all stops, to go to any of them), the sources (Scholar always
-shows them), the switch "Go on by itself" (`tourAuto`), Speed, Map, Sound, End tour in words. The small map (the whole Mount, then
-the place, then live) stands in the upper corner, comes on the way and on arriving, and goes after five seconds (`tourMapShow`:
+shows them), the switch "Go on by itself" (`tourAuto`), Speed, Map, Sound, End tour in words. The small map (the place and what is round it by name; on a walk
+it goes with the visitor) stands in the upper corner, comes on the way and on arriving, and goes after five seconds (`tourMapShow`:
 brief, stay, off). A phone held sideways has the caption along the bottom beside the thumb stick's corner, and the map over the stick.
 A faster speed runs the service and shortens the stay by as much, the time to read by no more than half. Pause stops the
 clock too. By hand (`cardmoves.js`): the arrow keeps it one line at every stop (`tourMini`); it is dragged by its head, by the one line,
@@ -167,7 +167,7 @@ One plan, five steps; each kind of detail fades in as one comes nearer (px an am
 
 | Step | Shows | Names |
 |---|---|---|
-| 1 the whole Mount | walls, gates, streets and houses round it, the Temple as one block | Temple Mount, The Temple, the gates where they fit |
+| 1 the whole Mount | walls, gates, streets and houses round it, the courts, Sanctuary and altar (one plain block only under half a px an amah) | Temple Mount, the courts, Sanctuary, altar, the gates where they fit |
 | 2 the courts | courts, Sanctuary, altar, stairs as plain blocks (the Sanctuary's own rooms begin with step 3), rooms as outlines | the courts, Sanctuary, altar; a room only when its name fits in it |
 | 3 rooms | doorways, steps, columns, the parts of the Sanctuary, the large furniture | those parts, then rooms |
 | 4 inside | horns, ledges, red line, fires, rings, tables, pillars, channel, vessels, curtains, the Hearth House | those things |
@@ -175,6 +175,11 @@ One plan, five steps; each kind of detail fades in as one comes nearer (px an am
 
 - **All / Courts / Sanctuary** glide to their view and follow the zoom by themselves. Under the plan, in one row: Walk /
   Bird's-eye, List of places, farther, closer, where I am. Nothing else covers the drawing.
+- **Always something to read** (`map/near.js`): it opens where the visitor is. Among the courts: all the courts. Out on the
+  Mount: them, leaning toward the Temple so that its courts are in sight with their names, or the nearest wall and gates.
+  It cannot be drawn back to a bare square.
+- **With the visitor**: while they walk with the map open it comes near and goes with them (`keepUp`), moved on before they reach
+  its edge. A hand on it stops that for seven seconds.
 - **Names**: one line, in the interface's language, wholly on their own place or (a small room, a gate, a thing) right
   beside it, or a little way off with a thin line to it (a few at most). Never across a wall, a room's outline, a ring or
   a table's edge (`plan.js obstacles`); 12 px clear of every other name and badge; the names of what stands in a room take

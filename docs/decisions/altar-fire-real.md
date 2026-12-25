@@ -40,6 +40,10 @@ The offerings' parts hung in the air over the pile, uncooked; the flames were a 
   what lies there already, and then its height again as it shrinks, as it is turned, and as what is under it burns away. Its lean goes
   slowly from how it came to rest to how it would lie on the bare logs: settling the lean anew at each moment made parts jump from
   one balance to another, and what lay on them hung in the air or cut through them.
+- The plan is worked out in a worker (`burn.worker.js`): some ten ms a part, three seconds of a full day. On the page's own thread it
+  took a share of every frame for many seconds after the boot and after each change of the day; the map, which must move at every
+  frame, showed it most. While a new plan of the same day is on its way the old one is drawn. In a picture (`shot`) and in Node
+  it is worked out on the spot; whoever needs an answer at once (`list`, `aim`) gets it from `upTo` as before, and it is the same.
 - What still lies there at midnight has its place chosen first, on the wood alone, and what is thrown before it leaves that place
   free: so both sides of midnight show the same picture without the small hours knowing the whole day before.
 - How it looks is one number, its burnt share: seared, fat melting and bubbling, black from the edges and from below, white ash,

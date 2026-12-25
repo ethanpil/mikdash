@@ -33,14 +33,19 @@ Jerusalem.
 
 ## The map (`src/ui/map/inset.js`)
 
-At each stop: the whole Mount with the place marked, a zoom into the place, then a small live map with the visitor's
-arrow. It is made of the map's own parts (plan, gestures, names) and keeps its rule: nothing is drawn while the view moves.
+It is a thing to walk by: always near, always with names. At a stop it shows the place and what lies round it. On a walk, and when
+the visitor walks off by themselves, it goes with them: the place they are in (on the label), the names of what is near, the
+walls, the way ahead, and a gold mark on the edge where the way to the stop leaves the picture. It never draws back to the
+whole Mount: at this size that is an empty square, and it was the first thing visitors complained of. (It used to open on the
+whole at every stop, and to fit a whole walk into the box.) It is made of the map's own parts (plan, gestures, names).
 
-- Three sheets: one of the whole Mount, kept for the tour, and two that take turns. The zoom knows where it ends, so the
-  sheet of its end is drawn first (≤ 5 ms a frame), and it waits for it. The path of the zoom keeps the stop in the box:
-  the centre moves so that the point both views share stays where it is, the scale in equal ratios.
-- The look at the whole is 1.4 s once the stop is reached, 0.4 s when the next stop is at the same place. With reduced
-  motion it is a cut. Nothing waits for it: every button works throughout.
+- Scale: 1.45 to 1.9 px an amah among the courts; on the Mount as `map/near.js` says. Up to there the Sanctuary is one building with its
+  name; its rooms are drawn at a stop inside it.
+- Two sheets, twice as wide as the box, take turns; the next is begun before the visitor reaches the edge of this one (≤ 5 ms a
+  frame). A 1 px-an-amah sheet of the whole Mount lies under them, seen only when a hand drags the map far away.
+- Names lie on the sheet and move with it. One in sight stays where it is; when the view has gone a tenth of the box, or a name had
+  to give way (to the arrow, the edge, the label), the free ones are placed anew. A court's name may lie on any of its open floor, never on
+  its neighbour's; the way ahead stays free. At least 14 px, like all text.
 - A tap makes it larger or smaller, a drag or the wheel moves it (it then stays where it was put until the next stop). It
   comes on the way and on arriving and goes five seconds later (`tourMapShow`: brief, stay, off); made large it stays until it is
   made small. `M` keeps it in view, or not. It stood there all the time at first, and with the card it hid half of a phone's view.

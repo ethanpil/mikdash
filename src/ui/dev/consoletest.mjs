@@ -406,8 +406,7 @@ async function behave(page, touch) {
   const tourIs = (state, ms) => until((x) => __mikdash.ui.console.state().tour?.state === x, state, ms);
   let c = await card();
   ok('its card says the hour, and when that is today', /^\D.* \(\d{1,2}:\d\d[ap]m today\)$/.test(c.h), c.h);
-  ok('its map shows the whole Mount first', (await st(page)).tour.map.mode === 'overview', JSON.stringify((await st(page)).tour.map));
-  ok('then comes to the place', await until(() => { const m = __mikdash.ui.console.state().tour.map; return m.mode === 'place' && m.still && m.k > 1; }), JSON.stringify((await st(page)).tour.map));
+  ok('its map shows the place, near, and what is round it by name', await until(() => { const m = __mikdash.ui.console.state().tour.map; return m.mode === 'place' && m.still && m.k > 1 && m.here && m.names.length > 0; }), JSON.stringify((await st(page)).tour.map));
   ok('no more than 60 ms of drawing in a frame', (await st(page)).tour.map.longest < 60, String((await st(page)).tour.map.longest));
   // the caption: small, folding by itself when read; the map gone after a while
   const shape = () => run(page, () => { const s = __mikdash.ui.console.state().tour, r = document.querySelector('.mk-tour').getBoundingClientRect(); return { share: (r.width * r.height) / (innerWidth * innerHeight), h: r.height, folded: s.folded, mini: s.mini, map: s.mapOn }; });
@@ -446,10 +445,11 @@ async function behave(page, touch) {
   await press(touch ? '.mk-tour__tauto' : '.mk-tour__auto');
   ok('the switch keeps it here', (await tour()).auto === false && await run(page, () => __mikdash.settings.get('tourAuto') === false));
   await run(page, () => __mikdash.time.pause?.(false));
+  const i0 = (await tour()).i; // (on a busy machine it may have gone on by itself before the switch)
   await until(() => __mikdash.ui.console.state().tour.left < -0.5 || (__mikdash.ui.console.tours.setRate(8), false), null, 60000);
   await run(page, () => __mikdash.ui.console.tours.setRate(1));
   await press(touch ? '.mk-tour__tauto' : '.mk-tour__auto');
-  ok('switched on again late, it counts down anew', (await tour()).i === 0 && (await tour()).left > 4, JSON.stringify(await tour()));
+  ok('switched on again late, it counts down anew', (await tour()).i === i0 && (await tour()).left > 4, JSON.stringify(await tour()));
   await press('.mk-tour__n');
   await run(page, () => document.querySelector('.mk-tour__stops .mk-stop').click());
   await until(() => __mikdash.ui.console.state().tour.state === 'on' && __mikdash.ui.console.state().tour.left > 12);
@@ -520,6 +520,9 @@ async function behave(page, touch) {
   c = await card();
   ok('the card says where to and how far', /^Walking to: ./.test(c.t) && /\d+ m to go/.test(c.p) && c.b.join() === 'Stop here,Faster,Go straight there', JSON.stringify(c));
   await sleep(page, 2500);
+  // (its map goes with them, near: the arrow and whole names in the box, never the bare square of the Mount)
+  await run(page, () => { if (!__mikdash.ui.console.state().tour.mapOn) __mikdash.ui.console.tours.toggleMap(); });
+  ok('the map goes with them, near, with names', await until(() => { const m = __mikdash.ui.console.state().tour.map, q = __mikdash.ui.console.tours.mapMarks(); return m.mode === 'near' && m.k > 0.9 && q && q.sharp && q.names.length > 0 && q.me[0] > 8 && q.me[1] > 8 && q.me[0] < q.W - 8 && q.me[1] < q.H - 8 && q.names.every((n) => n.l > -1 && n.t > -1 && n.r < q.W + 1 && n.b < q.H + 1); }), JSON.stringify([(await st(page)).tour.map, await run(page, () => __mikdash.ui.console.tours.mapMarks())]));
   await press('.mk-tour__acts .mk-btn:nth-child(1)');
   ok('"Stop here" stops on the way', await tourIs('stray', 8000), JSON.stringify((await st(page)).tour));
   const w1 = await pos();

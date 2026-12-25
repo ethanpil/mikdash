@@ -11,7 +11,7 @@ const ease = (u) => 1 - (1 - u) ** 3;
 /**
  * opts: { el, size() -> {W, H},
  *         insets() -> {l, t, r, b} (px covered by overlays), bounds() -> [[x0,y0],[x1,y1]] the middle of the view stays in,
- *         home() -> the rectangle whose fit, a little smaller, is the farthest zoom,
+ *         home() -> the rectangle whose fit, × least (0.7), is the farthest zoom,
  *         kMax, reduced() -> bool, onChange(), onTap(px, py, e), onZoomTap(), onHover(px, py, e), onLeave() }
  */
 export function createView(opts) {
@@ -23,7 +23,7 @@ export function createView(opts) {
   function kMin() {
     const { W, H } = opts.size();
     const [[x0, y0], [x1, y1]] = opts.home();
-    return Math.min(W / (x1 - x0), H / (y1 - y0)) * 0.7 || 0.05;
+    return Math.min(W / (x1 - x0), H / (y1 - y0)) * (opts.least ?? 0.7) || 0.05;
   }
   function clampView(s) {
     const [[x0, y0], [x1, y1]] = opts.bounds();

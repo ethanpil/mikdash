@@ -31,7 +31,6 @@ const MPS = 1.4; // the player's walk
 const PACE = [[50, 1.1], [130, 1.6], [300, 2.4], [Infinity, 3.5]], FASTER = 1.8, PACE_MAX = 8;
 const SEE_MAP = 5; // seconds the map stays once the stop is reached and it has begun to zoom in, when it is only shown briefly
 const FOLD_WALK = 5; // seconds the words of a walk stay up
-const SEE_ALL = 1.4, SEE_ALL_SAME = 0.4; // seconds with the whole Mount on the map once the stop is reached
 
 export function createTours(app) {
   const { ctx } = app;
@@ -213,13 +212,11 @@ export function createTours(app) {
     return { X: at[0], Y: at[1], look: q && [q.X, q.Y], zone, name: zone ? placeName(app, zone) : '' };
   }
   let goal = null;
-  /** the whole Mount with the coming stop marked. Returns how long it stays once the stop is reached */
-  function showPlace(s, first) {
+  /** the coming stop's place on the map */
+  function showPlace(s, first, walk) {
     const g = placeOf(poseOf(asToday(s))), was = first ? null : goal;
     goal = g;
-    if (!g) return 0;
-    map.overview(g, { first: !was });
-    return was && was.zone === g.zone && Math.hypot(was.X - g.X, was.Y - g.Y) < 40 ? SEE_ALL_SAME : SEE_ALL;
+    if (g) map.stop(g, { first: !was, walk });
   }
 
   // ---------------- the card ----------------
@@ -512,7 +509,7 @@ export function createTours(app) {
     tour.halt = false;
     paintWalk();
     app.announce(`${title.textContent}. ${text.textContent}`);
-    map.walk(site(w.path), SEE_ALL_SAME + 0.8);
+    map.walk(site(w.path));
     // the clock sets out so as to be at the stop's hour with the visitor; a change that can be seen is made behind the veil
     const secs = w.distance / (MPS * tour.pace) + 1;
     const r = same ? (toHour(T.resolve(now.t)) * 60) / secs : NaN;
@@ -582,14 +579,14 @@ export function createTours(app) {
     own = false;
     ctx.time.pause(false);
     ctx.time.setSpeed(1);
-    const hold = showPlace(s, first);
+    showPlace(s, first, walk);
     if (walk) {
       // (down from the air to where he set out from)
       if (inAir()) { veil = my; tour.state = 'moving'; paintState(); await app.fade(1, 160); if (my !== token || !tour) { lift(my); return; } land(); app.fade(0, 300); }
       const r = await walkTo(s, my);
       if (r === null || my !== token || !tour) return;
       if (r === 'stopped') { tour.state = 'stray'; paintWalk(); app.announce(`${title.textContent}. ${text.textContent}`); return; }
-      if (r === 'there') { map.arrive(0.2); findWay(); at(s, poseOf(settled)); return; }
+      if (r === 'there') { map.arrive(); findWay(); at(s, poseOf(settled)); return; }
     }
     tour.state = 'moving';
     tour.way = undefined;
@@ -599,7 +596,7 @@ export function createTours(app) {
     say(s, i);
     const pose = await placeAt(s, { my, date: tour.days.of.get(kindOf(s)) });
     if (my !== token || !tour) return;
-    map.arrive(hold);
+    map.arrive();
     at(s, pose, true);
   }
   const say = (s, i) => app.announce(`${t('Stop {i} of {n}', { i: i + 1, n: tour.stops.length })}. ${L(s.title)}. ${hour.hidden ? '' : `${hour.textContent}. `}${L(s.text)}`);
@@ -762,6 +759,7 @@ export function createTours(app) {
     toggleMini() { if (tour && tour.state !== 'end') setMini(!mini); },
     /** keep the map in view, or not (the M key) */
     toggleMap() { if (tour) keepMap(); },
+    mapMarks: () => (mapOn ? map.marks() : null),   // (for the checks)
     retheme() { map.retheme(); },
     tick(dt) {
       if (!tour) return;
