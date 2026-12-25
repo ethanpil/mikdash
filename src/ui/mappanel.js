@@ -804,7 +804,9 @@ export function createMapPanel(app) {
   function keepUp() {
     if (!base || Math.hypot(mine.X - base[0], mine.Y - base[1]) > 300) { base = [mine.X, mine.Y]; return; }
     away = Math.hypot(mine.X - base[0], mine.Y - base[1]);
-    if (away < 2.5 || sel || view.held || view.gliding || ctx.player?.mode === 'fly' || performance.now() - handed < HAND) { if (away < 2.5 && !trip) near = false; return; }
+    // (a hand on it, or a place chosen: only what they walk after that counts)
+    if (sel || view.held || performance.now() - handed < HAND) { base = [mine.X, mine.Y]; return; }
+    if (away < 2.5 || view.gliding || ctx.player?.mode === 'fly') { if (away < 2.5 && !trip) near = false; return; }
     const vis = view.visible(), T = view.tf(), x = T.x(mine.X), y = T.y(mine.Y), hw = (vis.r - vis.l) / 2, hh = (vis.b - vis.t) / 2, v = aroundMe();
     const out = Math.abs(x - vis.cx) > hw * 0.62 || Math.abs(y - vis.cy) > hh * 0.62, k = view.state.k;
     if (!near ? k < v.k * 0.8 || out : out || k < v.k * 0.7 || k > v.k * 2.2) view.centerOn(v.X, v.Y, near || k < v.k * 0.8 ? v.k : k);

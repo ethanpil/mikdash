@@ -279,6 +279,7 @@ export function createInset(app, { onTap }) {
     for (const o of bars0 || []) taken.push({ l: o.l + bx, r: o.r + bx, t: o.t + by, b: o.b + by, c: 3 });
     // (nothing beyond the box)
     taken.push({ l: -1e5, r: bx + 3, t: -1e5, b: 1e5, c: 0 }, { l: bx + W - 3, r: 1e5, t: -1e5, b: 1e5, c: 0 }, { l: -1e5, r: 1e5, t: -1e5, b: by + 2, c: 0 }, { l: -1e5, r: 1e5, t: by + H - 2, b: 1e5, c: 0 });
+    if (!ring.hidden && ring.out) taken.push({ l: ring.x + bx - 13, r: ring.x + bx + 13, t: ring.y + by - 13, b: ring.y + by + 13, c: 1 });
     // the way ahead
     if (path) for (let i = 1; i < path.length; i++) {
       const ax = T.x(path[i - 1][0]), ay = T.y(path[i - 1][1]), ex = T.x(path[i][0]) - ax, ey = T.y(path[i][1]) - ay, n = Math.ceil(Math.hypot(ex, ey) / 9);

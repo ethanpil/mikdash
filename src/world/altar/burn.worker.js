@@ -13,7 +13,9 @@ function fill(P, it) {
   for (let n = 0; n < it.kt.length - 1; n++) P.at(it, it.kt[n] + 1e-7, o);
   for (let n = 0; n < it.kt.length; n++) if (!it.keys[n]) P._key(it, P.shapes(it.name), n);
 }
-self.onmessage = async ({ data }) => {
+// (an error must reach the page's onerror, which then works it out itself: a rejected promise would stay in here)
+self.onmessage = (e) => { work(e.data).catch((err) => { setTimeout(() => { throw err; }, 0); }); };
+async function work(data) {
   const id = (now = data.id);
   if (data.fresh) shapes.clear();
   for (const [n, s] of data.shapes) shapes.set(n, s);
@@ -34,4 +36,4 @@ self.onmessage = async ({ data }) => {
     t0 = performance.now();
   }
   self.postMessage({ id, done: out, end: true });
-};
+}
