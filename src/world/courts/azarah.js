@@ -24,7 +24,7 @@ export function buildAzarah(C) {
     // the parochet hangs on the court face, clear of the folded leaves; Nitzotz's leaves fold into its exedra, so its
     // curtain hangs on the chel face ⚙
     const curtainY = key === 'nitzotz' ? outer + 0.45 : inner + into[1] * 0.45;
-    C.curtain(`azarah.gate.${key}`, [b.min[0] - 1, curtainY, b.min[2]], [1, 0], e.name.en);
+    C.curtain(`azarah.gate.${key}`, [b.min[0] - 1, curtainY, b.min[2]], [1, 0], e.name.en, [0, (key === 'nitzotz' ? outer : inner) - curtainY]);
     const f = C.el(`azarah.gate.${key}.flight`), fb = f.box;
     flight(C, { axis: 'y', head: outer, dir: south ? -1 : 1, c0: fb.min[0], c1: fb.max[0], steps: f.params.steps, zTop: fb.max[2], underpass: f.params.underpass });
     const cx = (b.min[0] + b.max[0]) / 2;
@@ -93,7 +93,7 @@ function waterGate(C) {
   const tin = B(mb.min[0] + 0.4, mb.min[1] + 0.4, zr, tank.max[0] - 0.4, walk[0] - 0.4, wz + 1, { room: 'plaster', floor: 'plaster' });
   // the water space, carved as stepped columns: five steps down from the west rim; 3 amot of water (Yoma 31a)
   const wet = [];
-  for (let c = 0; c < 5; c++) wet.push(B(tin.min[0] + 0.5 * c, tin.min[1], zr + 3 - 0.5 * c, tin.min[0] + 0.5 * (c + 1), tin.max[1], tin.max[2], { room: 'plaster', floor: 'plaster' }));
+  for (let c = 0; c < 5; c++) wet.push(B(tin.min[0] + 0.5 * c, tin.min[1], zr + 3 - 0.5 * c - (Math.abs(zr + 3 - 0.5 * c - wz) < 0.01 ? 0.04 : 0), tin.min[0] + 0.5 * (c + 1), tin.max[1], tin.max[2], { room: 'plaster', floor: 'plaster' }));
   wet.push(B(tin.min[0] + 2.5, tin.min[1], zr, tin.max[0], tin.max[1], tin.max[2], { room: 'plaster', floor: 'plaster' }));
   // steps up to the rim on its west side, rising south from the walk (one solid with the tank: no coplanar faces)
   const dj = (walk[0] - mb.min[1] - 0.2) / 7;

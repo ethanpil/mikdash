@@ -6,7 +6,7 @@
 //    (see world/materials/) so textures tile at physical scale on every surface.
 //  * Static architecture goes through StaticBatcher so each material is ONE draw call.
 import {
-  BoxGeometry, BufferGeometry, Mesh, Group, Matrix4, Vector3, Float32BufferAttribute, TorusGeometry, CylinderGeometry,
+  BoxGeometry, BufferGeometry, LatheGeometry, Mesh, Group, Matrix4, Vector3, Float32BufferAttribute, TorusGeometry, CylinderGeometry,
 } from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { boxToWorld, AMAH } from '../core/units.js';
@@ -94,6 +94,7 @@ export class StaticBatcher {
   add(geometry, materialKey, opts = {}) {
     const { collide = true, castShadow = true, receiveShadow = true, worldUV = false } = opts;
     let g = geometry;
+    globalThis.__geoAdd?.(g); // (dev/geo-check.mjs --who)
     if (worldUV) applyWorldUV(g);
     if (!g.attributes.uv) applyWorldUV(g);
     if (!g.attributes.normal) g.computeVertexNormals();
@@ -169,3 +170,25 @@ export function leafRings(w, zFace) {
 /** what a man needs to swing the leaf (movable's userData.swing): site frame, amot; ang: its whole swing; face: the stile's face
  *  from the leaf's middle plane */
 export const leafSwing = (hinge, along, into, w, face, ang = Math.PI / 2, group = 'all') => ({ hinge, along, into, w, face, ang, group });
+
+/**
+ * A revolved shape whose sharp corners stay sharp: three averages the light's normal over every bend of a profile, so the
+ * face under a rim, a floor inside a bowl or a disc's edge was lit half from the side. A bend over 80° keeps its two faces
+ * apart (the point stands twice in the profile); softer mouldings are rounded as before.
+ */
+export function latheCreased(pts, seg, phiStart = 0) {
+  const P = [];
+  pts.forEach((p, i) => {
+    P.push(p);
+    const a = pts[i - 1], b = pts[i + 1];
+    if (!a || !b || p.x < 1e-4) return;
+    const ux = p.x - a.x, uy = p.y - a.y, vx = b.x - p.x, vy = b.y - p.y, l = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+    if (l > 1e-12 && (ux * vx + uy * vy) / l < 0.1736) P.push(p.clone());
+  });
+  const g = new LatheGeometry(P, seg, phiStart), N = g.attributes.normal, X = g.attributes.position, ix = g.index.array, keep = [];
+  for (let i = 0; i < N.count; i++) { const x = N.getX(i), y = N.getY(i), z = N.getZ(i), l = Math.hypot(x, y, z) || 1; N.setXYZ(i, x / l, y / l, z / l); }
+  const same = (a, b) => Math.abs(X.getX(a) - X.getX(b)) + Math.abs(X.getY(a) - X.getY(b)) + Math.abs(X.getZ(a) - X.getZ(b)) < 1e-7;
+  for (let i = 0; i < ix.length; i += 3) if (!same(ix[i], ix[i + 1]) && !same(ix[i + 1], ix[i + 2]) && !same(ix[i], ix[i + 2])) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+  g.setIndex(keep);
+  return g;
+}

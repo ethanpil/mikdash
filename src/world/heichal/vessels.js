@@ -607,7 +607,7 @@ export function buildUlamTables(H) {
   m.box([x0, y0, z1 - 0.2], [x1, y1, z1]);
   if (d >= 1) m.box([x0 + 0.04, y0 + 0.04, z1 - 0.26], [x1 - 0.04, y1 - 0.04, z1 - 0.2]);
   for (const sx of [x0 + 0.2, x1 - 0.42]) {
-    m.box([sx, y0 + 0.12, z0], [sx + 0.22, y1 - 0.12, z1 - 0.26]);
+    m.box([sx, y0 + 0.12, z0], [sx + 0.22, y1 - 0.12, z1 - (d >= 1 ? 0.26 : 0.2)]);
     if (d >= 1) m.box([sx - 0.04, y0 + 0.08, z0], [sx + 0.26, y1 - 0.08, z0 + 0.1]);
   }
 }

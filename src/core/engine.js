@@ -33,7 +33,7 @@ export class Engine {
     this.renderer.debug.checkShaderErrors = !import.meta.env?.PROD || !!params.raw?.has?.('shadercheck');
 
     this.scene = new Scene();
-    this.camera = new PerspectiveCamera(params.fov || 62, 1, 0.08, 9000);
+    this.camera = new PerspectiveCamera(params.fov || 62, 1, 0.08, 9000); // (its near plane: fitNear below)
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
 
@@ -72,8 +72,21 @@ export class Engine {
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    this.fitNear();
     this.camera.updateProjectionMatrix();
     for (const fn of this.resizeListeners || []) fn(w, h, this.pixelRatio);
+  }
+
+  /**
+   * The near plane as far out as the view allows: its corners stay inside the visitor's own body (0.3 m, player BODY), so
+   * no wall he leans on is cut open, and twice the depth precision of a fixed 8 cm is left for what lies far off (what
+   * is laid a hair over something else does not flicker there). Wider views and screens need it nearer.
+   */
+  fitNear() {
+    const c = this.camera, t = Math.tan(c.fov * Math.PI / 360), n = Math.max(0.08, Math.min(0.2, 0.26 / Math.sqrt(1 + t * t * (1 + c.aspect * c.aspect))));
+    if (Math.abs(n - c.near) < 1e-3) return;
+    c.near = n;
+    c.updateProjectionMatrix();
   }
 
   onResize(fn) { (this.resizeListeners ||= []).push(fn); }
@@ -123,6 +136,7 @@ export class Engine {
         u.failed = true;
       }
     }
+    this.fitNear(); // (the settings' and the drone's lens)
     if (this.drawing) this.renderFn(dt);
     this.frame++;
   }

@@ -356,7 +356,7 @@ function southTrio(C) {
   const tank = B(mx0, my0, zr, mx1, my1, wz + 0.5, { top: 'ashlar_plain', side: 'ashlar_plain' });
   const tin = { min: [mx0 + 0.5, my0 + 0.5], max: [mx1 - 0.5, my1 - 0.5] };
   const wet = [];
-  for (let c = 0; c < 5; c++) wet.push(B(tin.min[0] + 0.6 * c, tin.min[1], zr + 3 - 0.5 * c, tin.min[0] + 0.6 * (c + 1), tin.max[1], wz + 1, { room: 'plaster', floor: 'plaster' }));
+  for (let c = 0; c < 5; c++) wet.push(B(tin.min[0] + 0.6 * c, tin.min[1], zr + 3 - 0.5 * c - (Math.abs(zr + 3 - 0.5 * c - wz) < 0.01 ? 0.04 : 0), tin.min[0] + 0.6 * (c + 1), tin.max[1], wz + 1, { room: 'plaster', floor: 'plaster' }));
   wet.push(B(tin.min[0] + 3, tin.min[1], zr, tin.max[0], tin.max[1], wz + 1, { room: 'plaster', floor: 'plaster' }));
   const outer = [];
   for (let j = 1; j <= 7; j++) outer.push(B(mx0 - 0.5 * (8 - j), my0 + 1, zr, mx0, my1 - 1, zr + 0.5 * j, { top: 'ashlar_plain', side: 'ashlar_plain' }));
@@ -432,6 +432,7 @@ function hides(C, r) {
     const y = r.min[1] + 1.5 + i * 3, zr = z + 3.4;
     wood.box([r.min[0] + 1, y - 0.1, z + 3.2], [r.max[0] - 1, y + 0.1, zr]);
     for (const x of [r.min[0] + 1, r.max[0] - 1.2]) wood.box([x, y - 0.1, z], [x + 0.2, y + 0.1, zr]);
+    C.kit.block([r.min[0] + 1, y - 0.3, z], [r.max[0] - 1, y + 0.3, zr]);
     for (let k = 0; k < 6; k++) {
       const x0 = r.min[0] + 2 + k * 2.6, sc = 0.85 + rnd() * 0.25;
       flap(x0, y, zr, 1, sc, 1); flap(x0, y, zr, -1, sc, 0.8 + rnd() * 0.15);

@@ -152,8 +152,9 @@ export function createController(ctx, physics) {
           feet.y = s.voidY; vel.y = 0;
         } else { s.grounded = false; s.voidY = null; vel.y = 0; }
       } else {
-        vel.y = Math.max(vel.y - BODY.gravity * h, -BODY.terminal);
-        const ny = feet.y + vel.y * h;
+        const v0 = vel.y;
+        vel.y = Math.max(v0 - BODY.gravity * h, -BODY.terminal);
+        const ny = feet.y + (v0 + vel.y) * 0.5 * h; // (the mean speed of the step: the same fall at any frame rate)
         if (g !== null && ny <= g + 1e-3) { feet.y = g; vel.y = 0; s.grounded = true; s.voidY = null; }
         else if (g === null && (!physics.bvh || physics.floorAt(feet.x, feet.z, feet.y + 0.4, 0.3) === null)) {
           if (ensureStand()) continue;
@@ -180,9 +181,10 @@ export function createController(ctx, physics) {
 
   function fly(dt, fx, fy, fz, speed) {
     const tx = fx * speed, ty = fy * speed, tz = fz * speed;
-    const k = Math.min(1, dt * 6);
-    vel.x += (tx - vel.x) * k; vel.y += (ty - vel.y) * k; vel.z += (tz - vel.z) * k;
-    feet.addScaledVector(vel, dt);
+    // the speed eases to the one asked for, and the way flown is its exact integral: the same at 20 frames a second and at 144
+    const e = Math.exp(-6 * dt), w = (1 - e) / 6;
+    feet.x += tx * dt + (vel.x - tx) * w; feet.y += ty * dt + (vel.y - ty) * w; feet.z += tz * dt + (vel.z - tz) * w;
+    vel.x = tx + (vel.x - tx) * e; vel.y = ty + (vel.y - ty) * e; vel.z = tz + (vel.z - tz) * e;
     s.grounded = false;
     s.speedH = 0;
   }

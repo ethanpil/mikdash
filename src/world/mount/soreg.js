@@ -126,7 +126,7 @@ export function buildChelSteps(ctx, kit, detail) {
   for (let i = 0; i < P.steps; i++) {
     const xn = x1 - i * P.tread;                     // nosing line (site.js tread edge)
     const xr = xn - nose;                            // riser face, set back
-    const xBack = x1 - (i + 1) * P.tread - nose;     // where the next riser stands
+    const xBack = Math.max(x0, x1 - (i + 1) * P.tread - nose);     // where the next riser stands
     const top = z0 + (i + 1) * P.rise, bot = z0 + i * P.rise;
     // stones: joints staggered course by course
     const nSt = i % 2 ? 5 : 4;

@@ -10,9 +10,9 @@
 //   sweep         a 2D profile swept along a straight horizontal run (cornices, rails), with end caps
 //   lathe         a revolved profile (columns, jars, lamps) placed at a site point
 import { emitGridQuads, ledgeNormal, ledgeSoftness, LEDGE_MAX } from '../../gridmesh.js';
-import { BufferGeometry, Float32BufferAttribute, LatheGeometry, Vector2, ShapeUtils } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Vector2, ShapeUtils } from 'three';
 import { AMAH } from '../../../core/units.js';
-import { applyWorldUV } from '../../geom.js';
+import { applyWorldUV, latheCreased } from '../../geom.js';
 
 const EPS = 1e-6;
 
@@ -280,7 +280,7 @@ const samePt = (p, q) => Math.abs(p[0] - q[0]) < EPS && Math.abs(p[1] - q[1]) < 
  *   prof: [[r, z], …] in amot from the base, bottom to top; seg: radial segments
  */
 export function lathe(prof, c, seg = 16, uv = true) {
-  const g = new LatheGeometry(prof.map(([r, z]) => new Vector2(Math.max(0, r) * AMAH, z * AMAH)), seg);
+  const g = latheCreased(prof.map(([r, z]) => new Vector2(Math.max(0, r) * AMAH, z * AMAH)), seg);
   g.translate(c[0] * AMAH, c[2] * AMAH, -c[1] * AMAH);
   if (uv) applyWorldUV(g);
   return g;
@@ -288,7 +288,7 @@ export function lathe(prof, c, seg = 16, uv = true) {
 
 /** Revolved profile as LOCAL geometry (meters, axis = +y, base at origin) — for InstancedMesh parts. */
 export function latheLocal(prof, seg = 16) {
-  const g = new LatheGeometry(prof.map(([r, z]) => new Vector2(Math.max(0, r) * AMAH, z * AMAH)), seg);
+  const g = latheCreased(prof.map(([r, z]) => new Vector2(Math.max(0, r) * AMAH, z * AMAH)), seg);
   applyWorldUV(g);
   return g;
 }

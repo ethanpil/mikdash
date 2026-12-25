@@ -120,7 +120,7 @@ export function buildFire(A) {
       if (!ex && !ey) continue;
       const o = 0.5 + 0.42 * nz(X * 0.8 + 3, Y * 0.8 - 5, 2) + 0.2 * nz(X * 2.6, Y * 2.6 + 8, 1);
       p.setX(i, (X + ex * o) * A0); p.setZ(i, -(Y + ey * o) * A0);
-      p.setY(i, p.getY(i) + 0.002);
+      p.setY(i, p.getY(i) + 0.006);
     }
     p.needsUpdate = true;
   }

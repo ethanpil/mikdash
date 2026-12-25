@@ -12,7 +12,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { StaticBatcher, applyWorldUV, leafRings, leafSwing, RING } from '../../geom.js';
-import { AMAH, m2w } from '../../../core/units.js';
+import { AMAH, m2w, boxToWorld } from '../../../core/units.js';
 import { Mesher, latheLocal } from './geo.js';
 
 const Y_AXIS = new Vector3(0, 1, 0);
@@ -47,6 +47,12 @@ export class Kit {
   /** merge a gridSolid result (Map key → Mesher) into the buckets */
   solid(map, collide = true, cast = true) {
     for (const [key, mesher] of map) this.m(key, collide, cast).merge(mesher);
+  }
+
+  /** a plain block nobody walks through, for furniture drawn as slats, jars or hanging things (site amot) */
+  block(min, max) {
+    const { center: c, size: s } = boxToWorld(min, max);
+    this.ctx.addCollider(new BoxGeometry(s.x, s.y, s.z).translate(c.x, c.y, c.z), `${this.name}:furniture`);
   }
 
   /** a ready world-space geometry (lathes etc.) */
@@ -440,12 +446,24 @@ export class Curtains {
     this.items = []; this.mesh = null;
     kit.curtainSets.push(this);
   }
-  add(id, { left, along, open = 1, label, span = null, h = null }) {
+  add(id, { left, along, open = 1, label, span = null, h = null, wall = null }) {
     const halfW = span ? span / 2 : this.halfW;
     const sw = halfW / this.halfW, sh = (h ?? this.h) / this.h;
     const a = new Vector3(along[0], 0, -along[1]).normalize();
     const p0 = m2w(left[0], left[1], left[2]);
     const p1 = p0.clone().addScaledVector(a, 2 * halfW * AMAH);
+    // what it hangs from ⚙: a pole through its heading, on two brackets where a wall is behind it
+    {
+      const r = wall ? 0.09 : 0.05, over = wall ? 0.45 : 0.06, H = (h ?? this.h) + 0.02, L = 2 * halfW + 2 * over;
+      const rod = new CylinderGeometry(r * AMAH, r * AMAH, L * AMAH, 10).rotateZ(Math.PI / 2);
+      rod.applyMatrix4(new Matrix4().compose(p0.clone().lerp(p1, 0.5).setY(p0.y + H * AMAH), new Quaternion().setFromAxisAngle(Y_AXIS, Math.atan2(-a.z, a.x)), new Vector3(1, 1, 1)));
+      this.kit.geo(rod, 'cedar', { collide: false });
+      if (wall) for (const e of [-0.25, 2 * halfW + 0.25]) {
+        const X = left[0] + along[0] * e, Y = left[1] + along[1] * e, z = left[2] + H, w = 0.09;
+        const c = [[X - w * Math.abs(along[0]), Y - w * Math.abs(along[1])], [X + w * Math.abs(along[0]) + wall[0], Y + w * Math.abs(along[1]) + wall[1]]];
+        this.kit.m('cedar', false, true).box([Math.min(c[0][0], c[1][0]), Math.min(c[0][1], c[1][1]), z - 0.32], [Math.max(c[0][0], c[1][0]), Math.max(c[0][1], c[1][1]), z - 0.08]);
+      }
+    }
     const yawL = Math.atan2(-a.z, a.x), yawR = yawL + Math.PI;
     const item = { id, f: open, halves: [{ p: p0, yaw: yawL }, { p: p1, yaw: yawR }], base: this.items.length * 2 };
     const node = new Object3D();

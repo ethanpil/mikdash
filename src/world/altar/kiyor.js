@@ -122,6 +122,7 @@ export function buildKiyor(A) {
   const T = 0.32;                                       // timber section (amot) ≈ 15 cm
   const M = B.m(OAK), MV = B.m(OAKV);
   const beam = (m, a, b, w, h) => beamBetween(m, a, b, w, h);
+  ctx.addCollider(new BoxGeometry((fx1 - fx0 - 0.3) * s, 3.6 * s, (fy1 - fy0 - 0.1) * s).translate(((fx0 + fx1) / 2) * s, (fz0 + 1.8) * s, -((fy0 + fy1) / 2) * s), 'altar:muchni'); // (nobody walks through its wheel)
   const xT = [fx0 + 0.45, fx1 - 0.45];                  // the two trestles
   for (const x of xT) {
     beam(M, [x, fy0 + 0.05, fz0 + 0.15], [x, fy1 - 0.05, fz0 + 0.15], T, 0.3);           // sole plate
@@ -129,7 +130,7 @@ export function buildKiyor(A) {
     beam(MV, [x, fy1 - 0.35, fz0 + 0.3], [x, yA + 0.12, zCap], T, T);                     // north leg
     const zt = zA - 0.45;
     const t = (zt - fz0 - 0.3) / (zCap - fz0 - 0.3);
-    beam(M, [x, fy0 + 0.35 + (yA - 0.12 - fy0 - 0.35) * t, zt], [x, fy1 - 0.35 + (yA + 0.12 - fy1 + 0.35) * t, zt], T, 0.28); // tie
+    beam(M, [x, fy0 + 0.35 + (yA - 0.12 - fy0 - 0.35) * t, zt], [x, fy1 - 0.35 + (yA + 0.12 - fy1 + 0.35) * t, zt], T - 0.05, 0.28); // tie (let in between the legs' faces)
     M.box([x - T / 2 - 0.04, yA - 0.25, zt + 0.14], [x + T / 2 + 0.04, yA + 0.25, zA - 0.16]);                               // bearing block
   }
   beam(M, [fx0 + 0.2, yA, zCap + 0.17], [fx1 - 0.2, yA, zCap + 0.17], T, 0.34);            // cap beam

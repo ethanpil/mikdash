@@ -439,7 +439,7 @@ function gates(C) {
   node.position.copy(m2w((pk.min[0] + pk.max[0]) / 2, hingeY, Z));
   C.kit.group.add(node);
   C.ctx.movables.set(node.name, node);
-  C.curtain('azarah.gate.moked', [gb.min[0] - 1, gb.min[1] - 0.45, Z], [1, 0], "Sha'ar Beit HaMoked");
+  C.curtain('azarah.gate.moked', [gb.min[0] - 1, gb.min[1] - 0.45, Z], [1, 0], "Sha'ar Beit HaMoked", [0, 0.45]);
   // the door to the chel and its flight (Middot 1:7; EK I 202–215)
   const dc = C.el('azarah.moked.door-chel').box;
   C.doorPair('azarah.moked.door-chel', 'goldLeaf', dc.min[0], dc.max[0], 'x', dc.max[1] - 0.25, Z, [0, -1], { open: 0, label: 'Beit HaMoked — door to the chel' });

@@ -61,7 +61,7 @@ export function watchFeet(a, loco, run, dt) {
   const d = Math.hypot(dx, dz);
   if (run || dt <= 0 || d > JUMP || d > 2.6 * dt + 0.02 || Math.abs(p.y - w.y) > 0.5) { w.on = false; w.held = false; w.sk = 0; w.y = p.y; return false; }
   w.y = p.y;
-  const s = Math.min(1, dt / 0.08);
+  const s = 1 - Math.exp(-dt / 0.06);
   w.vx += (dx / dt - w.vx) * s; w.vz += (dz / dt - w.vz) * s; w.r += (dyaw / dt - w.r) * s;
   const v = Math.hypot(w.vx, w.vz);
   let off;
@@ -70,7 +70,7 @@ export function watchFeet(a, loco, run, dt) {
     // sharper than a walk bends, and he steps
     const across = v > 0.25 ? wrapPi(Math.atan2(-w.vx, -w.vz) - yaw) : 0;
     off = (v > 0.08 && Math.abs(across) > (w.on ? 0.5 : 0.7)) || Math.abs(w.r) > (w.on ? 1.4 : 2.6);
-    if (w.on) w.sk = 0; else w.sk += (Math.max(-0.7, Math.min(0.7, across)) - w.sk) * Math.min(1, dt / 0.12);
+    if (w.on) w.sk = 0; else w.sk += (Math.max(-0.7, Math.min(0.7, across)) - w.sk) * (1 - Math.exp(-dt / 0.11));
     if (!w.on && !off) {
       const on = Math.abs(w.sk) > 0.04 || Math.abs(w.r) > 0.2;
       if (on && !w.held) { w.held = true; for (const F of [w.L, w.R]) { F.hx = F.hz = F.hy = F.fl = 0; F.qz = NaN; } }

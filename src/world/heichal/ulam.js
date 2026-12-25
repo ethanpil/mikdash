@@ -152,7 +152,7 @@ function clusterGeometry(len, d, seed) {
   const R = rng(seed);
   const n = [8, 12, 16, 20][d];
   const parts = [];
-  const r = len * 0.11;
+  const r = len * 0.11, at = [];
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1);
     const rad = len * 0.26 * (1 - 0.75 * t) * Math.sqrt(R());
@@ -162,12 +162,18 @@ function clusterGeometry(len, d, seed) {
     // smooth berries (detail 0 icosahedra come flat-shaded: a glint per facet)
     const p = g.attributes.position, nn = g.attributes.normal;
     for (let k = 0; k < p.count; k++) { const l = Math.hypot(p.getX(k), p.getY(k), p.getZ(k)) || 1; nn.setXYZ(k, p.getX(k) / l, p.getY(k) / l, p.getZ(k) / l); }
-    g.translate(Math.cos(a) * rad, -len * (0.15 + 0.8 * t), Math.sin(a) * rad);
+    // every berry leans on one above it: none hangs loose beside the bunch
+    let x = Math.cos(a) * rad, y = -len * (0.15 + 0.8 * t), z = Math.sin(a) * rad, near = null, dn = 1e9;
+    for (const o of at) { const l = Math.hypot(o[0] - x, o[1] - y, o[2] - z); if (l < dn) { dn = l; near = o; } }
+    const most = near ? (rr + near[3]) * 0.8 : 0;
+    if (near && dn > most) { const f = most / dn; x = near[0] + (x - near[0]) * f; y = near[1] + (y - near[1]) * f; z = near[2] + (z - near[2]) * f; }
+    at.push([x, y, z, rr]);
+    g.translate(x, y, z);
     parts.push(g);
   }
   const stem = new IcosahedronGeometry(r * 0.6, 0);
   stem.scale(0.5, 2.2, 0.5);
-  stem.translate(0, -len * 0.05, 0);
+  stem.translate(at[0][0] * 0.5, -len * 0.05, at[0][2] * 0.5);
   parts.push(stem);
   const g = mergeGeometries(parts.map((p) => { p.deleteAttribute('uv'); return p.index ? p.toNonIndexed() : p; }), false);
   applyWorldUV(g);

@@ -176,7 +176,8 @@ export const CORNICE = (() => {
     const t = (Math.PI / 2) * (i / n);
     p.push([0.56 - 0.4 * Math.cos(t), -0.82 + 0.4 * Math.sin(t)]);
   }
-  p.push([0.56, -0.18], [0.6, -0.18], [0.6, 0], [0, 0]);
+  // (its top 2 cm under the wall's: where a return runs on over a wall it stays inside it, and the two do not flicker)
+  p.push([0.56, -0.18], [0.6, -0.18], [0.6, -0.04], [0, -0.04]);
   return p;
 })();
 const scaleProf = (prof, s) => prof.map(([u, v]) => [u * s, v * s]);

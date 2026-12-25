@@ -7,10 +7,10 @@
 // 10 tefachim on the open edge (Devarim 22:8), and a stair to the roof in each corner bay.
 // Over the three gates that open at the Mount level the outer aisle is raised into a gate bay (soffit above the gate
 // head and its inner lintel) so the 20-amah gates are not cut by the 18.7 ceiling ⚙.
-import { InstancedMesh, LatheGeometry, BoxGeometry, Vector2, Matrix4, Vector3, Quaternion, BufferGeometry, Float32BufferAttribute } from 'three';
+import { InstancedMesh, BoxGeometry, Vector2, Matrix4, Vector3, Quaternion, BufferGeometry, Float32BufferAttribute } from 'three';
 import { instancesSphere, sectorsOn, sectorMin, timed, groupInstances, geoTris, MOUNT_RINGS } from '../sectors.js';
 import { AMAH, m2w } from '../../core/units.js';
-import { mergeGeometries } from '../geom.js';
+import { mergeGeometries, latheCreased } from '../geom.js';
 
 export const STOA = {
   plinthTop: 0.45, shaftBot: 1.0, shaftTop: 15.2, abacus: [15.9, 16.4], arch: [16.4, 17.8],
@@ -113,7 +113,7 @@ function columnGeometry(detail) {
     pt(rt + 0.4, S.abacus[0] - 0.15); pt(rt + 0.52, S.abacus[0]);
   }
   pt(0.01, S.abacus[0]);
-  const lathe = new LatheGeometry(P, radial).toNonIndexed();
+  const lathe = latheCreased(P, radial).toNonIndexed();
   // cylindrical UVs: u = arc length at r = 1 amah (m), v = height (m)
   const uv = lathe.attributes.uv, pos = lathe.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.PI * 2 * S.r * A, pos.getY(i));
@@ -227,11 +227,11 @@ function buildStair(kit, xa, xb, y0, dir, n, S, roofTop, detail) {
   const yAt = (k) => y0 + dir * k;                                   // k = run from the foot (amot)
   const zS = (k) => Math.max(0, k + 0.5 - D);                       // soffit line
   const yTop = yAt(n * 0.5);
-  const stone = 'steps_stone';
+  const stone = 'steps_stone', x0 = xa === 0 ? xa : xp, x1 = xa === 0 ? xp : xb; // (the steps end at the parapet)
   for (let i = 0; i < n; i++) {
     const ya = yAt(i * 0.5), yb = yAt((i + 1) * 0.5), zt = (i + 1) * 0.5, zb = i * 0.5;
-    kit.quad([[xa, ya, zt], [xb, ya, zt], [xb, yb, zt], [xa, yb, zt]], [0, 0, 1], stone);
-    kit.quad([[xa, ya, zb], [xb, ya, zb], [xb, ya, zt], [xa, ya, zt]], [0, -dir, 0], stone);
+    kit.quad([[x0, ya, zt], [x1, ya, zt], [x1, yb, zt], [x0, yb, zt]], [0, 0, 1], stone);
+    kit.quad([[x0, ya, zb], [x1, ya, zb], [x1, ya, zt], [x0, ya, zt]], [0, -dir, 0], stone);
   }
   // open side below the parapet line z = k: from the floor / soffit up to it
   const k0 = D - 0.5, kT = n * 0.5;
@@ -373,8 +373,9 @@ export function buildStoas(ctx, kit, group, detail) {
         for (const h of holes) {
           const inH = B.across === 'Y' ? (v > h[0] - bw && v < h[2] + bw) : (v > h[1] - bw && v < h[3] + bw);
           if (!inH) continue;
-          if (B.across === 'Y') { if (B.sign > 0) a1 = Math.min(a1, h[1]); else a0 = Math.max(a0, h[3]); }
-          else { if (B.sign > 0) a0 = Math.max(a0, h[2]); else a1 = Math.min(a1, h[0]); }
+          // (they end behind the stone edge of the opening, not in its plane)
+          if (B.across === 'Y') { if (B.sign > 0) a1 = Math.min(a1, h[1] - 0.04); else a0 = Math.max(a0, h[3] + 0.04); }
+          else { if (B.sign > 0) a0 = Math.max(a0, h[2] + 0.04); else a1 = Math.min(a1, h[0] - 0.04); }
         }
         for (const bay of bays) {
           if (bay.side !== B.side || Math.abs(v - bay.g) > bay.sHalf + bw) continue;

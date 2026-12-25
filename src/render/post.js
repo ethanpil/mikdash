@@ -72,6 +72,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
 
 export function buildPost(ctx, fx, quality, toneMapper, prepass = null) {
   const { renderer: r, scene, camera } = ctx;
+  let near = camera.near;
   const composer = new EffectComposer(r, { frameBufferType: HalfFloatType, multisampling: 0, stencilBuffer: false });
   const scenePass = new RenderPass(scene, camera);
   if (prepass) {
@@ -175,7 +176,10 @@ export function buildPost(ctx, fx, quality, toneMapper, prepass = null) {
       const wb = ctx.env?.whiteBalance;
       if (out.grade && wb?.isVector3) out.grade.uniforms.get('wb').value.copy(wb);
     },
-    render(dt) { composer.render(dt); },
+    render(dt) {
+      if (camera.near !== near) { near = camera.near; composer.setMainCamera(camera); } // (engine.js fitNear)
+      composer.render(dt);
+    },
     /**
      * perf-1: the passes' own materials (and their effects' inner passes'), each with whether it draws onto the canvas,
      * for render/warmup.js to compile in parallel before the first frame instead of one after another inside it

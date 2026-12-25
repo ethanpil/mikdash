@@ -1509,7 +1509,7 @@ export class PeopleSystem {
       a._gi = GW.add(p.x, p.y, p.z, a.object3D.rotation.y, GW.yields(a.clip));
     }
     GW.giveWay();
-    const ease = snap || dt <= 0 ? 1 : Math.min(1, dt * 7);
+    const ease = snap || dt <= 0 ? 1 : 1 - Math.exp(-7 * dt);
     for (let q = 0; q < n; q++) {
       const a = C.owner[q];
       if (C.idx[q] !== -1 || !a.arch || a.arch.isAnimal) continue;

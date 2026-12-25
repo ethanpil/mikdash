@@ -162,7 +162,7 @@ function gallery(C) {
     // deck boards (the walking surface), ledger on the wall, front beam
     deck.box(...BX(sg, a0, a1, 0, depth, fz - 0.15, fz));
     cedar.box(...BX(sg, a0, a1, 0, 0.35, fz - 1.05, fz - 0.15));
-    cedar.box(...BX(sg, a0, a1, depth - 0.4, depth, fz - 1.0, fz - 0.15));
+    cedar.box(...BX(sg, a0, a1, depth - 0.4, depth + 0.03, fz - 1.0, fz - 0.15)); // (a hair before the stone of the stair that lands on it)
     // joists every 2 amot, knee braces every 4
     const nj = Math.max(2, Math.round((a1 - a0) / 2));
     for (let i = 0; i <= nj; i++) {
@@ -274,7 +274,7 @@ function roundPile(C, min, max, axis, exposed, seed) {
     const z = min[2] + r + k * dz, top = k === rowsN - 1, sh = k % 2 ? r : 0;
     for (let i = 0; i < cols - (k % 2); i++) {
       const c = min[ci] + r + sh + i * 2 * r, face = (exposed.includes(-1) && i === 0) || (exposed.includes(1) && i === cols - 1 - (k % 2));
-      const rr = () => r * (0.88 + rnd() * 0.17);
+      const rr = () => r * (0.95 + rnd() * 0.12); // (each lies in the hollow of the two under it)
       if (face || top) {                       // a whole row of logs, end to end
         let a = min[ai] - 0.1 + rnd() * 0.2;
         while (a < max[ai] - 0.5) {
@@ -363,6 +363,7 @@ function naziritesKitchen(C, r) {
       const a = (k * 2 * Math.PI) / 3 + i * 0.7;
       sup.boxRot([px + Math.cos(a) * 0.62, y + Math.sin(a) * 0.62, zb + 0.425], [0.42, 0.34, 0.85], a);
     }
+    C.kit.block([px - 0.95, y - 0.95, zb], [px + 0.95, y + 0.95, potZ + 1.2]);
     C.kit.geo(lathe(potProf, [px, y, potZ], C.d >= 2 ? 16 : 10), C.kit.mat('copper_worn', 'copper'), { collide: false });
     C.kit.geo(lathe([[0.95, 1.04], [0, 1.04]], [px, y, potZ], 12), C.kit.mat('leather', 'copper'), { collide: false, castShadow: false });    // the broth
     // sticks pushed in between the stones under every pot; each set of offerings cooks at its own pit (Nazir 6:8–9).
@@ -387,8 +388,9 @@ function oilStore(C, r) {
   let s = 11;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   // rows along the west and south walls with a working aisle, as a store is laid out
-  for (let i = 0; i < 16; i++) C.kit.inst('pithoi', placeAt(r.min[0] + 1.1 + (i % 2) * 1.45, r.min[1] + 2 + Math.floor(i / 2) * 1.45 + (i % 2) * 0.72, z, rnd() * 360, 0.95 + rnd() * 0.08));
-  for (let i = 0; i < 14; i++) C.kit.inst('pithoi', placeAt(r.min[0] + 6 + i * 1.45, r.min[1] + 1.1 + (i % 2) * 1.3, z, rnd() * 360, 0.95 + rnd() * 0.08));
+  const jar = (x, y, ...o) => { C.kit.inst('pithoi', placeAt(x, y, z, ...o)); C.kit.block([x - 0.55, y - 0.55, z], [x + 0.55, y + 0.55, z + 2]); };
+  for (let i = 0; i < 16; i++) jar(r.min[0] + 1.1 + (i % 2) * 1.45, r.min[1] + 2 + Math.floor(i / 2) * 1.45 + (i % 2) * 0.72, rnd() * 360, 0.95 + rnd() * 0.08);
+  for (let i = 0; i < 14; i++) jar(r.min[0] + 6 + i * 1.45, r.min[1] + 1.1 + (i % 2) * 1.3, rnd() * 360, 0.95 + rnd() * 0.08);
   for (let i = 0; i < 18; i++) C.kit.inst('jugs', placeAt(r.min[0] + 8 + (i % 9) * 0.75, r.min[1] + 14 + Math.floor(i / 9) * 0.8, z, rnd() * 360, 0.9 + rnd() * 0.15));
   // a stone counter for measuring out
   C.kit.m('ashlar_plain', true, true).box([r.min[0] + 24, r.min[1] + 4, z], [r.min[0] + 34, r.min[1] + 6, z + 1.8]);
@@ -406,7 +408,12 @@ function chashaim(C) {
   // a chest with a slot and a table inside
   const wood = C.kit.m('cedar', true, true);
   wood.box([b.min[0] + 3, b.max[1] - 3, b.min[2]], [b.min[0] + 6, b.max[1] - 1.2, b.min[2] + 1.6]);
-  wood.box([b.max[0] - 6, b.min[1] + 2.5, b.min[2] + 1.5], [b.max[0] - 2, b.min[1] + 4.5, b.min[2] + 1.7]);
+  const tx0 = b.max[0] - 6, tx1 = b.max[0] - 2, ty0 = b.min[1] + 2.5, ty1 = b.min[1] + 4.5, tz = b.min[2];
+  wood.box([tx0, ty0, tz + 1.5], [tx1, ty1, tz + 1.7]);
+  for (const lx of [tx0 + 0.15, tx1 - 0.37]) {   // its legs, a rail under the top between each pair
+    for (const ly of [ty0 + 0.12, ty1 - 0.34]) wood.box([lx, ly, tz], [lx + 0.22, ly + 0.22, tz + 1.5]);
+    wood.box([lx + 0.05, ty0 + 0.34, tz + 1.2], [lx + 0.17, ty1 - 0.34, tz + 1.5]);
+  }
   C.anchor('courts.en.chashaim', [(dr.x[0] + dr.x[1]) / 2, b.min[1] - 3, b.min[2]], 0, e.name.en);
 }
 
@@ -424,7 +431,8 @@ function musicCellars(C) {
       ? [full[0], Math.min(full[1], d.min[1] - 1)] : [Math.max(full[0], d.max[1] + 1), full[1]];
     for (const [x, [ya, yb]] of [[b.min[0] + 0.05, full], [b.max[0] - 1.45, doorWall]]) {
       for (const zz of [z + 1.6, z + 3.4]) wood.box([x, ya, zz], [x + 1.4, yb, zz + 0.15]);
-      for (let i = 0; i <= 6; i++) wv.box([x + 0.55, ya + i * ((yb - ya) / 6) - (i === 6 ? 0.2 : i ? 0.1 : 0), z], [x + 0.85, ya + i * ((yb - ya) / 6) + (i === 0 ? 0.2 : i < 6 ? 0.1 : 0), z + 3.55]);
+      for (let i = 0; i <= 6; i++) wv.box([x + 0.55, ya + i * ((yb - ya) / 6) - (i === 6 ? 0.2 : i ? 0.1 : 0), z], [x + 0.85, ya + i * ((yb - ya) / 6) + (i === 0 ? 0.2 : i < 6 ? 0.1 : 0), z + 3.5]);
+      C.kit.block([x, ya, z], [x + 1.4, yb, z + 3.6]);
       if (C.d >= 1) {
         // lyres (kinnorot) and harps (nevalim) on the racks: soundbox, arms, yoke ⚙ forms after period depictions
         for (let i = 0; i < 8; i++) {

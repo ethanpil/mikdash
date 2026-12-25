@@ -245,7 +245,7 @@ export function buildShushanChamber(ctx, kit, detail) {
  * reads in layers: towers 0.13, wall 0.08, palace 0.04–0.07. On low only a coarse silhouette (still the gate's mark).
  */
 function buildRelief(kit, fx, y0, y1, z0, z1, detail) {
-  const P0 = { y: y0 + 1.5, z: z0 + 0.6 }, PW = (y1 - y0) - 3, PH = (z1 - z0) - 1.6;
+  const P0 = { y: y0 + 1.5, z: z0 + 0.62 }, PW = (y1 - y0) - 3, PH = (z1 - z0) - 1.6;
   const opts = { collide: false, castShadow: false };
   const rel = (u0, v0, u1, v1, d, key = 'marble_white', faces = 'ensbt') => {
     const m = {};

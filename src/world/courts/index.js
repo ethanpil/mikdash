@@ -81,7 +81,7 @@ export async function build(ctx) {
     const set = C.leafSet(name, w - 0.04, h - 0.02), scale = leafScale(name, w - 0.04, h - 0.02);
     return C.doors.addDoor(id, [{ set, scale, hinge, along, into, maxAngle: o.maxAngle }], { open: o.open ?? 1, center: hinge, label: o.label, kind: 'door' });
   };
-  C.curtain = (id, left, along, label) => C.curtains.add(id, { left, along, open: 1, label });
+  C.curtain = (id, left, along, label, wall) => C.curtains.add(id, { left, along, open: 1, label, wall }); // wall: from the curtain to the wall it hangs before
   // the Kohen Gadol's linen sheets (Yoma 3:4): spread only for his Yom Kippur immersions — rolled to the poles by default
   C.screens = new Curtains(kit, 'curtain_linen', 3, 4.5, 0.05, 'screens');
   C.screen = (id, left, along, span, h, label) => C.screens.add(id, { left, along, span, h, open: 1, label });

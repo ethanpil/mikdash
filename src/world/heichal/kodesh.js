@@ -57,7 +57,8 @@ function ceiling(H) {
     for (const [x, y] of centres) {
       if (x > lul.min[0] && x < lul.max[0] && y > lul.min[1] && y < lul.max[1]) continue;
       // an open flower hanging from the coffer's floor (1 Melachim 6:29 "p'turei tzitzim") ⚙
-      const g = lathe([[0, 0], [0.42, 0], [0.5, -0.05], [0.36, -0.14], [0.2, -0.12], [0.12, -0.22], [0, -0.24]], [x, y, z + 0.7], seg);
+      // (its profile from below upward, or its faces look inward)
+      const g = lathe([[0, -0.24], [0.12, -0.22], [0.2, -0.12], [0.36, -0.14], [0.5, -0.05], [0.42, 0]], [x, y, z + 0.7], seg);
       kit.geo(g, 'gold_vessel', { collide: false, castShadow: false });
     }
   }

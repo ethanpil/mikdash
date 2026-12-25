@@ -14,10 +14,10 @@
 //   logGeometry     a tapered, slightly irregular log with its own bark UVs (u along the log) + end caps
 //   rng             deterministic mulberry32
 import {
-  BufferGeometry, Float32BufferAttribute, Vector2, Vector3, ShapeUtils, LatheGeometry, Matrix4, Quaternion,
+  BufferGeometry, Float32BufferAttribute, Vector2, Vector3, ShapeUtils, Matrix4, Quaternion,
 } from 'three';
 import { AMAH } from '../../core/units.js';
-import { applyWorldUV } from '../geom.js';
+import { applyWorldUV, latheCreased } from '../geom.js';
 
 const EPS = 1e-9;
 
@@ -405,8 +405,8 @@ export function circle(cx, cy, r, n, a0 = 0) {
  * φ = phiStart (three's lathe puts φ = 0 toward local +z = world south).
  */
 function latheMetric(prof, seg, phiStart) {
-  const pts = prof.map(([r, z]) => new Vector2(Math.max(0, r) * AMAH, z * AMAH));
-  const g = new LatheGeometry(pts, seg, phiStart);
+  const g = latheCreased(prof.map(([r, z]) => new Vector2(Math.max(0, r) * AMAH, z * AMAH)), seg, phiStart);
+  const pts = g.parameters.points; // (a sharp corner stands twice)
   const n = pts.length, uv = g.attributes.uv;
   const s = [0];
   for (let j = 1; j < n; j++) s.push(s[j - 1] + pts[j].distanceTo(pts[j - 1]));

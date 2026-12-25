@@ -41,8 +41,9 @@ function buildChuldah(ctx, kit, detail, k, floorHoles) {
   const head = 5;                                                // headroom kept under the vault springing (amot) ⚙
   const yHole = Math.min(yS1, yS0 + Math.ceil(((zs - head) - zP) / rise) * tread);
   const floorTop = ctx.el('mount.floor').box.max[2];
-  // floor of the level passage (and through the portal)
-  kit.quad([[x0, lvl.min[1], zP], [x1, lvl.min[1], zP], [x1, yS0, zP], [x0, yS0, zP]], [0, 0, 1], 'paving_mount');
+  // floor of the level passage, from the wall's inner face (the portal's own floor is the sill: walls.js)
+  const yF = Math.max(lvl.min[1], yIn);
+  kit.quad([[x0, yF, zP], [x1, yF, zP], [x1, yS0, zP], [x0, yS0, zP]], [0, 0, 1], 'paving_mount');
   // side walls up to the springing (level part + under the vault over the stair), and to the pavement in the stairwell
   kit.quad([[x0, yIn, zP], [x0, yHole, zP], [x0, yHole, zs], [x0, yIn, zs]], [1, 0, 0], 'ashlar_plain');
   kit.quad([[x1, yIn, zP], [x1, yHole, zP], [x1, yHole, zs], [x1, yIn, zs]], [-1, 0, 0], 'ashlar_plain');
@@ -249,7 +250,7 @@ function buildCauseway(ctx, kit, T, detail) {
 
 /** paved deck slab with parapets of 10 tefachim along both edges */
 function deckOnTop(kit, xa, xb, y0, y1, deck, slab, detail) {
-  const t = 1;
+  const t = 0.98; // (a hair less than an amah: the gate's jambs end in the same plane)
   for (let x = xa; x < xb - 1e-6; x += 50) {
     const x2 = Math.min(x + 50, xb);
     kit.quad([[x, y0 + t, deck], [x2, y0 + t, deck], [x2, y1 - t, deck], [x, y1 - t, deck]], [0, 0, 1], 'paving_mount', { castShadow: false });

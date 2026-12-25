@@ -10,9 +10,9 @@
 //   lathe       a revolved profile placed at a site point (world geometry) / latheLocal (local, for instancing)
 //   tube        a round bar between two site points (branches, rods, chains at low detail)
 import { emitGridQuads, ledgeNormal, ledgeSoftness, LEDGE_MAX } from '../../gridmesh.js';
-import { BufferGeometry, Float32BufferAttribute, LatheGeometry, Vector2, Vector3, Matrix4, Quaternion, ShapeUtils } from 'three';
+import { BufferGeometry, Float32BufferAttribute, Vector2, Vector3, Matrix4, Quaternion, ShapeUtils } from 'three';
 import { AMAH } from '../../../core/units.js';
-import { applyWorldUV } from '../../geom.js';
+import { applyWorldUV, latheCreased } from '../../geom.js';
 
 const EPS = 1e-6;
 
@@ -269,7 +269,7 @@ export function sweep(m, prof, a, b, z, outN, caps = true) {
 
 /** Revolved profile [[r, z], …] (amot, from the base) at site point c → WORLD geometry with world UVs */
 export function lathe(prof, c, seg = 16) {
-  const g = new LatheGeometry(prof.map(([r, z]) => new Vector2(Math.max(0, r) * AMAH, z * AMAH)), seg);
+  const g = latheCreased(prof.map(([r, z]) => new Vector2(Math.max(0, r) * AMAH, z * AMAH)), seg);
   g.translate(c[0] * AMAH, c[2] * AMAH, -c[1] * AMAH);
   applyWorldUV(g);
   return g;
@@ -277,7 +277,7 @@ export function lathe(prof, c, seg = 16) {
 
 /** Revolved profile as LOCAL geometry (meters, axis +y, base at origin) — instancing */
 export function latheLocal(prof, seg = 16) {
-  const g = new LatheGeometry(prof.map(([r, z]) => new Vector2(Math.max(0, r) * AMAH, z * AMAH)), seg);
+  const g = latheCreased(prof.map(([r, z]) => new Vector2(Math.max(0, r) * AMAH, z * AMAH)), seg);
   applyWorldUV(g);
   return g;
 }
@@ -290,7 +290,7 @@ const _up = new Vector3(0, 1, 0);
  * amot). Returns WORLD geometry. Used for ornaments on the menorah's diagonal branches.
  */
 export function latheAlong(prof, p0, p1, seg = 12) {
-  const g = new LatheGeometry(prof.map(([r, s]) => new Vector2(Math.max(0, r) * AMAH, s * AMAH)), seg);
+  const g = latheCreased(prof.map(([r, s]) => new Vector2(Math.max(0, r) * AMAH, s * AMAH)), seg);
   const a = new Vector3(p0[0] * AMAH, p0[2] * AMAH, -p0[1] * AMAH);
   const b = new Vector3(p1[0] * AMAH, p1[2] * AMAH, -p1[1] * AMAH);
   const d = b.sub(a).normalize();

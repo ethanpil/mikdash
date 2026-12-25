@@ -34,7 +34,7 @@ export function buildChambers(ctx, kit, detail) {
         for (const [hx, dir] of [[d.x[0], 1], [d.x[1], -1]]) {
           const xa = dir > 0 ? hx - 0.25 : hx, xb = dir > 0 ? hx : hx + 0.25;
           const ys = [yIn, yIn + inward * lw].sort((p, q) => p - q);
-          kit.box([xa, ys[0], z0 + 0.05], [xb, ys[1], dz1 - 0.05], 'cedar_v', { collide: false });
+          kit.box([xa, ys[0], z0 + 0.05], [xb, ys[1], dz1 - 0.05], 'cedar_v');
         }
       }
     }

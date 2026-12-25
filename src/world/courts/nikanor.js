@@ -11,7 +11,7 @@ export function buildNikanor(C) {
   // Corinthian bronze leaves, unplated, "gleaming like gold" (Yoma 38a; Middot 2:3); hinged at the EN face, folding west.
   // Fully open they stand at 72° to the wall line, not flat on the passage walls, so their faces show from Ezrat Nashim ⚙
   C.doorPair('azarah.gate.nikanor', 'bronzeLeaf', g.min[1], g.max[1], 'y', g.max[0] - 0.25, g.min[2], [-1, 0], { open: 1, label: "Sha'ar Nikanor", maxAngle: Math.PI * 0.4 });
-  C.curtain('azarah.gate.nikanor', [g.min[0] - 0.45, g.min[1] - 1, g.min[2]], [0, 1], "Sha'ar Nikanor");
+  C.curtain('azarah.gate.nikanor', [g.min[0] - 0.45, g.min[1] - 1, g.min[2]], [0, 1], "Sha'ar Nikanor", [0.45, 0]);
   // the two chambers in the wall and their wickets (EK / Chanukat HaBayit: the wickets are their doorways)
   for (const [ch, wk, label] of [['azarah.chamber.pinchas', 'azarah.gate.nikanor.wicket-n', 'Pinchas'], ['azarah.chamber.chavitin', 'azarah.gate.nikanor.wicket-s', 'chavitin']]) {
     const b = C.el(ch).box, w = C.el(wk).box;

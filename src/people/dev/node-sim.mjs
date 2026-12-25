@@ -10,7 +10,7 @@ import { Object3D, Vector3 } from 'three';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
-export async function openSim({ date = '2026-12-22', q = 'medium', world = false } = {}) {
+export async function openSim({ date = '2026-12-22', q = 'medium', world = false, detail = 1 } = {}) {
   const server = await createServer({ root: ROOT, configFile: false, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true, include: [] } });
   const load = (p) => server.ssrLoadModule(p);
   const { createContext } = await load('/src/core/context.js');
@@ -25,7 +25,7 @@ export async function openSim({ date = '2026-12-22', q = 'medium', world = false
   const { poseAlongPath } = await load('/src/people/util.js');
   const updates = [];
   const engine = { renderer: null, scene: new Object3D(), camera: Object.assign(new Object3D(), { getWorldDirection: (v) => v.set(0, 0, -1) }), onUpdate: (fn) => { updates.push(fn); return () => {}; }, drawing: false };
-  const ctx = createContext(engine, readParams(`?shot=1&date=${date}`), { key: q, maxFigures: 1e9, drawDistance: 1e9, detail: 1 });
+  const ctx = createContext(engine, readParams(`?shot=1&date=${date}`), { key: q, maxFigures: 1e9, drawDistance: 1e9, detail });
   engine.camera.position.set(100, 10, -160);
   ctx.movables.set = Map.prototype.set.bind(ctx.movables);
   const door = () => { const ud = { openAmount: 0, open(f) { ud.openAmount = f; }, openGroup(g, f) { ud.openAmount = Math.max(ud.openAmount, f); } }; const o = new Object3D(); o.userData = ud; return o; };
