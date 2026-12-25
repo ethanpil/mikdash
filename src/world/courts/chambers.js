@@ -228,7 +228,7 @@ function wellTackle(C, wheel) {
   // the pail: staves, their hoops, the bail with the rope's knot on it (its own frame: the base's middle, y up; the bail's: its grip)
   const { h, r, base, bail } = W.pail, n = hi ? 20 : 14, at = (q) => base + (r - base) * q, th = 0.045;
   let staves = latheLocal([[0, 0], [base, 0], [r, h], [r - th, h], [at(0.09) - th, 0.05], [0, 0.05]], n);
-  { const uv = staves.attributes.uv, ps = staves.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getY(i), Math.floor(i / 6) / n); staves = staves.toNonIndexed(); staves.userData.mkUV = true; }
+  { const uv = staves.attributes.uv, m = staves.parameters.points.length, ps = staves.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getY(i), Math.floor(i / m) / n); staves = staves.toNonIndexed(); staves.userData.mkUV = true; }
   const pail = mesh(finishLocal([staves]), 'oak_milah', 'courts:well-pail');
   const hoops = mesh(finishLocal([0.12, 0.86].map((q) => new TorusGeometry((at(q) + 0.008) * A, 0.016 * A, 5, n).scale(1, 1, 2).rotateX(Math.PI / 2).translate(0, q * h * A, 0))), COP, 'courts:well-hoops');
   const arc = [-90, -60, -30, 0, 30, 60, 90].map((d) => new Vector3(0, (-bail + bail * Math.cos((d * Math.PI) / 180)) * A, r * Math.sin((d * Math.PI) / 180) * A));

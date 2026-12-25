@@ -116,7 +116,7 @@ export function buildMenorah(H) {
     }
     g.computeVertexNormals();
     // (a lathe's seam: the first and the last column are one line)
-    const n = g.attributes.normal, m = bowl.length;
+    const n = g.attributes.normal, m = g.parameters.points.length;
     for (let i = 0; i < m; i++) {
       const j = p.count - m + i, v = [n.getX(i) + n.getX(j), n.getY(i) + n.getY(j), n.getZ(i) + n.getZ(j)], l = Math.hypot(...v) || 1;
       n.setXYZ(i, v[0] / l, v[1] / l, v[2] / l); n.setXYZ(j, v[0] / l, v[1] / l, v[2] / l);
