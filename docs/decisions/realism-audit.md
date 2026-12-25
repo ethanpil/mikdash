@@ -40,7 +40,8 @@ through step by step. What was found and changed, what was checked and left, and
 - The closed rooms were looked at one by one at midday: no other leak.
 
 ## 5 Sky and air
-- Nothing to change: a physical sky with clouds that move by the date and hour, aerial perspective, soft-edged particles.
+- Nothing to change: a physical sky with clouds that move by the date and hour, aerial perspective; flames, smoke and sparks
+  fade where they meet a surface from medium up (low has no depth picture to do it with).
 
 ## 6 Reflections
 - Ultra's live reflections halve the crossing seven times instead of four and start with less noise: polished copper was speckled.
