@@ -174,7 +174,7 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
   (env/interiors.js `apertureFraction`, `APERTURE_BEYOND`). It read 0, so an eye standing in a stoa's open side or in any
   doorway was metered as in a closed room: the court 16–20× over, white at any hour. The stoas are `colonnade` volumes:
   the share of the view that leaves between the columns (`viewOut`) is metered at the outdoor level. The shader's
-  `mkAperture` still returns 0 beyond the plane (left alone: it would re-key every lit program).
+  `mkAperture` and the visibility bricks read it the same way since the realism audit (they drew a black band there).
 - A dim room by day is lifted toward the court's level, for whoever looks, from outside too, and the exposure of an eye inside is
   lowered by the same factor (env/interiors.js `liftOf`, `mkLift` in the shader, `?roomlift=0`): without it every room was black
   from outside and lit up on the step through its door (docs/decisions/room-light.md).
@@ -269,4 +269,8 @@ Read `ARCHITECTURE.md` first: it holds the contracts, ownership map, frames/unit
 - `node src/world/dev/scale-check.mjs --all` (`--built low,high` measures the drawn world in a browser): sizes of places, vessels,
   props, beasts and men against their sources; run it after changing any. Its table, and what differs and waits for a decision
   (the soreg's height; the golden altar and the other sizes found there were corrected since): docs/scale-audit.md. A vessel's profile, its `INSIDE`, `POUR` and grips change together.
+- `node src/world/dev/geo-check.mjs` (Node, about a minute): what floats, flickers (coplanar), is inside out or can be walked through;
+  run it after changing geometry. An opening's share of the sky is computed in three places that change together (`mkAperture`,
+  `cheapAperture`, `mainVisibility`); `latheCreased` adds profile points; furniture is made solid by `kit.block`; the near plane
+  is `fitNear`'s (core/engine.js): docs/decisions/realism-audit.md.
 - `node tools/shot.mjs "at=X,Y&look=heading,pitch&t=sunrise+10"` → `shots/*.png` + console/draw-call report.

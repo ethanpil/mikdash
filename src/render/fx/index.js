@@ -20,7 +20,7 @@
 //
 // Rendering: four instanced draw calls total (flames, halos, embers, smoke) in a separate scene (`fx.scene`)
 // that render/ draws AFTER ambient occlusion (so AO never darkens flames) with soft depth intersection.
-import { Scene, Mesh, BoxGeometry, Vector3, Vector2, Color, Object3D } from 'three';
+import { Scene, Mesh, BoxGeometry, Vector3, Vector2, Color, Object3D, Box3 } from 'three';
 import { m2w } from '../../core/units.js';
 import { InstanceBatch } from './batch.js';
 import { createFxMaterials, setFxMaterialMode, SMOKE_SIM } from './materials.js';
@@ -154,7 +154,11 @@ export function createFx(ctx, { tier = 'medium', soft = false } = {}) {
   const _sz = new Vector2();
 
   const shadowCfg = () => (ctx.quality?.shadows && FIRE_SHADOWS[ctx.quality.key]) || FIRE_SHADOWS.low;
-  const lights = new FireLights(ctx.scene, ctx.quality?.maxFireLights ?? 4, shadowCfg());
+  const mountWalls = () => {
+    const b = ctx.elOpt?.('mount.floor')?.box, w = ['west', 'east', 'north', 'south'].map((k) => ctx.elOpt?.(`mount.wall.${k}`)?.box);
+    return b && w.every(Boolean) ? { box: new Box3().setFromPoints([m2w(...b.min), m2w(...b.max)]), top: w.map((x) => m2w(0, 0, x.max[2]).y) } : null;
+  };
+  const lights = new FireLights(ctx.scene, ctx.quality?.maxFireLights ?? 4, shadowCfg(), mountWalls());
   const fires = new Map();     // id -> fire
   const columns = new Set();   // smoke columns
   const seen = new WeakSet();  // ctx.fires specs already consumed

@@ -10,7 +10,7 @@
 // Each cluster has a weight per pool that eases toward 1 when it is among that pool's top-N by score
 // (intensity / distance²) and toward 0 otherwise; a slot is only handed over once its previous owner has
 // faded out => no popping. A cluster moving between pools cross-fades (both weights ease at the same rate).
-import { PointLight, Vector3, Color, ShaderChunk } from 'three';
+import { PointLight, Vector3, Color, ShaderChunk, Box3, Frustum } from 'three';
 import { prepassLight } from '../prepass.js';
 
 const MERGE = 1.6;
@@ -98,9 +98,36 @@ class Pool {
   }
 }
 
+/**
+ * What a fire's cube map may leave out: a mesh none of which lies within the light's reach (the map's frustum is tested
+ * against a bounding sphere, and a batch that runs round the whole Mount has one that holds everything), and, for a fire on
+ * the Mount, the land outside it: on each side the light either ends before the wall or burns lower than the wall's top, and
+ * the wall itself is drawn (the city, its rocks and the terraces were more than half of the altar's map).
+ */
+const _box = new Box3();
+/** m: { box: the Mount's inner square, top: the walls' tops [W, E, N, S] } (world m) */
+const walled = (p, r, m) => !!m && p.x > m.box.min.x && p.x < m.box.max.x && p.z > m.box.min.z && p.z < m.box.max.z && p.y > m.box.min.y
+  && (p.x - r > m.box.min.x || p.y < m.top[0]) && (p.x + r < m.box.max.x || p.y < m.top[1])
+  && (p.z - r > m.box.min.z || p.y < m.top[2]) && (p.z + r < m.box.max.z || p.y < m.top[3]);
+function reach(light, mount) {
+  const f = light.shadow.getFrustum();
+  f.intersectsObject = function (o) {
+    const p = light.position, r = light.distance;
+    if (r > 0 && o.name.startsWith('terrain:') && walled(p, r, mount)) return false;
+    if (r > 0 && o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.isBatchedMesh && o.geometry) {
+      const g = o.geometry;
+      if (!g.boundingBox) g.computeBoundingBox();
+      if (_box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).distanceToPoint(p) > r + 0.5) return false;   // (half a metre: a curtain moves out of the box it was built in)
+    }
+    return Frustum.prototype.intersectsObject.call(this, o);
+  };
+}
+
 export class FireLights {
-  constructor(scene, max, shadowCfg = FIRE_SHADOWS.low) {
+  /** mount: { box, top } (walled above), for what the fires' maps leave out */
+  constructor(scene, max, shadowCfg = FIRE_SHADOWS.low, mount = null) {
     this.scene = scene;
+    this.mount = mount;
     this.lights = [];
     this.clusters = [];
     this.pools = [];
@@ -138,6 +165,7 @@ export class FireLights {
         s.radius = shadowCfg.radius ?? 3;
         s.autoUpdate = false;  // rendered on assignment / slow refresh only
         s.needsUpdate = true;  // a never-rendered map would leave its sampler bound to a non-depth texture
+        reach(l, this.mount);
         l.userData.shadowOwner = null;
         l.userData.shadowPhase = (i / Math.max(1, nShadow)) * (shadowCfg.refresh || 1);
         shadowLights.push(l);
