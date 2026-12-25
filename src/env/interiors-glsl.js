@@ -183,13 +183,14 @@ vec4 mkRoomAt( vec3 P, vec3 R, float rough, out vec3 c ) {
 
 #ifdef MK_SSR
 // what a smooth surface at P mirrors along R, from last frame's picture (render/ssr.js): rgb, and how far to trust it.
-// Steps grow with distance (15 cm to about 40 m), then the crossing is halved four times
+// Steps grow with distance (15 cm to about 40 m), then the crossing is halved seven times
+// (four left it up to 10 cm out at a few metres: the test for a hit then failed at random, and the mirror was speckled)
 vec4 mkReflect( vec3 P, vec3 N, vec3 R, float rough ) {
   float k = mkSsr[ 3 ].x * ( 1.0 - smoothstep( 0.12, 0.6, rough ) );   // (beaten gold, 0.3: about 0.7, so its relief stays)
   if ( k <= 0.0 ) return vec4( 0.0 );
   P += N * 0.05;
   float n = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
-  float t0 = 0.0, t = 0.1 + 0.08 * n;
+  float t0 = 0.0, t = 0.12 + 0.02 * n;
   for ( int i = 0; i < 20; i ++ ) {
     vec4 q = vec4( P + R * t, 1.0 );
     vec3 h = vec3( dot( mkSsr[ 0 ], q ), dot( mkSsr[ 1 ], q ), dot( mkSsr[ 2 ], q ) );
@@ -198,7 +199,7 @@ vec4 mkReflect( vec3 P, vec3 N, vec3 R, float rough ) {
     float d = h.z - textureLod( mkSsrTex, uv, 0.0 ).a;
     if ( d > 0.0 && d < 0.3 + ( t - t0 ) * 1.2 ) {
       float a = t0, b = t;
-      for ( int j = 0; j < 4; j ++ ) {
+      for ( int j = 0; j < 7; j ++ ) {
         float m = 0.5 * ( a + b );
         q = vec4( P + R * m, 1.0 );
         h = vec3( dot( mkSsr[ 0 ], q ), dot( mkSsr[ 1 ], q ), dot( mkSsr[ 2 ], q ) );

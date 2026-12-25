@@ -26,7 +26,7 @@ export function dressWood(ctx, m) {
   const go = () => {
     // (the finer tiers: half as fine again)
     const a = Math.min(8, ctx.quality?.anisotropy || 2), f = (ctx.quality?.textureSize || 0) >= 2048 ? 'wood2' : 'wood';
-    return Promise.all([load(`${f}-col`, true, a), load(`${f}-nrm`, false, a), load('wood-orm', false, 1)]).then((t) => { tex = t; put(); }, (e) => console.warn('[altar] firewood textures', e));
+    return Promise.all([load(`${f}-col`, true, a), load(`${f}-nrm`, false, a), load('wood-orm', false, a)]).then((t) => { tex = t; put(); }, (e) => console.warn('[altar] firewood textures', e));
   };
   ctx.bus?.on?.('quality:change', () => setTimeout(put, 0));   // (the library sets its own maps again)
   if (ctx.params?.shot) return go();

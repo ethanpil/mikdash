@@ -114,7 +114,7 @@ export async function loadPrepared({ quality, renderer = null, shop = null }) {
   const level = (l) => { const u = url(`people-${l}.bin`); return shop ? shop.read(l, u).catch(() => readLevel(u)) : readLevel(u); };
   const [col, cloth, nrm, ...parts] = await Promise.all([texture(`skin-col-${size}k`, true), texture(`cloth-${size}k`, false), d ? texture(`skin-nrm-${size}k`, false) : null, ...need.map(level)]);
   const byLevel = Object.fromEntries(need.map((l, i) => [l, parts[i]]));
-  for (const t of [col, cloth, nrm]) if (t) { t.anisotropy = d ? 4 : 1; }
+  for (const t of [col, cloth, nrm]) if (t) { t.anisotropy = Math.min(4, quality?.anisotropy || 1); }
   const upload = [[PREP_TEX.col, col], [PREP_TEX.cloth, cloth], [PREP_TEX.nrm, nrm]].filter(([, t]) => t);
   return {
     detail: d,

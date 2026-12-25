@@ -874,7 +874,7 @@ export function createMaterialLibrary(ctx) {
     const m = new M();
     m.name = key;
     if (s.side) m.side = s.side;
-    if (s.alphaTest) m.alphaTest = s.alphaTest;
+    if (s.alphaTest) { m.alphaTest = s.alphaTest; m.alphaToCoverage = q.aa === 'msaa'; } // (a multisampled canvas smooths a cut-out's edge too)
     if (set) {
       setColor(m.color, s.color || '#ffffff');
       if (s.lowDay) lowDaylight(m, s);

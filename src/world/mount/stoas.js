@@ -357,13 +357,13 @@ export function buildStoas(ctx, kit, group, detail) {
     }
   };
   for (const B of bands) {
-    // ceiling boards (inside the front entablature) and roof. The ceiling faces down, so it is what casts the
-    // stoa's shadow (three renders a FrontSide material's back faces into the shadow map: the up-facing roof cannot)
+    // ceiling boards (inside the front entablature) and roof. Both cast: the ceiling alone ends at the
+    // wall, and the map's soft edge let a bright line of sun in along the wall's top
     const inner = B.across === 'Y'
       ? (B.sign > 0 ? [B.rect[0], 0, B.rect[2], dFront - half] : [B.rect[0], M - dFront + half, B.rect[2], M])
       : (B.sign > 0 ? [0, B.rect[1], dFront - half, B.rect[3]] : [M - dFront + half, B.rect[1], M, B.rect[3]]);
     for (const r of rectMinus(inner, [...holes, ...bayRects])) tile(r, S.ceil, -1, 'cedar', { collide: false });
-    for (const r of rectMinus(B.rect, [...holes, ...bayRects])) tile(r, roofTop, 1, 'roof_tile', { castShadow: false });
+    for (const r of rectMinus(B.rect, [...holes, ...bayRects])) tile(r, roofTop, 1, 'roof_tile');
     // cedar beams across the aisles, every 2 amot, resting on the wall and the architraves ⚙
     if (detail >= 1) {
       const span = B.across === 'Y' ? [B.rect[0], B.rect[2]] : [B.rect[1], B.rect[3]];

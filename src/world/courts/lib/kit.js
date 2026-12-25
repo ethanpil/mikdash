@@ -286,7 +286,23 @@ export function leafGeometry(w, h, t, style, detail, holes = [], o = {}) {
     const z0 = t / 2 + (style !== 'plank' && detail >= 1 ? 0.14 : 0);
     slab(w - ASTRAGAL.w, 0.03, w + ASTRAGAL.lap, h - 0.03, z0, z0 + ASTRAGAL.t);
   };
-  if (!holes.length) slab(0, 0, w, h, -t / 2, t / 2);
+  const boards = style === 'plank' && detail >= 1 && !holes.length ? Math.max(2, Math.round(w)) : 0;
+  if (boards) {
+    // boards side by side, each edge chamfered: a joint is a shallow V between two of them (it was a raised strip, whose
+    // 7 mm edge caught the light as a dashed white line)
+    const g = 0.03, zc = t / 2 - 0.03, quads = [];
+    slab(0, 0, w, h, -zc, zc);
+    for (const s of [-1, 1]) {
+      const zf = s * t / 2;
+      for (let i = 0; i < boards; i++) {
+        const x0 = (w * i) / boards, x1 = (w * (i + 1)) / boards, a = i ? x0 + g : 0, b = i < boards - 1 ? x1 - g : w;
+        slab(a, 0, b, h, Math.min(zf, s * zc), Math.max(zf, s * zc));
+        if (i) quads.push([[x0, 0, s * zc], [x0, h, s * zc], [a, h, zf], [a, 0, zf], [-0.35, 0, s], s]);
+        if (i < boards - 1) quads.push([[b, 0, zf], [b, h, zf], [x1, h, s * zc], [x1, 0, s * zc], [0.35, 0, s], s]);
+      }
+    }
+    parts.push(quadsLocal(quads));
+  } else if (!holes.length) slab(0, 0, w, h, -t / 2, t / 2);
   else {
     // split the leaf around a single rectangular hole: left, right, below, above
     const [hx0, hy0, hx1, hy1] = holes[0];
@@ -302,12 +318,6 @@ export function leafGeometry(w, h, t, style, detail, holes = [], o = {}) {
     if (detail >= 1) {
       for (const yy of rows) {
         for (const s of [-1, 1]) slab(0.15, yy - 0.3, w - 0.15, yy + 0.3, s > 0 ? t / 2 : -t / 2 - 0.08, s > 0 ? t / 2 + 0.08 : -t / 2);
-      }
-      // board joints: shallow grooves suggested by thin raised strips between boards
-      const boards = Math.max(2, Math.round(w / 1.0));
-      for (let i = 1; i < boards; i++) {
-        const x = (w * i) / boards;
-        for (const s of [-1, 1]) slab(x - 0.02, 0, x + 0.02, h, s > 0 ? t / 2 : -t / 2 - 0.015, s > 0 ? t / 2 + 0.015 : -t / 2);
       }
     }
     if (detail >= 2) {

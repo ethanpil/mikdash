@@ -159,12 +159,12 @@ export function buildKiyor(A) {
   const wr = 1.7;
   const wx = xT[1] - T / 2 - 0.25 - cx;                                // local x of the wheel's plane
   const wp = [];
-  wp.push(wuv(new CylinderGeometry(0.16 * s, 0.16 * s, (fx1 - fx0 - 0.3) * s, 10).rotateZ(Math.PI / 2)));                 // axle
-  wp.push(wuv(new CylinderGeometry((DR - ROPE_R) * s, (DR - ROPE_R) * s, 1.2 * s, 14).rotateZ(Math.PI / 2)));                               // rope drum
-  for (const dx of [-0.62, 0.62]) wp.push(wuv(new CylinderGeometry(0.5 * s, 0.5 * s, 0.06 * s, 14).rotateZ(Math.PI / 2).translate(dx * s, 0, 0)));
+  wp.push(wuv(new CylinderGeometry(0.16 * s, 0.16 * s, (fx1 - fx0 - 0.3) * s, 16).rotateZ(Math.PI / 2)));                 // axle
+  wp.push(wuv(new CylinderGeometry((DR - ROPE_R) * s, (DR - ROPE_R) * s, 1.2 * s, 24).rotateZ(Math.PI / 2)));                               // rope drum
+  for (const dx of [-0.62, 0.62]) wp.push(wuv(new CylinderGeometry(0.5 * s, 0.5 * s, 0.06 * s, 28).rotateZ(Math.PI / 2).translate(dx * s, 0, 0)));
   // the rim keeps the torus's own UVs in meters: the grain runs round the rim
   wp.push(nonIdx(torusUV(new TorusGeometry(wr * s, 0.13 * s, d >= 1 ? 6 : 4, d >= 2 ? 40 : 24), wr * s, 0.13 * s).rotateY(Math.PI / 2).translate(wx * s, 0, 0)));
-  wp.push(wuv(new CylinderGeometry(0.3 * s, 0.3 * s, 0.4 * s, 12).rotateZ(Math.PI / 2).translate(wx * s, 0, 0)));        // hub
+  wp.push(wuv(new CylinderGeometry(0.3 * s, 0.3 * s, 0.4 * s, 20).rotateZ(Math.PI / 2).translate(wx * s, 0, 0)));        // hub
   const nSp = 8;
   for (let i = 0; i < nSp; i++) {
     const a = (i / nSp) * Math.PI * 2;
