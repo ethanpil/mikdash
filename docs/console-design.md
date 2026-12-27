@@ -180,6 +180,10 @@ One plan, five steps; each kind of detail fades in as one comes nearer (px an am
   It cannot be drawn back to a bare square.
 - **With the visitor**: while they walk with the map open it comes near and goes with them (`keepUp`), moved on before they reach
   its edge. A hand on it stops that for seven seconds.
+- **On a phone the sheet closes when a walk begins**, so there the tours' small map goes along (`src/ui/shell/walkmap.js`): it comes
+  with a way of more than 12 m or after four metres by the thumbs, stands in the upper corner under the place strip and clear
+  of the walk's bar, and goes five seconds after they stand still. It is away while a sheet, a tour, a Show me or the bird's-eye
+  has the view. A tap opens the map. Settings can do without it (`walkMap`).
 - **Names**: one line, in the interface's language, wholly on their own place or (a small room, a gate, a thing) right
   beside it, or a little way off with a thin line to it (a few at most). Never across a wall, a room's outline, a ring or
   a table's edge (`plan.js obstacles`); 12 px clear of every other name and badge; the names of what stands in a room take

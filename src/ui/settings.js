@@ -31,6 +31,8 @@ export const SETTING_DEFS = {
   /** how a tour goes on by itself: on foot after "Walk there" was chosen, until "Next" is */
   /** the map on a tour: 'brief' on arriving and on the way, then gone; 'stay'; 'off' */
   tourMapShow: { type: 'enum', values: ['brief', 'stay', 'off'], def: 'brief' },
+  /** a phone: the small map while one walks outside a tour (src/ui/shell/walkmap.js) */
+  walkMap: { type: 'bool', def: true },
   tourDrone: { type: 'bool', def: false }, // the view follows the action from the air (src/tours/drone.js)
   /** a tour goes on by itself when a stop's time is up; its words fold into one line once they have been read; its card kept that small */
   tourAuto: { type: 'bool', def: true },

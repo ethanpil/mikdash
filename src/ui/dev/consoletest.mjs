@@ -81,7 +81,9 @@ const VIEWS = {
   tourmini: () => { document.querySelector('.mk-tour__min').click(); },
   tourmap: async () => { if (document.querySelector('.mk-tour.is-mini')) document.querySelector('.mk-tour__full').click(); __mikdash.settings.set('tourMapShow', 'stay'); __mikdash.ui.console.tours.toggleMap(); __mikdash.ui.console.tours.toggleMap(); document.querySelector('.mk-tmap__size').click(); await new Promise((r) => { setTimeout(r, 500); }); __mikdash.settings.set('tourMapShow', 'brief'); },
   // (on foot, stopped on the way: the walk's own card shows for a moment before)
-  tourwalk: async () => { __mikdash.settings.set('tourFold', false); await __mikdash.ui.tour('morning'); for (let i = 0; i < 80 && document.querySelector('.mk-tour__walk').disabled; i++) await new Promise((r) => { setTimeout(r, 100); }); document.querySelector('.mk-tour__walk').click(); __mikdash.settings.set('tourWay', 'auto'); },
+  // (a phone's small map on a walk outside a tour; elsewhere the walk's bar)
+  walkmap: async () => { document.querySelector('.mk-tour:not([hidden]) .mk-tour__end')?.click(); __mikdash.ui.close(); __mikdash.player.teleport({ at: [420, 330.5, 0] }); __mikdash.ui.console.goZone('azarah'); for (let i = 0; i < 30 && !__mikdash.ui.console.walkMap.marks()?.names.length; i++) await new Promise((r) => { setTimeout(r, 200); }); },
+  tourwalk: async () => { __mikdash.player.cancel(); __mikdash.settings.set('tourFold', false); await __mikdash.ui.tour('morning'); for (let i = 0; i < 80 && document.querySelector('.mk-tour__walk').disabled; i++) await new Promise((r) => { setTimeout(r, 100); }); document.querySelector('.mk-tour__walk').click(); __mikdash.settings.set('tourWay', 'auto'); },
 };
 async function auditAll(page, w, h, touch) {
   await page.setViewportSize({ width: w, height: h });
@@ -261,6 +263,39 @@ async function behave(page, touch) {
   ok('the target is marked on the ground', seen.goal);
   await sleep(page, 1200);
   const p1 = await pos();
+  if (touch) {
+    // a longer way, and a walk by hand: the small map goes along, near, with names; it goes away again, and does without a walk
+    const wm = () => run(page, () => { const w = __mikdash.ui.console.walkMap, r = w.el.getBoundingClientRect(), p = document.querySelector('.mk-place').getBoundingClientRect(), b = document.querySelector('.mk-travel').getBoundingClientRect(); return { ...w.state, m: w.marks(), share: (r.width * r.height) / (innerWidth * innerHeight), clear: (r.top >= p.bottom || r.left >= p.right || r.right <= p.left) && !(b.height && r.bottom > b.top && r.right > b.left && r.left < b.right), shown: w.el.checkVisibility() && !w.el.classList.contains('is-away') }; });
+    const along = () => { const w = __mikdash.ui.console.walkMap, s = w.state, m = w.marks(); return !!m && s.mode === 'near' && m.sharp && m.names.length > 0 && m.me[0] > 8 && m.me[1] > 8 && m.me[0] < m.W - 8 && m.me[1] < m.H - 8; };
+    await run(page, () => { const c = __mikdash; c.player.cancel(); c.player.teleport({ at: [420, 330.5, 0] }); });
+    await sleep(page, 700);
+    ok('no small map for one who stands', !(await wm()).shown);
+    await run(page, () => { document.querySelector('.mk-bar__b[data-section="explore"]').click(); __mikdash.ui.console.goZone('ezrat-nashim'); });
+    ok('on a walk outside a tour a phone shows the small map, near, with names', await until(along, null, 20000), JSON.stringify(await wm()));
+    const w = await wm();
+    ok('it is small, and clear of the place strip', w.share < 0.14 && w.clear, JSON.stringify(w));
+    ok('the way and its goal are on it', !!w.m?.goal);
+    ok('no more than 60 ms of drawing in a frame', w.longest < 60, String(w.longest));
+    // (all along a long way, over several sheets: names that are on the page, not only in the map's own count)
+    await run(page, () => { const c = __mikdash; c.player.cancel(); c.player.teleport({ at: [420, 330.5, 0] }); c.ui.console.goZone('azarah'); });
+    let looks = 0, bare = 0, longest = 0;
+    for (let i = 0; i < 60; i++) { await sleep(page, 400); const v = await wm(); if (!v.m) { if (i > 20) break; continue; } looks++; bare = v.m.names.length ? 0 : bare + 1; longest = Math.max(longest, bare); }
+    ok('names stay on it all along a long walk', looks > 20 && longest < 6, `${looks} looks, ${longest} without a name in a row`);
+    await run(page, () => __mikdash.player.cancel());
+    ok('it goes when they have stood still a while', await until(() => !__mikdash.ui.console.walkMap.state.on, null, 20000));
+    const stick = () => run(page, async () => { const P = __mikdash.player, at = P.position.clone(); for (let i = 0; i < 24; i++) { P.teleport({ at: [420 - i * 1.4, 330.5, 0] }); await new Promise((r) => { setTimeout(r, 160); }); } return at.x; });
+    await stick();
+    ok('by the thumbs too', await until(along, null, 4000), JSON.stringify(await wm()));
+    await run(page, () => __mikdash.settings.set('walkMap', false));
+    ok('Settings can do without it', await until(() => !__mikdash.ui.console.walkMap.state.on, null, 3000));
+    await run(page, () => __mikdash.settings.set('walkMap', true));
+    await stick();
+    await until(along, null, 4000);
+    await press('.mk-walkmap .mk-tmap__size');
+    s = await st(page);
+    ok('its button opens the map, and it steps aside', s.view?.id === 'map' && await until(() => !__mikdash.ui.console.walkMap.state.on, null, 5000), JSON.stringify(s));
+    await reset();
+  }
   ok('the visitor moves', Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 0.3, `${p0} → ${p1}`);
   if (!touch) {
     if (await run(page, () => !!__mikdash.ui.console.travel())) { await page.keyboard.down('KeyS'); await sleep(page, 400); await page.keyboard.up('KeyS'); }

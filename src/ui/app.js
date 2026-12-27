@@ -33,6 +33,7 @@ import { createShell, TABS } from './shell/shell.js';
 import { createPlaceBar } from './shell/placebar.js';
 import { createWelcome } from './shell/welcome.js';
 import { createGoal } from './shell/goal.js';
+import { createWalkMap } from './shell/walkmap.js';
 import { stepRate, rateText } from './shell/speed.js';
 import { createBirdseye } from './shell/birdseye.js';
 import { createTours } from '../tours/engine.js';
@@ -97,7 +98,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
   app.mapModel = () => { if (!model) model = createModel(ctx, app.data, (id) => placeNames(app, id)); return model; };
   app.input = createInputMode(root, { coarse });
   let shell = null;
-  app.layout = createLayout(app, { onChange: () => { shell?.relayout(); shell?.applyInput(); } });
+  app.layout = createLayout(app, { onChange: () => { shell?.relayout(); shell?.applyInput(); app.walkMap?.relayout(); } });
   app.content = createContent();
   const describer = createDescriber(app);
   app.describe = (ref, at) => describer.describe(ref, at);
@@ -181,6 +182,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
     html.dataset.theme = v;
     app.mapPanelIfMade?.()?.retheme?.();
     app.tours?.retheme();
+    app.walkMap?.retheme();
   }
   const applyLooks = () => {
     applyTheme();
@@ -190,6 +192,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
     root.classList.toggle('mk-coarse', app.touch);
     app.mapPanelIfMade?.()?.retheme?.();
     app.tours?.retheme();
+    app.walkMap?.retheme();
     requestAnimationFrame(() => { shell?.relayout(); app.updateCaptionGap?.(); });
   };
 
@@ -219,6 +222,8 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
   app.welcome = welcome;
   const tours = createTours(app);
   app.tours = tours;
+  app.placeEl = place.el;
+  app.walkMap = createWalkMap(app);
   addUiSources(app, app.searchEngine);
 
   // touch flying: labelled Higher / Lower
@@ -235,7 +240,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
     photo, h('button.mk-btn.mk-btn--primary', { type: 'button', on: { click: () => app.birdseye.down() } }, ico('walk'), h('span', t('Back to walking'))));
 
   // in Tab order: the place, the bar, the panel, what the moment brings, the world's own marks
-  const parts = [welcome.still, place.el, shell.nav, shell.el, tours.mapEl, tours.el, app.travel.bar, app.showbar.bar, app.showbar.chip, flyBar,
+  const parts = [welcome.still, place.el, shell.nav, shell.el, tours.mapEl, app.walkMap.el, tours.el, app.travel.bar, app.showbar.bar, app.showbar.chip, flyBar,
     markers.el, pick.el, goal.el, app.captions.el, notices, pick.chooser, pick.nameChip, welcome.el, live, place.live, app.showbar.live];
   root.append(...parts);
   const onBody = [veil, app.travel.vignette, app.showbar.veilTxt];
@@ -582,6 +587,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
     part('place', place.tick, dt);
     part('travel', app.travel.tick, dt);
     part('goal', goal.tick, dt);
+    part('walkmap', app.walkMap.tick, dt);
     part('tours', tours.tick, dt);
     part('captions', app.captions.tick, dt);
     part('showbar', app.showbar.tick, dt);
@@ -651,6 +657,8 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
       stats: () => JSON.parse(JSON.stringify(stats)),
       /** be in a place at once, facing its best view (the pictures' bake and the checks) */
       arrive: (id) => app.travel.goZone(id, { way: 'instant' }),
+      walkMap: app.walkMap,
+      goZone: (id, o) => app.travel.goZone(id, o),
       travel: () => (app.travel.trip ? { ...app.travel.trip, pathSite: undefined } : null),
       input: () => app.input.mode,
     },
@@ -662,6 +670,7 @@ export function mountUi(realCtx, { keep = null, remount = () => {} } = {}) {
       ctx.player?.setVertical?.(0);
       shell.dispose();
       ro?.disconnect();
+      app.walkMap.dispose();
       endScope();
       scope.release();
       for (const el of [...parts, ...onBody]) el.remove();

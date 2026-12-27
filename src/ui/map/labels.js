@@ -74,7 +74,8 @@ function orderOf(grid, main, anchor) {
 /**
  * items, the most important first: { id, name, tier, main: [[x0,y0],[x1,y1]], anchor: [X,Y], grid? (model.js: its own
  *   ground; without one the whole box is its own), inside, on? (without a grid): (X, Y) → may it lie on this ground?,
- *   beside: may it stand there?, gap? px from its mark, edge? amot of wall round it, force }
+ *   beside: may it stand there?, gap? px from its mark, edge? amot of wall round it, force,
+ *   again?: only if the item of the same id before it found no room }
  * T: view.tf(); taken: [{ l, t, r, b, c }] what is there already (c: px to keep clear of it)
  * bars: Float32Array of [l, t, r, b, solid] px: what no name may run across (plan.js obstacles)
  * lead: how many names may stand off with a line; room(it) → { id, area } of the room a thing stands in: its names take a fifth of it at most
@@ -102,6 +103,7 @@ export function labelPlacer(items, T, taken, scale, { open, bars = NONE, lead = 
     return true;
   };
   function one(it) {
+    if (it.again && placed.some((p) => p.id === it.id)) return;
     const sx0 = T.x(it.main[0][0]), sx1 = T.x(it.main[1][0]), sy0 = T.y(it.main[1][1]), sy1 = T.y(it.main[0][1]);
     if (sx1 < 0 || sx0 > W || sy1 < 0 || sy0 > H) return;
     const sw = sx1 - sx0, sh = sy1 - sy0;

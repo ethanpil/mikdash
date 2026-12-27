@@ -63,7 +63,8 @@ export function createInset(app, { onTap }) {
     for (const p of [goal, pos]) if (p) { o[0][0] = Math.min(o[0][0], p.X - 25); o[0][1] = Math.min(o[0][1], p.Y - 25); o[1][0] = Math.max(o[1][0], p.X + 25); o[1][1] = Math.max(o[1][1], p.Y + 25); }
     return o;
   };
-  const best = () => BEST * clamp(Math.min(W, H) / 208, 0.82, 1.4);
+  let wide = 1;            // under 1: drawn back a little, where the box held nothing with a name (the middle of a large court on a phone)
+  const best = () => BEST * clamp(Math.min(W, H) / 208, 0.82, 1.4) * wide;
   /** near enough to know the place by its neighbours, with what is looked at on it too when that is close */
   function placeView() {
     const z = goal.zone ? model.get(goal.zone) : null, m = z?.main;
@@ -84,6 +85,8 @@ export function createInset(app, { onTap }) {
     return { cx: n.X, cy: n.Y, k: n.k };
   }
   const want = () => (mode === 'near' || !goal ? nearView() : placeView());
+  /** where it goes back to by itself: with a visitor who is on a way, has no stop (a walk outside a tour) or has left it */
+  const home = () => (path || !goal || strayed() ? 'near' : 'place');
   /** has the visitor gone off from the stop? (not the drone, whose eye is in the air) */
   const strayed = () => ctx.player?.mode !== 'fly' && goal && Math.hypot(pos.X - goal.X, pos.Y - goal.Y) > 14;
   /** go to a view: a zoom about the point that stays where it is, so that the stop never leaves the box on the way */
@@ -123,7 +126,7 @@ export function createInset(app, { onTap }) {
     s.cx = v.cx; s.cy = v.cy; s.k = v.k; s.w = size ? size[0] : W * (1 + 2 * margin); s.h = size ? size[1] : H * (1 + 2 * margin);
     s.cv.width = Math.round(s.w * dpr); s.cv.height = Math.round(s.h * dpr);
     s.cv.style.width = `${s.w}px`; s.cv.style.height = `${s.h}px`;
-    s.cv.classList.remove('in'); s.nm.classList.remove('in'); s.seen = false; s.names = []; s.nm.replaceChildren();
+    s.cv.classList.remove('in'); s.nm.classList.remove('in'); s.seen = s.named = false; s.names = []; s.nm.replaceChildren();
     job = planSteps(ctx, model, { g: s.cv.getContext('2d', { alpha: false }), k: v.k, x0: v.cx - s.w / 2 / v.k, y1: v.cy + s.h / 2 / v.k, w: s.w, h: s.h, dpr, land: ctx.landMap, ...detail(v.k), ...(named ? null : { far: 0 }) });
     // (the names in sight go over to the new sheet as they stand)
     if (named && cur.k && Math.abs(cur.k / s.k - 1) < 0.01) { const dx = (s.w - cur.w) / 2 + (cur.cx - s.cx) * s.k, dy = (s.h - cur.h) / 2 - (cur.cy - s.cy) * s.k; s.names = cur.names.filter((q) => q.on).map((q) => mark({ ...q, on: false, l: q.l + dx, r: q.r + dx, t: q.t + dy, b: q.b + dy, line: q.line && [q.line[0] + dx, q.line[1] + dy, q.line[2] + dx, q.line[3] + dy] })); s.nm.replaceChildren(...s.names.flatMap(partsOf)); }
@@ -154,7 +157,7 @@ export function createInset(app, { onTap }) {
     }
     // (on the way the sheet lies a little ahead)
     const s = spare, a = mode === 'near' && path && !glide ? alongPath(path, (W * 0.3) / v.k) : null;
-    draw(s, a ? { cx: v.cx + (a[0] - pos.X) * 0.6, cy: v.cy + (a[1] - pos.Y) * 0.6, k: v.k } : v, MARGIN, true, () => { spare = cur; cur = s; spare.seen = false; spare.cv.classList.remove('in'); spare.nm.classList.remove('in'); dirty = true; });
+    draw(s, a ? { cx: v.cx + (a[0] - pos.X) * 0.6, cy: v.cy + (a[1] - pos.Y) * 0.6, k: v.k } : v, MARGIN, true, () => { spare = cur; cur = s; spare.seen = spare.named = false; spare.cv.classList.remove('in'); spare.nm.classList.remove('in'); dirty = true; });
   }
 
   // ---------------- what lies on it ----------------
@@ -214,14 +217,16 @@ export function createInset(app, { onTap }) {
   function nameHere() {
     let id = null;
     try { id = app.data.currentZoneId(); } catch { /* a place without a name */ }
-    if (id !== at) { at = id; if (mode === 'near' && covers(cur, view.state)) dirty = stale = true; }
+    if (id !== at) { at = id; wide = 1; if (mode === 'near' && covers(cur, view.state)) dirty = stale = true; }
     const z = model.get(mode === 'place' ? goal?.zone : id), n = z ? model.nameOf(z).short : goal?.name || '';
     if (n !== here) { here = n; setText(label, n); measure(); dirty = true; }
   }
   function measure() {
     if (!W) return;
     const sr = stage.getBoundingClientRect(), f = (e) => { const r = e?.getBoundingClientRect(); return r?.width ? { l: r.left - sr.left, r: r.right - sr.left, t: r.top - sr.top, b: r.bottom - sr.top } : null; };
-    bars0 = [f(label) || { l: 0, r: 0, t: H, b: H }, f(el.parentElement?.querySelector('.mk-tmap__size')) || { l: W, r: W, t: 0, b: 0 }];
+    const b = f(el.parentElement?.querySelector('.mk-tmap__size'));
+    if (b) { b.l += 4; b.r -= 4; b.t += 4; b.b -= 4; }          // (its field is 5 px smaller than where a finger finds it)
+    bars0 = [f(label) || { l: 0, r: 0, t: H, b: H }, b || { l: W, r: W, t: 0, b: 0 }];
   }
   const layMe = (v) => { me.style.transform = `translate(${sx(pos.X, v).toFixed(1)}px,${sy(pos.Y, v).toFixed(1)}px) rotate(${pos.h.toFixed(0)}deg) scale(.86)`; };
   function readMe() {
@@ -265,6 +270,7 @@ export function createInset(app, { onTap }) {
       if (court) whole = true;
       out.push({ id: z.id, tier, name: model.nameOf(z).short, main: whole ? [a, b] : m, inside: true, on: court ? (X, Y) => { if (X > hs[0][0] && X < hs[1][0] && Y > hs[0][1] && Y < hs[1][1]) return false; const o = model.groundAt(X, Y); return !o || o === z.id || FLOOR.has(o); } : null, beside: !court && z.id !== 'heichal' && (z.area < 2500 || !!g), lead: court || (!cut && z.id !== 'heichal' && z.area < 2500),
         anchor: whole || cut ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : z.anchor, grid: whole ? null : grid && cut ? { ...grid } : grid });   // (a grid of its own: labels.js keeps the order of its cells by the grid)
+      if (z.id === 'mizbeach') out.push({ ...out[out.length - 1], tier: 1, again: true, beside: false, lead: false });      // (in lighter letters rather than not at all)
     };
     const now = app.data.currentZoneId?.();
     for (const id of ['heichal', 'mizbeach', 'ezrat-nashim', 'azarah']) add(model.get(id), 2);
@@ -294,6 +300,7 @@ export function createInset(app, { onTap }) {
       const more = p.placed.map((q) => mark({ id: q.id, name: q.item.name, font: q.font, rot: q.rot, l: q.l, r: q.r, t: q.t, b: q.b, line: q.line, on: false }));
       s.names = [...stay, ...more];
       s.nm.append(...more.flatMap(partsOf));
+      if (mode === 'near' && !s.names.length && wide > 0.65) wide *= 0.78;
       dirty = true;
     };
     job.unshift(next);
@@ -324,7 +331,7 @@ export function createInset(app, { onTap }) {
   function redo() {
     job = null;
     for (const s of [base, cur, spare]) blank(s);
-    if (mode === 'free') mode = path || strayed() ? 'near' : 'place';
+    if (mode === 'free') mode = home();
     here = null;
     nameHere();
     measure();
@@ -374,6 +381,8 @@ export function createInset(app, { onTap }) {
     /** a walk: with the visitor from its first step. path: site amot */
     walk(p) { setPath(p); ring.hidden = false; mode = 'near'; if (on && W) { readMe(); nameHere(); to(nearView(), ZOOM); } },
     route: (p) => { setPath(p); },
+    /** no way and no stop: only with the visitor */
+    roam() { goal = null; setPath(null); ring.hidden = true; if (mode !== 'free') mode = 'near'; if (on && W) nameHere(); dirty = stale = true; },
     /** the names, letters or colours changed */
     retheme() { clearMeasureCache(); if (on && W) redo(); },
     get stats() { return { ...stats, mode, on, W, H, k: view?.state.k || 0, cx: view?.state.cx, cy: view?.state.cy, here, names: (cur.named ? cur.names : []).filter((n) => n.on).map((n) => n.e.textContent), still: !glide && !job && cur.k > 0 }; },
@@ -392,7 +401,7 @@ export function createInset(app, { onTap }) {
         if (mode === 'place' && !glide && ring.hidden && strayed()) { mode = 'near'; nameHere(); to(nearView(), ZOOM); }
       }
       // a hand let go of it: after a while it goes with a visitor who walks again
-      if (mode === 'free') { if (view.held || view.gliding) idle = 0; else if ((idle += dt) > HOME && moved) { mode = path || strayed() ? 'near' : 'place'; nameHere(); to(want(), ZOOM); } }
+      if (mode === 'free') { if (view.held || view.gliding) idle = 0; else if ((idle += dt) > HOME && moved) { mode = home(); nameHere(); to(want(), ZOOM); } }
       if (mode === 'near' && !glide) follow(step);
       if (dirty) { dirty = false; lay(); } else if (moved) layMe(view.state);
       if (!job) prepare();

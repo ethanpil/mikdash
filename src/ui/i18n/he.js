@@ -727,6 +727,8 @@ export const HE = {
   'Fold a tour’s words away': 'לקפל את דברי הסיור',
   'Once there was time to read them, one line stays. A press on it brings them back.': 'אחרי שהיה זמן לקרוא נשארת שורה אחת. לחיצה עליה מחזירה את הדברים.',
   'Map on a tour': 'מפה בסיור',
+  'Small map while walking': 'מפה קטנה בזמן הליכה',
+  'On a phone, outside a tour. A tap on it opens the map.': 'בטלפון, מחוץ לסיור. נגיעה בה פותחת את המפה.',
   'On arriving': 'בהגעה',
   'Always': 'תמיד',
   'Never': 'אף פעם',

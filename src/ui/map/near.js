@@ -9,14 +9,19 @@ const toEdge = (r, X, Y) => {
 const inside = (r, X, Y) => X > r[0][0] && X < r[1][0] && Y > r[0][1] && Y < r[1][1];
 
 const COURTS_AT = 0.55;    // from this scale the courts have names of their own (px an amah)
+const BEYOND = 16;         // amot shown outside the Temple's wall to one who stands inside it
 /**
  * The view round a visitor at (X, Y) on a map whose half is `half` px → { X, Y, k }; best: how near among the courts.
- * Outside the Temple it leans toward it, so that its courts are in sight with their names wherever they can be; farther
+ * Near an outer wall it leans inward. Outside the Temple it leans toward it, so that its courts are in sight with their names wherever they can be; farther
  * off it shows the nearest wall and gates of the Mount.
  */
 export function nearView(model, X, Y, half, best) {
   const r = model.temple;
-  if (inside(r, X, Y)) return { X, Y, k: best };
+  if (inside(r, X, Y)) {
+    // (by an outer wall it leans inward: beyond it lies bare ground with nothing to read)
+    const reach = half / best, lean = (v, a, b) => Math.max(v - reach / 2, Math.min(v + reach / 2, a + reach < b - reach ? Math.max(a + reach, Math.min(b - reach, v)) : (a + b) / 2));
+    return { X: lean(X, r[0][0] - BEYOND, r[1][0] + BEYOND), Y: lean(Y, r[0][1] - BEYOND, r[1][1] + BEYOND), k: best };
+  }
   const d = toEdge(r, X, Y), dm = Math.abs(toEdge(model.presets.mount.rect, X, Y)), kt = Math.min(best, (half * 1.45) / (d + 45));
   if (kt < COURTS_AT && dm + 34 < d) return { X, Y, k: Math.max(Math.min(best, half / 250), Math.min(best, half / (dm + 34))) };
   // (toward the floor of the nearest court, not its wall)

@@ -43,6 +43,7 @@ whole at every stop, and to fit a whole walk into the box.) It is made of the ma
   name; its rooms are drawn at a stop inside it.
 - Two sheets, twice as wide as the box, take turns; the next is begun before the visitor reaches the edge of this one (≤ 5 ms a
   frame). A 1 px-an-amah sheet of the whole Mount lies under them, seen only when a hand drags the map far away.
+- Where the box holds nothing with a name (the middle of a large court on a phone) it draws back a little, twice at most.
 - Names lie on the sheet and move with it. One in sight stays where it is; when the view has gone a tenth of the box, or a name had
   to give way (to the arrow, the edge, the label), the free ones are placed anew. A court's name may lie on any of its open floor, never on
   its neighbour's; the way ahead stays free. At least 14 px, like all text.
