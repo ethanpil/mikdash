@@ -1,0 +1,3 @@
+// worshippers: ranks across the Court of the Women and the Court of Israel, facing the altar; the bow runs through them
+export const nashim=(fall,per=26,ranks=9,x0=285,x1=372)=>Array.from({length:ranks},(_,i)=>{const w=(x1-x0)/ranks,a=x0+i*w; return {roles:i<ranks-3?['israelite']:{israelite:1,woman:2},count:per,min:[a+0.5,272],max:[a+w-0.5,389],z:6,seed:20+i,...(fall==null?{}:{fall:fall+i*0.17})}});
+export const yisrael=(fall)=>[[264,284],[284,304],[304,322],[339,349]].map(([a,b],i)=>({count:Math.round((b-a)*.85),min:[246,a],max:[254,b],z:13.5,seed:40+i,...(fall==null?{}:{fall:fall+i*0.12})}));

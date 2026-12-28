@@ -1,0 +1,15 @@
+frames/
+fin/
+ttl/
+mus/
+snd/
+fonts/
+vo/
+out/
+edl.json
+z.json
+vo.json
+*.wav
+*.mp4
+*.onnx
+*.bin

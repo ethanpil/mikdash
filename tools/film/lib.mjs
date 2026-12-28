@@ -1,0 +1,3 @@
+import { createRequire } from 'node:module'; import fs from 'node:fs';
+const { chromium } = createRequire(new URL('../../package.json',import.meta.url))('playwright-core');
+export async function open(port,W=1920,H=1080){ const b=await chromium.connectOverCDP(`http://127.0.0.1:${port}`,{timeout:60000}); const p=b.contexts()[0].pages().at(-1); await p.setViewportSize({width:W,height:H}); await p.waitForFunction((w)=>__mikdash.renderer.domElement.width===w,W,{timeout:20000}); await p.evaluate(fs.readFileSync(new URL('./page.js',import.meta.url),'utf8')); globalThis.passes=await p.evaluate(()=>__film.dofReady); return p; }
