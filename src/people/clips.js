@@ -524,13 +524,14 @@ export const HUMAN_CLIPS = {
       breathe(P, ph);
     },
   },
-  raise_hands_low: { // the Kohen Gadol does not raise his hands above the Tzitz (Sotah 7:6, stam)
+  raise_hands_low: { // the Kohen Gadol does not raise his hands above the Tzitz (Sotah 7:6, stam): the fingertips,
+    // not the wrists, stay at the plate (about 0.955 H)
     frames: 16, loop: true, rate: 0.2,
     fn(P, r, ph) {
       const d = r.dims, k = d.H / 1.67;
       stance(P, r, { head: 2 });
       for (const [s, sg] of [['r', 1], ['l', -1]]) {
-        openHand(P, s, V(sg * 0.2 * k, d.H * 0.93, -0.2 * k), V(-sg, 0.15, 0.05), V(sg * 0.1, 1, -0.15),
+        openHand(P, s, V(sg * 0.23 * k, d.H * 0.845, -0.14 * k), V(-sg, 0.15, 0.05), V(sg * 0.1, 1, -0.15),
           { curl: 4, icurl: 2, thumb: 0, spread: 9, elbow: [1, -0.8, 0.2] });
       }
       breathe(P, ph);
