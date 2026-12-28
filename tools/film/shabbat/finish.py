@@ -45,7 +45,7 @@ def title(t,name,p):
     y=H-172; w=spaced(d,96,y+6,t,a,GOLD+(255,),2.5); d.rectangle([98,y+76,98+110,y+77],fill=GOLD+(220,)); spaced(d,97,y+90,name.upper(),b,IV+(255,),4); shadow(im).save(p)
 def main(p):
     im=Image.new('RGBA',(W,H),(0,0,0,0)); d=ImageDraw.Draw(im); a=ImageFont.truetype(F+'CinzelR.ttf',40); b=ImageFont.truetype(F+'Cinzel.ttf',108)
-    spaced(d,W/2,H/2-120,'SHABBAT IN THE',a,GOLD+(255,),16,True); spaced(d,W/2,H/2-62,'MIKDASH',b,IV+(255,),30,True); shadow(im,16,1.1).save(p)
+    spaced(d,W/2,H/2-120,'SHABBAT IN THE',a,GOLD+(255,),16,True); spaced(d,W/2,H/2-62,'MIKDASH',b,IV+(255,),30,True); spaced(d,W/2,H/2+88,'27 MARCHESHVAN',ImageFont.truetype(F+'CinzelR.ttf',30),GOLD+(255,),9,True); shadow(im,16,1.1).save(p)
 HE='שבת קודש · כ״ז במרחשוון'
 def card(p):
     im=Image.new('RGB',(W,H),(0,0,0)); d=ImageDraw.Draw(im); a=ImageFont.truetype(F+'CinzelR.ttf',38); b=ImageFont.truetype(F+'CormI.ttf',36); h=ImageFont.truetype(F+'Frank.ttf',54)
@@ -84,6 +84,7 @@ if __name__=='__main__':
         END=max(v[0]+v[1] for v in E.values() if len(v)>3); TAIL=7; card('ttl/card.png')
         subprocess.run(['ffmpeg','-v','error','-y','-loop','1','-framerate','24','-t',str(TAIL),'-i','ttl/card.png','-vf',f'fade=in:st=0.2:d=0.7,fade=out:st={TAIL-.8}:d=0.8,format=yuv420p','-r','24','-c:v','libx264','-preset','veryfast','-crf','10','fin/zz.mp4'],check=True)
         open('fin/list','w').write(''.join(f"file '{k}.mp4'\n" for k in ids+['zz']))
-        subprocess.run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i','fin/list','-i','mix.wav','-filter_complex',f'[1:a]apad,atrim=0:{END+TAIL}[a]','-map','0:v','-map','[a]','-c:v','libx264','-preset','medium','-crf','18','-pix_fmt','yuv420p','-profile:v','high','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-c:a','aac','-b:a','256k','-movflags','+faststart','-metadata','title=A Day in the Mikdash','film.mp4'],check=True)
+        if os.environ.get('LIST'): sys.exit()
+        subprocess.run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i','fin/list','-i','mix.wav','-filter_complex',f'[1:a]apad,atrim=0:{END+TAIL}[a]','-map','0:v','-map','[a]','-c:v','libx264','-preset','medium','-crf','18','-pix_fmt','yuv420p','-profile:v','high','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-c:a','aac','-b:a','256k','-movflags','+faststart','-metadata','title=Shabbat in the Mikdash','film.mp4'],check=True)
     else:
         for r in ThreadPoolExecutor(2).map(shot,ids if a==['all'] else a): print(*r)

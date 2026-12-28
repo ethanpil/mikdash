@@ -21,7 +21,7 @@ export default [
  {id:'q07',date:S,t:'alot-15.24',len:3.4,cam:[[0,231.6,317.6,25.9],[1,231.3,317.2,26.1]],look:[[0,227.8,322.6,27.8]],fov:50,vo:[['m10',0.1]],title:'Two Logs for the Morning'},
  // the morning
  {id:'r01',date:S,t:'sunrise-6.4',len:3.6,speed:3,ev:1,cam:[[0,267,330.5,10.6],[1,265.4,330.5,12]],look:[[0,256,330.5,18.6]],fov:56,vo:[['m11',0.6]],title:'The Gates Open'},
- {id:'r02',date:S,t:'sunrise-3.6',len:5,speed:6,ev:0.9,cam:[[0,128,330.5,23.4],[1,136,330.5,24]],look:[[0,160,330.5,29]],fov:56,vo:[['m12',0.7]],title:'The Great Doors'},
+ {id:'r02',date:S,t:'sunrise-3.6',len:5,speed:6,ev:0.9,cam:[[0,134.4,330.5,23.3],[1,142,330.5,24.2]],look:[[0,160,330.5,29]],fov:56,vo:[['m12',0.7]],title:'The Great Doors'},
  {id:'r04',date:S,t:'sunrise+40.4',len:5.4,ev:1,cam:[[0,80.5,373.4,23],[1,79,374.4,22]],look:[[0,77.4,383.4,18]],fov:50,vo:[['m13',0.1]],title:'Blessing of the Outgoing Watch'},
  {id:'r05',date:S,t:'sunrise+64.27',len:4,ev:0.8,cam:[[0,127.6,332.4,24],[1,128,331.9,24.1]],look:[[0,133.4,330.4,25.2]],fov:46,vo:[['m14',1.8]],title:'The Incense'},
  {id:'r06',date:S,t:'sunrise+71.6',len:5,ev:0.8,cam:[[0,184.2,331.8,23.2],[1,185.4,333.2,23]],look:[[0,181.3,331,25.4]],fov:50,vo:[['m15',0.2]],title:'The High Priest Blesses'},

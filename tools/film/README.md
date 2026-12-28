@@ -20,6 +20,7 @@ You need Node, Chromium, `ffmpeg`, `fluidsynth` with the FluidR3 sound font, and
 4. Look at a shot before you render it: `node ../look.mjs 9301 edl.mjs out r06 --at 0.3,0.9`.
 5. Render every shot nobody has taken: `WARM=8 node ../render.mjs 9301`. Run it once for each port.
 6. Check the frames: `python3 ../strip.py sheet r06 r07` (contact sheet) and `python3 ../flick.py r06` (jumps in light).
+   Smooth a jump with `python3 ../calm.py r02 52,117`: the app renews the gold's reflections at once, which a film shows.
 7. Put the times in `edl.json`: `node clocks.mjs`.
 8. Make the sound:
    - `node ../sounds.mjs snd` writes the Temple's own sounds. The background recordings come from `public/assets/audio/`,
